@@ -29,7 +29,7 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Calcolo del fabbisogno (BMR Mifflin-St Jeor, TDEE, obiettivo perdere/mantenere/aumentare)
 - ✅ Dashboard: anello calorie (obiettivo / consumate / rimanenti) e macro (proteine, carboidrati, grassi)
 - ✅ Diario pasti: colazione, pranzo, cena, snack
-- ✅ Ricerca alimenti nel dizionario locale con calcolo dinamico per grammatura
+- ✅ Ricerca alimenti nel dizionario locale (oltre 400 voci: piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori) con calcolo dinamico per grammatura
 - ✅ Water tracker
 - ✅ Weight log con storico
 - ✅ Impostazioni (ricalcolo dei target)

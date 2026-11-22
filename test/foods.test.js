@@ -4,8 +4,10 @@ import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, fol
 import { isPlausibleFood } from '../src/nutrition.js';
 import { LIMITS } from '../src/config.js';
 
-// Le kcal di birra e vino vengono anche dall'alcol (7 kcal/g), che l'app non traccia: 4P + 4C + 9F non può tornare.
-const ALCOHOLIC = ['birra', 'vino-rosso', 'vino-bianco'];
+// Le bevande alcoliche portano `alcohol: true`: le loro kcal vengono anche dall'alcol (7 kcal/g), che l'app non traccia,
+// quindi 4P + 4C + 9F non può tornare e il controllo di plausibilità le esenta.
+const alcoholic = FOODS.filter(f => f.alcohol);
+const atwater = ({ protein, carbs, fat }) => 4 * protein + 4 * carbs + 9 * fat;
 
 test('id univoci e nomi univoci', () => {
   assert.equal(new Set(FOODS.map(f => f.id)).size, FOODS.length);
@@ -13,14 +15,31 @@ test('id univoci e nomi univoci', () => {
   assert.equal(new Set(FOODS.map(f => foldText(f.name))).size, FOODS.length);   // anche senza accenti
 });
 
-test('ogni voce del dizionario è plausibile (macro <= 100 g, kcal coerenti), tranne le bevande alcoliche', () => {
-  assert.deepEqual(FOODS.filter(f => !ALCOHOLIC.includes(f.id) && !isPlausibleFood(f.per100g)).map(f => f.name), []);
+test('il dizionario ha almeno 400 voci (è stato tolto qualcosa per sbaglio?)', () => {
+  assert.ok(FOODS.length >= 400, `solo ${FOODS.length} voci`);
 });
 
-test('bevande alcoliche: esenti dal controllo 4P+4C+9F, ma con valori sensati', () => {
-  for (const id of ALCOHOLIC) {
-    const { kcal, protein, carbs, fat } = findFood(id).per100g;
-    assert.ok(kcal > 0 && kcal <= 100 && protein + carbs + fat <= 100, id);
+test('ogni voce è ben formata: id in kebab-case, nome corto, valori non negativi con al massimo un decimale', () => {
+  for (const food of FOODS) {
+    assert.match(food.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, food.id);
+    assert.ok(food.name.length >= 2 && food.name.length <= LIMITS.customFood.nameMax, `${food.id}: nome di ${food.name.length} caratteri`);
+    for (const key of ['kcal', 'protein', 'carbs', 'fat']) {
+      const value = food.per100g[key];
+      assert.ok(Number.isFinite(value) && value >= 0 && value === Math.round(value * 10) / 10, `${food.id}.${key} = ${value}`);
+    }
+    assert.ok(food.per100g.kcal <= 900, `${food.id}: ${food.per100g.kcal} kcal per 100 g`);
+  }
+});
+
+test('ogni voce del dizionario è plausibile (macro <= 100 g, kcal coerenti), tranne le bevande alcoliche', () => {
+  assert.deepEqual(FOODS.filter(f => !f.alcohol && !isPlausibleFood(f.per100g)).map(f => f.name), []);
+});
+
+test('bevande alcoliche: il flag alcohol c\'è solo dove le kcal superano 4P+4C+9F (c\'è dell\'alcol) e i valori sono sensati', () => {
+  assert.ok(alcoholic.length >= 10, `solo ${alcoholic.length} bevande alcoliche`);
+  for (const food of alcoholic) {
+    const { kcal, protein, carbs, fat } = food.per100g;
+    assert.ok(kcal > atwater(food.per100g) && kcal <= 300 && protein + carbs + fat <= 100, food.id);
   }
 });
 
@@ -97,6 +116,14 @@ test('matchFoods: parola intera prima delle sottostringhe ("mela" non porta Mela
   assert.ok(!names('latte').includes('Lattuga'));
 });
 
+test('matchFoods: se il testo cercato è esattamente un nome o un alias, quell\'alimento viene per primo ("pesca" non porta il pesce spada in cima)', () => {
+  assert.equal(names('pesca')[0], 'Pesche');            // "pesca" e "pesce" hanno la stessa radice: senza questa regola vincerebbe il pesce spada
+  assert.equal(names('fico')[0], 'Fichi freschi');
+  assert.equal(names('mela')[0], 'Mela');
+  assert.equal(names('gin')[0], 'Superalcolici (vodka, whisky, rum, gin)');
+  assert.ok(names('pesca').includes('Pesce spada'));    // gli altri risultati ci sono ancora, dopo
+});
+
 test('matchFoods: chi inizia con la query viene prima delle sottostringhe interne', () => {
   const foods = ['Torta allo yogurt', 'Biscotto', 'Yogurt greco', 'Fragole e yogurt'].map(mk);
   assert.deepEqual(names('yogu', foods), ['Yogurt greco', 'Torta allo yogurt', 'Fragole e yogurt']);   // inizia con, poi inizio di parola
@@ -106,6 +133,23 @@ test('matchFoods: chi inizia con la query viene prima delle sottostringhe intern
 test('matchFoods: query vuota = tutti nello stesso ordine; nessuna corrispondenza = niente', () => {
   assert.deepEqual(matchFoods('   ', FOODS), FOODS);
   assert.deepEqual(matchFoods('xyzzy', FOODS), []);
+});
+
+test('copertura: gli alimenti che si cercano di più ci sono (piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori)', () => {
+  const queries = ['carbonara', 'lasagne', 'tiramisù', 'cotoletta', 'mozzarella di bufala', 'fiordilatte', 'burrata', 'gorgonzola', 'pollo arrosto', 'hamburger',
+    'patatine fritte', 'sushi', 'kebab', 'arancino', 'falafel', 'tè', 'acqua', 'ciabatta', 'pane di segale', 'focaccia', 'grissini', 'taralli', 'croissant', 'pancake',
+    'granola', 'frollini', 'amaretti', 'panettone', 'torrone', 'gelato al cioccolato', 'pesto', 'ketchup', 'whey', 'barretta proteica', 'olive', 'lamponi', 'limone',
+    'mango', 'cocomero', 'datterini', 'spritz', 'prosecco', 'arachidi', 'pinoli', 'chia', 'pancetta', 'guanciale', 'mortadella', 'salame', 'wurstel', 'spigola',
+    'trota', 'polpo', 'cozze', 'seitan', 'tempeh', 'edamame', 'minestrone', 'risotto', 'parmigiana', 'pizza marinara', 'pasta cotta', 'riso cotto', 'spremuta',
+    'olio di oliva', 'fiocchi di avena', 'latte di avena', 'burro di arachidi', 'succo di arancia'];
+  assert.deepEqual(queries.filter(query => matchFoods(query, FOODS).length === 0), []);
+});
+
+test('copertura: nelle ricerche ambigue il primo risultato è quello giusto', () => {
+  for (const [query, first] of [['pizza marinara', 'Pizza marinara'], ['tè', 'Tè (senza zucchero)'], ['acqua', 'Acqua'], ['pollo arrosto', 'Pollo arrosto'],
+    ['mozzarella di bufala', 'Mozzarella di bufala'], ['pasta cotta', 'Pasta cotta'], ['riso cotto', 'Riso bianco (cotto)'], ['carbonara', 'Pasta alla carbonara']]) {
+    assert.equal(names(query)[0], first, query);
+  }
 });
 
 test('searchFoods: senza distinzione di maiuscole, e gli alimenti personali vengono prima', async () => {

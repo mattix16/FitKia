@@ -76,7 +76,9 @@ export const RECENT_DAYS = 30;         // quanti giorni indietro cercare i cibi 
 // Acqua: valori INDICATIVI (regola pratica ~35 ml per kg, arrotondata a 250 ml), non una prescrizione medica.
 export const WATER = { stepMl: 250, maxMl: 10000, minGoalMl: 1500, maxGoalMl: 4000, mlPerKg: 35 };
 
-export const MAX_RESULTS = 80; // risultati mostrati nella ricerca alimenti
+// Risultati mostrati nella ricerca alimenti. Senza testo la lista è tutto il dizionario in ordine di categoria: il limite deve stare sopra
+// le sue voci (oggi ~420), altrimenti lo scorrimento si ferma alle prime categorie. Serve solo a non disegnare migliaia di righe in futuro.
+export const MAX_RESULTS = 500;
 
 // Tastiera del telefono (keyboard.js): di quanto deve ridursi l'altezza visibile, con un campo di testo attivo, perché la si consideri aperta.
 // Più di una barra degli indirizzi che si ritira (~60 px), meno di qualunque tastiera (200 px e oltre).
