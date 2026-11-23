@@ -1,26 +1,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods } from '../src/data/foods.js';
+import { readFileSync } from 'node:fs';
+import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
+  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods } from '../src/data/foods.js';
 import { isPlausibleFood } from '../src/nutrition.js';
+import { makeEntry } from '../src/log.js';
 import { LIMITS } from '../src/config.js';
+
+// Le voci registrabili: gli alimenti semplici e i tipi dei gruppi (Latte -> Intero, Scremato...) già "appiattiti" come finiscono nel diario.
+const LOGGABLE = flatFoods();
+const GROUPS = FOODS.filter(hasVariants);
 
 // Le bevande alcoliche portano `alcohol: true`: le loro kcal vengono anche dall'alcol (7 kcal/g), che l'app non traccia,
 // quindi 4P + 4C + 9F non può tornare e il controllo di plausibilità le esenta.
-const alcoholic = FOODS.filter(f => f.alcohol);
+const alcoholic = LOGGABLE.filter(f => f.alcohol);
 const atwater = ({ protein, carbs, fat }) => 4 * protein + 4 * carbs + 9 * fat;
 
-test('id univoci e nomi univoci', () => {
-  assert.equal(new Set(FOODS.map(f => f.id)).size, FOODS.length);
-  assert.equal(new Set(FOODS.map(f => f.name.toLowerCase())).size, FOODS.length);
-  assert.equal(new Set(FOODS.map(f => foldText(f.name))).size, FOODS.length);   // anche senza accenti
+test('id univoci (gruppi, tipi e alimenti semplici insieme) e nomi univoci, anche senza accenti', () => {
+  const ids = [...GROUPS.map(g => g.id), ...LOGGABLE.map(f => f.id)];
+  assert.equal(new Set(ids).size, ids.length);
+  for (const list of [FOODS, LOGGABLE]) assert.equal(new Set(list.map(f => foldText(f.name))).size, list.length);
 });
 
-test('il dizionario ha almeno 400 voci (è stato tolto qualcosa per sbaglio?)', () => {
-  assert.ok(FOODS.length >= 400, `solo ${FOODS.length} voci`);
+test('il dizionario ha almeno 400 voci registrabili (è stato tolto qualcosa per sbaglio?)', () => {
+  assert.ok(LOGGABLE.length >= 400, `solo ${LOGGABLE.length} voci`);
+});
+
+test('gruppi ben formati: id "gruppo-…", almeno due tipi, un default che esiste, niente valori propri, etichette uniche', () => {
+  assert.deepEqual(GROUPS.map(g => g.id).sort(), ['gruppo-latte', 'gruppo-pane', 'gruppo-pasta', 'gruppo-pollo', 'gruppo-riso', 'gruppo-tonno', 'gruppo-yogurt']);
+  for (const group of GROUPS) {
+    assert.match(group.id, /^gruppo-[a-z0-9]+(-[a-z0-9]+)*$/);
+    assert.ok(group.variants.length >= 2, group.id);
+    assert.ok(group.variants.some(v => v.id === group.defaultVariant), `${group.id}: default ${group.defaultVariant}`);
+    assert.equal('per100g' in group, false, group.id);
+    assert.ok(group.variants.every(v => typeof v.label === 'string' && v.label.trim() !== ''), group.id);
+    assert.equal(new Set(group.variants.map(v => foldText(v.label))).size, group.variants.length, `${group.id}: etichette doppie`);
+  }
 });
 
 test('ogni voce è ben formata: id in kebab-case, nome corto, valori non negativi con al massimo un decimale', () => {
-  for (const food of FOODS) {
+  for (const food of LOGGABLE) {
     assert.match(food.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, food.id);
     assert.ok(food.name.length >= 2 && food.name.length <= LIMITS.customFood.nameMax, `${food.id}: nome di ${food.name.length} caratteri`);
     for (const key of ['kcal', 'protein', 'carbs', 'fat']) {
@@ -32,7 +51,7 @@ test('ogni voce è ben formata: id in kebab-case, nome corto, valori non negativ
 });
 
 test('ogni voce del dizionario è plausibile (macro <= 100 g, kcal coerenti), tranne le bevande alcoliche', () => {
-  assert.deepEqual(FOODS.filter(f => !f.alcohol && !isPlausibleFood(f.per100g)).map(f => f.name), []);
+  assert.deepEqual(LOGGABLE.filter(f => !f.alcohol && !isPlausibleFood(f.per100g)).map(f => f.name), []);
 });
 
 test('bevande alcoliche: il flag alcohol c\'è solo dove le kcal superano 4P+4C+9F (c\'è dell\'alcol) e i valori sono sensati', () => {
@@ -50,7 +69,7 @@ test('isPlausibleFood: respinge i valori impossibili', () => {
 });
 
 test('porzioni a pezzi: etichetta non vuota, grammi interi nei limiti, etichette uniche per alimento', () => {
-  const withPortions = FOODS.filter(f => 'portions' in f);
+  const withPortions = [...LOGGABLE, ...GROUPS].filter(f => 'portions' in f);
   assert.ok(withPortions.length >= 30);
   for (const food of withPortions) {
     assert.ok(Array.isArray(food.portions) && food.portions.length > 0, food.id);
@@ -64,7 +83,7 @@ test('porzioni a pezzi: etichetta non vuota, grammi interi nei limiti, etichette
 });
 
 test('alias: solo testi non vuoti', () => {
-  for (const food of FOODS.filter(f => 'aliases' in f)) {
+  for (const food of [...FOODS, ...GROUPS.flatMap(g => g.variants)].filter(f => 'aliases' in f)) {
     assert.ok(Array.isArray(food.aliases) && food.aliases.length > 0 && food.aliases.every(a => typeof a === 'string' && a.trim() !== ''), food.id);
   }
 });
@@ -72,6 +91,8 @@ test('alias: solo testi non vuoti', () => {
 // ---------- Ricerca ----------
 const mk = name => ({ id: name, name, per100g: { kcal: 0, protein: 0, carbs: 0, fat: 0 } });
 const names = (query, foods = FOODS) => matchFoods(query, foods).map(f => f.name);
+/** Il nome di un risultato come lo registrerebbe chi lo tocca: per un gruppo con il tipo indicato dalla ricerca, "Gruppo (Tipo)". */
+const label = food => (food.matchedVariantId ? variantFood(food, food.matchedVariantId).name : food.name);
 
 test('foldText: minuscolo, senza accenti, senza spazi ai bordi', () => {
   assert.equal(foldText('  Caffè '), 'caffe');
@@ -97,7 +118,7 @@ test('matchFoods: accenti e plurali non contano', () => {
 });
 
 test('matchFoods: gli alias portano all\'alimento giusto', () => {
-  assert.deepEqual(names('spaghetti'), ['Pasta (cruda)']);
+  assert.deepEqual(names('spaghetti'), ['Pasta']);                    // alias del gruppo Pasta
   assert.ok(names('nutella').includes('Crema di nocciole e cacao'));
   assert.ok(names('espresso').includes('Caffè (espresso)'));
 });
@@ -146,9 +167,10 @@ test('copertura: gli alimenti che si cercano di più ci sono (piatti italiani, f
 });
 
 test('copertura: nelle ricerche ambigue il primo risultato è quello giusto', () => {
-  for (const [query, first] of [['pizza marinara', 'Pizza marinara'], ['tè', 'Tè (senza zucchero)'], ['acqua', 'Acqua'], ['pollo arrosto', 'Pollo arrosto'],
-    ['mozzarella di bufala', 'Mozzarella di bufala'], ['pasta cotta', 'Pasta cotta'], ['riso cotto', 'Riso bianco (cotto)'], ['carbonara', 'Pasta alla carbonara']]) {
-    assert.equal(names(query)[0], first, query);
+  for (const [query, first] of [['pizza marinara', 'Pizza marinara'], ['tè', 'Tè (senza zucchero)'], ['acqua', 'Acqua'], ['pollo arrosto', 'Pollo (Arrosto)'],
+    ['mozzarella di bufala', 'Mozzarella di bufala'], ['pasta cotta', 'Pasta (Cotta)'], ['riso cotto', 'Riso (Bianco cotto)'], ['carbonara', 'Pasta alla carbonara'],
+    ['skyr', 'Yogurt (Skyr)'], ['ciabatta', 'Pane (Ciabatta)']]) {
+    assert.equal(label(matchFoods(query, FOODS)[0]), first, query);
   }
 });
 
@@ -171,4 +193,149 @@ test('normalizeCustomFoods scarta le voci rovinate', () => {
   const good = makeCustomFood({ name: 'Ok', per100g: { kcal: 10, protein: 1, carbs: 1, fat: 0 } });
   assert.deepEqual(normalizeCustomFoods([good, { id: 5 }, null, { id: 'a', name: 'b', per100g: { kcal: 'x' } }]).map(f => f.id), [good.id]);
   assert.deepEqual(normalizeCustomFoods('boh'), []);
+});
+
+// ---------- Gruppi con tipi (Latte -> Parzialmente scremato, Scremato...) ----------
+// Un gruppo finto: i test delle funzioni non dipendono dai valori del dizionario.
+const latteFinto = { id: 'gruppo-latte-finto', name: 'Latte', defaultVariant: 'lf-ps', portions: [{ label: '1 tazza', grams: 200 }],
+  variants: [
+    { id: 'lf-ps', label: 'Parzialmente scremato', per100g: { kcal: 46, protein: 3.4, carbs: 4.9, fat: 1.6 } },
+    { id: 'lf-scremato', label: 'Scremato', per100g: { kcal: 35, protein: 3.5, carbs: 5, fat: 0.2 }, portions: [{ label: 'Goccio', grams: 30 }] },
+  ] };
+const banana = () => findFood('banana');
+
+test('resolveFoodVariant: il tipo chiesto, con i suoi valori e le sue porzioni', () => {
+  assert.deepEqual(resolveFoodVariant(latteFinto, 'lf-scremato'),
+    { variantId: 'lf-scremato', label: 'Scremato', per100g: { kcal: 35, protein: 3.5, carbs: 5, fat: 0.2 }, portions: [{ label: 'Goccio', grams: 30 }] });
+});
+
+test('resolveFoodVariant: senza tipo o con un tipo sconosciuto vale il default; senza porzioni proprie valgono quelle del gruppo', () => {
+  assert.equal(resolveFoodVariant(latteFinto).variantId, 'lf-ps');
+  assert.equal(resolveFoodVariant(latteFinto, 'boh').variantId, 'lf-ps');
+  assert.deepEqual(resolveFoodVariant(latteFinto, 'lf-ps').portions, [{ label: '1 tazza', grams: 200 }]);
+});
+
+test('resolveFoodVariant: un alimento senza tipi dà null', () => {
+  assert.equal(hasVariants(banana()), false);
+  assert.equal(hasVariants(latteFinto), true);
+  assert.equal(resolveFoodVariant(banana(), 'x'), null);
+});
+
+test('variantFood: l\'alimento da registrare ha l\'id del tipo e il nome "Gruppo (Tipo)"; un alimento semplice resta com\'è', () => {
+  assert.deepEqual(variantFood(latteFinto, 'lf-scremato'),
+    { id: 'lf-scremato', name: 'Latte (Scremato)', per100g: { kcal: 35, protein: 3.5, carbs: 5, fat: 0.2 }, portions: [{ label: 'Goccio', grams: 30 }] });
+  assert.equal(variantFood(banana(), 'x'), banana());
+});
+
+test('la voce del diario di un tipo ha la forma di sempre: id del tipo, nome "Gruppo (Tipo)", valori del tipo', () => {
+  const { id, ...entry } = makeEntry(variantFood(latteFinto, 'lf-scremato'), 200);
+  assert.equal(typeof id, 'string');
+  assert.deepEqual(entry, { foodId: 'lf-scremato', name: 'Latte (Scremato)', grams: 200, kcal: 70, protein: 7, carbs: 10, fat: 0.4 });
+});
+
+test('pickVariant: prima il tipo indicato dalla ricerca, poi il più usato di recente, poi il default', () => {
+  assert.equal(pickVariant(latteFinto, { matchedVariantId: 'lf-scremato', recentIds: ['lf-ps'] }), 'lf-scremato');
+  assert.equal(pickVariant(latteFinto, { recentIds: ['banana', 'lf-scremato'] }), 'lf-scremato');
+  assert.equal(pickVariant(latteFinto, { matchedVariantId: 'boh' }), 'lf-ps');
+  assert.equal(pickVariant(latteFinto), 'lf-ps');
+});
+
+test('un alimento personale non ha tipi: si apre e si registra com\'è', () => {
+  const mine = makeCustomFood({ name: 'Latte di Chiara', per100g: { kcal: 50, protein: 3, carbs: 5, fat: 2 } });
+  assert.equal(pickVariant(mine, { recentIds: [mine.id] }), null);
+  assert.equal(variantFood(mine, null), mine);
+});
+
+test('flatFoods: gli alimenti semplici restano, ogni gruppo diventa i suoi tipi', () => {
+  assert.deepEqual(flatFoods([banana(), latteFinto]).map(f => f.id), ['banana', 'lf-ps', 'lf-scremato']);
+});
+
+// Gli id finiscono nel diario (foodId): se uno sparisse, quelle voci perderebbero Recenti e porzioni. La lista si allunga e basta.
+const PAST_IDS = JSON.parse(readFileSync(new URL('./fixtures/food-ids.json', import.meta.url), 'utf8'));
+
+test('ogni id che il dizionario ha avuto si trova ancora (le voci già nei diari non perdono Recenti e porzioni)', () => {
+  assert.ok(PAST_IDS.length >= 424);
+  assert.deepEqual(PAST_IDS.filter(id => !findFood(id)), []);
+});
+
+test('ogni id del dizionario è nella lista della guardia (un id nuovo va aggiunto a test/fixtures/food-ids.json)', () => {
+  assert.deepEqual(flatFoods().map(f => f.id).filter(id => !PAST_IDS.includes(id)), []);
+});
+
+// ---------- Ricerca con i gruppi ----------
+const zero = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+const vegetaliFinti = { id: 'gruppo-vegetali-finti', name: 'Latte', defaultVariant: 'vf-soia',
+  variants: [{ id: 'vf-soia', label: 'Soia', per100g: zero }, { id: 'vf-avena', label: 'Avena', per100g: zero }] };
+const pastaFinta = { id: 'gruppo-pasta-finta', name: 'Pasta', defaultVariant: 'pf-cruda', aliases: ['spaghetti'],
+  variants: [{ id: 'pf-cruda', label: 'Cruda', per100g: zero }, { id: 'pf-integrale', label: 'Integrale cruda', per100g: zero }] };
+
+test('ricerca: se la query indica un tipo il gruppo torna una volta, con quel tipo; se nomina solo il gruppo, senza tipo', () => {
+  const found = query => matchFoods(query, [latteFinto]).map(f => [f.id, f.matchedVariantId]);
+  assert.deepEqual(found('latte scremato'), [['gruppo-latte-finto', 'lf-scremato']]);
+  assert.deepEqual(found('latte'), [['gruppo-latte-finto', undefined]]);   // una riga sola, anche se ogni tipo si chiama "Latte ..."
+});
+
+test('ricerca: le parole di servizio ("di", "d\'", "al", "con"...) non contano', () => {
+  assert.equal(matchFoods('latte di soia', [vegetaliFinti])[0]?.matchedVariantId, 'vf-soia');
+  assert.equal(matchFoods("latte d'avena", [vegetaliFinti])[0]?.matchedVariantId, 'vf-avena');
+  assert.deepEqual(names('pane di segale', [mk('Pane segale')]), ['Pane segale']);
+});
+
+test('ricerca: le parole degli alias del gruppo valgono anche per i suoi tipi ("spaghetti integrali" -> Pasta integrale)', () => {
+  assert.equal(matchFoods('spaghetti integrali', [pastaFinta])[0]?.matchedVariantId, 'pf-integrale');
+  assert.equal(matchFoods('spaghetti', [pastaFinta])[0]?.matchedVariantId, undefined);   // alias del gruppo: nessun tipo in particolare
+});
+
+test('ricerca: il risultato con il tipo è una copia, il gruppo del dizionario non cambia', () => {
+  const [found] = matchFoods('latte scremato', [latteFinto]);
+  assert.equal(found?.matchedVariantId, 'lf-scremato');
+  assert.notEqual(found, latteFinto);
+  assert.equal('matchedVariantId' in latteFinto, false);
+});
+
+test('ricerca: i tuoi alimenti vengono prima quando corrispondono bene, anche di un nome del dizionario uguale alla query', () => {
+  const mine = name => makeCustomFood({ name, per100g: zero });
+  assert.deepEqual(names('pollo', [mine('Pollo di Chiara'), mk('Pollo')]), ['Pollo di Chiara', 'Pollo']);
+  assert.deepEqual(names('ara', [mine('Spremuta di arancia'), mk('Arachidi')]), ['Arachidi', 'Spremuta di arancia']);   // solo dentro il nome: vale il livello
+});
+
+// ---------- I gruppi del dizionario ----------
+const latte = FOODS.find(f => f.id === 'gruppo-latte');
+
+test('"latte": il gruppo Latte una volta sola, per primo, senza tipo indicato; si apre sul parzialmente scremato', () => {
+  const found = matchFoods('latte', FOODS);
+  assert.equal(found[0].id, 'gruppo-latte');
+  assert.equal(found.filter(f => f.id === 'gruppo-latte').length, 1);
+  assert.equal(found[0].matchedVariantId, undefined);
+  assert.equal(pickVariant(found[0], { matchedVariantId: found[0].matchedVariantId }), 'latte-ps');
+});
+
+test('"latte scremato", "latte di soia", "petto di pollo"...: il gruppo con il tipo già scelto', () => {
+  for (const [query, groupId, variantId] of [['latte scremato', 'gruppo-latte', 'latte-scremato'], ['latte di soia', 'gruppo-latte', 'latte-soia'],
+    ["latte d'avena", 'gruppo-latte', 'latte-avena'], ['petto di pollo', 'gruppo-pollo', 'petto-pollo'], ['spaghetti integrali', 'gruppo-pasta', 'pasta-integrale']]) {
+    const [first] = matchFoods(query, FOODS);
+    assert.deepEqual([first.id, pickVariant(first, { matchedVariantId: first.matchedVariantId })], [groupId, variantId], query);
+  }
+});
+
+test('alias del gruppo: "spaghetti" porta a Pasta senza un tipo in particolare, anche scritto a metà', () => {
+  for (const query of ['spaghetti', 'spag']) {
+    const [first] = matchFoods(query, FOODS);
+    assert.deepEqual([first.id, first.matchedVariantId], ['gruppo-pasta', undefined], query);
+  }
+});
+
+test('"riso": prima il gruppo Riso, poi il latte di riso (un tipo di un altro gruppo non lo scavalca)', () => {
+  const found = matchFoods('riso', FOODS);
+  assert.equal(found[0].id, 'gruppo-riso');
+  assert.equal(found.find(f => f.id === 'gruppo-latte')?.matchedVariantId, 'latte-riso');
+});
+
+test('le voci già nei diari si ritrovano come tipi, con le porzioni giuste (Recenti e modifica non cambiano)', () => {
+  assert.deepEqual(findFood('pasta'),
+    { id: 'pasta', name: 'Pasta (Cruda)', per100g: { kcal: 353, protein: 10.9, carbs: 79, fat: 1.4 }, portions: [{ label: '1 porzione', grams: 80 }] });
+  assert.deepEqual(findFood('pasta-cotta').portions, [{ label: '1 porzione', grams: 220 }]);
+  assert.deepEqual(findFood('latte-ps').portions, [{ label: 'Goccio nel caffè', grams: 30 }, { label: '1 tazza / bicchiere', grams: 200 }]);
+  assert.equal(latte.defaultVariant, 'latte-ps');
+  assert.equal(findFood('gruppo-latte'), null);                       // un gruppo non si registra mai: nel diario va sempre un tipo
 });

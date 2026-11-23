@@ -406,6 +406,9 @@
         <p id="food-selected" class="truncate font-bold"></p>
         <p id="food-preview" class="text-xs text-muted"></p>
       </div>
+      <!-- Tipi di un gruppo (Latte: intero, scremato...): radio veri dentro chip a pillola. Vuoto (alimento semplice o modifica) = nascosto.
+           -m-1 p-1: lo spazio per l'anello del chip scelto e il contorno di tastiera, che lo scorrimento altrimenti taglierebbe. -->
+      <div id="food-variants" role="radiogroup" aria-label="Tipo" class="-m-1 flex gap-2 overflow-x-auto p-1 empty:hidden"></div>
       <!-- Porzioni a pezzi (1 uovo, 1 fetta...): il tocco imposta i grammi. Vuoto = nascosto. -->
       <div id="food-portions" role="group" aria-label="Porzioni" class="flex gap-2 overflow-x-auto empty:hidden"></div>
       <div class="flex items-center gap-2">

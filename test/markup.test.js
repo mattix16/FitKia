@@ -35,10 +35,18 @@ test('nessuna <dialog> ha un display suo: flex, grid o block la terrebbero sempr
 });
 
 test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione con ricerca, centro che scorre, piede con grammi e "Aggiungi"', () => {
-  const order = ['food-search', 'food-scroll', 'food-results', 'custom-food-details', 'food-entries', 'favorite-form', 'food-undo', 'food-picker', 'food-grams', 'food-add'];
+  // Nel piede i tipi di un gruppo (Latte -> Intero, Scremato...) stanno sopra le porzioni.
+  const order = ['food-search', 'food-scroll', 'food-results', 'custom-food-details', 'food-entries', 'favorite-form', 'food-undo', 'food-picker',
+    'food-variants', 'food-portions', 'food-grams', 'food-add'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti nel foglio');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'le fasce non sono nell\'ordine intestazione, centro, piede');
+});
+
+test('i tipi di un alimento sono un gruppo di radio con un nome, e il chip scelto si vede anche da tastiera (input.css)', () => {
+  assert.match(html, /<div id="food-variants" role="radiogroup" aria-label="Tipo"/);
+  assert.match(css, /\.chip:has\(input:checked\)\s*\{[^}]*ring-brand/);
+  assert.match(css, /\.chip:has\(input:focus-visible\)\s*\{[^}]*outline/);
 });
 
 test('non ci sono più <select> né fillOptions: le scelte sono schede (il menu grigio di Android non deve tornare)', () => {

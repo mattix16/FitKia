@@ -10,12 +10,15 @@ export const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;
  * @param {string} name nome del campo (es. "activity")
  * @param {{ id: string | number, label: string, hint?: string }[]} options come GOAL_OPTIONS, ACTIVITY_OPTIONS...
  * @param {string | number | undefined} selectedId l'opzione scelta (undefined = nessuna)
- * @param {'list' | 'segmented'} [variant] 'list' = schede in colonna con la descrizione; 'segmented' = pulsanti affiancati, solo l'etichetta
+ * @param {'list' | 'segmented' | 'chips'} [variant] 'list' = schede in colonna con la descrizione; 'segmented' = pulsanti affiancati, solo
+ *   l'etichetta; 'chips' = pillole in fila che scorrono, solo l'etichetta (i tipi di un alimento nel pannello: Latte -> Intero, Scremato...)
  */
 export function choiceMarkup(name, options, selectedId, variant = 'list') {
   return options.map(({ id, label, hint }) => {
     const input = `<input type="radio" name="${escapeHtml(name)}" value="${escapeHtml(id)}" class="sr-only"${id === selectedId ? ' checked' : ''}>`;
     if (variant === 'segmented') return `<label class="choice">${input}<span>${escapeHtml(label)}</span></label>`;
+    // relative: il radio sr-only è assoluto e deve restare dentro il chip (e la fila che scorre), altrimenti allarga il foglio che lo contiene.
+    if (variant === 'chips') return `<label class="chip relative cursor-pointer shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${input}<span>${escapeHtml(label)}</span></label>`;
     return `<label class="choice">${input}<span class="min-w-0 flex-1"><span class="block text-[15px] font-semibold">${escapeHtml(label)}</span>`
       + `${hint ? `<span class="block text-xs text-muted">${escapeHtml(hint)}</span>` : ''}</span>`
       + '<span class="choice-mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5"/></svg></span></label>';

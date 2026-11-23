@@ -30,6 +30,7 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Dashboard: anello calorie (obiettivo / consumate / rimanenti) e macro (proteine, carboidrati, grassi)
 - ✅ Diario pasti: colazione, pranzo, cena, snack
 - ✅ Ricerca alimenti nel dizionario locale (oltre 400 voci: piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori) con calcolo dinamico per grammatura
+- ✅ Latte, yogurt, tonno, pasta, riso, pollo e pane sono una riga sola: il tipo (scremato, di soia, crudo, cotto, integrale...) si sceglie con un tocco, e l'app propone quello che usi di più
 - ✅ Water tracker
 - ✅ Weight log con storico
 - ✅ Impostazioni (ricalcolo dei target)

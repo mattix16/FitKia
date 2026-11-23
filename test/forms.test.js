@@ -46,8 +46,24 @@ test('choiceMarkup (segmentato): gli id numerici del ritmo (0.25, 0.5, 0.75) si 
   }
 });
 
+test('choiceMarkup (chip): una pillola per opzione con solo l\'etichetta, il tipo scelto selezionato (i tipi di un alimento)', () => {
+  const options = [{ id: 'latte-ps', label: 'Parzialmente scremato' }, { id: 'latte-soia', label: 'Soia' }];
+  const markup = choiceMarkup('food-variant', options, 'latte-soia', 'chips');
+  assert.equal([...markup.matchAll(/<label class="chip\b/g)].length, options.length);
+  assert.deepEqual(radios(markup).filter(isChecked).map(valueOf), ['latte-soia']);
+  assert.ok(options.every(({ label }) => markup.includes(label)));
+  assert.equal(markup.includes('choice-mark'), false);
+  assert.equal(choiceMarkup('food-variant', [{ id: 'x', label: '<b>' }], 'x', 'chips').includes('<b>'), false);
+});
+
+test('choiceMarkup (chip): il chip è relative, così il radio sr-only (assoluto) resta dentro la fila che scorre e non allarga il foglio', () => {
+  for (const label of choiceMarkup('food-variant', [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], 'a', 'chips').match(/<label class="[^"]*"/g)) {
+    assert.match(label, /\brelative\b/, label);
+  }
+});
+
 test('choiceMarkup: i radio sono nascosti con sr-only (restano raggiungibili con la tastiera), mai con hidden', () => {
-  for (const variant of ['list', 'segmented']) {
+  for (const variant of ['list', 'segmented', 'chips']) {
     for (const input of radios(choiceMarkup('goal', GOAL_OPTIONS, 'lose', variant))) {
       assert.ok(/class="[^"]*\bsr-only\b/.test(input), `${variant}: ${input}`);
       assert.equal(/\bhidden\b/.test(input), false, `${variant}: ${input}`);

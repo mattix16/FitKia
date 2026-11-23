@@ -1,12 +1,12 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca, grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
-import { searchFoods, findFood } from '../data/foods.js';
+import { searchFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant } from '../data/foods.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
-import { escapeHtml as esc, showFieldErrors } from './forms.js';
+import { escapeHtml as esc, showFieldErrors, choiceMarkup } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatFoodCount, formatWeekdayDate } from './format.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, deleteCustomFood, getState, getDayLog, getViewedDay,
@@ -17,10 +17,15 @@ const $ = id => document.getElementById(id);
 let currentMeal = null; // pasto per cui la finestra è aperta
 let currentDay = null;  // giorno ('YYYY-MM-DD') per cui la finestra è aperta: fissato all'apertura, non cambia finché è aperta
 let results = [];       // ultimi risultati di ricerca
-let selected = null;    // alimento scelto (nuova aggiunta)
+let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplice o un gruppo (Latte, Pasta...)
+let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
 
 const customFoods = () => getState().customFoods;
+/** Cosa si registra: l'alimento scelto o, per un gruppo, il tipo scelto con nome "Gruppo (Tipo)" (la forma di un alimento semplice). */
+const chosenFood = () => variantFood(selected, variantId);
+/** Gli id degli alimenti usati negli ultimi giorni, dal più usato (prima quelli del pasto aperto): aprendo un gruppo propongono il tipo di sempre. */
+const usedFoodIds = () => recentFoods(getState().logs, Infinity, currentDay, RECENT_DAYS, currentMeal).map(item => item.foodId);
 const dayLog = () => getDayLog(currentDay);
 /** "di ieri" se si lavora su oggi, altrimenti "del giorno prima" (si copia dal giorno precedente a quello aperto). */
 const fromDayBefore = () => (currentDay === todayKey() ? 'di ieri' : 'del giorno prima');
@@ -39,11 +44,18 @@ function addWithUndo(food, grams) {
 
 async function showResults() {
   results = (await searchFoods($('food-search').value, customFoods())).slice(0, MAX_RESULTS);
-  $('food-results').innerHTML = results.map(food => `<li class="flex items-center gap-2">
+  const recentIds = usedFoodIds();
+  $('food-results').innerHTML = results.map(food => {
+    // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica, poi quanti tipi ha e le kcal del tipo che si apre.
+    const shown = variantFood(food, pickVariant(food, { matchedVariantId: food.matchedVariantId, recentIds }));
+    const matched = food.matchedVariantId ? resolveFoodVariant(food, food.matchedVariantId) : null;
+    return `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
-        <span class="flex-1 min-w-0 truncate">${esc(food.name)}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>
-        <span class="text-xs text-muted">${food.per100g.kcal} kcal/100 g</span></button>
-      ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`).join('')
+        <span class="flex-1 min-w-0 truncate">${esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>
+        ${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}
+        <span class="shrink-0 text-xs text-muted">${shown.per100g.kcal} kcal/100 g</span></button>
+      ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
+  }).join('')
     || '<li class="text-sm text-muted">Nessun risultato: puoi aggiungere un alimento tuo qui sotto.</li>';
   renderQuick();
 }
@@ -80,6 +92,22 @@ function renderQuick() {
 
 // ---------- Picker: nuova aggiunta (selected) o modifica dei grammi di una voce già aggiunta (editing) ----------
 
+/** Chip dei tipi di un gruppo (Latte -> Intero, Scremato...): radio veri, quindi frecce e spazio funzionano da soli.
+ *  Alimento semplice, o voce in modifica (lì `food` è già il tipo registrato) = contenitore vuoto = nascosto. */
+function renderVariants(food) {
+  $('food-variants').innerHTML = hasVariants(food) ? choiceMarkup('food-variant', food.variants, variantId, 'chips') : '';
+}
+
+/** Il tipo scelto deve vedersi anche se sta in fondo alla fila (Latte -> Riso): la fila scorre fin lì e lo mette al centro.
+ *  Va chiamata a picker visibile: da nascosto non ha misure. */
+function revealChosenVariant() {
+  const row = $('food-variants');
+  const chip = row.querySelector('input:checked')?.closest('label');
+  if (!chip) return;
+  const offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;   // dove si vede ora, a qualunque scorrimento
+  row.scrollLeft += offset - (row.clientWidth - chip.offsetWidth) / 2;
+}
+
 /** Chip delle porzioni a pezzi dell'alimento (nessuno = contenitore vuoto = nascosto). Il tocco imposta i grammi. */
 function renderPortions(food) {
   $('food-portions').innerHTML = (food?.portions ?? []).map(portion => `<button type="button" data-portion-grams="${portion.grams}" aria-pressed="false"
@@ -105,15 +133,18 @@ function syncPicker() {
 function showPicker({ title, food, grams }) {
   $('food-selected').textContent = title;
   $('food-grams').value = grams;
-  renderPortions(food);
+  renderVariants(food);
+  renderPortions(variantFood(food, variantId));          // per un gruppo: le porzioni del tipo scelto
   syncPicker();
   $('food-picker').classList.remove('hidden');
+  revealChosenVariant();
   showPreview();
   $('food-grams').focus();
 }
 
 function closePicker() {
   selected = null;
+  variantId = null;
   editing = null;
   $('food-picker').classList.add('hidden');
   syncPicker();
@@ -123,7 +154,7 @@ function showPreview() {
   const grams = readGrams();
   const target = editing ? editing.entry : selected;
   // In modifica si scala lo snapshot della voce (come farà updateEntry); in aggiunta si calcola dal dizionario.
-  const n = target && grams ? (editing ? scaleEntry(editing.entry, grams) : nutrientsFor(selected, grams)) : null;
+  const n = target && grams ? (editing ? scaleEntry(editing.entry, grams) : nutrientsFor(chosenFood(), grams)) : null;
   $('food-add').disabled = !n;
   markPortions(grams);
   $('food-preview').textContent = n ? `${n.kcal} kcal · P ${n.protein} g · C ${n.carbs} g · G ${n.fat} g` : '';   // calcolo dinamico mentre scrivi
@@ -134,6 +165,7 @@ function startEdit(entryId) {
   const entry = (dayLog()[currentMeal] ?? []).find(e => e.id === entryId);
   if (!entry) return;
   selected = null;
+  variantId = null;                                      // in modifica si cambiano solo i grammi: niente chip dei tipi
   editing = { mealId: currentMeal, entry };
   showPicker({ title: entry.name, food: findFood(entry.foodId, customFoods()), grams: entry.grams });
   renderEntries();                                       // evidenzia la riga in modifica
@@ -176,9 +208,18 @@ export function mountFoodPanel() {
     const button = event.target.closest('[data-food-id]');
     if (!button) return;
     selected = results.find(food => food.id === button.dataset.foodId);
+    // Per un gruppo: il tipo che la ricerca indica, altrimenti quello che usi di più, altrimenti il default (null per un alimento semplice).
+    variantId = pickVariant(selected, { matchedVariantId: selected.matchedVariantId, recentIds: usedFoodIds() });
     editing = null;                                       // scegliere un alimento chiude una modifica in corso
     showPicker({ title: selected.name, food: selected, grams: 100 });   // porzione di default: 100 g
     renderEntries();
+  });
+
+  // Tipo di un gruppo: cambiano valori e porzioni, i grammi scritti restano.
+  $('food-variants').addEventListener('change', event => {
+    variantId = event.target.value;
+    renderPortions(chosenFood());
+    showPreview();
   });
 
   // Porzioni a pezzi: il tocco IMPOSTA i grammi (per 2 uova si scrive 120).
@@ -218,7 +259,7 @@ export function mountFoodPanel() {
       return;
     }
     if (!selected) return;
-    addWithUndo(selected, grams);
+    addWithUndo(chosenFood(), grams);                    // un gruppo registra il tipo scelto: id del tipo, nome "Gruppo (Tipo)"
     closePicker();
     $('food-search').value = '';
     showResults();

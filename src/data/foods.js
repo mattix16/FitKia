@@ -1,20 +1,46 @@
 // Dizionario degli alimenti: valori INDICATIVI per 100 g, medie arrotondate da tabelle nutrizionali comuni (tipo CREA e USDA): gli alimenti
 // confezionati e i piatti variano da marca a ricetta. Controllali sull'etichetta di ciò che compri e correggili: il test foods.test.js blocca
 // valori impossibili. Per tutto il resto c'è "Aggiungi un alimento tuo". Gli id si salvano nel diario e NON cambiano mai.
-// Verdure, carne e pesce sono CRUDI salvo diversa indicazione nel nome; pasta, riso e cereali sono crudi se il nome dice "(crudo)" e cotti se dice "(cotto)".
+// Verdure, carne e pesce sono CRUDI salvo diversa indicazione nel nome o nel tipo; pasta, riso e cereali sono crudi o cotti come dice il nome
+// ("(crudo)", "(cotto)") o il tipo (Pasta -> Cruda, Cotta).
 //   portions (opzionale): porzioni a pezzi { label, grams } mostrate come chip nel pannello; nel diario resta sempre il peso in grammi.
-//   aliases  (opzionale): altri nomi con cui si cerca l'alimento (es. "spaghetti" -> Pasta); servono solo alla ricerca. Un nome con l'apostrofo
-//            ("Fiocchi d'avena") ha l'alias con "di" ("fiocchi di avena"): la ricerca non sa che d' vuol dire di.
+//   aliases  (opzionale): altri nomi con cui si cerca l'alimento (es. "spaghetti" -> Pasta); servono solo alla ricerca. La ricerca ignora le
+//            parole di servizio ("di", "d'", "al", "con"...): "latte di soia" e "fiocchi d'avena" si trovano senza alias apposta.
+//   Gruppi   (Latte, Pasta...): { id: 'gruppo-…', name, defaultVariant, variants: [{ id, label, per100g, portions?, aliases? }], portions?, aliases? }.
+//            Nella ricerca un gruppo è una riga sola e il tipo si sceglie nel pannello; nel diario va sempre un TIPO, con il suo id e il nome
+//            "Gruppo (Tipo)" (vedi variantFood). Gli id dei tipi sono quelli che le voci avevano prima di essere raggruppate: non cambiano mai
+//            (la lista di tutti gli id mai usati è in test/fixtures/food-ids.json). Porzioni e alias del gruppo valgono per tutti i tipi;
+//            le porzioni di un tipo sostituiscono quelle del gruppo, i suoi alias si aggiungono.
 //   alcohol  (opzionale): true per le bevande alcoliche. Le loro kcal vengono anche dall'alcol (7 kcal/g), che l'app non traccia: il test del
 //            dizionario le esenta dal controllo 4P+4C+9F (e controlla che il flag sia vero: le kcal devono superare 4P+4C+9F).
 import { newId } from '../id.js';
 
 export const FOODS = [
   // Latticini e uova
-  { id: 'yogurt-greco',    name: 'Yogurt greco 0%',            per100g: { kcal: 59,  protein: 10,   carbs: 3.6, fat: 0.4 }, portions: [{ label: '1 vasetto', grams: 125 }] },
-  { id: 'yogurt-intero',   name: 'Yogurt bianco intero',       per100g: { kcal: 61,  protein: 3.5,  carbs: 4.7, fat: 3.3 }, portions: [{ label: '1 vasetto', grams: 125 }] },
-  { id: 'latte-ps',        name: 'Latte parzialmente scremato', per100g: { kcal: 46,  protein: 3.4,  carbs: 4.9, fat: 1.6 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'latte-intero',    name: 'Latte intero',               per100g: { kcal: 64,  protein: 3.3,  carbs: 4.8, fat: 3.6 }, portions: [{ label: '1 tazza', grams: 200 }] },
+  // Gruppi con i loro tipi (vedi l'intestazione): una riga nella ricerca, il tipo si sceglie nel pannello. Il primo tipo è il più comune.
+  { id: 'gruppo-yogurt', name: 'Yogurt', defaultVariant: 'yogurt-greco', portions: [{ label: '1 vasetto', grams: 125 }],
+    variants: [
+      { id: 'yogurt-greco',        label: 'Greco 0%',      per100g: { kcal: 59,  protein: 10,  carbs: 3.6, fat: 0.4 } },
+      { id: 'yogurt-intero',       label: 'Bianco intero', per100g: { kcal: 61,  protein: 3.5, carbs: 4.7, fat: 3.3 } },
+      { id: 'yogurt-magro',        label: 'Magro',         per100g: { kcal: 40,  protein: 4,   carbs: 5,   fat: 0.2 } },
+      { id: 'yogurt-greco-intero', label: 'Greco intero',  per100g: { kcal: 115, protein: 9,   carbs: 4,   fat: 7 },   portions: [{ label: '1 vasetto', grams: 150 }] },
+      { id: 'yogurt-frutta',       label: 'Alla frutta',   per100g: { kcal: 95,  protein: 3.5, carbs: 15,  fat: 2.5 } },
+      { id: 'skyr',                label: 'Skyr',          per100g: { kcal: 63,  protein: 11,  carbs: 4,   fat: 0.2 }, portions: [{ label: '1 vasetto', grams: 150 }],
+        aliases: ['skyr'] },
+      { id: 'yogurt-soia',         label: 'Soia',          per100g: { kcal: 50,  protein: 4,   carbs: 3.5, fat: 2.2 } },
+    ] },
+  { id: 'gruppo-latte', name: 'Latte', defaultVariant: 'latte-ps',
+    portions: [{ label: 'Goccio nel caffè', grams: 30 }, { label: '1 tazza / bicchiere', grams: 200 }],
+    variants: [
+      { id: 'latte-ps',             label: 'Parzialmente scremato', per100g: { kcal: 46, protein: 3.4, carbs: 4.9, fat: 1.6 } },
+      { id: 'latte-intero',         label: 'Intero',                per100g: { kcal: 64, protein: 3.3, carbs: 4.8, fat: 3.6 } },
+      { id: 'latte-scremato',       label: 'Scremato',              per100g: { kcal: 35, protein: 3.5, carbs: 5,   fat: 0.2 } },
+      { id: 'latte-senza-lattosio', label: 'Senza lattosio',        per100g: { kcal: 46, protein: 3.4, carbs: 4.9, fat: 1.6 } },
+      { id: 'latte-soia',           label: 'Soia',                  per100g: { kcal: 39, protein: 3.3, carbs: 2.5, fat: 1.8 } },
+      { id: 'latte-avena',          label: 'Avena',                 per100g: { kcal: 45, protein: 1,   carbs: 6.5, fat: 1.5 } },
+      { id: 'latte-mandorla',       label: 'Mandorla',              per100g: { kcal: 24, protein: 0.7, carbs: 2.7, fat: 1.1 } },
+      { id: 'latte-riso',           label: 'Riso',                  per100g: { kcal: 47, protein: 0.1, carbs: 9.5, fat: 1 } },
+    ] },
   { id: 'uovo',            name: 'Uovo intero',                per100g: { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5 }, portions: [{ label: '1 uovo', grams: 60 }] },
   { id: 'albume',          name: 'Albume',                     per100g: { kcal: 52,  protein: 10.9, carbs: 0.7, fat: 0.2 }, portions: [{ label: '1 albume', grams: 33 }] },
   { id: 'mozzarella', aliases: ['fiordilatte'],      name: 'Mozzarella di vacca',        per100g: { kcal: 253, protein: 18,   carbs: 1,   fat: 20 }, portions: [{ label: '1 mozzarella', grams: 125 }] },
@@ -24,16 +50,6 @@ export const FOODS = [
   { id: 'grana-padano',    name: 'Grana padano',               per100g: { kcal: 384, protein: 33,   carbs: 0,   fat: 28 }, portions: [{ label: '1 cucchiaio', grams: 10 }] },
   { id: 'scamorza',        name: 'Scamorza',                   per100g: { kcal: 334, protein: 25,   carbs: 1,   fat: 25 } },
   { id: 'stracchino',      name: 'Stracchino',                 per100g: { kcal: 300, protein: 18,   carbs: 2,   fat: 24 } },
-  { id: 'skyr',            name: 'Skyr',                       per100g: { kcal: 63,  protein: 11,   carbs: 4,   fat: 0.2 }, portions: [{ label: '1 vasetto', grams: 150 }] },
-  { id: 'latte-soia',      name: 'Latte di soia',              per100g: { kcal: 39,  protein: 3.3,  carbs: 2.5, fat: 1.8 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'latte-scremato', name: 'Latte scremato', per100g: { kcal: 35, protein: 3.5, carbs: 5, fat: 0.2 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'latte-senza-lattosio', name: 'Latte senza lattosio', per100g: { kcal: 46, protein: 3.4, carbs: 4.9, fat: 1.6 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'latte-avena', name: 'Latte di avena', per100g: { kcal: 45, protein: 1, carbs: 6.5, fat: 1.5 }, portions: [{ label: '1 tazza', grams: 200 }], aliases: ["latte d'avena"] },
-  { id: 'latte-mandorla', name: 'Latte di mandorla', per100g: { kcal: 24, protein: 0.7, carbs: 2.7, fat: 1.1 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'latte-riso', name: 'Latte di riso', per100g: { kcal: 47, protein: 0.1, carbs: 9.5, fat: 1 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'yogurt-frutta', name: 'Yogurt alla frutta', per100g: { kcal: 95, protein: 3.5, carbs: 15, fat: 2.5 }, portions: [{ label: '1 vasetto', grams: 125 }] },
-  { id: 'yogurt-magro', name: 'Yogurt magro bianco', per100g: { kcal: 40, protein: 4, carbs: 5, fat: 0.2 }, portions: [{ label: '1 vasetto', grams: 125 }] },
-  { id: 'yogurt-soia', name: 'Yogurt di soia', per100g: { kcal: 50, protein: 4, carbs: 3.5, fat: 2.2 }, portions: [{ label: '1 vasetto', grams: 125 }] },
   { id: 'kefir', name: 'Kefir', per100g: { kcal: 55, protein: 3.5, carbs: 4.5, fat: 3 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
   { id: 'budino-cioccolato', name: 'Budino al cioccolato', per100g: { kcal: 130, protein: 3, carbs: 20, fat: 4 }, portions: [{ label: '1 vasetto', grams: 125 }] },
   { id: 'mozzarella-bufala', name: 'Mozzarella di bufala', per100g: { kcal: 288, protein: 16.7, carbs: 0.4, fat: 24.4 }, portions: [{ label: '1 mozzarella', grams: 125 }], aliases: ['bufala'] },
@@ -56,21 +72,49 @@ export const FOODS = [
   { id: 'uovo-sodo', name: 'Uovo sodo', per100g: { kcal: 155, protein: 12.6, carbs: 1.1, fat: 10.6 }, portions: [{ label: '1 uovo', grams: 50 }] },
   { id: 'frittata', name: 'Frittata', per100g: { kcal: 190, protein: 11, carbs: 1, fat: 15.5 }, portions: [{ label: '1 frittata di 2 uova', grams: 130 }] },
   { id: 'tuorlo', name: "Tuorlo d'uovo", per100g: { kcal: 322, protein: 16, carbs: 3.6, fat: 27 }, portions: [{ label: '1 tuorlo', grams: 18 }], aliases: ['tuorlo di uovo', 'rosso d\'uovo'] },
-  { id: 'yogurt-greco-intero', name: 'Yogurt greco intero', per100g: { kcal: 115, protein: 9, carbs: 4, fat: 7 }, portions: [{ label: '1 vasetto', grams: 150 }] },
   { id: 'brie', name: 'Brie', per100g: { kcal: 334, protein: 21, carbs: 0.5, fat: 28 }, aliases: ['camembert'] },
   // Cereali, pane e colazione
   { id: 'fiocchi-avena', aliases: ['fiocchi di avena', 'avena'],   name: "Fiocchi d'avena",            per100g: { kcal: 372, protein: 13.5, carbs: 59,  fat: 7 }, portions: [{ label: '1 porzione', grams: 40 }] },
-  { id: 'pane-integrale',  name: 'Pane integrale',             per100g: { kcal: 247, protein: 13,   carbs: 41,  fat: 3.4 }, portions: [{ label: '1 fetta', grams: 30 }] },
-  { id: 'pane-bianco',     name: 'Pane bianco',                per100g: { kcal: 265, protein: 9,    carbs: 49,  fat: 3.2 }, portions: [{ label: '1 fetta', grams: 30 }] },
+  { id: 'gruppo-pane', name: 'Pane', defaultVariant: 'pane-bianco', portions: [{ label: '1 fetta', grams: 30 }],
+    variants: [
+      { id: 'pane-bianco',        label: 'Bianco',              per100g: { kcal: 265, protein: 9,   carbs: 49, fat: 3.2 } },
+      { id: 'pane-integrale',     label: 'Integrale',           per100g: { kcal: 247, protein: 13,  carbs: 41, fat: 3.4 } },
+      { id: 'pane-segale',        label: 'Segale',              per100g: { kcal: 259, protein: 8.5, carbs: 48, fat: 3.3 } },
+      { id: 'pane-cassetta',      label: 'In cassetta',         per100g: { kcal: 275, protein: 8.5, carbs: 49, fat: 4.5 }, portions: [{ label: '1 fetta', grams: 25 }],
+        aliases: ['pancarre', 'pan carre'] },
+      { id: 'pane-carasau',       label: 'Carasau',             per100g: { kcal: 380, protein: 12,  carbs: 75, fat: 3 },   portions: [{ label: '1 foglio', grams: 25 }] },
+      { id: 'pane-senza-glutine', label: 'Senza glutine',       per100g: { kcal: 250, protein: 3,   carbs: 48, fat: 4.5 } },
+      { id: 'pane-croccante',     label: 'Croccante tipo Wasa', per100g: { kcal: 340, protein: 9.5, carbs: 66, fat: 1.5 }, portions: [{ label: '1 fetta', grams: 12 }],
+        aliases: ['wasa'] },
+      { id: 'ciabatta',           label: 'Ciabatta',            per100g: { kcal: 270, protein: 8.5, carbs: 54, fat: 2.5 }, portions: [{ label: '1 panino', grams: 70 }],
+        aliases: ['ciabatta'] },
+      { id: 'rosetta',            label: 'Rosetta',             per100g: { kcal: 300, protein: 8.5, carbs: 63, fat: 1.5 }, portions: [{ label: '1 panino', grams: 50 }],
+        aliases: ['rosetta', 'michetta'] },
+      { id: 'baguette',           label: 'Baguette',            per100g: { kcal: 275, protein: 9,   carbs: 56, fat: 1.2 }, aliases: ['baguette'] },
+    ] },
   { id: 'fette-biscottate', name: 'Fette biscottate',          per100g: { kcal: 408, protein: 11.5, carbs: 72,  fat: 6 }, portions: [{ label: '1 fetta', grams: 9 }] },
   { id: 'biscotti-secchi', name: 'Biscotti secchi',            per100g: { kcal: 430, protein: 7,    carbs: 75,  fat: 11 }, portions: [{ label: '1 biscotto', grams: 8 }] },
-  { id: 'pasta',           name: 'Pasta (cruda)',              per100g: { kcal: 353, protein: 10.9, carbs: 79,  fat: 1.4 }, portions: [{ label: '1 porzione', grams: 80 }],
-    aliases: ['spaghetti', 'penne', 'fusilli', 'rigatoni', 'maccheroni'] },
-  { id: 'pasta-integrale', name: 'Pasta integrale (cruda)',    per100g: { kcal: 340, protein: 13,   carbs: 64,  fat: 2.5 }, portions: [{ label: '1 porzione', grams: 80 }] },
-  { id: 'pasta-uovo',      name: "Pasta all'uovo (cruda)",     per100g: { kcal: 368, protein: 14,   carbs: 72,  fat: 3.5 }, portions: [{ label: '1 porzione', grams: 80 }],
-    aliases: ['tagliatelle', 'tagliolini', 'fettuccine'] },
-  { id: 'riso-bianco',     name: 'Riso bianco (crudo)',        per100g: { kcal: 350, protein: 7,    carbs: 78,  fat: 0.6 }, portions: [{ label: '1 porzione', grams: 80 }] },
-  { id: 'riso-integrale',  name: 'Riso integrale (crudo)',     per100g: { kcal: 355, protein: 7.5,  carbs: 76,  fat: 2.7 }, portions: [{ label: '1 porzione', grams: 80 }] },
+  { id: 'gruppo-pasta', name: 'Pasta', defaultVariant: 'pasta', portions: [{ label: '1 porzione', grams: 80 }],
+    aliases: ['spaghetti', 'penne', 'fusilli', 'rigatoni', 'maccheroni'],
+    variants: [
+      { id: 'pasta',                 label: 'Cruda',           per100g: { kcal: 353, protein: 10.9, carbs: 79, fat: 1.4 } },
+      { id: 'pasta-cotta',           label: 'Cotta',           per100g: { kcal: 158, protein: 5.8,  carbs: 31, fat: 0.9 }, portions: [{ label: '1 porzione', grams: 220 }],
+        aliases: ['pasta lessata', 'pasta bollita'] },
+      { id: 'pasta-integrale',       label: 'Integrale cruda', per100g: { kcal: 340, protein: 13,   carbs: 64, fat: 2.5 } },
+      { id: 'pasta-integrale-cotta', label: 'Integrale cotta', per100g: { kcal: 150, protein: 6,    carbs: 28, fat: 1.1 }, portions: [{ label: '1 porzione', grams: 220 }] },
+      { id: 'pasta-uovo',            label: "All'uovo cruda",  per100g: { kcal: 368, protein: 14,   carbs: 72, fat: 3.5 }, aliases: ['tagliatelle', 'tagliolini', 'fettuccine'] },
+      { id: 'pasta-legumi',          label: 'Legumi cruda',    per100g: { kcal: 345, protein: 22,   carbs: 50, fat: 4 },   aliases: ['pasta di ceci', 'pasta di lenticchie'] },
+    ] },
+  { id: 'gruppo-riso', name: 'Riso', defaultVariant: 'riso-bianco', portions: [{ label: '1 porzione', grams: 80 }],
+    variants: [
+      { id: 'riso-bianco',          label: 'Bianco crudo',    per100g: { kcal: 350, protein: 7,   carbs: 78,   fat: 0.6 } },
+      { id: 'riso-cotto',           label: 'Bianco cotto',    per100g: { kcal: 130, protein: 2.7, carbs: 28,   fat: 0.3 }, portions: [{ label: '1 porzione', grams: 220 }],
+        aliases: ['riso lessato', 'riso bollito'] },
+      { id: 'riso-integrale',       label: 'Integrale crudo', per100g: { kcal: 355, protein: 7.5, carbs: 76,   fat: 2.7 } },
+      { id: 'riso-integrale-cotto', label: 'Integrale cotto', per100g: { kcal: 123, protein: 2.7, carbs: 25.6, fat: 1 },   portions: [{ label: '1 porzione', grams: 220 }] },
+      { id: 'riso-basmati',         label: 'Basmati crudo',   per100g: { kcal: 350, protein: 8,   carbs: 77,   fat: 0.7 } },
+      { id: 'riso-venere',          label: 'Venere crudo',    per100g: { kcal: 355, protein: 8.5, carbs: 74,   fat: 2.8 } },
+    ] },
   { id: 'quinoa',          name: 'Quinoa (cruda)',             per100g: { kcal: 368, protein: 14,   carbs: 64,  fat: 6 } },
   { id: 'couscous',        name: 'Couscous (crudo)',           per100g: { kcal: 360, protein: 12.5, carbs: 72,  fat: 1.6 }, portions: [{ label: '1 porzione', grams: 80 }] },
   { id: 'farro',           name: 'Farro (crudo)',              per100g: { kcal: 338, protein: 15,   carbs: 67,  fat: 2.5 }, portions: [{ label: '1 porzione', grams: 80 }] },
@@ -85,30 +129,15 @@ export const FOODS = [
   { id: 'crackers',        name: 'Crackers',                   per100g: { kcal: 430, protein: 10,   carbs: 70,  fat: 12 }, portions: [{ label: '1 confezione', grams: 25 }] },
   { id: 'corn-flakes',     name: 'Corn flakes',                per100g: { kcal: 375, protein: 7,    carbs: 84,  fat: 0.9 }, portions: [{ label: '1 porzione', grams: 30 }] },
   { id: 'muesli',          name: 'Muesli',                     per100g: { kcal: 365, protein: 10,   carbs: 66,  fat: 6 }, portions: [{ label: '1 porzione', grams: 40 }] },
-  { id: 'ciabatta', name: 'Ciabatta', per100g: { kcal: 270, protein: 8.5, carbs: 54, fat: 2.5 }, portions: [{ label: '1 panino', grams: 70 }] },
-  { id: 'rosetta', name: 'Rosetta', per100g: { kcal: 300, protein: 8.5, carbs: 63, fat: 1.5 }, portions: [{ label: '1 panino', grams: 50 }], aliases: ['michetta'] },
-  { id: 'pane-segale', name: 'Pane di segale', per100g: { kcal: 259, protein: 8.5, carbs: 48, fat: 3.3 }, portions: [{ label: '1 fetta', grams: 30 }] },
-  { id: 'pane-cassetta', name: 'Pane in cassetta', per100g: { kcal: 275, protein: 8.5, carbs: 49, fat: 4.5 }, portions: [{ label: '1 fetta', grams: 25 }], aliases: ['pancarre', 'pan carre'] },
-  { id: 'pane-carasau', name: 'Pane carasau', per100g: { kcal: 380, protein: 12, carbs: 75, fat: 3 }, portions: [{ label: '1 foglio', grams: 25 }] },
-  { id: 'baguette', name: 'Baguette', per100g: { kcal: 275, protein: 9, carbs: 56, fat: 1.2 }, portions: [{ label: '1 fetta', grams: 30 }] },
-  { id: 'pane-senza-glutine', name: 'Pane senza glutine', per100g: { kcal: 250, protein: 3, carbs: 48, fat: 4.5 }, portions: [{ label: '1 fetta', grams: 30 }] },
-  { id: 'pane-croccante', name: 'Pane croccante (tipo Wasa)', per100g: { kcal: 340, protein: 9.5, carbs: 66, fat: 1.5 }, portions: [{ label: '1 fetta', grams: 12 }], aliases: ['wasa'] },
   { id: 'grissini', name: 'Grissini', per100g: { kcal: 420, protein: 12, carbs: 70, fat: 10 }, portions: [{ label: '1 grissino', grams: 6 }] },
   { id: 'taralli', name: 'Taralli', per100g: { kcal: 440, protein: 9, carbs: 66, fat: 15 }, portions: [{ label: '1 tarallo', grams: 10 }] },
   { id: 'focaccia', name: 'Focaccia genovese', per100g: { kcal: 290, protein: 7.5, carbs: 45, fat: 9 }, portions: [{ label: '1 pezzo', grams: 100 }], aliases: ['schiacciata'] },
   { id: 'tortilla', name: 'Tortilla di grano', per100g: { kcal: 310, protein: 8.5, carbs: 52, fat: 7.5 }, portions: [{ label: '1 tortilla', grams: 55 }], aliases: ['wrap'] },
-  { id: 'pasta-cotta', name: 'Pasta cotta', per100g: { kcal: 158, protein: 5.8, carbs: 31, fat: 0.9 }, portions: [{ label: '1 porzione', grams: 220 }], aliases: ['pasta lessata', 'pasta bollita'] },
-  { id: 'pasta-integrale-cotta', name: 'Pasta integrale (cotta)', per100g: { kcal: 150, protein: 6, carbs: 28, fat: 1.1 }, portions: [{ label: '1 porzione', grams: 220 }] },
-  { id: 'riso-cotto', name: 'Riso bianco (cotto)', per100g: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 }, portions: [{ label: '1 porzione', grams: 220 }], aliases: ['riso lessato', 'riso bollito'] },
-  { id: 'riso-integrale-cotto', name: 'Riso integrale (cotto)', per100g: { kcal: 123, protein: 2.7, carbs: 25.6, fat: 1 }, portions: [{ label: '1 porzione', grams: 220 }] },
-  { id: 'riso-basmati', name: 'Riso basmati (crudo)', per100g: { kcal: 350, protein: 8, carbs: 77, fat: 0.7 }, portions: [{ label: '1 porzione', grams: 80 }] },
-  { id: 'riso-venere', name: 'Riso venere (crudo)', per100g: { kcal: 355, protein: 8.5, carbs: 74, fat: 2.8 }, portions: [{ label: '1 porzione', grams: 80 }] },
   { id: 'orzo', name: 'Orzo perlato (crudo)', per100g: { kcal: 340, protein: 10, carbs: 73, fat: 1.3 }, portions: [{ label: '1 porzione', grams: 80 }] },
   { id: 'miglio', name: 'Miglio (crudo)', per100g: { kcal: 360, protein: 11, carbs: 70, fat: 4 }, portions: [{ label: '1 porzione', grams: 80 }] },
   { id: 'farina-polenta', name: 'Farina per polenta (cruda)', per100g: { kcal: 355, protein: 7.5, carbs: 76, fat: 2.5 }, portions: [{ label: '1 porzione', grams: 80 }], aliases: ['farina di mais'] },
   { id: 'polenta-cotta', name: 'Polenta (cotta)', per100g: { kcal: 72, protein: 1.7, carbs: 15.5, fat: 0.4 }, portions: [{ label: '1 porzione', grams: 250 }] },
   { id: 'couscous-cotto', name: 'Couscous (cotto)', per100g: { kcal: 112, protein: 3.8, carbs: 23, fat: 0.2 }, portions: [{ label: '1 porzione', grams: 200 }] },
-  { id: 'pasta-legumi', name: 'Pasta di legumi (cruda)', per100g: { kcal: 345, protein: 22, carbs: 50, fat: 4 }, portions: [{ label: '1 porzione', grams: 80 }], aliases: ['pasta di ceci', 'pasta di lenticchie'] },
   { id: 'tortellini', name: 'Tortellini freschi', per100g: { kcal: 300, protein: 12, carbs: 40, fat: 10 }, portions: [{ label: '1 porzione', grams: 125 }] },
   { id: 'ravioli', name: 'Ravioli ricotta e spinaci', per100g: { kcal: 270, protein: 10, carbs: 38, fat: 8 }, portions: [{ label: '1 porzione', grams: 125 }] },
   { id: 'farina-00', name: 'Farina 00', per100g: { kcal: 340, protein: 11, carbs: 76, fat: 1 }, aliases: ['farina bianca'] },
@@ -130,7 +159,15 @@ export const FOODS = [
   { id: 'cornetto-crema', name: 'Cornetto alla crema', per100g: { kcal: 390, protein: 7, carbs: 46, fat: 19 }, portions: [{ label: '1 cornetto', grams: 70 }] },
   { id: 'cornetto-cioccolato', name: 'Cornetto al cioccolato', per100g: { kcal: 410, protein: 7, carbs: 45, fat: 22 }, portions: [{ label: '1 cornetto', grams: 70 }] },
   // Carne, pesce e salumi
-  { id: 'petto-pollo',     name: 'Petto di pollo',             per100g: { kcal: 110, protein: 23,   carbs: 0,   fat: 1.2 } },
+  { id: 'gruppo-pollo', name: 'Pollo', defaultVariant: 'petto-pollo',
+    variants: [
+      { id: 'petto-pollo',        label: 'Petto crudo',        per100g: { kcal: 110, protein: 23, carbs: 0, fat: 1.2 } },
+      { id: 'petto-pollo-cotto',  label: 'Petto cotto',        per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 },  portions: [{ label: '1 porzione', grams: 120 }] },
+      { id: 'coscia-pollo',       label: 'Coscia senza pelle', per100g: { kcal: 135, protein: 20, carbs: 0, fat: 6 } },
+      { id: 'coscia-pollo-pelle', label: 'Coscia con pelle',   per100g: { kcal: 215, protein: 16, carbs: 0, fat: 17 } },
+      { id: 'pollo-arrosto',      label: 'Arrosto',            per100g: { kcal: 240, protein: 27, carbs: 0, fat: 14.5 }, portions: [{ label: '1 porzione', grams: 150 }],
+        aliases: ['pollo al forno'] },
+    ] },
   { id: 'petto-tacchino',  name: 'Petto di tacchino',          per100g: { kcal: 104, protein: 24,   carbs: 0,   fat: 1 } },
   { id: 'manzo-magro',     name: 'Manzo magro',                per100g: { kcal: 120, protein: 21,   carbs: 0,   fat: 3.5 } },
   { id: 'macinato-manzo',  name: 'Macinato di manzo',          per100g: { kcal: 254, protein: 17,   carbs: 0,   fat: 20 } },
@@ -140,18 +177,18 @@ export const FOODS = [
   { id: 'prosciutto-crudo', name: 'Prosciutto crudo',          per100g: { kcal: 250, protein: 26,   carbs: 0,   fat: 16 }, portions: [{ label: '1 fetta', grams: 15 }] },
   { id: 'prosciutto-cotto', name: 'Prosciutto cotto',          per100g: { kcal: 215, protein: 20,   carbs: 1,   fat: 14 }, portions: [{ label: '1 fetta', grams: 20 }] },
   { id: 'speck',           name: 'Speck',                      per100g: { kcal: 303, protein: 28,   carbs: 0.3, fat: 21 }, portions: [{ label: '1 fetta', grams: 15 }] },
-  { id: 'tonno-naturale',  name: 'Tonno al naturale',          per100g: { kcal: 116, protein: 26,   carbs: 0,   fat: 1 } },
-  { id: 'tonno-olio',      name: "Tonno sott'olio (sgocciolato)", per100g: { kcal: 192, protein: 25, carbs: 0,  fat: 10 } },
+  { id: 'gruppo-tonno', name: 'Tonno', defaultVariant: 'tonno-naturale',
+    variants: [
+      { id: 'tonno-naturale', label: 'Al naturale',           per100g: { kcal: 116, protein: 26, carbs: 0, fat: 1 } },
+      { id: 'tonno-olio',     label: "Sott'olio sgocciolato", per100g: { kcal: 192, protein: 25, carbs: 0, fat: 10 } },
+      { id: 'tonno-fresco',   label: 'Fresco',                per100g: { kcal: 144, protein: 23, carbs: 0, fat: 5 } },
+    ] },
   { id: 'salmone',         name: 'Salmone',                    per100g: { kcal: 208, protein: 20,   carbs: 0,   fat: 13 } },
   { id: 'merluzzo',        name: 'Merluzzo',                   per100g: { kcal: 82,  protein: 18,   carbs: 0,   fat: 0.7 } },
   { id: 'orata',           name: 'Orata',                      per100g: { kcal: 98,  protein: 19,   carbs: 0,   fat: 2.5 } },
   { id: 'sgombro',         name: 'Sgombro',                    per100g: { kcal: 205, protein: 19,   carbs: 0,   fat: 14 } },
   { id: 'gamberi',         name: 'Gamberi',                    per100g: { kcal: 85,  protein: 18,   carbs: 0.2, fat: 1 } },
   { id: 'calamari',        name: 'Calamari',                   per100g: { kcal: 82,  protein: 15,   carbs: 1.5, fat: 1.3 } },
-  { id: 'pollo-arrosto', name: 'Pollo arrosto', per100g: { kcal: 240, protein: 27, carbs: 0, fat: 14.5 }, portions: [{ label: '1 porzione', grams: 150 }], aliases: ['pollo al forno'] },
-  { id: 'petto-pollo-cotto', name: 'Petto di pollo (cotto)', per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 }, portions: [{ label: '1 porzione', grams: 120 }] },
-  { id: 'coscia-pollo', name: 'Coscia di pollo (senza pelle)', per100g: { kcal: 135, protein: 20, carbs: 0, fat: 6 } },
-  { id: 'coscia-pollo-pelle', name: 'Coscia di pollo con pelle', per100g: { kcal: 215, protein: 16, carbs: 0, fat: 17 } },
   { id: 'cotoletta-pollo', name: 'Cotoletta di pollo impanata', per100g: { kcal: 250, protein: 18, carbs: 12, fat: 14 }, portions: [{ label: '1 cotoletta', grams: 100 }] },
   { id: 'nuggets-pollo', name: 'Nuggets di pollo', per100g: { kcal: 270, protein: 15, carbs: 17, fat: 16 }, portions: [{ label: '1 nugget', grams: 18 }, { label: '6 nuggets', grams: 108 }] },
   { id: 'fesa-tacchino', name: 'Fesa di tacchino (affettato)', per100g: { kcal: 110, protein: 20, carbs: 1.5, fat: 2.5 }, portions: [{ label: '1 fetta', grams: 15 }], aliases: ['tacchino arrosto'] },
@@ -175,7 +212,6 @@ export const FOODS = [
   { id: 'cotechino', name: 'Cotechino', per100g: { kcal: 330, protein: 17, carbs: 1, fat: 28 } },
   { id: 'spigola', name: 'Spigola', per100g: { kcal: 96, protein: 18, carbs: 0, fat: 2.5 }, aliases: ['branzino'] },
   { id: 'trota', name: 'Trota', per100g: { kcal: 140, protein: 20, carbs: 0, fat: 6.5 } },
-  { id: 'tonno-fresco', name: 'Tonno fresco', per100g: { kcal: 144, protein: 23, carbs: 0, fat: 5 } },
   { id: 'pesce-spada', name: 'Pesce spada', per100g: { kcal: 120, protein: 19, carbs: 0, fat: 4.5 } },
   { id: 'sogliola', name: 'Sogliola', per100g: { kcal: 83, protein: 17, carbs: 0, fat: 1.5 } },
   { id: 'platessa', name: 'Platessa', per100g: { kcal: 90, protein: 17, carbs: 0, fat: 2 } },
@@ -459,7 +495,50 @@ export const FOODS = [
 /** Dizionario + alimenti personali (quelli tuoi vengono prima). */
 const allFoods = custom => [...custom, ...FOODS];
 
-export const findFood = (id, customFoods = []) => allFoods(customFoods).find(food => food.id === id) ?? null;
+// ---------- Gruppi con tipi (PURO) ----------
+// Un gruppo (Latte, Pasta...) non si registra mai: nel diario va sempre uno dei suoi tipi, "appiattito" da variantFood con la forma di un
+// alimento semplice. Così store, log e backup non sanno nulla dei gruppi.
+
+/** true per un gruppo con i suoi tipi (es. Latte -> Intero, Scremato...). */
+export function hasVariants(food) {
+  return Array.isArray(food?.variants) && food.variants.length > 0;
+}
+
+/** Il tipo `variantId` di un gruppo, oppure il suo default se manca o non esiste (e il primo, se manca anche quello).
+ *  Le porzioni sono quelle del tipo, altrimenti quelle del gruppo. Per un alimento senza tipi: null. */
+export function resolveFoodVariant(food, variantId) {
+  if (!hasVariants(food)) return null;
+  const variant = food.variants.find(v => v.id === variantId) ?? food.variants.find(v => v.id === food.defaultVariant) ?? food.variants[0];
+  const portions = variant.portions ?? food.portions;
+  return { variantId: variant.id, label: variant.label, per100g: variant.per100g, ...(portions ? { portions } : {}) };
+}
+
+/** L'alimento da registrare per il tipo scelto: id del tipo, nome "Gruppo (Tipo)", valori e porzioni del tipo. Ha la forma di un alimento
+ *  semplice, quindi addFood e makeEntry non cambiano. Un alimento senza tipi (o null) resta com'è. */
+export function variantFood(food, variantId) {
+  const variant = resolveFoodVariant(food, variantId);
+  if (!variant) return food;
+  const { portions } = variant;
+  return { id: variant.variantId, name: `${food.name} (${variant.label})`, per100g: variant.per100g, ...(portions ? { portions } : {}) };
+}
+
+/** Il tipo da proporre aprendo un gruppo: quello indicato dalla ricerca, poi il più usato di recente (`recentIds`, dal più usato),
+ *  poi il default. Per un alimento senza tipi: null. */
+export function pickVariant(food, { matchedVariantId, recentIds = [] } = {}) {
+  if (!hasVariants(food)) return null;
+  const own = new Set(food.variants.map(v => v.id));
+  return [matchedVariantId, ...recentIds].find(id => own.has(id)) ?? resolveFoodVariant(food).variantId;
+}
+
+/** Tutte le voci che si possono registrare: gli alimenti semplici e, al posto di ogni gruppo, i suoi tipi già appiattiti. */
+export function flatFoods(foods = FOODS) {
+  return foods.flatMap(food => (hasVariants(food) ? food.variants.map(variant => variantFood(food, variant.id)) : [food]));
+}
+
+const LOGGABLE = new Map(flatFoods().map(food => [food.id, food]));   // id -> voce registrabile (anche i tipi dei gruppi)
+
+/** L'alimento con questo id (quello salvato nel diario): prima i tuoi, poi il dizionario, tipi dei gruppi compresi. Un id di gruppo dà null. */
+export const findFood = (id, customFoods = []) => customFoods.find(food => food.id === id) ?? LOGGABLE.get(id) ?? null;
 
 // ---------- Ricerca (PURA: niente DOM, niente storage) ----------
 /** Minuscolo, senza accenti e senza spazi ai bordi: "Caffè " -> "caffe". NFD separa la lettera dal suo accento, poi si toglie l'accento. */
@@ -476,16 +555,28 @@ export function stemWord(word) {
 const wordsOf = text => foldText(text).split(/[^a-z0-9]+/).filter(Boolean);
 const stemsOf = text => wordsOf(text).map(stemWord);
 
+// Parole "di servizio": non distinguono un alimento da un altro, quindi la ricerca le ignora ("latte di soia" = "latte soia",
+// "fiocchi d'avena" = "fiocchi avena"). Si confrontano PRIMA della radice ("alla" diventerebbe "all").
+const FILLER_WORDS = new Set(['di', 'd', 'del', 'dello', 'della', 'dei', 'degli', 'delle', 'al', 'allo', 'alla', 'ai', 'agli', 'alle', 'con', 'e', 'in']);
+
+/** Le parole cercate, ridotte alla radice, senza quelle di servizio (se la query ha solo quelle, si tengono tutte). */
+function queryTokens(query) {
+  const words = wordsOf(query);
+  const meaningful = words.filter(word => !FILLER_WORDS.has(word));
+  return (meaningful.length > 0 ? meaningful : words).map(stemWord);
+}
+
 /** Livello di corrispondenza (più alto = meglio):
  *  5 = il testo cercato è ESATTAMENTE il nome o un alias ("pesca" è un alias di Pesche: viene prima del pesce spada, che ha la stessa radice);
  *  4 = parole intere e la prima parola del nome è la prima cercata ("mela" -> Mela);
  *  3 = parole intere in un altro punto del nome o in un alias, oppure il nome INIZIA con la query scritta a metà ("mela" -> Melanzane);
- *  2 = la query inizia a un confine di parola; 1 = la query sta dentro un nome; 0 = niente. */
-function matchTier(food, folded, tokens) {
-  const nameFolded = foldText(food.name);
-  const nameStems = stemsOf(food.name);
-  const pool = [...nameStems, ...(food.aliases ?? []).flatMap(stemsOf)];
-  const texts = [nameFolded, ...(food.aliases ?? []).map(foldText)];
+ *  2 = la query inizia a un confine di parola; 1 = la query sta dentro un nome; 0 = niente.
+ *  `related` = parole che valgono solo come parole intere (per un tipo: gli alias del suo gruppo, "spaghetti" per Pasta integrale). */
+function matchTier({ name, aliases = [], related = [] }, folded, tokens) {
+  const nameFolded = foldText(name);
+  const nameStems = stemsOf(name);
+  const pool = [...nameStems, ...[...aliases, ...related].flatMap(stemsOf)];
+  const texts = [nameFolded, ...aliases.map(foldText)];
   if (texts.includes(folded)) return 5;
   // Parole intere (anche al plurale/singolare): ogni parola cercata deve coincidere con una parola del nome o di un alias.
   if (tokens.length > 0 && tokens.every(token => pool.includes(token))) {
@@ -496,17 +587,34 @@ function matchTier(food, folded, tokens) {
   return texts.some(text => text.includes(folded)) ? 1 : 0;
 }
 
-/** Alimenti che corrispondono a `query`, i migliori per primi. A parità di livello resta l'ordine di `foods` (i tuoi prima).
+/** Livello di un gruppo: il migliore tra il gruppo (nome e alias) e i suoi tipi, ognuno cercato come "Gruppo Tipo" con i suoi alias.
+ *  `variantId` = il tipo che la query indica, solo se corrisponde MEGLIO del gruppo stesso ("latte scremato" sì, "latte" no). */
+function matchGroup(group, folded, tokens) {
+  const own = matchTier(group, folded, tokens);
+  let best = { tier: 0, variantId: undefined };
+  for (const variant of group.variants) {
+    const tier = matchTier({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }, folded, tokens);
+    if (tier > best.tier) best = { tier, variantId: variant.id };   // a parità vince il primo tipo (l'ordine dice quale è più comune)
+  }
+  return best.tier > own ? best : { tier: own, variantId: undefined };
+}
+
+/** I tuoi alimenti vengono prima di quelli del dizionario quando corrispondono bene (livello 3 o più): "pollo" mostra "Pollo di Chiara"
+ *  prima del gruppo Pollo, che pure si chiama esattamente così. Se la query sta solo dentro il nome (livelli 1-2) vale il livello. */
+const rank = ({ food, tier }) => (food.custom && tier >= 3 ? tier + 3 : tier);
+
+/** Alimenti che corrispondono a `query`, i migliori per primi. A parità resta l'ordine di `foods` (i tuoi prima).
+ *  Un gruppo compare una volta sola; se la query indica uno dei suoi tipi torna una COPIA con `matchedVariantId` (FOODS non cambia).
  *  Query vuota = tutti. Accenti e plurali non contano: "uova" trova "Uovo intero", "caffè" e "caffe" sono uguali. */
 export function matchFoods(query, foods) {
   const folded = foldText(query);
   if (!folded) return [...foods];
-  const tokens = stemsOf(query);
+  const tokens = queryTokens(query);
   return foods
-    .map((food, index) => ({ food, index, tier: matchTier(food, folded, tokens) }))
+    .map((food, index) => ({ food, index, ...(hasVariants(food) ? matchGroup(food, folded, tokens) : { tier: matchTier(food, folded, tokens) }) }))
     .filter(match => match.tier > 0)
-    .sort((a, b) => b.tier - a.tier || a.index - b.index)
-    .map(match => match.food);
+    .sort((a, b) => rank(b) - rank(a) || a.index - b.index)
+    .map(({ food, variantId }) => (variantId ? { ...food, matchedVariantId: variantId } : food));
 }
 
 /** Cerca per nome. Async di proposito: domani sarà un fetch. */
