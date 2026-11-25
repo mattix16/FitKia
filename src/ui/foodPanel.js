@@ -1,7 +1,7 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca, grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
-import { searchFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant } from '../data/foods.js';
+import { searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing } from '../data/foods.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry } from '../log.js';
@@ -24,8 +24,42 @@ let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stann
 const customFoods = () => getState().customFoods;
 /** Cosa si registra: l'alimento scelto o, per un gruppo, il tipo scelto con nome "Gruppo (Tipo)" (la forma di un alimento semplice). */
 const chosenFood = () => variantFood(selected, variantId);
-/** Gli id degli alimenti usati negli ultimi giorni, dal più usato (prima quelli del pasto aperto): aprendo un gruppo propongono il tipo di sempre. */
-const usedFoodIds = () => recentFoods(getState().logs, Infinity, currentDay, RECENT_DAYS, currentMeal).map(item => item.foodId);
+/** Cosa hai mangiato negli ultimi giorni, dal più usato (prima il pasto aperto): `ids` sceglie il tipo di un gruppo, `grams` la porzione. */
+function usage() {
+  const recent = recentFoods(getState().logs, Infinity, currentDay, RECENT_DAYS, currentMeal);
+  return { ids: recent.map(item => item.foodId), grams: new Map(recent.map(item => [item.foodId, item.grams])) };
+}
+
+/** Cosa propone una riga: per un gruppo il tipo indicato dalla ricerca o il più usato; i grammi dell'ultima volta, o la prima porzione, o 100 g. */
+function proposal(food, use) {
+  const flat = variantFood(food, pickVariant(food, { matchedVariantId: food.matchedVariantId, recentIds: use.ids }));
+  return { food: flat, ...defaultServing(flat, use.grams.get(flat.id)) };
+}
+
+/** "1 tazza / bicchiere · 200 g · 92 kcal", oppure "150 g · 69 kcal" se i grammi non sono una porzione. */
+const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${grams} g · ${nutrientsFor(food, grams).kcal} kcal`;
+
+// ---------- "+" delle righe: un tocco aggiunge la porzione scritta nella riga (toccare la riga, invece, apre il pannello) ----------
+let justAdded = null;      // id della voce appena aggiunta con "+": il suo "+" resta una spunta per un momento
+let justAddedTimer = 0;
+
+/** Il "+" di una riga. `data` = gli attributi che dicono al tocco cosa aggiungere; `key` = l'id della voce che finirà nel diario. */
+const quickAddButton = (key, data, label) => `<button type="button" class="quick-add" data-quick-add-key="${esc(key)}" ${data} aria-label="${esc(label)}">`
+  + '<svg class="quick-add-plus" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>'
+  + '<svg class="quick-add-check" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5l3 3 6-6.5"/></svg></button>';
+
+/** Mette la spunta sui "+" della voce appena aggiunta (e la toglie dagli altri). Va rifatta dopo ogni ridisegno: i Recenti si ridisegnano
+ *  a ogni aggiunta e possono cambiare ordine, ma la spunta segue l'id, non la posizione. */
+const markAdded = () => document.querySelectorAll('#food-dialog [data-quick-add-key]')
+  .forEach(button => button.toggleAttribute('data-added', button.dataset.quickAddKey === justAdded));
+
+/** Dopo un "+": la spunta resta poco più di un secondo, poi torna il "+" (la conferma vera, con "Annulla", è il messaggio in basso). */
+function flashAdded(id) {
+  justAdded = id;
+  markAdded();
+  clearTimeout(justAddedTimer);
+  justAddedTimer = setTimeout(() => { justAdded = null; markAdded(); }, 1200);
+}
 const dayLog = () => getDayLog(currentDay);
 /** "di ieri" se si lavora su oggi, altrimenti "del giorno prima" (si copia dal giorno precedente a quello aperto). */
 const fromDayBefore = () => (currentDay === todayKey() ? 'di ieri' : 'del giorno prima');
@@ -43,21 +77,28 @@ function addWithUndo(food, grams) {
 }
 
 async function showResults() {
-  results = (await searchFoods($('food-search').value, customFoods())).slice(0, MAX_RESULTS);
-  const recentIds = usedFoodIds();
+  const searching = $('food-search').value.trim() !== '';
+  results = (await listFoods($('food-search').value, customFoods())).slice(0, MAX_RESULTS);
+  const use = usage();
+  // A ricerca vuota l'elenco ha solo gli alimenti tuoi: con il titolo "I tuoi alimenti", o un suggerimento se non ne hai.
+  $('food-results-title').classList.toggle('hidden', searching || results.length === 0);
+  const empty = searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.' : 'Cerca tra oltre 400 alimenti: «pasta», «latte», «mela»…';
   $('food-results').innerHTML = results.map(food => {
-    // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica, poi quanti tipi ha e le kcal del tipo che si apre.
-    const shown = variantFood(food, pickVariant(food, { matchedVariantId: food.matchedVariantId, recentIds }));
+    // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
+    // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
+    const offer = proposal(food, use);
     const matched = food.matchedVariantId ? resolveFoodVariant(food, food.matchedVariantId) : null;
     return `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
-        <span class="flex-1 min-w-0 truncate">${esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>
-        ${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}
-        <span class="shrink-0 text-xs text-muted">${shown.per100g.kcal} kcal/100 g</span></button>
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
+        </span></button>
+      ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `Aggiungi subito ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
   }).join('')
-    || '<li class="text-sm text-muted">Nessun risultato: puoi aggiungere un alimento tuo qui sotto.</li>';
-  renderQuick();
+    || `<li class="text-sm text-muted">${empty}</li>`;
+  renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
 }
 
 /** Preferiti del pasto aperto per primi, poi gli altri (una colazione salvata si può usare anche come snack). */
@@ -68,9 +109,18 @@ function renderQuick() {
   // I recenti di questo pasto vengono per primi (la colazione propone prima ciò che di solito si mangia a colazione).
   // Contano i giorni a partire da quello aperto all'indietro: su un giorno passato non si vede mai il "futuro".
   const recents = recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, RECENT_DAYS, currentMeal)
-    .filter(item => findFood(item.foodId, customFoods()));          // un alimento personale eliminato non si propone più
-  $('food-recents').innerHTML = recents.map(item => `<li><button type="button" data-recent-id="${esc(item.foodId)}" data-grams="${item.grams}"
-      class="chip !min-h-11 !px-4 !text-sm">${esc(item.name)} · ${item.grams} g</button></li>`).join('');
+    .map(item => ({ item, food: findFood(item.foodId, customFoods()) }))
+    .filter(({ food }) => food);                                     // un alimento personale eliminato non si propone più
+  // Come le righe dei risultati: toccare la riga apre il pannello con la porzione dell'ultima volta, il "+" la aggiunge subito.
+  $('food-recents').innerHTML = recents.map(({ item, food }) => {
+    const offer = { food, ...defaultServing(food, item.grams) };
+    return `<li class="flex items-center gap-2">
+      <button type="button" class="eating-button flex-1 min-w-0" data-recent-id="${esc(item.foodId)}" data-grams="${item.grams}">
+        <span class="min-w-0 flex-1"><span class="block truncate">${esc(food.name)}</span>
+          <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span></span></button>
+      ${quickAddButton(item.foodId, `data-recent-add-id="${esc(item.foodId)}" data-grams="${item.grams}"`, `Aggiungi subito ${food.name}: ${servingText(offer)}`)}</li>`;
+  }).join('');
+  markAdded();
 
   const favorites = sortedFavorites();
   // Nomi scelti dall'utente: SEMPRE escapeHtml prima di innerHTML (anche negli aria-label).
@@ -139,7 +189,9 @@ function showPicker({ title, food, grams }) {
   $('food-picker').classList.remove('hidden');
   revealChosenVariant();
   showPreview();
-  $('food-grams').focus();
+  // Il focus va sul pulsante, non sul campo grammi: sul telefono niente tastiera che copre metà schermo (la porzione è già proposta,
+  // si scrive solo se serve), da tastiera Invio aggiunge subito.
+  $('food-add').focus();
 }
 
 function closePicker() {
@@ -205,13 +257,22 @@ export function mountFoodPanel() {
       if (selected?.id === del.dataset.deleteFoodId) closePicker();
       return showResults();
     }
+    const quick = event.target.closest('[data-quick-add-id]');
+    if (quick) {                                          // "+": la porzione scritta nella riga, subito, con "Annulla"
+      const food = results.find(item => item.id === quick.dataset.quickAddId);
+      if (!food) return;
+      const offer = proposal(food, usage());
+      addWithUndo(offer.food, offer.grams);
+      return flashAdded(offer.food.id);
+    }
     const button = event.target.closest('[data-food-id]');
     if (!button) return;
     selected = results.find(food => food.id === button.dataset.foodId);
-    // Per un gruppo: il tipo che la ricerca indica, altrimenti quello che usi di più, altrimenti il default (null per un alimento semplice).
-    variantId = pickVariant(selected, { matchedVariantId: selected.matchedVariantId, recentIds: usedFoodIds() });
+    // Gli stessi valori della riga: per un gruppo il tipo indicato o il più usato; i grammi dell'ultima volta, o la prima porzione, o 100 g.
+    const offer = proposal(selected, usage());
+    variantId = hasVariants(selected) ? offer.food.id : null;   // il tipo proposto (offer.food è già il tipo appiattito)
     editing = null;                                       // scegliere un alimento chiude una modifica in corso
-    showPicker({ title: selected.name, food: selected, grams: 100 });   // porzione di default: 100 g
+    showPicker({ title: selected.name, food: selected, grams: offer.grams });
     renderEntries();
   });
 
@@ -231,9 +292,21 @@ export function mountFoodPanel() {
   });
 
   $('food-recents').addEventListener('click', event => {
-    const chip = event.target.closest('[data-recent-id]');
-    const food = chip && findFood(chip.dataset.recentId, customFoods());
-    if (food) addWithUndo(food, Number(chip.dataset.grams));      // un solo tocco
+    const add = event.target.closest('[data-recent-add-id]');
+    if (add) {                                            // "+": la porzione dell'ultima volta, subito, con "Annulla"
+      const food = findFood(add.dataset.recentAddId, customFoods());
+      if (!food) return;
+      addWithUndo(food, Number(add.dataset.grams));
+      return flashAdded(food.id);
+    }
+    const row = event.target.closest('[data-recent-id]');
+    const food = row && findFood(row.dataset.recentId, customFoods());
+    if (!food) return;
+    selected = food;                                      // un recente è già un tipo o un alimento semplice: niente chip dei tipi
+    variantId = null;
+    editing = null;                                       // come scegliere un risultato: chiude una modifica in corso
+    showPicker({ title: food.name, food, grams: Number(row.dataset.grams) });
+    renderEntries();
   });
 
   $('food-repeat').addEventListener('click', () => {

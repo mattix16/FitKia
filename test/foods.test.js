@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
-  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods } from '../src/data/foods.js';
+  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing } from '../src/data/foods.js';
 import { isPlausibleFood } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
 import { LIMITS } from '../src/config.js';
@@ -335,7 +335,38 @@ test('le voci già nei diari si ritrovano come tipi, con le porzioni giuste (Rec
   assert.deepEqual(findFood('pasta'),
     { id: 'pasta', name: 'Pasta (Cruda)', per100g: { kcal: 353, protein: 10.9, carbs: 79, fat: 1.4 }, portions: [{ label: '1 porzione', grams: 80 }] });
   assert.deepEqual(findFood('pasta-cotta').portions, [{ label: '1 porzione', grams: 220 }]);
-  assert.deepEqual(findFood('latte-ps').portions, [{ label: 'Goccio nel caffè', grams: 30 }, { label: '1 tazza / bicchiere', grams: 200 }]);
+  assert.deepEqual(findFood('latte-ps').portions, [{ label: '1 tazza / bicchiere', grams: 200 }, { label: 'Goccio nel caffè', grams: 30 }]);
   assert.equal(latte.defaultVariant, 'latte-ps');
   assert.equal(findFood('gruppo-latte'), null);                       // un gruppo non si registra mai: nel diario va sempre un tipo
+});
+
+// ---------- Elenco del pannello ----------
+test('listFoods: a ricerca vuota solo i tuoi alimenti (il dizionario si cerca, non si scorre)', async () => {
+  const mine = makeCustomFood({ name: 'Torta della nonna', per100g: { kcal: 350, protein: 6, carbs: 45, fat: 16 } });
+  assert.deepEqual(await listFoods('', [mine]), [mine]);
+  assert.deepEqual(await listFoods('   ', []), []);
+});
+
+test('listFoods: scrivendo è la ricerca di sempre', async () => {
+  assert.deepEqual(await listFoods('latte'), await searchFoods('latte'));
+});
+
+// ---------- Porzione proposta ----------
+test('defaultServing: i grammi dell\'ultima volta, altrimenti la prima porzione, altrimenti 100 g', () => {
+  const uovo = findFood('uovo');
+  assert.deepEqual(defaultServing(uovo), { grams: 60, label: '1 uovo' });
+  assert.deepEqual(defaultServing(uovo, 120), { grams: 120, label: null });
+  assert.deepEqual(defaultServing(uovo, 60), { grams: 60, label: '1 uovo' });   // l'etichetta solo se i grammi sono quelli di una porzione
+  assert.deepEqual(defaultServing(findFood('petto-pollo')), { grams: 100, label: null });   // niente porzioni, mai usato
+});
+
+test('defaultServing: grammi dell\'ultima volta non validi si ignorano', () => {
+  for (const bad of [0, -5, Number.NaN, undefined, null]) {
+    assert.deepEqual(defaultServing(findFood('uovo'), bad), { grams: 60, label: '1 uovo' }, String(bad));
+  }
+});
+
+test('la prima porzione è quella proposta: il latte una tazza, i nuggets sei', () => {
+  assert.deepEqual(defaultServing(findFood('latte-ps')), { grams: 200, label: '1 tazza / bicchiere' });
+  assert.deepEqual(defaultServing(findFood('nuggets-pollo')), { grams: 108, label: '6 nuggets' });
 });

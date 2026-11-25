@@ -355,11 +355,16 @@
         </div>
         <div id="food-recents-block" class="flex flex-col gap-2">
           <h3 class="text-sm font-semibold text-muted">Recenti</h3>
-          <ul id="food-recents" class="flex flex-wrap gap-2"></ul>
+          <!-- Righe come i risultati: toccare la riga apre il pannello, il "+" a destra aggiunge subito la porzione dell'ultima volta -->
+          <ul id="food-recents" class="flex flex-col gap-2"></ul>
         </div>
       </div>
 
-      <ul id="food-results" class="flex flex-col gap-2"></ul>
+      <div class="flex flex-col gap-2">
+        <!-- A ricerca vuota l'elenco ha solo gli alimenti tuoi, con questo titolo: il dizionario si cerca, non si scorre (vedi listFoods). -->
+        <h3 id="food-results-title" class="hidden text-sm font-semibold text-muted">I tuoi alimenti</h3>
+        <ul id="food-results" class="flex flex-col gap-2"></ul>
+      </div>
 
       <details id="custom-food-details" class="rounded-2xl bg-canvas px-4 py-3">
         <summary class="cursor-pointer text-sm font-semibold text-deep">Aggiungi un alimento tuo</summary>

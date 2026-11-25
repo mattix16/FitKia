@@ -49,6 +49,11 @@ test('i tipi di un alimento sono un gruppo di radio con un nome, e il chip scelt
   assert.match(css, /\.chip:has\(input:focus-visible\)\s*\{[^}]*outline/);
 });
 
+test('scegliere un alimento non apre la tastiera: foodPanel.js non mette il focus sul campo grammi', () => {
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  assert.doesNotMatch(panel, /\$\('food-grams'\)\.focus\(\)/);   // sul telefono coprirebbe metà schermo prima ancora di scegliere la porzione
+});
+
 test('non ci sono più <select> né fillOptions: le scelte sono schede (il menu grigio di Android non deve tornare)', () => {
   assert.equal(/<select\b/.test(html), false, 'c\'è ancora una <select> in index.html');
   const stragglers = jsFiles(join(ROOT, 'src')).filter(file => /fillOptions|new Option\(/.test(readFileSync(file, 'utf8')));

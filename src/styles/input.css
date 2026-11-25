@@ -44,6 +44,12 @@
      scelta; la porzione premuta invece è piena, così le due file di chip non si confondono. Il contorno di tastiera sta sul chip. */
   .chip:has(input:checked) { @apply bg-brand/15 ring-2 ring-brand; }
   .chip:has(input:focus-visible) { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
+  /* "+" di una riga del pannello alimenti (Recenti e risultati): aggiunge subito la porzione scritta nella riga. Subito dopo il tocco,
+     per poco più di un secondo, diventa una spunta piena (data-added, vedi flashAdded in ui/foodPanel.js). */
+  .quick-add { @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/15 text-deep transition duration-150 ease-spring active:scale-90; }
+  .quick-add[data-added] { @apply bg-action text-on-action; }
+  .quick-add .quick-add-check, .quick-add[data-added] .quick-add-plus { display: none; }
+  .quick-add[data-added] .quick-add-check { display: block; }
   /* Scelta singola a schede (ui/forms.js, al posto della <select> di sistema): un radio vero, nascosto ma raggiungibile con la tastiera, dentro
      un'etichetta che fa da scheda. Scelta = sfondo e anello del brand e segno di spunta a destra; il contorno di tastiera sta sulla scheda. */
   .choice { @apply relative flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-tint px-4 py-2.5 text-left

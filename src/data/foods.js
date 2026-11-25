@@ -4,6 +4,7 @@
 // Verdure, carne e pesce sono CRUDI salvo diversa indicazione nel nome o nel tipo; pasta, riso e cereali sono crudi o cotti come dice il nome
 // ("(crudo)", "(cotto)") o il tipo (Pasta -> Cruda, Cotta).
 //   portions (opzionale): porzioni a pezzi { label, grams } mostrate come chip nel pannello; nel diario resta sempre il peso in grammi.
+//            La PRIMA porzione è quella che l'app propone (vedi defaultServing): va messa per prima la più comune ("1 tazza", non "1 goccio").
 //   aliases  (opzionale): altri nomi con cui si cerca l'alimento (es. "spaghetti" -> Pasta); servono solo alla ricerca. La ricerca ignora le
 //            parole di servizio ("di", "d'", "al", "con"...): "latte di soia" e "fiocchi d'avena" si trovano senza alias apposta.
 //   Gruppi   (Latte, Pasta...): { id: 'gruppo-…', name, defaultVariant, variants: [{ id, label, per100g, portions?, aliases? }], portions?, aliases? }.
@@ -30,7 +31,7 @@ export const FOODS = [
       { id: 'yogurt-soia',         label: 'Soia',          per100g: { kcal: 50,  protein: 4,   carbs: 3.5, fat: 2.2 } },
     ] },
   { id: 'gruppo-latte', name: 'Latte', defaultVariant: 'latte-ps',
-    portions: [{ label: 'Goccio nel caffè', grams: 30 }, { label: '1 tazza / bicchiere', grams: 200 }],
+    portions: [{ label: '1 tazza / bicchiere', grams: 200 }, { label: 'Goccio nel caffè', grams: 30 }],
     variants: [
       { id: 'latte-ps',             label: 'Parzialmente scremato', per100g: { kcal: 46, protein: 3.4, carbs: 4.9, fat: 1.6 } },
       { id: 'latte-intero',         label: 'Intero',                per100g: { kcal: 64, protein: 3.3, carbs: 4.8, fat: 3.6 } },
@@ -190,7 +191,7 @@ export const FOODS = [
   { id: 'gamberi',         name: 'Gamberi',                    per100g: { kcal: 85,  protein: 18,   carbs: 0.2, fat: 1 } },
   { id: 'calamari',        name: 'Calamari',                   per100g: { kcal: 82,  protein: 15,   carbs: 1.5, fat: 1.3 } },
   { id: 'cotoletta-pollo', name: 'Cotoletta di pollo impanata', per100g: { kcal: 250, protein: 18, carbs: 12, fat: 14 }, portions: [{ label: '1 cotoletta', grams: 100 }] },
-  { id: 'nuggets-pollo', name: 'Nuggets di pollo', per100g: { kcal: 270, protein: 15, carbs: 17, fat: 16 }, portions: [{ label: '1 nugget', grams: 18 }, { label: '6 nuggets', grams: 108 }] },
+  { id: 'nuggets-pollo', name: 'Nuggets di pollo', per100g: { kcal: 270, protein: 15, carbs: 17, fat: 16 }, portions: [{ label: '6 nuggets', grams: 108 }, { label: '1 nugget', grams: 18 }] },
   { id: 'fesa-tacchino', name: 'Fesa di tacchino (affettato)', per100g: { kcal: 110, protein: 20, carbs: 1.5, fat: 2.5 }, portions: [{ label: '1 fetta', grams: 15 }], aliases: ['tacchino arrosto'] },
   { id: 'macinato-tacchino', name: 'Macinato di tacchino', per100g: { kcal: 150, protein: 19, carbs: 0, fat: 8 } },
   { id: 'coniglio', name: 'Coniglio', per100g: { kcal: 135, protein: 21, carbs: 0, fat: 5.5 } },
@@ -535,6 +536,14 @@ export function flatFoods(foods = FOODS) {
   return foods.flatMap(food => (hasVariants(food) ? food.variants.map(variant => variantFood(food, variant.id)) : [food]));
 }
 
+/** La porzione da proporre per un alimento già appiattito (semplice o tipo): i grammi dell'ultima volta, altrimenti la prima porzione,
+ *  altrimenti 100 g. `label` = il nome della porzione quando i grammi sono proprio quelli ("1 tazza / bicchiere" invece di "200 g"). */
+export function defaultServing(food, lastGrams) {
+  const portions = food?.portions ?? [];
+  const grams = Number.isFinite(lastGrams) && lastGrams > 0 ? lastGrams : portions[0]?.grams ?? 100;
+  return { grams, label: portions.find(portion => portion.grams === grams)?.label ?? null };
+}
+
 const LOGGABLE = new Map(flatFoods().map(food => [food.id, food]));   // id -> voce registrabile (anche i tipi dei gruppi)
 
 /** L'alimento con questo id (quello salvato nel diario): prima i tuoi, poi il dizionario, tipi dei gruppi compresi. Un id di gruppo dà null. */
@@ -620,6 +629,12 @@ export function matchFoods(query, foods) {
 /** Cerca per nome. Async di proposito: domani sarà un fetch. */
 export async function searchFoods(query, customFoods = []) {
   return matchFoods(query, allFoods(customFoods));
+}
+
+/** L'elenco del pannello alimenti: scrivendo, la ricerca; a ricerca vuota solo gli alimenti tuoi (non c'è un altro posto dove sfogliarli).
+ *  Il dizionario si cerca, non si scorre: 400 righe in ordine di categoria non aiutano nessuno a trovare il latte. */
+export async function listFoods(query, customFoods = []) {
+  return foldText(query) ? searchFoods(query, customFoods) : [...customFoods];
 }
 
 export const makeCustomFood = ({ name, per100g }) => ({ id: `custom-${newId()}`, name, per100g, custom: true });
