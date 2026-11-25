@@ -32,6 +32,7 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Ricerca alimenti nel dizionario locale (oltre 400 voci: piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori) con calcolo dinamico per grammatura
 - ✅ Latte, yogurt, tonno, pasta, riso, pollo e pane sono una riga sola: il tipo (scremato, di soia, crudo, cotto, integrale...) si sceglie con un tocco, e l'app propone quello che usi di più
 - ✅ Aggiunta in un tocco: a ricerca vuota trovi i tuoi recenti; ogni riga mostra la porzione proposta (quella dell'ultima volta, o la porzione tipica) con le sue kcal, e il «+» la aggiunge subito, con «Annulla»
+- ✅ Foglio alimenti più corto: gli alimenti già aggiunti e «Salva come preferito» stanno dietro la barra in fondo («Pranzo · 2 alimenti · 447 kcal»), e «Crea un alimento tuo» compare solo quando cerchi
 - ✅ Water tracker
 - ✅ Weight log con storico
 - ✅ Impostazioni (ricalcolo dei target)

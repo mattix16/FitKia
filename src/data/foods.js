@@ -639,6 +639,12 @@ export async function listFoods(query, customFoods = []) {
 
 export const makeCustomFood = ({ name, per100g }) => ({ id: `custom-${newId()}`, name, per100g, custom: true });
 
+/** Il nome che il modulo "alimento tuo" propone per ciò che hai cercato: "torta  della nonna" -> "Torta della nonna". */
+export function customFoodNameFor(query) {
+  const text = String(query).trim().replace(/\s+/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Alimenti personali letti dal disco o da un backup -> solo quelli ben formati. */
 export function normalizeCustomFoods(raw) {
   if (!Array.isArray(raw)) return [];

@@ -1,10 +1,10 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca, grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
-import { searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing } from '../data/foods.js';
+import { searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor } from '../data/foods.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
-import { recentFoods, todayKey, favoriteKcal, scaleEntry } from '../log.js';
+import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
 import { escapeHtml as esc, showFieldErrors, choiceMarkup } from './forms.js';
 import { showUndo } from './toast.js';
@@ -20,6 +20,9 @@ let results = [];       // ultimi risultati di ricerca
 let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplice o un gruppo (Latte, Pasta...)
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
+
+let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati) o 'meal' (gli alimenti già aggiunti, dietro la barra in fondo)
+let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal': tornando si riprende
 
 const customFoods = () => getState().customFoods;
 /** Cosa si registra: l'alimento scelto o, per un gruppo, il tipo scelto con nome "Gruppo (Tipo)" (la forma di un alimento semplice). */
@@ -76,13 +79,33 @@ function addWithUndo(food, grams) {
   showUndo($('food-undo'), `${food.name} aggiunto`, () => removeFood(meal, entry.id, day));
 }
 
+// ---------- Modulo "alimento tuo": si vede solo cercando ----------
+let customMode = 'off';  // come si presenta: 'off' (ricerca vuota: nascosto), 'link' (ci sono risultati: chiuso, una riga), 'form' (nessun risultato: aperto)
+let proposedName = '';   // l'ultimo nome proposto nel campo Nome: si aggiorna mentre si cerca, finché chi scrive non lo cambia
+
+function renderCustomFoodOffer(text, searching, count) {
+  const details = $('custom-food-details');
+  const nameInput = $('custom-food-form').elements.name;
+  const mode = !searching ? 'off' : count > 0 ? 'link' : 'form';
+  details.classList.toggle('hidden', mode === 'off');
+  if (mode !== customMode) details.open = mode === 'form';   // si apre o si chiude solo quando cambia il caso: non si richiude mentre si compila
+  customMode = mode;
+  if (mode !== 'off') $('custom-food-summary').textContent = mode === 'link' ? `Non lo trovi? Crea «${text.trim()}»` : `Crea «${text.trim()}» come alimento tuo`;
+  const wanted = mode === 'off' ? '' : customFoodNameFor(text);
+  if (nameInput.value === '' || nameInput.value === proposedName) {   // un nome scritto a mano non si sovrascrive
+    nameInput.value = wanted;
+    proposedName = wanted;
+  }
+}
+
 async function showResults() {
-  const searching = $('food-search').value.trim() !== '';
-  results = (await listFoods($('food-search').value, customFoods())).slice(0, MAX_RESULTS);
+  const text = $('food-search').value;
+  const searching = text.trim() !== '';
+  results = (await listFoods(text, customFoods())).slice(0, MAX_RESULTS);
   const use = usage();
   // A ricerca vuota l'elenco ha solo gli alimenti tuoi: con il titolo "I tuoi alimenti", o un suggerimento se non ne hai.
   $('food-results-title').classList.toggle('hidden', searching || results.length === 0);
-  const empty = searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.' : 'Cerca tra oltre 400 alimenti: «pasta», «latte», «mela»…';
+  const empty = searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.' : 'Cerca tra oltre 400 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.';
   $('food-results').innerHTML = results.map(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
     // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
@@ -98,6 +121,7 @@ async function showResults() {
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
   }).join('')
     || `<li class="text-sm text-muted">${empty}</li>`;
+  renderCustomFoodOffer(text, searching, results.length);
   renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
 }
 
@@ -187,6 +211,7 @@ function showPicker({ title, food, grams }) {
   renderPortions(variantFood(food, variantId));          // per un gruppo: le porzioni del tipo scelto
   syncPicker();
   $('food-picker').classList.remove('hidden');
+  renderMealBar();                                       // il picker occupa il piede: la barra del pasto si ritira
   revealChosenVariant();
   showPreview();
   // Il focus va sul pulsante, non sul campo grammi: sul telefono niente tastiera che copre metà schermo (la porzione è già proposta,
@@ -200,6 +225,7 @@ function closePicker() {
   editing = null;
   $('food-picker').classList.add('hidden');
   syncPicker();
+  renderMealBar();                                       // piede libero: torna la barra del pasto
 }
 
 function showPreview() {
@@ -237,6 +263,55 @@ function renderEntries() {
   form.classList.toggle('hidden', entries.length === 0);
   form.classList.toggle('flex', entries.length > 0);
   form.elements.name.placeholder = `Es. ${MEALS.find(meal => meal.id === currentMeal).label} tipo`;
+  renderMealBar();                                       // conteggio e kcal della barra in fondo
+}
+
+// ---------- Le due viste del centro: "Aggiungi" e "Pasto" (la seconda dietro la barra in fondo) ----------
+
+/** La barra in fondo: "Pranzo · 2 alimenti" e le kcal del pasto, un tocco per vederli. Solo nella vista Aggiungi, con almeno un alimento e a picker
+ *  chiuso (il picker occupa già il piede); con la tastiera aperta la nasconde il CSS. */
+function renderMealBar() {
+  const entries = dayLog()[currentMeal] ?? [];
+  const label = MEALS.find(meal => meal.id === currentMeal).label;
+  const kcal = mealTotals(dayLog(), currentMeal).kcal;
+  const count = formatFoodCount(entries.length);
+  $('food-meal-bar').classList.toggle('hidden', view !== 'add' || entries.length === 0 || Boolean(selected || editing));
+  $('food-meal-bar-label').textContent = `${label} · ${count}`;
+  $('food-meal-bar-kcal').textContent = `${kcal} kcal`;
+  $('food-meal-bar').setAttribute('aria-label', `Vedi gli alimenti di ${label}: ${count}, ${kcal} kcal`);
+}
+
+/** Mostra la vista: nel centro "Aggiungi" o "Pasto"; nell'intestazione la ricerca o "indietro". */
+function applyView(next) {
+  view = next;
+  const meal = view === 'meal';
+  $('food-add-view').classList.toggle('hidden', meal);
+  $('food-meal-view').classList.toggle('hidden', !meal);
+  $('food-search').classList.toggle('hidden', meal);
+  $('food-meal-back').classList.toggle('hidden', !meal);
+  renderMealBar();
+}
+
+/** Cambio di vista fatto da chi usa il foglio: ricorda e riprende lo scorrimento, chiude una modifica aperta (la vista Aggiungi non ha "Aggiorna")
+ *  e porta il focus dove serve, mai sulla ricerca (si aprirebbe la tastiera). */
+function setView(next) {
+  if (next === view) return;
+  if (next === 'meal') addScroll = $('food-scroll').scrollTop;
+  if (next === 'add' && editing) {
+    closePicker();
+    renderEntries();                                     // toglie l'evidenziazione della riga che si stava modificando
+  }
+  applyView(next);
+  $('food-scroll').scrollTop = next === 'meal' ? 0 : addScroll;
+  const bar = $('food-meal-bar');
+  (next === 'meal' ? $('food-meal-back') : bar.classList.contains('hidden') ? $('food-close') : bar).focus();
+}
+
+/** Tasto indietro di Android (main.js) ed Esc: nella vista Pasto tornano ad aggiungere invece di chiudere il foglio. true = l'ha gestito. */
+export function foodPanelBack() {
+  if (!$('food-dialog').open || view !== 'meal') return false;
+  setView('add');
+  return true;
 }
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */
@@ -249,6 +324,9 @@ export function mountFoodPanel() {
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); });
   $('food-search').addEventListener('input', showResults);
   $('food-grams').addEventListener('input', showPreview);
+  $('food-meal-bar').addEventListener('click', () => setView('meal'));
+  $('food-meal-back').addEventListener('click', () => setView('add'));
+  dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // Esc: dalla vista Pasto si torna ad aggiungere
 
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
@@ -411,6 +489,8 @@ export function openFoodPanel(mealId) {
   currentMeal = mealId;
   currentDay = getViewedDay();                           // fissato ORA: da qui in poi la finestra non cambia giorno
   closePicker();
+  addScroll = 0;
+  applyView('add');                                      // si apre sempre sulla vista Aggiungi
   const label = MEALS.find(meal => meal.id === mealId).label;
   $('food-dialog-title').textContent = currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
   $('food-search').value = '';

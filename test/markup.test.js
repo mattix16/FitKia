@@ -35,9 +35,10 @@ test('nessuna <dialog> ha un display suo: flex, grid o block la terrebbero sempr
 });
 
 test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione con ricerca, centro che scorre, piede con grammi e "Aggiungi"', () => {
-  // Nel piede i tipi di un gruppo (Latte -> Intero, Scremato...) stanno sopra le porzioni.
-  const order = ['food-search', 'food-scroll', 'food-results', 'custom-food-details', 'food-entries', 'favorite-form', 'food-undo', 'food-picker',
-    'food-variants', 'food-portions', 'food-grams', 'food-add'];
+  // Il centro ha due viste: "Aggiungi" (risultati, alimento tuo) e "Pasto" (già aggiunti, preferiti); "indietro" sta nell'intestazione, al posto della
+  // ricerca, e la barra del pasto nel piede sopra il picker. Nel picker i tipi di un gruppo (Latte -> Intero, Scremato...) stanno sopra le porzioni.
+  const order = ['food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-results', 'custom-food-details', 'food-meal-view', 'food-entries',
+    'favorite-form', 'food-undo', 'food-meal-bar', 'food-picker', 'food-variants', 'food-portions', 'food-grams', 'food-add'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti nel foglio');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'le fasce non sono nell\'ordine intestazione, centro, piede');
@@ -47,6 +48,17 @@ test('i tipi di un alimento sono un gruppo di radio con un nome, e il chip scelt
   assert.match(html, /<div id="food-variants" role="radiogroup" aria-label="Tipo"/);
   assert.match(css, /\.chip:has\(input:checked\)\s*\{[^}]*ring-brand/);
   assert.match(css, /\.chip:has\(input:focus-visible\)\s*\{[^}]*outline/);
+});
+
+test('la barra del pasto è un pulsante nel piede e si ritira con la tastiera (html[data-keyboard] #food-meal-bar)', () => {
+  assert.match(html, /<button id="food-meal-bar"/);
+  assert.ok(css.includes('html[data-keyboard] #food-meal-bar'));
+});
+
+test('il tasto indietro di Android prova prima a tornare dalla vista Pasto del foglio alimenti (foodPanelBack)', () => {
+  const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
+  assert.match(main, /import \{[^}]*\bfoodPanelBack\b[^}]*\} from '\.\/ui\/foodPanel\.js'/);
+  assert.ok(main.indexOf('foodPanelBack()') > main.indexOf('onHardwareBack('), 'foodPanelBack() va chiamata dentro il gestore del tasto indietro');
 });
 
 test('scegliere un alimento non apre la tastiera: foodPanel.js non mette il focus sul campo grammi', () => {

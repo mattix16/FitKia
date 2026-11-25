@@ -335,8 +335,9 @@
   </section>
 
   <!-- FINESTRA "aggiungi alimento": <dialog> è nativo (showModal/close, tasto Esc e focus gestiti dal browser).
-       Tre fasce: intestazione fissa (titolo, chiudi, ricerca), centro che scorre, piede fisso (alimento scelto, grammi, "Aggiungi") che resta
-       sopra la tastiera. Sulla <dialog> mai flex da solo (la terrebbe sempre aperta): solo open:flex. -->
+       Tre fasce: intestazione fissa (titolo, chiudi, ricerca), centro che scorre, piede fisso (barra del pasto, alimento scelto, grammi, "Aggiungi") che resta
+       sopra la tastiera. Il centro ha due viste: "Aggiungi" (ricerca, risultati) e "Pasto" (già aggiunti, preferito), la seconda dietro la barra del
+       piede; l'intestazione cambia di conseguenza (ricerca o "indietro"). Sulla <dialog> mai flex da solo (la terrebbe sempre aperta): solo open:flex. -->
   <dialog id="food-dialog" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm open:flex open:flex-col">
     <div class="flex shrink-0 flex-col gap-3 px-5 pb-3 pt-5">
       <div class="flex items-center justify-between">
@@ -344,52 +345,59 @@
         <button id="food-close" type="button" aria-label="Chiudi" class="flex h-9 w-9 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
       </div>
       <input id="food-search" type="search" placeholder="Cerca un alimento..." autocomplete="off" aria-label="Cerca un alimento" class="field-input">
+      <!-- Vista "Pasto" (al posto della ricerca): torna ad aggiungere alimenti -->
+      <button id="food-meal-back" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-1.5 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg>Aggiungi altri alimenti</button>
     </div>
 
     <div id="food-scroll" class="flex min-h-[6rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
-      <div id="food-quick" class="hidden flex flex-col gap-3">
-        <button id="food-repeat" type="button" class="btn-soft hidden h-11 text-sm"></button>
-        <div id="food-favorites-block" class="flex flex-col gap-2">
-          <h3 id="food-favorites-title" class="text-sm font-semibold text-muted">Pasti preferiti</h3>
-          <ul id="food-favorites" aria-labelledby="food-favorites-title" class="flex flex-col gap-2"></ul>
+      <!-- Vista "Aggiungi": ricerca, risultati e alimento tuo. L'altra vista, "Pasto", sta dietro la barra in fondo (vedi setView in ui/foodPanel.js). -->
+      <div id="food-add-view" class="flex flex-col gap-4">
+        <div id="food-quick" class="hidden flex flex-col gap-3">
+          <button id="food-repeat" type="button" class="btn-soft hidden h-11 text-sm"></button>
+          <div id="food-favorites-block" class="flex flex-col gap-2">
+            <h3 id="food-favorites-title" class="text-sm font-semibold text-muted">Pasti preferiti</h3>
+            <ul id="food-favorites" aria-labelledby="food-favorites-title" class="flex flex-col gap-2"></ul>
+          </div>
+          <div id="food-recents-block" class="flex flex-col gap-2">
+            <h3 class="text-sm font-semibold text-muted">Recenti</h3>
+            <!-- Righe come i risultati: toccare la riga apre il pannello, il "+" a destra aggiunge subito la porzione dell'ultima volta -->
+            <ul id="food-recents" class="flex flex-col gap-2"></ul>
+          </div>
         </div>
-        <div id="food-recents-block" class="flex flex-col gap-2">
-          <h3 class="text-sm font-semibold text-muted">Recenti</h3>
-          <!-- Righe come i risultati: toccare la riga apre il pannello, il "+" a destra aggiunge subito la porzione dell'ultima volta -->
-          <ul id="food-recents" class="flex flex-col gap-2"></ul>
+
+        <div class="flex flex-col gap-2">
+          <!-- A ricerca vuota l'elenco ha solo gli alimenti tuoi, con questo titolo: il dizionario si cerca, non si scorre (vedi listFoods). -->
+          <h3 id="food-results-title" class="hidden text-sm font-semibold text-muted">I tuoi alimenti</h3>
+          <ul id="food-results" class="flex flex-col gap-2"></ul>
         </div>
+
+        <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): chiuso in una riga se ci sono risultati, aperto se non c'è nulla. -->
+        <details id="custom-food-details" class="hidden rounded-2xl bg-canvas px-4 py-3">
+          <summary id="custom-food-summary" class="cursor-pointer text-sm font-semibold text-deep">Crea un alimento tuo</summary>
+          <form id="custom-food-form" novalidate class="mt-3 flex flex-col gap-2">
+            <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
+              <input name="name" type="text" autocomplete="off" class="field-input">
+              <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
+              <input name="kcal" type="number" inputmode="decimal" class="field-input">
+              <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Proteine (g)</span>
+              <input name="protein" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <p data-error-for="protein" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Carboidrati (g)</span>
+              <input name="carbs" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <p data-error-for="carbs" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
+              <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <button type="submit" class="btn-primary">Salva alimento</button>
+          </form>
+        </details>
       </div>
 
-      <div class="flex flex-col gap-2">
-        <!-- A ricerca vuota l'elenco ha solo gli alimenti tuoi, con questo titolo: il dizionario si cerca, non si scorre (vedi listFoods). -->
-        <h3 id="food-results-title" class="hidden text-sm font-semibold text-muted">I tuoi alimenti</h3>
-        <ul id="food-results" class="flex flex-col gap-2"></ul>
-      </div>
-
-      <details id="custom-food-details" class="rounded-2xl bg-canvas px-4 py-3">
-        <summary class="cursor-pointer text-sm font-semibold text-deep">Aggiungi un alimento tuo</summary>
-        <form id="custom-food-form" novalidate class="mt-3 flex flex-col gap-2">
-          <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
-          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
-            <input name="name" type="text" autocomplete="off" class="field-input">
-            <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
-            <input name="kcal" type="number" inputmode="decimal" class="field-input">
-            <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Proteine (g)</span>
-            <input name="protein" type="number" step="0.1" inputmode="decimal" class="field-input">
-            <p data-error-for="protein" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Carboidrati (g)</span>
-            <input name="carbs" type="number" step="0.1" inputmode="decimal" class="field-input">
-            <p data-error-for="carbs" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
-            <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
-            <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-          <button type="submit" class="btn-primary">Salva alimento</button>
-        </form>
-      </details>
-
-      <div>
+      <!-- Vista "Pasto": la lista del pasto (modifica e rimozione) e il salvataggio come preferito. Ci si arriva dalla barra in fondo, si torna con "indietro". -->
+      <div id="food-meal-view" class="hidden">
         <h3 class="text-sm font-semibold text-muted">Già aggiunti</h3>
         <ul id="food-entries" class="mt-2 flex flex-col gap-2"></ul>
         <!-- Salva il pasto corrente come preferito: visibile solo se c'è almeno un alimento -->
@@ -404,8 +412,15 @@
       </div>
     </div>
 
-    <!-- Piede fisso: conferma dell'ultima azione (con "Annulla") e alimento scelto con grammi e "Aggiungi", sempre sopra la tastiera -->
+    <!-- Piede fisso: conferma dell'ultima azione (con "Annulla"), barra del pasto e alimento scelto con grammi e "Aggiungi", sempre sopra la tastiera -->
     <div id="food-undo" role="status" class="flex shrink-0 items-center gap-3 px-5 pb-2 text-sm empty:hidden"></div>
+    <!-- Barra del pasto: quanto c'è già e un tocco per vederlo (vista "Pasto": modifica, rimozione, preferito). Solo con almeno un alimento, a picker
+         chiuso e senza tastiera (vedi renderMealBar in ui/foodPanel.js e la regola html[data-keyboard] in input.css). -->
+    <button id="food-meal-bar" type="button" class="hidden flex min-h-12 shrink-0 items-center gap-3 border-t border-line/10 bg-surface px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-left text-sm transition active:bg-tint/60">
+      <span id="food-meal-bar-label" class="min-w-0 flex-1 truncate text-muted"></span>
+      <span id="food-meal-bar-kcal" class="shrink-0 font-bold"></span>
+      <svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
+    </button>
     <div id="food-picker" class="hidden flex flex-col gap-2 shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div class="min-w-0">
         <p id="food-selected" class="truncate font-bold"></p>

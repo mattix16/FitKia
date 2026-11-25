@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
-  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing } from '../src/data/foods.js';
+  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor } from '../src/data/foods.js';
 import { isPlausibleFood } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
 import { LIMITS } from '../src/config.js';
@@ -349,6 +349,14 @@ test('listFoods: a ricerca vuota solo i tuoi alimenti (il dizionario si cerca, n
 
 test('listFoods: scrivendo è la ricerca di sempre', async () => {
   assert.deepEqual(await listFoods('latte'), await searchFoods('latte'));
+});
+
+test('customFoodNameFor: il nome che il modulo "alimento tuo" propone per ciò che hai cercato', () => {
+  assert.equal(customFoodNameFor('  torta   della nonna '), 'Torta della nonna');   // niente spazi ai bordi o doppi, prima lettera maiuscola
+  assert.equal(customFoodNameFor('è buono'), 'È buono');
+  assert.equal(customFoodNameFor('Pasta'), 'Pasta');
+  assert.equal(customFoodNameFor(''), '');
+  assert.equal(customFoodNameFor('   '), '');
 });
 
 // ---------- Porzione proposta ----------

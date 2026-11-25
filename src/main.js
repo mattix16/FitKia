@@ -8,7 +8,7 @@ import { mountSettings, renderSettings } from './ui/settings.js';
 import { mountDiary, renderDiary } from './ui/diary.js';
 import { viewFromHash, backAction } from './router.js';
 import { mountMeals } from './ui/meals.js';
-import { mountFoodPanel, openFoodPanel } from './ui/foodPanel.js';
+import { mountFoodPanel, openFoodPanel, foodPanelBack } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { mountKeyboard } from './ui/keyboard.js';
 import { requestPersistence } from './storage.js';
@@ -75,6 +75,7 @@ function init() {
   window.addEventListener('hashchange', () => syncView());
   // Android: il tasto "indietro" chiude la finestra aperta, poi torna a oggi / alla Home; dalla Home di oggi esce dall'app (nel browser non fa nulla).
   onHardwareBack(() => {
+    if (foodPanelBack()) return true;                    // nel foglio alimenti, dalla vista "Pasto" si torna ad aggiungere (poi si chiude)
     const dialog = document.querySelector('dialog[open]');
     const { view, viewedDay } = getState();
     const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay });
