@@ -1,0 +1,2 @@
+# Il dizionario grande è generato (scripts/build-dictionary.mjs): righe sempre con LF e nessun confronto riga per riga nelle revisioni.
+src/data/foods-it.tsv text eol=lf -diff linguist-generated=true

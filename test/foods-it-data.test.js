@@ -1,0 +1,100 @@
+// src/data/foods-it.tsv: il dizionario grande generato da scripts/build-dictionary.mjs dall'esportazione di Open Food Facts.
+// Qui non si rifà la pipeline: si controlla che il file consegnato sia fatto bene (formato, nomi, valori coerenti, rapporto, licenza) e che chi lo rigenera non lo peggiori.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, statSync, existsSync } from 'node:fs';
+import { HEADER, COLUMNS, MAX_NAME, MAX_BRAND, evaluateNutrition } from '../scripts/lib/dictionary.mjs';
+
+const dataUrl = name => new URL(`../src/data/${name}`, import.meta.url);
+const text = readFileSync(dataUrl('foods-it.tsv'), 'utf8');
+const lines = text.split(/\r?\n/);
+const rows = lines.slice(1).filter(Boolean).map(line => line.split('\t'));
+const meta = JSON.parse(readFileSync(dataUrl('foods-it.meta.json'), 'utf8'));
+const MAX_BYTES = 16 * 1024 * 1024;            // il file viaggia nell'app (e nel precache): oltre questo peso va ripensato
+const asRow = ([code, name, brand, kcal, protein, carbs, fat, serving, flags]) => ({ code, name, brand, kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), serving: Number(serving), flags });
+
+test('foods-it.tsv: intestazione, nove colonne per riga, un buon numero di prodotti, peso sotto il budget', () => {
+  assert.equal(lines[0], HEADER);
+  assert.equal(COLUMNS.length, 9);
+  assert.ok(rows.length >= 20000, `solo ${rows.length} prodotti`);
+  assert.ok(rows.every(row => row.length === COLUMNS.length), 'una riga non ha nove colonne');
+  assert.ok(statSync(dataUrl('foods-it.tsv')).size <= MAX_BYTES, 'il file supera il budget di peso');
+});
+
+test('foods-it.tsv: codici a barre validi e unici (l\'id nel diario è off-<codice>: non può ripetersi)', () => {
+  assert.ok(rows.every(([code]) => /^\d{8,14}$/.test(code)));
+  assert.equal(new Set(rows.map(([code]) => code)).size, rows.length);
+});
+
+test('foods-it.tsv: nomi e marche puliti (lunghezza, spazi, maiuscole, indirizzi web)', () => {
+  const letters = value => (value.match(/\p{L}/gu) ?? []).length;
+  const problems = [];                                                                // si raccolgono tutte, così una rigenerazione basta a vederle
+  const check = (condition, message) => { if (!condition) problems.push(message); };
+  for (const { code, name, brand } of rows.map(asRow)) {
+    check(name.length >= 2 && name.length <= MAX_NAME, `${code}: nome lungo ${name.length}`);
+    check(name === name.trim() && !/\s{2,}|[\u0000-\u001f]/.test(name), `${code}: spazi o controlli nel nome "${name}"`);
+    check(!/https?:|www\.|@/i.test(name + brand), `${code}: indirizzo web in "${name}" / "${brand}"`);
+    check(!(letters(name) >= 4 && name === name.toUpperCase()), `${code}: nome TUTTO MAIUSCOLO "${name}"`);
+    check(/^[\p{L}\p{N}'‘’"“«([+]/u.test(name) && !/[,;:–—\-/\\&*_=]$/.test(name), `${code}: punteggiatura ai bordi del nome "${name}"`);      // "+Watt" e "[Ciocoli]" sono nomi veri
+    check(!/[,;:–—\-/\\&*_=]$/.test(brand) && !/\b(gmbh|ltd|b\.v\.|s\.p\.a\.)$/i.test(brand), `${code}: marca con forma societaria o punteggiatura "${brand}"`);
+    check(brand.length <= MAX_BRAND && brand === brand.trim(), `${code}: marca "${brand}"`);
+    check(!(letters(brand) >= 4 && brand === brand.toUpperCase()), `${code}: marca TUTTO MAIUSCOLO "${brand}"`);
+  }
+  assert.deepEqual(problems.slice(0, 15), [], `${problems.length} problemi`);
+});
+
+test('foods-it.tsv: ogni riga ha valori plausibili e coerenti (kcal con i macro; alcol, fibre e polioli solo se segnati)', () => {
+  for (const row of rows.map(asRow)) {
+    const { code, name, kcal, protein, carbs, fat, serving, flags } = row;
+    assert.ok([kcal, protein, carbs, fat, serving].every(Number.isFinite), `${code} ${name}: numero non valido`);
+    assert.ok(Number.isInteger(kcal) && Number.isInteger(serving) && serving >= 0 && serving <= 600, `${code} ${name}: kcal o porzione`);
+    assert.ok((serving * kcal) / 100 <= 800, `${code} ${name}: porzione da ${serving} g = ${Math.round((serving * kcal) / 100)} kcal (un pacco, non una porzione)`);
+    assert.ok(['', 'a', 'f', 'af'].includes(flags), `${code} ${name}: flag "${flags}"`);
+    const room = Math.max(0, 100 - protein - carbs - fat);                       // i grammi che restano: lì stanno fibre, polioli e alcol
+    if (!flags.includes('f')) {
+      const check = evaluateNutrition({ kcal, protein, carbs, fat, allowZero: true, alcohol: flags === 'a' ? 100 : 0 });
+      assert.deepEqual(check, { ok: true, flags }, `${code} ${name}: ${JSON.stringify(check)}`);
+    } else {
+      // Le kcal tornano solo con fibre (2 kcal/g) o polioli (2,4 kcal/g invece di 4) che il file non conserva: i macro da soli non le spiegano,
+      // ma devono cadere nell'intervallo che fibre e polioli possono spiegare.
+      const plain = 4 * protein + 4 * carbs + 9 * fat;
+      const low = plain - 1.6 * carbs, high = plain + 2 * room + (flags === 'af' ? 7 * room : 0);
+      const slack = Math.max(0.15 * Math.max(kcal, high), 12);
+      assert.ok(kcal >= low - slack && kcal <= high + slack, `${code} ${name}: ${kcal} kcal fuori da ${Math.round(low)}-${Math.round(high)}`);
+      if (flags === 'f') assert.equal(evaluateNutrition({ kcal, protein, carbs, fat }).ok, false, `${code} ${name}: segnato "f" ma i macro bastano`);
+    }
+  }
+});
+
+test('foods-it.tsv: i prodotti più noti ci sono e stanno nei primi posti (l\'ordine è la rilevanza in Italia)', () => {
+  const position = new Map(rows.map(([code], i) => [code, i]));
+  const famous = [['8000500415573', 'Nutella'], ['8076800195057', 'Barilla Spaghetti n. 5'], ['80052760', 'Kinder Bueno'], ['8013355999143', 'Gocciole Pavesi'], ['5449000214911', 'Coca-Cola']];
+  for (const [code, label] of famous) {
+    assert.ok(position.has(code), `manca ${label} (${code})`);
+    assert.ok(position.get(code) < 1000, `${label} è troppo in basso: posto ${position.get(code) + 1}`);
+  }
+});
+
+test('foods-it.tsv: in cima ci sono prodotti italiani (prefisso GS1 800-839), non i più scansionati nel mondo', () => {
+  const italian = list => list.filter(([code]) => /^8[0-3]\d/.test(code)).length / list.length;
+  assert.ok(italian(rows.slice(0, 1000)) >= 0.7, `solo il ${Math.round(italian(rows.slice(0, 1000)) * 100)}% dei primi 1000 ha il prefisso italiano`);
+  assert.ok(italian(rows) >= 0.6, `solo il ${Math.round(italian(rows) * 100)}% del file ha il prefisso italiano`);
+});
+
+test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiarate', () => {
+  assert.equal(meta.format, HEADER.slice(1));
+  assert.equal(meta.source.name, 'Open Food Facts');
+  assert.match(meta.exportDate, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(meta.license.name, /ODbL/);
+  const { counts, rejected } = meta;
+  assert.equal(counts.written, rows.length);
+  assert.equal(counts.italian, Object.values(rejected).reduce((sum, n) => sum + n, 0) + counts.valid, 'italiani = scartati + validi');
+  assert.equal(counts.valid, counts.unique + counts.duplicates, 'validi = unici + doppioni');
+  assert.equal(counts.unique, counts.written + counts.cut, 'unici = scritti + tagliati dal tetto');
+});
+
+test('LICENSE-OFF.md: dice da dove vengono i dati, con quale licenza e dove trovare l\'originale', () => {
+  assert.ok(existsSync(dataUrl('LICENSE-OFF.md')));
+  const licence = readFileSync(dataUrl('LICENSE-OFF.md'), 'utf8');
+  for (const needle of ['Open Food Facts', 'ODbL', 'opendatacommons.org', 'openfoodfacts.org']) assert.ok(licence.includes(needle), `manca "${needle}"`);
+});

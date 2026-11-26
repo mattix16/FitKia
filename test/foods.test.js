@@ -22,8 +22,8 @@ test('id univoci (gruppi, tipi e alimenti semplici insieme) e nomi univoci, anch
   for (const list of [FOODS, LOGGABLE]) assert.equal(new Set(list.map(f => foldText(f.name))).size, list.length);
 });
 
-test('il dizionario ha almeno 400 voci registrabili (è stato tolto qualcosa per sbaglio?)', () => {
-  assert.ok(LOGGABLE.length >= 400, `solo ${LOGGABLE.length} voci`);
+test('il dizionario ha almeno 500 voci registrabili (è stato tolto qualcosa per sbaglio?)', () => {
+  assert.ok(LOGGABLE.length >= 500, `solo ${LOGGABLE.length} voci`);
 });
 
 test('gruppi ben formati: id "gruppo-…", almeno due tipi, un default che esiste, niente valori propri, etichette uniche', () => {
@@ -118,7 +118,8 @@ test('matchFoods: accenti e plurali non contano', () => {
 });
 
 test('matchFoods: gli alias portano all\'alimento giusto', () => {
-  assert.deepEqual(names('spaghetti'), ['Pasta']);                    // alias del gruppo Pasta
+  assert.equal(names('spaghetti')[0], 'Pasta');                       // alias del gruppo Pasta: viene per primo...
+  assert.ok(names('spaghetti').includes('Pasta alle vongole'));       // ...poi i piatti che si chiamano anche "spaghetti alle vongole"                    // alias del gruppo Pasta
   assert.ok(names('nutella').includes('Crema di nocciole e cacao'));
   assert.ok(names('espresso').includes('Caffè (espresso)'));
 });
@@ -172,6 +173,44 @@ test('copertura: nelle ricerche ambigue il primo risultato è quello giusto', ()
     ['skyr', 'Yogurt (Skyr)'], ['ciabatta', 'Pane (Ciabatta)']]) {
     assert.equal(label(matchFoods(query, FOODS)[0]), first, query);
   }
+});
+
+// I tester non trovavano molti cibi nostrani (ossobuco, pizzoccheri, ricciarelli...): ognuno di questi prima non dava nessun risultato.
+test('copertura: i cibi nostrani che i tester non trovavano ora hanno un risultato', () => {
+  const queries = ['pizzoccheri', 'orecchiette', 'trofie', 'bucatini', 'pasta alla norma', 'pasta alle vongole', 'spaghetti allo scoglio', 'pasta alla gricia', 'pasta e patate',
+    'ribollita', 'zuppa di farro', 'passato di verdure', 'cous cous', 'risotto alla pescatora', 'risotto al radicchio', 'crespelle', 'supplì', 'panzanella', 'caponata', 'peperonata',
+    "olive all'ascolana", 'mozzarella in carrozza', 'focaccia di recco', 'gnocco fritto', 'saltimbocca', 'scaloppine', 'ossobuco', 'arrosto di vitello', 'trippa', 'frittura di calamari',
+    'fritto misto', 'sarde', 'uova strapazzate', 'insalata di pollo', 'vitello tonnato', 'prosciutto e melone', 'carpaccio', 'pollo alla cacciatora', 'zampone', 'culatello', 'nduja',
+    'bollito misto', 'brasato', 'baccalà mantecato', 'caciocavallo', 'ricotta di pecora', 'bocconcini', 'stracciatella', 'caprino', 'primosale', 'halloumi', 'pizza al taglio',
+    'pane toscano', 'pane di altamura', 'tigella', 'crostini', 'panino al latte', 'pan brioche', 'panzerotto', 'calzone', 'piadina prosciutto e formaggio', 'panino con mortadella',
+    'maritozzo', 'bignè', 'zeppola', 'cassata', 'torta della nonna', 'torta di mele', 'ricciarelli', 'zabaione', 'granita', 'tartufo', 'semifreddo', 'strudel', 'pastiera', 'struffoli',
+    'chiacchiere', 'castagnaccio', 'torta caprese', 'torta al cioccolato', 'crema pasticcera', 'gelato alla frutta', "fichi d'india", 'nespole', 'scarola', 'puntarelle', 'giardiniera',
+    'melanzane grigliate', 'zucchine grigliate', 'farinata', 'vermouth', 'lambrusco', 'pasta fresca'];
+  assert.deepEqual(queries.filter(query => matchFoods(query, FOODS).length === 0), []);
+});
+
+test('copertura: per i cibi nostrani il primo risultato è quello giusto', () => {
+  for (const [query, first] of [['ossobuco', 'Ossobuco alla milanese'], ['pizzoccheri', 'Pizzoccheri alla valtellinese'], ['ricciarelli', 'Ricciarelli'], ['caciocavallo', 'Caciocavallo'],
+    ['vitello tonnato', 'Vitello tonnato'], ['pasta alla norma', 'Pasta alla norma'], ['torta della nonna', 'Torta della nonna'], ['pasta e patate', 'Pasta e patate'],
+    ['trippa', 'Trippa alla fiorentina'], ['maritozzo', 'Maritozzo con la panna'], ['nduja', 'Nduja calabrese'], ['frittura di calamari', 'Calamari fritti']]) {
+    assert.equal(label(matchFoods(query, FOODS)[0]), first, query);
+  }
+});
+
+// Snack e prodotti di marca comuni (Twix e simili): prima c'erano solo voci generiche, chi cercava "Twix" non trovava nulla. Per ognuno, scritto come lo scrive chi cerca,
+// il primo risultato deve essere proprio quel prodotto.
+test('copertura: gli snack e i prodotti di marca più comuni in Italia ci sono, e vengono per primi', () => {
+  const expected = [['twix', 'Twix'], ['snickers', 'Snickers'], ['mars', 'Mars'], ['bounty', 'Bounty'], ['kitkat', 'KitKat'], ['kit kat', 'KitKat'], ['kinder bueno', 'Kinder Bueno'],
+    ['kinder cereali', 'Kinder Cereali'], ['kinder cioccolato', 'Kinder Cioccolato'], ['kinder delice', 'Kinder Délice'], ['kinder fetta al latte', 'Kinder Fetta al Latte'],
+    ['kinder brioss', 'Kinder Brioss'], ['kinder paradiso', 'Kinder Paradiso'], ['ferrero rocher', 'Ferrero Rocher'], ['raffaello', 'Raffaello'], ['mon cheri', 'Mon Chéri'],
+    ['baci perugina', 'Baci Perugina'], ['duplo', 'Duplo'], ['pocket coffee', 'Pocket Coffee'], ['toblerone', 'Toblerone'], ['lindt excellence', 'Lindt Excellence 70%'],
+    ['lindor', 'Lindt Lindor'], ["m&m's", "M&M's (arachidi)"], ['smarties', 'Smarties'], ['nutella b-ready', 'Nutella B-ready'], ['nutella biscuits', 'Nutella Biscuits'],
+    ['haribo', "Haribo Orsetti d'oro"], ['tronky', 'Tronky'], ['pan di stelle', 'Biscotti Pan di Stelle'], ['gocciole', 'Gocciole Pavesi'], ['oreo', 'Oreo'], ['ringo', 'Ringo'],
+    ['pavesini', 'Pavesini'], ['abbracci', 'Abbracci'], ['baiocchi', 'Baiocchi'], ['macine', 'Macine'], ['tarallucci', 'Tarallucci'], ["mcvitie's digestive", "McVitie's Digestive"],
+    ['girella', 'Girella'], ['gran cereale', 'Gran Cereale'], ['pan goccioli', 'Pan Goccioli'], ['gran pavesi', 'Gran Pavesi'], ['tuc', 'TUC'], ['ritz', 'Ritz'],
+    ['pringles', 'Pringles Original'], ['fonzies', 'Fonzies'], ['san carlo', 'Patatine San Carlo'], ['doritos', 'Doritos'], ['red bull', 'Red Bull'], ['estathé', 'Estathé limone'],
+    ['special k', 'Special K (barretta)'], ['sottilette', 'Sottilette']];
+  assert.deepEqual(expected.filter(([query, first]) => label(matchFoods(query, FOODS)[0] ?? { name: '—' }) !== first).map(([query]) => query), []);
 });
 
 test('searchFoods: senza distinzione di maiuscole, e gli alimenti personali vengono prima', async () => {

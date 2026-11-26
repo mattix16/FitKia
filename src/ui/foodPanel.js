@@ -2,9 +2,11 @@
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor } from '../data/foods.js';
+import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
+import { nameKey } from '../data/searchText.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
-import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals } from '../log.js';
+import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
 import { escapeHtml as esc, showFieldErrors, choiceMarkup } from './forms.js';
 import { showUndo } from './toast.js';
@@ -16,7 +18,14 @@ const $ = id => document.getElementById(id);
 
 let currentMeal = null; // pasto per cui la finestra è aperta
 let currentDay = null;  // giorno ('YYYY-MM-DD') per cui la finestra è aperta: fissato all'apertura, non cambia finché è aperta
-let results = [];       // ultimi risultati di ricerca
+let results = [];       // ultimi risultati di ricerca: i tuoi alimenti e quelli del dizionario curato
+let bigResults = [];    // i prodotti del dizionario grande trovati finora (a pagine: "Mostra altri" ne aggiunge)
+let bigQuery = '';      // cosa si è cercato nel dizionario grande (le pagine successive cercano lo stesso testo)
+let bigTotal = 0;       // quanti ne trova la ricerca in tutto
+let bigState = 'idle';  // 'idle' (non si cerca) | 'loading' | 'ready' | 'failed'
+let bigBusy = false;    // sta arrivando un'altra pagina
+let searchToken = 0;    // l'ultima ricerca vince: la risposta in ritardo di una precedente si scarta
+const BIG_PAGE = 40;    // prodotti del dizionario grande per pagina
 let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplice o un gruppo (Latte, Pasta...)
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
@@ -27,6 +36,30 @@ let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'me
 const customFoods = () => getState().customFoods;
 /** Cosa si registra: l'alimento scelto o, per un gruppo, il tipo scelto con nome "Gruppo (Tipo)" (la forma di un alimento semplice). */
 const chosenFood = () => variantFood(selected, variantId);
+
+/** Un risultato (del dizionario curato o del grande) dal suo id. */
+const findResult = id => results.find(food => food.id === id) ?? bigResults.find(food => food.id === id);
+
+/** L'ultima voce del diario con questo id, negli stessi giorni che guardano i Recenti (dal giorno aperto all'indietro). */
+function lastEntryOf(foodId) {
+  const { logs } = getState();
+  for (let back = 0; back < RECENT_DAYS; back++) {
+    for (const entries of Object.values(logs[shiftDayKey(currentDay, -back)] ?? {})) {
+      const found = [...entries].reverse().find(entry => entry.foodId === foodId);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/** L'alimento con questo id: tuo o del dizionario curato; oppure un prodotto del dizionario grande, ricostruito dalla sua ultima voce del diario
+ *  (quel dizionario può non essere ancora caricato, o mancare del tutto: un Recente deve comparire lo stesso). null se non c'è più. */
+function foodById(id) {
+  const known = findFood(id, customFoods());
+  if (known || !isBigId(id)) return known;
+  const entry = lastEntryOf(id);
+  return entry ? foodFromEntry(entry) : null;
+}
 /** Cosa hai mangiato negli ultimi giorni, dal più usato (prima il pasto aperto): `ids` sceglie il tipo di un gruppo, `grams` la porzione. */
 function usage() {
   const recent = recentFoods(getState().logs, Infinity, currentDay, RECENT_DAYS, currentMeal);
@@ -98,15 +131,63 @@ function renderCustomFoodOffer(text, searching, count) {
   }
 }
 
+/** Cerca: i tuoi alimenti e quelli del dizionario curato subito, poi i prodotti di marca (dizionario grande, in un Worker). L'ultima ricerca vince:
+ *  la risposta in ritardo di una ricerca precedente si scarta. */
 async function showResults() {
+  const token = ++searchToken;
   const text = $('food-search').value;
   const searching = text.trim() !== '';
-  results = (await listFoods(text, customFoods())).slice(0, MAX_RESULTS);
+  const curated = (await listFoods(text, customFoods())).slice(0, MAX_RESULTS);
+  if (token !== searchToken) return;
+  results = curated;
+  bigResults = [];
+  bigTotal = 0;
+  bigBusy = false;
+  bigQuery = text;
+  bigState = searching ? 'loading' : 'idle';
+  renderResults();                                       // subito: i tuoi alimenti e quelli curati; i prodotti di marca arrivano dopo, senza far aspettare
+  if (searching) await loadBigPage(token);
+}
+
+/** La pagina successiva dei prodotti del dizionario grande (la prima, a ricerca nuova), senza i nomi che l'elenco curato mostra già. */
+async function loadBigPage(token) {
+  const exclude = new Set(results.map(food => nameKey(food.name)));
+  const page = await bigDictionary.search(bigQuery, { limit: BIG_PAGE, offset: bigResults.length, exclude });
+  if (token !== searchToken) return;                     // nel frattempo si è scritto altro
+  bigBusy = false;
+  bigState = page.failed ? 'failed' : 'ready';
+  bigResults = [...bigResults, ...page.foods];
+  bigTotal = page.total;
+  renderResults();
+}
+
+/** "Mostra altri (N)" e la riga sotto la lista: "cerco..." mentre arriva, la citazione di Open Food Facts quando ci sono prodotti di marca. */
+function renderBigFooter() {
+  const remaining = bigTotal - bigResults.length;
+  const more = $('food-more');
+  more.classList.toggle('hidden', !(bigState === 'ready' && remaining > 0));
+  more.disabled = bigBusy;
+  more.textContent = bigBusy ? 'Carico…' : `Mostra altri (${remaining.toLocaleString('it-IT')})`;
+  const listEmpty = results.length + bigResults.length === 0;
+  const note = bigState === 'loading' ? (listEmpty ? '' : 'Cerco anche tra i prodotti di marca…')
+    : bigState === 'failed' ? 'I prodotti di marca non sono disponibili in questo momento.'
+    : bigResults.length > 0 ? 'Prodotti di marca: dati di Open Food Facts (© contributori, licenza ODbL). Controlla sempre l\'etichetta.' : '';
+  $('food-big-note').textContent = note;
+  $('food-big-note').classList.toggle('hidden', note === '');
+}
+
+/** Disegna l'elenco: i tuoi alimenti e quelli curati, poi i prodotti di marca trovati finora. */
+function renderResults() {
+  const text = $('food-search').value;
+  const searching = text.trim() !== '';
   const use = usage();
   // A ricerca vuota l'elenco ha solo gli alimenti tuoi: con il titolo "I tuoi alimenti", o un suggerimento se non ne hai.
   $('food-results-title').classList.toggle('hidden', searching || results.length === 0);
-  const empty = searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.' : 'Cerca tra oltre 400 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.';
-  $('food-results').innerHTML = results.map(food => {
+  const empty = bigState === 'loading' ? 'Cerco…'
+    : searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.'
+    : bigDictionary.status() === 'failed' ? 'Cerca tra oltre 500 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.'
+    : 'Cerca tra oltre 100.000 alimenti e prodotti: «pasta», «Nutella», «latte»… Se non c\'è, lo crei tu.';
+  $('food-results').innerHTML = [...results, ...bigResults].map(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
     // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
     const offer = proposal(food, use);
@@ -114,14 +195,15 @@ async function showResults() {
     return `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `Aggiungi subito ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
   }).join('')
     || `<li class="text-sm text-muted">${empty}</li>`;
-  renderCustomFoodOffer(text, searching, results.length);
+  renderBigFooter();
+  renderCustomFoodOffer(text, searching, results.length + bigResults.length + (bigState === 'loading' ? 1 : 0));   // mentre cerca, non si offre di creare l'alimento
   renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
 }
 
@@ -133,7 +215,7 @@ function renderQuick() {
   // I recenti di questo pasto vengono per primi (la colazione propone prima ciò che di solito si mangia a colazione).
   // Contano i giorni a partire da quello aperto all'indietro: su un giorno passato non si vede mai il "futuro".
   const recents = recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, RECENT_DAYS, currentMeal)
-    .map(item => ({ item, food: findFood(item.foodId, customFoods()) }))
+    .map(item => ({ item, food: foodById(item.foodId) }))
     .filter(({ food }) => food);                                     // un alimento personale eliminato non si propone più
   // Come le righe dei risultati: toccare la riga apre il pannello con la porzione dell'ultima volta, il "+" la aggiunge subito.
   $('food-recents').innerHTML = recents.map(({ item, food }) => {
@@ -245,7 +327,7 @@ function startEdit(entryId) {
   selected = null;
   variantId = null;                                      // in modifica si cambiano solo i grammi: niente chip dei tipi
   editing = { mealId: currentMeal, entry };
-  showPicker({ title: entry.name, food: findFood(entry.foodId, customFoods()), grams: entry.grams });
+  showPicker({ title: entry.name, food: foodById(entry.foodId), grams: entry.grams });
   renderEntries();                                       // evidenzia la riga in modifica
 }
 
@@ -323,6 +405,12 @@ export function mountFoodPanel() {
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); });
   $('food-search').addEventListener('input', showResults);
+  $('food-more').addEventListener('click', async () => {  // "Mostra altri": la pagina successiva dei prodotti di marca
+    if (bigBusy || bigState !== 'ready') return;
+    bigBusy = true;
+    renderBigFooter();
+    await loadBigPage(searchToken);
+  });
   $('food-grams').addEventListener('input', showPreview);
   $('food-meal-bar').addEventListener('click', () => setView('meal'));
   $('food-meal-back').addEventListener('click', () => setView('add'));
@@ -337,7 +425,7 @@ export function mountFoodPanel() {
     }
     const quick = event.target.closest('[data-quick-add-id]');
     if (quick) {                                          // "+": la porzione scritta nella riga, subito, con "Annulla"
-      const food = results.find(item => item.id === quick.dataset.quickAddId);
+      const food = findResult(quick.dataset.quickAddId);
       if (!food) return;
       const offer = proposal(food, usage());
       addWithUndo(offer.food, offer.grams);
@@ -345,7 +433,7 @@ export function mountFoodPanel() {
     }
     const button = event.target.closest('[data-food-id]');
     if (!button) return;
-    selected = results.find(food => food.id === button.dataset.foodId);
+    selected = findResult(button.dataset.foodId);
     // Gli stessi valori della riga: per un gruppo il tipo indicato o il più usato; i grammi dell'ultima volta, o la prima porzione, o 100 g.
     const offer = proposal(selected, usage());
     variantId = hasVariants(selected) ? offer.food.id : null;   // il tipo proposto (offer.food è già il tipo appiattito)
@@ -372,13 +460,13 @@ export function mountFoodPanel() {
   $('food-recents').addEventListener('click', event => {
     const add = event.target.closest('[data-recent-add-id]');
     if (add) {                                            // "+": la porzione dell'ultima volta, subito, con "Annulla"
-      const food = findFood(add.dataset.recentAddId, customFoods());
+      const food = foodById(add.dataset.recentAddId);
       if (!food) return;
       addWithUndo(food, Number(add.dataset.grams));
       return flashAdded(food.id);
     }
     const row = event.target.closest('[data-recent-id]');
-    const food = row && findFood(row.dataset.recentId, customFoods());
+    const food = row && foodById(row.dataset.recentId);
     if (!food) return;
     selected = food;                                      // un recente è già un tipo o un alimento semplice: niente chip dei tipi
     variantId = null;
@@ -497,6 +585,8 @@ export function openFoodPanel(mealId) {
   $('food-undo').textContent = '';
   $('favorite-error').textContent = '';
   $('favorite-form').reset();
+  // Il dizionario grande si carica ora, in un Worker: quando si scrive è già pronto. Se non riesce (o quando riesce) il suggerimento a ricerca vuota si aggiorna.
+  bigDictionary.ensure().then(() => { if ($('food-dialog').open && $('food-search').value.trim() === '') renderResults(); });
   showResults();
   renderEntries();
   $('food-scroll').scrollTop = 0;                        // il centro riparte dall'alto (la finestra si riusa)

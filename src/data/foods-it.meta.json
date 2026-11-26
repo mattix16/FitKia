@@ -1,0 +1,49 @@
+{
+  "format": "fitkia-foods v1",
+  "generatedBy": "scripts/build-dictionary.mjs",
+  "source": {
+    "name": "Open Food Facts",
+    "site": "https://world.openfoodfacts.org",
+    "export": "https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz"
+  },
+  "exportDate": "2026-11-23",
+  "license": {
+    "name": "Open Database License (ODbL) 1.0",
+    "url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "contents": "Database Contents License (DbCL) 1.0",
+    "contentsUrl": "https://opendatacommons.org/licenses/dbcl/1-0/",
+    "notice": "Contiene informazioni da Open Food Facts (https://world.openfoodfacts.org), disponibili con licenza ODbL 1.0."
+  },
+  "columns": [
+    "code",
+    "name",
+    "brand",
+    "kcal",
+    "protein",
+    "carbs",
+    "fat",
+    "serving",
+    "flags"
+  ],
+  "max": 100000,
+  "counts": {
+    "exportRows": 4929745,
+    "italian": 274391,
+    "valid": 128595,
+    "duplicates": 9553,
+    "unique": 119042,
+    "cut": 19042,
+    "written": 100000
+  },
+  "rejected": {
+    "senza prove di vita": 71545,
+    "valori nutrizionali mancanti": 45083,
+    "kcal non coerenti con i macro": 12385,
+    "nome mancante o scadente": 10915,
+    "kJ e kcal non coincidono": 2339,
+    "errori di qualità segnalati": 1158,
+    "valori impossibili": 989,
+    "tutto a zero": 805,
+    "codice non valido": 577
+  }
+}

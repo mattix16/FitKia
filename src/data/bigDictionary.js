@@ -1,0 +1,166 @@
+// Il dizionario grande (src/data/foods-it.tsv: fino a 100.000 prodotti di Open Food Facts) dal lato dell'app.
+// Si carica solo alla prima richiesta (il pannello alimenti la fa aprendosi), in un Worker: costruire l'indice costa mezzo secondo e non deve bloccare lo schermo.
+// Senza Worker (o se non parte) si ripiega sullo stesso thread. Le ricerche sono asincrone, come i fetch di domani. Niente DOM e niente storage: i test lo provano
+// con un Worker finto.
+import { createFoodIndex } from './foodIndex.js';
+import { nameKey } from './searchText.js';
+
+const DICTIONARY_URL = new URL('./foods-it.tsv', import.meta.url);
+const WORKER_URL = new URL('./foodsWorker.js', import.meta.url);
+
+// ---------- Le voci nel formato dell'app ----------
+
+/** L'id nel diario di un prodotto del dizionario grande: "off-<codice a barre>". Stabile, mai riusato. */
+export const bigId = code => `off-${code}`;
+export const isBigId = id => typeof id === 'string' && id.startsWith('off-');
+
+/** Un prodotto dell'indice -> un alimento nel formato dell'app ({ id, name, per100g, portions? }), quindi addFood e makeEntry non cambiano.
+ *  `name` è quello che finisce nel diario ("Nutella (Ferrero)": la marca si aggiunge se il nome non la contiene già); `label` e `brand` servono alla riga
+ *  della lista, che mostra il nome e la marca in grigio. La porzione è quella scritta sulla confezione, se c'è. */
+export function bigFood({ code, name, brand, per100g, serving, alcohol }) {
+  const brandInName = brand !== '' && ` ${nameKey(name)} `.includes(` ${nameKey(brand)} `);
+  const shownBrand = brandInName ? '' : brand;
+  return {
+    id: bigId(code),
+    name: shownBrand ? `${name} (${shownBrand})` : name,
+    label: name,
+    brand: shownBrand,
+    per100g,
+    ...(serving > 0 ? { portions: [{ label: '1 porzione', grams: serving }] } : {}),
+    ...(alcohol ? { alcohol: true } : {}),
+    big: true,
+  };
+}
+
+/** Un prodotto ricostruito da una sua voce del diario: i valori per 100 g si ricavano dallo snapshot (kcal e macro per quei grammi).
+ *  Serve ai Recenti, che devono comparire subito anche se il dizionario non è ancora caricato (o non c'è: offline mai scaricato).
+ *  Con gli stessi grammi dell'ultima volta dà esattamente gli stessi valori; cambiando i grammi può scostarsi di un decimale dai valori veri. */
+export function foodFromEntry({ foodId, name, grams, kcal, protein, carbs, fat }) {
+  if (!Number.isFinite(grams) || grams <= 0) return null;
+  const per100 = value => (value * 100) / grams;
+  const round1 = x => Math.round(x * 10) / 10;
+  return { id: foodId, name, per100g: { kcal: Math.round(per100(kcal)), protein: round1(per100(protein)), carbs: round1(per100(carbs)), fat: round1(per100(fat)) }, big: true };
+}
+
+// ---------- Il protocollo con il Worker ----------
+
+/** Risponde a una richiesta del Worker con l'indice: la stessa funzione serve al Worker vero (foodsWorker.js) e al Worker finto dei test. */
+export function answerRequest(index, request) {
+  switch (request.type) {
+    case 'search': return index.search(request.query, { limit: request.limit, offset: request.offset, exclude: request.exclude });
+    case 'byCode': return index.byCode(request.code);
+    default: throw new Error(`richiesta sconosciuta: ${request.type}`);
+  }
+}
+
+/** Parla con un Worker a messaggi: ogni richiesta ha un numero e la risposta lo riporta. Un errore del Worker (script che non parte...) fa fallire tutte le attese. */
+function workerBackend(worker) {
+  let nextId = 1;
+  const pending = new Map();
+  worker.onmessage = ({ data }) => {
+    const waiting = pending.get(data.id);
+    if (!waiting) return;
+    pending.delete(data.id);
+    if (data.ok) waiting.resolve(data.result); else waiting.reject(new Error(data.error));
+  };
+  worker.onerror = event => {
+    for (const waiting of pending.values()) waiting.reject(new Error(event?.message ?? 'errore del Worker'));
+    pending.clear();
+  };
+  const call = request => new Promise((resolve, reject) => { const id = nextId++; pending.set(id, { resolve, reject }); worker.postMessage({ ...request, id }); });
+  return {
+    load: () => call({ type: 'load' }),
+    search: (query, options = {}) => call({ type: 'search', query, ...options }),
+    byCode: code => call({ type: 'byCode', code }),
+    stop: () => worker.terminate(),
+  };
+}
+
+/** Il ripiego: lo stesso indice nel thread principale (il caricamento si sente per un attimo, poi è uguale). */
+function inlineBackend(fetchText) {
+  let index = null;
+  return {
+    async load() { index ??= createFoodIndex(await fetchText()); return { size: index.size }; },
+    async search(query, options) { return index.search(query, options); },
+    async byCode(code) { return index.byCode(code); },
+    stop() {},
+  };
+}
+
+async function fetchDictionary() {
+  const response = await fetch(DICTIONARY_URL);
+  if (!response.ok) throw new Error(`dizionario non disponibile (${response.status})`);
+  return response.text();
+}
+
+/** Avvia il dizionario: in un Worker se si può; se il Worker non parte o non riesce a caricare, nel thread principale. Se fallisce anche quello, rifiuta. */
+export async function startBackend({ createWorker = () => new Worker(WORKER_URL, { type: 'module' }), fetchText = fetchDictionary } = {}) {
+  let worker = null;
+  try {
+    worker = workerBackend(createWorker());
+    await worker.load();
+    return worker;
+  } catch {
+    worker?.stop();
+  }
+  const inline = inlineBackend(fetchText);
+  await inline.load();
+  return inline;
+}
+
+// ---------- Il dizionario dal lato dell'app ----------
+
+/**
+ * `start` avvia il lato che fa il lavoro (di norma startBackend). Stati: 'idle' (non ancora chiesto), 'loading', 'ready', 'failed' (il caricamento non è riuscito:
+ * le ricerche rispondono `failed` senza riprovare; si riprova con `ensure()`, che il pannello chiama a ogni apertura).
+ */
+export function createBigDictionary({ start = startBackend } = {}) {
+  let state = 'idle';
+  let backend = null;
+  let loading = null;
+
+  /** Carica se serve; true = pronto. Chi lo chiama mentre carica aspetta lo stesso caricamento. Dopo un fallimento riprova. */
+  function ensure() {
+    if (state === 'ready') return Promise.resolve(true);
+    if (loading) return loading;
+    state = 'loading';
+    const run = async () => {
+      try { backend = await start(); await backend.load?.(); state = 'ready'; return true; } catch { backend = null; state = 'failed'; return false; }
+    };
+    loading = run().finally(() => { loading = null; });
+    return loading;
+  }
+
+  const ready = () => (state === 'failed' ? Promise.resolve(false) : ensure());
+  /** Il lato che lavora si è rotto a metà (Worker morto...): si butta e la richiesta dopo ricarica da sola. */
+  const lose = () => { backend?.stop?.(); backend = null; state = 'idle'; };
+
+  /** I prodotti che corrispondono, già nel formato dell'app. `exclude`: nomi (nameKey) che il dizionario curato mostra già. */
+  async function search(query, { limit, offset, exclude } = {}) {
+    if (!(await ready())) return { total: 0, foods: [], failed: true };
+    try {
+      const { total, items } = await backend.search(query, { limit, offset, exclude });
+      return { total, foods: items.map(bigFood), failed: false };
+    } catch {
+      lose();
+      return { total: 0, foods: [], failed: true };
+    }
+  }
+
+  /** Il prodotto con questo codice a barre, nel formato dell'app; null se non c'è o il dizionario non è disponibile. */
+  async function find(code) {
+    if (!(await ready())) return null;
+    try {
+      const item = await backend.byCode(code);
+      return item ? bigFood(item) : null;
+    } catch {
+      lose();
+      return null;
+    }
+  }
+
+  return { ensure, search, find, status: () => state };
+}
+
+/** L'istanza dell'app. */
+export const bigDictionary = createBigDictionary();

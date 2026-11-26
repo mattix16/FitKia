@@ -1,22 +1,27 @@
 // Service Worker di Fitkia. Cambia VERSION a ogni release: è ciò che fa arrivare gli aggiornamenti agli utenti.
-const VERSION = 'v20';
+const VERSION = 'v22';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './app.css',
   './src/main.js', './src/config.js', './src/nutrition.js', './src/validation.js',
-  './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/backup.js', './src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/history.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js',
+  './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/backup.js', './src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/history.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js', './src/data/searchText.js', './src/data/foodIndex.js', './src/data/bigDictionary.js', './src/data/foodsWorker.js',
   './src/ui/onboarding.js', './src/ui/dashboard.js', './src/ui/meals.js', './src/ui/foodPanel.js', './src/meta.js', './src/ui/notices.js', './src/native.js', './src/keyboard.js', './src/ui/keyboard.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
 ];
 
+// Il dizionario grande (circa 6 MB): si prova a scaricarlo subito, ma se la rete cade l'app si installa lo stesso e lo salva la prima volta che serve
+// (vedi il gestore fetch qui sotto). Chi apre l'app senza rete prima di averlo avuto ha il dizionario curato e i suoi alimenti.
+const OPTIONAL = ['./src/data/foods-it.tsv'];
+
 // Nessun CDN: gli stili sono app.css (compilato da Tailwind, vedi npm run build:css) e i font sono quelli di sistema.
-// Tutto ciò che serve è nel precache: anche il PRIMO avvio funziona senza rete.
+// Tutto ciò che serve per aprire l'app è nel precache: anche il PRIMO avvio funziona senza rete.
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(PRECACHE); // se un file manca l'installazione fallisce: meglio accorgersene subito
+    await Promise.allSettled(OPTIONAL.map(url => cache.add(url)));   // questi no: un file grosso non deve poter impedire l'installazione
   })());
 });
 

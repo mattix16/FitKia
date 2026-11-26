@@ -10,6 +10,7 @@
     "android:sync": "npm run build:www && cap sync android",
     "android:open": "cap open android",
     "icons": "node scripts/make-icons.mjs",
+    "build:dictionary": "node scripts/build-dictionary.mjs",
     "test": "node --test",
     "e2e": "node e2e/browser.cjs"
   },

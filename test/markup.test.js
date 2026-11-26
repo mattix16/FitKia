@@ -37,7 +37,7 @@ test('nessuna <dialog> ha un display suo: flex, grid o block la terrebbero sempr
 test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione con ricerca, centro che scorre, piede con grammi e "Aggiungi"', () => {
   // Il centro ha due viste: "Aggiungi" (risultati, alimento tuo) e "Pasto" (già aggiunti, preferiti); "indietro" sta nell'intestazione, al posto della
   // ricerca, e la barra del pasto nel piede sopra il picker. Nel picker i tipi di un gruppo (Latte -> Intero, Scremato...) stanno sopra le porzioni.
-  const order = ['food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-results', 'custom-food-details', 'food-meal-view', 'food-entries',
+  const order = ['food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-results', 'food-more', 'food-big-note', 'custom-food-details', 'food-meal-view', 'food-entries',
     'favorite-form', 'food-undo', 'food-meal-bar', 'food-picker', 'food-variants', 'food-portions', 'food-grams', 'food-add'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti nel foglio');

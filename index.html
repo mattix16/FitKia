@@ -311,6 +311,10 @@
             <button id="delete-button" type="button" class="h-12 rounded-full border border-danger/40 font-semibold text-danger transition active:scale-[.97]">Elimina tutti i dati</button>
           </div>
         </section>
+        <section id="sources-card" aria-labelledby="sources-title" class="reveal card" style="--i:4">
+          <h2 id="sources-title" class="text-[17px] font-semibold tracking-tight">Fonti dei dati</h2>
+          <p class="mt-1 text-sm text-muted">I valori degli alimenti sono indicativi: controlla sempre l'etichetta di ciò che mangi. I prodotti di marca vengono da Open Food Facts, un archivio aperto scritto da volontari (© contributori di Open Food Facts, licenza ODbL, openfoodfacts.org). I dati sono dentro l'app e funzionano anche senza rete.</p>
+        </section>
       </div>
     </section>
 
@@ -369,6 +373,9 @@
           <!-- A ricerca vuota l'elenco ha solo gli alimenti tuoi, con questo titolo: il dizionario si cerca, non si scorre (vedi listFoods). -->
           <h3 id="food-results-title" class="hidden text-sm font-semibold text-muted">I tuoi alimenti</h3>
           <ul id="food-results" class="flex flex-col gap-2"></ul>
+          <!-- Prodotti di marca (dizionario grande, vedi data/bigDictionary.js): a pagine, e sotto la citazione di Open Food Facts -->
+          <button id="food-more" type="button" class="btn-soft hidden h-11 text-sm"></button>
+          <p id="food-big-note" aria-live="polite" class="hidden text-xs text-muted"></p>
         </div>
 
         <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): chiuso in una riga se ci sono risultati, aperto se non c'è nulla. -->

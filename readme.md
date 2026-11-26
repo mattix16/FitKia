@@ -29,10 +29,12 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Calcolo del fabbisogno (BMR Mifflin-St Jeor, TDEE, obiettivo perdere/mantenere/aumentare)
 - ✅ Dashboard: anello calorie (obiettivo / consumate / rimanenti) e macro (proteine, carboidrati, grassi)
 - ✅ Diario pasti: colazione, pranzo, cena, snack
-- ✅ Ricerca alimenti nel dizionario locale (oltre 400 voci: piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori) con calcolo dinamico per grammatura
+- ✅ Ricerca alimenti nel dizionario locale (oltre 500 voci: piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori, snack di marca) con calcolo dinamico per grammatura
 - ✅ Latte, yogurt, tonno, pasta, riso, pollo e pane sono una riga sola: il tipo (scremato, di soia, crudo, cotto, integrale...) si sceglie con un tocco, e l'app propone quello che usi di più
 - ✅ Aggiunta in un tocco: a ricerca vuota trovi i tuoi recenti; ogni riga mostra la porzione proposta (quella dell'ultima volta, o la porzione tipica) con le sue kcal, e il «+» la aggiunge subito, con «Annulla»
 - ✅ Foglio alimenti più corto: gli alimenti già aggiunti e «Salva come preferito» stanno dietro la barra in fondo («Pranzo · 2 alimenti · 447 kcal»), e «Crea un alimento tuo» compare solo quando cerchi
+- ✅ Più cibi nostrani (ossobuco, pizzoccheri, ricciarelli, caciocavallo...) e snack di marca (Twix, Kinder, Pan di Stelle, Pringles...): i tester non li trovavano. I valori delle marche sono verificati su Open Food Facts
+- ✅ Dizionario grande: 100.000 prodotti venduti in Italia (da Open Food Facts, licenza ODbL) cercabili senza rete in pochi millisecondi, con la marca e la porzione scritta sulla confezione; i risultati vengono a pagine («Mostra altri») e dopo i tuoi alimenti e quelli curati. Si rigenera con `npm run build:dictionary`, con controlli automatici sui valori e sui nomi
 - ✅ Water tracker
 - ✅ Weight log con storico
 - ✅ Impostazioni (ricalcolo dei target)
@@ -109,8 +111,9 @@ fitkia/
 │   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione del backup, tasto indietro
 │   ├── store.js         # stato + pub/sub
 │   ├── main.js          # bootstrap
+│   ├── data/            # i dizionari: foods.js (curato, 563 voci), foods-it.tsv (100.000 prodotti di Open Food Facts, GENERATO), la loro ricerca e il Worker
 │   └── ui/              # DOM: onboarding, dashboard, diario, impostazioni, nav, ...
-├── scripts/             # build-www.mjs (cartella www/ per Capacitor), make-icons.mjs (icone PWA e Android)
+├── scripts/             # build-www.mjs (cartella www/ per Capacitor), make-icons.mjs (icone PWA e Android), build-dictionary.mjs (rigenera data/foods-it.tsv)
 ├── icons/               # icone della PWA (generate da make-icons.mjs)
 ├── android/             # progetto Android (si apre con Android Studio), creato da Capacitor
 ├── www/                 # GENERATA (npm run build:www): i file dell'app per Capacitor. Ignorata da git
@@ -124,6 +127,7 @@ fitkia/
 - `storage.js` importa solo `config.js`.
 - `native.js` non importa nessuno: è l'unico file che parla con Capacitor, come `storage.js` lo è per `localStorage`. Legge `Capacitor` al momento della chiamata e nel browser non fa nulla.
 - `store.js` importa `storage.js` e `config.js`.
+- `data/foods.js`, `data/foodIndex.js` e `data/searchText.js` sono puri (niente DOM, niente storage): gli stessi moduli girano nei test, nell'app e nel Worker. `data/bigDictionary.js` parla con il Worker (`data/foodsWorker.js`) ma non tocca il DOM.
 - `ui/*` può importare `store`, `nutrition`, `validation`; **nessun altro modulo importa `ui/*`**.
 - Solo `main.js` collega le parti.
 
@@ -156,6 +160,14 @@ npm run build:css    # rigenera app.css (vedi sotto)
 npm run watch:css    # come build:css, ma resta in ascolto e rigenera a ogni modifica
 ```
 
+### Il dizionario grande: `src/data/foods-it.tsv` si genera, non si scrive
+
+Fino a 100.000 prodotti venduti in Italia, estratti dall'esportazione di [Open Food Facts](https://world.openfoodfacts.org/data) (dati © contributori di Open Food Facts, licenza ODbL: l'estratto è offerto con la stessa licenza, vedi `src/data/LICENSE-OFF.md`). Una riga per prodotto, già in ordine di rilevanza in Italia; il rapporto dei controlli sta in `foods-it.meta.json`.
+
+- **Rigenerarlo**: scarica `en.openfoodfacts.org.products.csv.gz` (circa 1,5 GB, si aggiorna ogni notte) in una cartella FUORI dal progetto e lancia `npm run build:dictionary -- <percorso> --export-date AAAA-MM-GG`. Si legge in streaming (non si decomprime), serve circa un minuto e mezzo e 300 MB di memoria; lo script stampa quanti prodotti scarta e perché.
+- **Cosa entra** (le regole sono in `scripts/lib/dictionary.mjs`, provate da `test/dictionary-build.test.js`): codice a barre valido; nome presente e pulito (via emoji, alfabeti non latini, TUTTO MAIUSCOLO, il peso in coda); kcal, proteine, carboidrati e grassi per 100 g che tornano tra loro (4P+4C+9G, tenendo conto di fibre, polioli e alcol; kJ e kcal d'accordo; gli zuccheri non oltre i carboidrati); nessun errore di qualità segnalato da Open Food Facts; almeno una scansione o una scheda completa al 45%; un solo prodotto per nome, marca e kcal. Si ordina per rilevanza in Italia (scansioni fatte in Italia, prefisso italiano del codice, completezza della scheda) e si tiene il tetto di 100.000. `test/foods-it-data.test.js` controlla che il file consegnato sia fatto bene.
+- **Cercare**: `data/foodIndex.js` (puro) cerca per inizio di parola nel nome e nella marca, senza accenti e con singolare e plurale uguali, in pochi millisecondi; `data/foodsWorker.js` lo carica la prima volta che si apre il pannello alimenti e lavora fuori dal thread dello schermo (senza Worker si ripiega sullo stesso thread). Nel diario un prodotto è `off-<codice a barre>`, con il nome e la marca scelti al momento dell'aggiunta come ogni altra voce: se il file cambia, il diario non cambia.
+
 ### Gli stili: `app.css` si genera, non si scrive
 
 Il CSS dell'app non gira più nel browser: **Tailwind lo compila prima**, e l'app carica un file già pronto (`app.css`). Per questo funziona anche offline al primo avvio.
@@ -176,6 +188,7 @@ Il CSS dell'app non gira più nel browser: **Tailwind lo compila prima**, e l'ap
 
 - App shell in precache (HTML, CSS, JS, icone, font self-hosted), cache con nome versionato.
 - Asset statici: cache-first. Nessuna API esterna: tutto funziona senza rete.
+- Il dizionario grande (circa 6 MB) si scarica a parte, «al meglio» (`OPTIONAL` in `sw.js`): se la rete cade durante l'installazione l'app si installa lo stesso e lo salva la prima volta che serve.
 - Pulizia delle vecchie cache in `activate`; avviso "nuova versione disponibile" invece di aggiornare di colpo.
 
 <Todo assignee="Mattia">
@@ -232,6 +245,8 @@ Le icone (PWA e Android) si generano da un solo disegno in vetro: `scripts/make-
 ## Privacy
 
 Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositivo**, nessun account, nessun invio a server. Le stime caloriche non sono consigli medici. Nell'app Android il backup automatico di Google è disattivato: i dati lasciano il telefono solo per un backup che scegli tu.
+
+**Fonti dei dati nutrizionali.** I valori per 100 g sono indicativi (medie arrotondate da tabelle italiane e internazionali): controllali sull'etichetta di ciò che compri. Quelli dei prodotti di marca vengono da [Open Food Facts](https://openfoodfacts.org) (dati © contributori di Open Food Facts, licenza ODbL): alcune voci curate sono state verificate lì, e un estratto di 100.000 prodotti venduti in Italia sta dentro l'app (`src/data/foods-it.tsv`, con la licenza in `src/data/LICENSE-OFF.md`). Sono scritti da volontari e possono contenere errori. La citazione è sotto i risultati e in Impostazioni; l'app non fa richieste di rete.
 
 <Todo assignee="Mattia">
   Aggiungi export/cancellazione dei dati alla roadmap e decidi come mostrare l'avviso all'utente.
