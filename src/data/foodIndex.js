@@ -9,6 +9,8 @@ import { queryTokens, nameKey } from './searchText.js';
 
 const FORMAT = '#fitkia-foods v1';
 const DEFAULT_LIMIT = 40;
+const MANY_EXACT = 8;           // più di 8 prodotti con il nome uguale a ciò che si è scritto ("Yogurt" x126): è un nome generico e non passa avanti ai prodotti con un nome vero
+const MIN_BRAND_PRODUCTS = 3;   // una marca ha un chip solo con almeno 3 prodotti tra i risultati
 // Una riga buona: codice a barre, nome, marca, kcal, proteine, carboidrati, grassi, porzione e (facoltativo) i flag.
 const GOOD_ROW = /^\d{8,14}\t[^\t]+\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*(\t[^\t]*)?$/;
 
@@ -23,7 +25,7 @@ const stemmed = text => text.replace(/\b([a-z0-9]{3}[a-z0-9]*?)[aeiou]+\b/g, '$1
 
 /**
  * Legge il file del dizionario e prepara la ricerca. Un file di un'altra versione si rifiuta (meglio nessun dizionario grande che uno letto male).
- * @returns {{ size: number, search: (query: string, options?: { limit?: number, offset?: number }) => { total: number, items: object[] }, byCode: (code: string) => object | null }}
+ * @returns {{ size: number, search: (query: string, options?: { limit?: number, offset?: number, exclude?: Iterable<string>, brand?: string, facets?: number }) => { total: number, items: object[], brands?: { key: string, label: string, count: number }[] }, byCode: (code: string) => object | null }}
  *  Ogni voce: { code, name, brand, per100g: { kcal, protein, carbs, fat }, serving (grammi, 0 se manca), alcohol }.
  */
 export function createFoodIndex(text) {
@@ -43,24 +45,48 @@ export function createFoodIndex(text) {
     return { code, name, brand, per100g: { kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat) }, serving: Number(serving), alcohol: flags.includes('a') };
   }
 
-  /** `exclude` (facoltativo): insieme di nomi (vedi nameKey) da non restituire: quelli che il dizionario curato mostra già. */
-  function search(query, { limit = DEFAULT_LIMIT, offset = 0, exclude = null } = {}) {
+  /** Le marche per i chip: quelle con almeno MIN_BRAND_PRODUCTS prodotti, per numero decrescente e poi per rilevanza; meno di 2 marche = nessun chip. */
+  function topBrands(counts, firstAt, facets) {
+    const eligible = [...counts].filter(([, count]) => count >= MIN_BRAND_PRODUCTS).sort((a, b) => b[1] - a[1] || firstAt.get(a[0]) - firstAt.get(b[0]));
+    if (eligible.length < 2) return [];
+    return eligible.slice(0, facets).map(([key, count]) => ({ key, label: rows[firstAt.get(key)].split('\t')[2], count }));
+  }
+
+  /**
+   * `exclude` (facoltativo): insieme di nomi (vedi nameKey) da non restituire: quelli che il dizionario curato mostra già.
+   * `brand` (facoltativo): la chiave di una marca (nameKey della marca): tiene solo i prodotti di quella marca.
+   * `facets` (facoltativo): quante marche elencare in `brands` ({ key, label, count }): quelle con più prodotti tra i risultati, contate senza il filtro `brand`
+   * (così non cambiano quando se ne sceglie una). Senza `facets` non c'è la proprietà `brands`.
+   */
+  function search(query, { limit = DEFAULT_LIMIT, offset = 0, exclude = null, brand = null, facets = 0 } = {}) {
     const tokens = [...new Set(queryTokens(query))];
-    if (tokens.length === 0) return { total: 0, items: [] };
+    if (tokens.length === 0) return facets > 0 ? { total: 0, items: [], brands: [] } : { total: 0, items: [] };
     const excluded = exclude ? new Set(exclude) : null;                         // un insieme o un elenco di nomi
     const skipNames = excluded && excluded.size > 0 ? excluded : null;
+    const onlyBrand = brand ? String(brand) : null;
+    const counts = facets > 0 ? new Map() : null;                               // marca -> quanti prodotti...
+    const firstAt = facets > 0 ? new Map() : null;                              // ...e dove compare per la prima volta (la riga più rilevante)
     const typed = ` ${nameKey(query)}`;                                         // quello che si è scritto, parola per parola (con le parole di servizio)
     const starts = tokens.map(token => ` ${token}`);                            // ogni parola cercata deve cominciare una parola...
     const whole = tokens.map(token => ` ${token} `);                            // ...e se la sua radice è tutta la parola (singolare e plurale compresi) vale di più
     const firstWord = ` ${tokens[0]} `;
     const tiers = [[], [], [], []];                                             // nome uguale | parole intere nel nome, la prima è la prima cercata | parole intere o nome che inizia così | inizi di parola
+    let exactTotal = 0;                                                         // quanti nomi sono uguali a ciò che si è scritto (contati prima del filtro per marca)
     for (let i = 0; i < hay.length; i++) {
       const h = hay[i];
       let all = true;
       for (const needle of starts) if (!h.includes(needle)) { all = false; break; }
       if (!all) continue;
-      if (skipNames && skipNames.has(h.slice(1, h.indexOf(' | ')))) continue;
-      if (h.startsWith(`${typed} |`)) { tiers[0].push(i); continue; }
+      const bar = h.indexOf(' | ');
+      if (skipNames && skipNames.has(h.slice(1, bar))) continue;
+      const exact = h.startsWith(`${typed} |`);
+      if (exact) exactTotal++;
+      if (onlyBrand || counts) {
+        const key = h.slice(bar + 3).trim();                                    // la marca come la legge l'indice
+        if (counts && key) { counts.set(key, (counts.get(key) ?? 0) + 1); if (!firstAt.has(key)) firstAt.set(key, i); }
+        if (onlyBrand && key !== onlyBrand) continue;
+      }
+      if (exact) { tiers[0].push(i); continue; }
       const s = stems[i];
       const nameEnd = s.indexOf(' | ');
       let wholeName = true, wholeAnywhere = true;
@@ -74,16 +100,19 @@ export function createFoodIndex(text) {
       else tiers[3].push(i);
     }
     const total = tiers[0].length + tiers[1].length + tiers[2].length + tiers[3].length;
+    const order = exactTotal > MANY_EXACT ? [tiers[1], tiers[0], tiers[2], tiers[3]] : tiers;       // tanti nomi uguali = un nome generico: passano dopo quelli con un nome vero
     const picked = [];
     let skip = Math.max(0, Math.floor(offset));
     const wanted = Math.max(0, Math.floor(limit));
-    for (const tier of tiers) {
+    for (const tier of order) {
       if (skip >= tier.length) { skip -= tier.length; continue; }
       for (let k = skip; k < tier.length && picked.length < wanted; k++) picked.push(tier[k]);
       skip = 0;
       if (picked.length >= wanted) break;
     }
-    return { total, items: picked.map(itemAt) };
+    const result = { total, items: picked.map(itemAt) };
+    if (counts) result.brands = topBrands(counts, firstAt, facets);
+    return result;
   }
 
   function byCode(code) {

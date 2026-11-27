@@ -101,6 +101,51 @@ test('search: `exclude` toglie i prodotti il cui nome è già mostrato altrove (
     index.search('b', { limit: 100, exclude: new Set(['nutella b ready']) }).items.slice(2, 4).map(item => item.name));   // e le pagine restano coerenti
 });
 
+// ---- elenco snello: nomi uguali tanti, filtro per marca, marche ----
+
+/** Una riga del file: codice, nome, marca, kcal, tre macro, porzione, flag. */
+const row = (code, name, brand, kcal = 100) => [code, name, brand, kcal, 1, 1, 1, 0, ''].join('\t');
+const build = rows => createFoodIndex(`#fitkia-foods v1\n${rows.join('\n')}\n`);
+const nameless = count => Array.from({ length: count }, (_, i) => row(`1000000${i}`, 'Yogurt', `Marca ${i}`));     // prodotti che si chiamano solo "Yogurt", di marche diverse
+
+test('search: i nomi uguali a ciò che si è scritto passano avanti solo se sono pochi (fino a 8); se sono tanti vanno dopo i prodotti con un nome vero', () => {
+  const named = [row('20000001', 'Yogurt greco', 'Fage'), row('20000002', 'Yogurt magro', 'Fage'), row('20000003', 'Yogurt al miele', 'Mila')];
+  const few = build([...nameless(8), ...named]), many = build([...nameless(9), ...named]);
+  assert.deepEqual(few.search('yogurt', { limit: 2 }).items.map(item => item.name), ['Yogurt', 'Yogurt']);                                    // 8: restano in cima
+  assert.deepEqual(many.search('yogurt', { limit: 3 }).items.map(item => item.name), ['Yogurt greco', 'Yogurt magro', 'Yogurt al miele']);   // 9: passano dopo
+  const all = many.search('yogurt', { limit: 100 });
+  assert.equal(all.total, 12);                                                                                                                // non sparisce nulla: cambia l'ordine
+  assert.deepEqual(all.items.slice(3).map(item => item.name), Array(9).fill('Yogurt'));
+  assert.deepEqual(all.items.slice(3).map(item => item.brand), Array.from({ length: 9 }, (_, i) => `Marca ${i}`));                            // e fra loro vale ancora l'ordine del file
+});
+
+test('search: `brand` tiene solo i prodotti di quella marca, e totale e pagine contano solo quelli', () => {
+  const yogurts = build([row('30000001', 'Yogurt bianco', 'Mila'), row('30000002', 'Yogurt greco', 'Fage'), row('30000003', 'Yogurt alla fragola', 'Mila'),
+    row('30000004', 'Yogurt magro', 'Mila'), row('30000005', 'Yogurt al caffè', 'Fage')]);
+  const mila = yogurts.search('yogurt', { brand: nameKey('Mila') });
+  assert.deepEqual(mila.items.map(item => item.name), ['Yogurt bianco', 'Yogurt alla fragola', 'Yogurt magro']);
+  assert.equal(mila.total, 3);
+  assert.deepEqual(yogurts.search('yogurt', { brand: 'mila', limit: 2, offset: 2 }).items.map(item => item.name), ['Yogurt magro']);
+  assert.deepEqual(yogurts.search('yogurt', { brand: 'inesistente' }), { total: 0, items: [] });
+  assert.equal(yogurts.search('yogurt', { brand: 'mila', exclude: new Set([nameKey('Yogurt bianco')]) }).total, 2);                          // insieme a exclude
+  const pages = [0, 2].flatMap(offset => yogurts.search('yogurt', { brand: 'mila', limit: 2, offset }).items.map(item => item.name));
+  assert.deepEqual(pages, mila.items.map(item => item.name));                                                                                  // le pagine messe in fila: l'elenco filtrato intero
+});
+
+test('search: `facets` dà le marche con più prodotti (almeno 3, e solo se sono almeno 2), contate senza il filtro e senza i nomi esclusi', () => {
+  const many = (brand, count, start) => Array.from({ length: count }, (_, i) => row(`${start}${i}`, `Yogurt ${brand} ${i}`, brand));
+  const idx = build([...many('Mila', 5, 4000000), ...many('Fage', 4, 4100000), ...many('Coop', 2, 4200000), row('43000001', 'Yogurt senza marca', '')]);
+  const brands = [{ key: 'mila', label: 'Mila', count: 5 }, { key: 'fage', label: 'Fage', count: 4 }];                                         // Coop ne ha 2: troppo poco; i senza marca non contano
+  assert.deepEqual(idx.search('yogurt', { facets: 8 }).brands, brands);
+  assert.equal('brands' in idx.search('yogurt'), false);                                                                                      // senza `facets` la proprietà non c'è
+  assert.deepEqual(idx.search('yogurt', { facets: 8, brand: 'fage' }).brands, brands);                                                        // il filtro non le cambia
+  assert.deepEqual(idx.search('yogurt', { facets: 1 }).brands.map(brand => brand.key), ['mila']);                                             // al massimo `facets`
+  assert.deepEqual(build(many('Mila', 5, 4400000)).search('yogurt', { facets: 8 }).brands, []);                                              // una marca sola: niente chip
+  const withoutMila = new Set(Array.from({ length: 5 }, (_, i) => nameKey(`Yogurt Mila ${i}`)));
+  assert.deepEqual(idx.search('yogurt', { facets: 8, exclude: withoutMila }).brands, []);                                                     // tolti i nomi di Mila resta solo Fage: meno di 2 marche
+  assert.deepEqual(idx.search('', { facets: 8 }), { total: 0, items: [], brands: [] });
+});
+
 test('nameKey: il nome come lo legge l\'indice (parole senza accenti, minuscole, separate da uno spazio)', () => {
   assert.equal(nameKey('Coca-Cola Original'), 'coca cola original');
   assert.equal(nameKey("  Caffè  d'orzo "), 'caffe d orzo');
@@ -134,7 +179,7 @@ test('file vero: si carica in poco tempo e contiene tutte le voci del file', () 
 test('file vero: anche le ricerche peggiori (una lettera, parole comunissime) restano veloci', () => {
   const slow = [];
   for (const query of ['a', 'e', 'la', 'il', 'latte', 'pasta', 'bio', 'cioccolato', 'pizza margherita', 'prosciutto cotto', 'zzzz', 'b', 'co', 'pa pa pa']) {
-    const { result, ms } = time(() => real.search(query));
+    const { result, ms } = time(() => real.search(query, { facets: 8 }));                                // anche con le marche
     assert.ok(result.items.length <= 40);
     if (ms > 250) slow.push(`"${query}": ${Math.round(ms)} ms`);
   }
@@ -150,6 +195,16 @@ test('file vero: i prodotti noti escono per primi', () => {
   assert.match(first('coca cola')[0].name, /coca.?cola/i);
   assert.ok(first('latte', 10).every(item => foldText(item.name).startsWith('latte')), 'i primi dieci per "latte" non iniziano tutti con latte');
   assert.ok(first('mulino bianco', 20).every(item => /mulino/i.test(item.brand + item.name)));
+});
+
+test('file vero: «yogurt», «latte» e «pasta» non cominciano con un muro di righe che si chiamano solo come la ricerca; le marche sono ordinate e con almeno 3 prodotti', () => {
+  for (const query of ['yogurt', 'latte', 'pasta']) {
+    const first = real.search(query, { limit: 12, facets: 8 });
+    assert.equal(first.items.filter(item => nameKey(item.name) === query).length, 0, `${query}: ${first.items.map(item => item.name).join(' | ')}`);
+    assert.ok(first.brands.length >= 2, query);
+    assert.ok(first.brands.every((brand, i, all) => brand.count >= 3 && brand.label && (i === 0 || all[i - 1].count >= brand.count)), query);
+  }
+  assert.equal(real.search('nutella', { limit: 1 }).items[0].name, 'Nutella');                          // pochi nomi uguali: restano in cima
 });
 
 test('file vero: ogni risultato contiene davvero le parole cercate (nessun falso positivo)', () => {

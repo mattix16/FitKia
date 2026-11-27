@@ -197,6 +197,56 @@ export function dedupeAndSort(candidates, max = Infinity) {
 /** Una riga del file: le colonne di COLUMNS separate da tabulazione (nome e marca sono già puliti: niente tabulazioni). */
 export const formatRow = c => [c.code, c.name, c.brand, c.kcal, c.protein, c.carbs, c.fat, c.serving, c.flags].join('\t');
 
+// ---------- Pulizia: ridondanza vera (doppioni, nomi in altre lingue, marche finte) ----------
+
+/** Parole che nei dati compaiono come "marca" ma sono un tipo di prodotto o un'etichetta ("Yogurt" x112, "Bio" x78...), come le legge `fold`: la marca si azzera.
+ *  Lista esplicita e corta: una parola ambigua ("Pan", "Panna", che è anche un'acqua) resta com'è. */
+export const NOT_A_BRAND = new Set(['yogurt', 'bio', 'burro', 'latte', 'miele', 'contorno']);
+
+// Solo parole francesi e tedesche che in italiano non esistono. Niente lettere con la dieresi o l'accento circonflesso: "würstel", "crêpes" e "müsli" si usano in Italia.
+const FOREIGN_WORDS = new RegExp(String.raw`\b(?:aux?|avec|sans|pour|des|du|goût|saveur|yaourt|fromage|jambon|poulet|beurre|lait|sucre|fraise|pâtes?|mit|und|ohne|für|käse|joghurt|zucker`
+  + String.raw`|schokolade|brot|milch|sahne|hähnchen|nach|von|aus|der|die|das|ein|eine|boisson|céréales|chèvre|bûche|glace|galettes?)\b`, 'i');
+/** Il nome è in francese o in tedesco (con almeno una parola inequivocabile)? Per l'app italiana sono voci che nessuno cerca. */
+export const isForeignName = name => FOREIGN_WORDS.test(name);
+
+/**
+ * Toglie la ridondanza vera da righe già in ordine di rilevanza (la prima è la più rilevante). Per ogni riga, in quest'ordine: azzera la marca se non è una marca (NOT_A_BRAND);
+ * la scarta se il nome è straniero; la scarta se una riga già tenuta ha lo stesso nome, la stessa marca e kcal entro il 10% (più 5): è lo stesso prodotto con un altro codice.
+ * Si confronta solo con le righe tenute. Restituisce righe nuove: le originali non cambiano.
+ * @returns {{ rows: object[], removed: { duplicates: number, foreign: number }, brandsCleared: number }}
+ */
+export function tidyRows(rows) {
+  const keptKcal = new Map();                                       // "nome|marca" -> kcal delle righe tenute con quel nome e quella marca
+  const kept = [];
+  const removed = { duplicates: 0, foreign: 0 };
+  let brandsCleared = 0;
+  for (const original of rows) {
+    const clear = NOT_A_BRAND.has(fold(original.brand));
+    if (clear) brandsCleared++;
+    const row = clear ? { ...original, brand: '' } : { ...original };
+    if (isForeignName(row.name)) { removed.foreign++; continue; }
+    const key = `${fold(row.name)}|${fold(row.brand)}`;
+    const same = keptKcal.get(key);
+    if (same?.some(kcal => Math.abs(kcal - row.kcal) <= 0.1 * Math.max(kcal, row.kcal) + 5)) { removed.duplicates++; continue; }
+    if (same) same.push(row.kcal); else keptKcal.set(key, [row.kcal]);
+    kept.push(row);
+  }
+  return { rows: kept, removed, brandsCleared };
+}
+
+/** Il testo di un dizionario già generato (foods-it.tsv) -> le sue righe, con i numeri come numeri. Un'intestazione diversa si rifiuta. */
+export function parseDictionary(text) {
+  const lines = String(text).split('\n').map(line => (line.endsWith('\r') ? line.slice(0, -1) : line));
+  if (lines[0] !== HEADER) throw new Error('formato del dizionario non riconosciuto');
+  return lines.slice(1).filter(Boolean).map(line => {
+    const [code, name, brand, kcal, protein, carbs, fat, serving, flags = ''] = line.split('\t');
+    return { code, name, brand, kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), serving: Number(serving), flags };
+  });
+}
+
+/** Le righe -> il testo del file (il contrario di parseDictionary). */
+export const formatDictionary = rows => `${HEADER}\n${rows.map(formatRow).join('\n')}\n`;
+
 /** Le colonne dell'esportazione che servono; si cercano per nome nell'intestazione (l'ordine e le altre colonne non contano). */
 export const NEEDED_COLUMNS = ['code', 'product_name', 'brands', 'categories_tags', 'countries_tags', 'serving_quantity', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g',
   'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'alcohol_100g', 'fiber_100g', 'polyols_100g', 'sugars_100g', 'saturated-fat_100g', 'unique_scans_n', 'completeness',
@@ -239,11 +289,14 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
     },
     finish() {
       if (position === null) throw new Error("esportazione vuota: manca l'intestazione");
-      const { rows, duplicates } = dedupeAndSort(candidates, max);
+      const { rows: sorted, duplicates } = dedupeAndSort(candidates);                // senza tetto: la pulizia viene prima, così il tetto si riempie di prodotti buoni
+      const tidy = tidyRows(sorted);
+      const rows = tidy.rows.slice(0, max);
       const valid = candidates.length, unique = valid - duplicates;
       const byCount = [...rejected].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-      return { text: `${HEADER}\n${rows.map(formatRow).join('\n')}\n`,
-        report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, cut: unique - rows.length, written: rows.length } };
+      return { text: formatDictionary(rows),
+        report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared,
+          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - rows.length, written: rows.length } };
     },
   };
 }

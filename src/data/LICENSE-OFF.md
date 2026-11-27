@@ -20,7 +20,8 @@ Il file è generato da `scripts/build-dictionary.mjs` (le regole stanno in `scri
 1. si tengono solo i prodotti con l'Italia tra i paesi di vendita;
 2. si tengono solo quelli con codice a barre valido, nome presente e valori nutrizionali per 100 g completi e coerenti tra loro (kcal con proteine, carboidrati, grassi,
    fibre, polioli e alcol; kJ con kcal), senza errori di qualità segnalati e con almeno una scansione o una scheda completa al 45%;
-3. nomi e marche sono ripuliti (spazi, peso della confezione, maiuscole, emoji, alfabeti non latini) e per ogni nome, marca e valore energetico resta un solo prodotto;
+3. nomi e marche sono ripuliti (spazi, peso della confezione, maiuscole, emoji, alfabeti non latini); per ogni nome e marca resta un solo prodotto se i valori energetici sono praticamente uguali (è lo stesso prodotto con più codici
+   a barre); si tolgono i nomi in francese o tedesco e si azzerano le «marche» che in realtà sono un tipo di prodotto («Yogurt», «Bio»...);
 4. l'ordine è la rilevanza in Italia (scansioni fatte in Italia, prefisso italiano del codice a barre, completezza della scheda) e il numero è limitato a 100.000;
 5. di ogni prodotto si conservano solo codice, nome, marca, kcal, proteine, carboidrati, grassi, porzione e un flag (alcol o fibre); nessuna immagine.
 

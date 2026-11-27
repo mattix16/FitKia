@@ -5,14 +5,19 @@
 // L'esportazione (circa 1,5 GB) si scarica da https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz e sta FUORI dal progetto.
 // Si legge in streaming (mai decompressa su disco). I dati sono scritti da volontari e NON sono fidati: qui sono solo testo da controllare, mai istruzioni.
 // Le regole di scelta e pulizia stanno in scripts/lib/dictionary.mjs; il rapporto degli scarti finisce a video e in foods-it.meta.json.
+//
+// Ripasso: se al posto dell'esportazione si dà un dizionario GIÀ GENERATO (un file che comincia con #fitkia-foods), lo script non riscarica nulla: lo ripulisce dalla ridondanza
+// (doppioni, nomi in altre lingue, marche finte), lo riscrive e aggiorna il suo foods-it.meta.json (che deve stare nella cartella di uscita):
+//
+//   npm run build:dictionary -- src/data/foods-it.tsv
 import { createReadStream } from 'node:fs';
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { COLUMNS, HEADER, createDictionaryBuilder } from './lib/dictionary.mjs';
+import { COLUMNS, HEADER, createDictionaryBuilder, formatDictionary, parseDictionary, tidyRows } from './lib/dictionary.mjs';
 
-const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella]';
+const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella]';
 const PROGRESS_EVERY = 500000;
 
 function parseArgs(argv) {
@@ -32,8 +37,39 @@ function parseArgs(argv) {
   return options;
 }
 
+/** Il file è un dizionario già generato (comincia con l'intestazione del formato) e non un'esportazione? Si leggono solo i primi byte: l'esportazione pesa 10 GB. */
+async function isDictionary(path) {
+  if (path.endsWith('.gz')) return false;
+  const handle = await open(path);
+  try {
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEADER.length), 0, HEADER.length, 0);
+    return buffer.toString('utf8', 0, bytesRead) === HEADER;
+  } finally { await handle.close(); }
+}
+
+/** Ripassa un dizionario già generato: toglie la ridondanza e aggiorna il suo rapporto (cumulativo: ripassarlo di nuovo non cambia nulla). */
+async function retidy(input, out) {
+  const metaPath = join(out, 'foods-it.meta.json');
+  let meta;
+  try { meta = JSON.parse(await readFile(metaPath, 'utf8')); } catch { throw new Error(`manca il rapporto ${metaPath}: per ripassare un dizionario serve il suo foods-it.meta.json nella cartella di uscita (--out)`); }
+  const rows = parseDictionary(await readFile(input, 'utf8'));
+  const tidy = tidyRows(rows);
+  const taken = tidy.removed.duplicates + tidy.removed.foreign;
+  meta.counts.written = tidy.rows.length;
+  meta.counts.tidied = (meta.counts.tidied ?? 0) + taken;
+  meta.tidy = { duplicates: (meta.tidy?.duplicates ?? 0) + tidy.removed.duplicates, foreign: (meta.tidy?.foreign ?? 0) + tidy.removed.foreign,
+    brandsCleared: (meta.tidy?.brandsCleared ?? 0) + tidy.brandsCleared };
+  await mkdir(out, { recursive: true });
+  await writeFile(join(out, 'foods-it.tsv'), formatDictionary(tidy.rows));
+  await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
+  const n = value => value.toLocaleString('it-IT');
+  console.log(`RIPASSATO ${input}: ${n(rows.length)} righe lette, ${n(tidy.rows.length)} scritte.`);
+  console.log(`  doppioni quasi identici tolti: ${n(tidy.removed.duplicates)} | nomi in francese o tedesco tolti: ${n(tidy.removed.foreign)} | marche azzerate: ${n(tidy.brandsCleared)}`);
+}
+
 async function main() {
   const { input, exportDate: givenDate, max, out } = parseArgs(process.argv.slice(2));
+  if (await isDictionary(input)) return retidy(input, out);
   const info = await stat(input);
   const exportDate = givenDate ?? info.mtime.toISOString().slice(0, 10);
   console.error(`Leggo ${input} (${Math.round(info.size / 1e6)} MB). Data dell'esportazione: ${exportDate}${givenDate ? '' : ' (presa dalla data del file; con --export-date si indica a mano)'}.`);
@@ -67,8 +103,10 @@ async function main() {
     },
     columns: COLUMNS,
     max,
-    counts: { exportRows: report.lines, italian: report.italian, valid: report.valid, duplicates: report.duplicates, unique: report.unique, cut: report.cut, written: report.written },
+    counts: { exportRows: report.lines, italian: report.italian, valid: report.valid, duplicates: report.duplicates, unique: report.unique,
+      tidied: report.tidied.duplicates + report.tidied.foreign, cut: report.cut, written: report.written },
     rejected: report.rejected,
+    tidy: { duplicates: report.tidied.duplicates, foreign: report.tidied.foreign, brandsCleared: report.brandsCleared },
   };
   await mkdir(out, { recursive: true });
   await writeFile(join(out, 'foods-it.tsv'), text);                                  // UTF-8 senza BOM, righe con LF
@@ -80,6 +118,7 @@ async function main() {
   for (const [reason, count] of Object.entries(report.rejected)) console.log(`    scartati, ${reason}: ${n(count)}`);
   console.log(`  validi:                       ${n(report.valid)}`);
   console.log(`  doppioni tolti:               ${n(report.duplicates)}`);
+  console.log(`  ripulitura: doppioni quasi identici ${n(report.tidied.duplicates)}, nomi in francese o tedesco ${n(report.tidied.foreign)}, marche azzerate ${n(report.brandsCleared)}`);
   console.log(`  tagliati dal tetto (${n(max)}):  ${n(report.cut)}`);
   console.log(`  SCRITTI in foods-it.tsv:      ${n(report.written)} (${(text.length / 1048576).toFixed(1)} MB)`);
 }

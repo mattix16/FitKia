@@ -1,4 +1,4 @@
-// Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca, grammi, porzioni, modifica di una voce, alimento personale, annulla.
+// Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca (con il filtro per marca), grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor } from '../data/foods.js';
@@ -21,11 +21,15 @@ let currentDay = null;  // giorno ('YYYY-MM-DD') per cui la finestra è aperta: 
 let results = [];       // ultimi risultati di ricerca: i tuoi alimenti e quelli del dizionario curato
 let bigResults = [];    // i prodotti del dizionario grande trovati finora (a pagine: "Mostra altri" ne aggiunge)
 let bigQuery = '';      // cosa si è cercato nel dizionario grande (le pagine successive cercano lo stesso testo)
-let bigTotal = 0;       // quanti ne trova la ricerca in tutto
+let bigTotal = 0;       // quanti ne trova la ricerca in tutto (con la marca scelta: quanti ne ha quella marca)
+let bigBrand = null;    // la marca scelta con un chip (la sua chiave, vedi nameKey): l'elenco mostra solo i suoi prodotti; null = nessun filtro
+let bigBrands = [];     // le marche della ricerca, per i chip: [{ key, label, count }]; l'indice le dà solo se sono almeno due
 let bigState = 'idle';  // 'idle' (non si cerca) | 'loading' | 'ready' | 'failed'
 let bigBusy = false;    // sta arrivando un'altra pagina
 let searchToken = 0;    // l'ultima ricerca vince: la risposta in ritardo di una precedente si scarta
-const BIG_PAGE = 40;    // prodotti del dizionario grande per pagina
+const BIG_FIRST_PAGE = 12;   // la prima schermata è corta: una ricerca larga ("yogurt") non diventa un muro di righe uguali
+const BIG_PAGE = 40;         // poi "Mostra altri" ne porta 40 alla volta
+const BRAND_CHIPS = 8;       // quante marche offrono i chip
 let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplice o un gruppo (Latte, Pasta...)
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
@@ -39,6 +43,10 @@ const chosenFood = () => variantFood(selected, variantId);
 
 /** Un risultato (del dizionario curato o del grande) dal suo id. */
 const findResult = id => results.find(food => food.id === id) ?? bigResults.find(food => food.id === id);
+
+/** Le righe dell'elenco: i tuoi alimenti, quelli curati e i prodotti di marca trovati finora. Con una marca scelta restano solo i prodotti di quella
+ *  marca: i tuoi alimenti e quelli curati non ne hanno. */
+const visibleFoods = () => (bigBrand === null ? [...results, ...bigResults] : bigResults);
 
 /** L'ultima voce del diario con questo id, negli stessi giorni che guardano i Recenti (dal giorno aperto all'indietro). */
 function lastEntryOf(foodId) {
@@ -144,31 +152,71 @@ async function showResults() {
   bigTotal = 0;
   bigBusy = false;
   bigQuery = text;
+  bigBrand = null;                                       // scrivere toglie il filtro e le marche: erano quelle della ricerca di prima
+  bigBrands = [];
   bigState = searching ? 'loading' : 'idle';
   renderResults();                                       // subito: i tuoi alimenti e quelli curati; i prodotti di marca arrivano dopo, senza far aspettare
   if (searching) await loadBigPage(token);
 }
 
-/** La pagina successiva dei prodotti del dizionario grande (la prima, a ricerca nuova), senza i nomi che l'elenco curato mostra già. */
+/** La pagina successiva dei prodotti del dizionario grande (la prima, a ricerca nuova o a marca cambiata), senza i nomi che l'elenco curato mostra già.
+ *  La prima è corta e porta con sé le marche per i chip; con una marca scelta le pagine sono solo di quella marca. */
 async function loadBigPage(token) {
   const exclude = new Set(results.map(food => nameKey(food.name)));
-  const page = await bigDictionary.search(bigQuery, { limit: BIG_PAGE, offset: bigResults.length, exclude });
+  const first = bigResults.length === 0;
+  const page = await bigDictionary.search(bigQuery, { limit: first ? BIG_FIRST_PAGE : BIG_PAGE, offset: bigResults.length, exclude,
+    brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined });
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
   bigBusy = false;
   bigState = page.failed ? 'failed' : 'ready';
   bigResults = [...bigResults, ...page.foods];
   bigTotal = page.total;
+  if (first && !page.failed) bigBrands = page.brands;    // scegliere una marca non cambia i chip (sono contati su tutta la ricerca): se il Worker cade restano, e il filtro si toglie
   renderResults();
 }
 
-/** "Mostra altri (N)" e la riga sotto la lista: "cerco..." mentre arriva, la citazione di Open Food Facts quando ci sono prodotti di marca. */
+/** Tocco su un chip: l'elenco si restringe ai prodotti di quella marca; un secondo tocco sullo stesso chip lo allarga. Come una ricerca nuova, l'ultima
+ *  scelta vince: la risposta in ritardo di una marca (o di un'altra pagina) di prima si scarta. */
+async function chooseBrand(key) {
+  bigBrand = bigBrand === key ? null : key;
+  const token = ++searchToken;
+  bigResults = [];
+  bigTotal = 0;
+  bigBusy = false;                                       // una pagina ancora in viaggio non arriverà più: il pulsante non resta "Carico…"
+  bigState = 'loading';
+  renderResults();                                       // i chip restano (e il tuo si evidenzia); la prima pagina della marca arriva subito dopo
+  await loadBigPage(token);
+}
+
+let brandChipsMarkup = null;   // i chip disegnati ora: si riscrivono solo se cambiano le marche, così il chip toccato resta lo stesso elemento (e il suo focus da tastiera)
+
+/** I chip delle marche: solo a ricerca fatta e con almeno due marche; restano anche mentre carica la marca scelta (le marche non sono ancora cambiate).
+ *  Il chip della marca scelta è pieno e premuto, come la porzione scelta. */
+function renderBrandChips() {
+  const row = $('food-brands');
+  row.classList.toggle('hidden', $('food-search').value.trim() === '' || bigBrands.length < 2);
+  const markup = bigBrands.map(({ key, label, count }) => `<button type="button" data-brand-key="${esc(key)}" aria-pressed="false"
+      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(label)} · ${count.toLocaleString('it-IT')}</button>`).join('');
+  if (markup !== brandChipsMarkup) {
+    row.innerHTML = markup;
+    brandChipsMarkup = markup;
+  }
+  row.querySelectorAll('[data-brand-key]').forEach(chip => {
+    const on = chip.dataset.brandKey === bigBrand;
+    chip.setAttribute('aria-pressed', String(on));
+    chip.classList.toggle('!bg-action', on);
+    chip.classList.toggle('!text-on-action', on);
+  });
+}
+
+/** "Mostra altri" e la riga sotto la lista: "cerco..." mentre arriva, la citazione di Open Food Facts quando ci sono prodotti di marca. */
 function renderBigFooter() {
   const remaining = bigTotal - bigResults.length;
   const more = $('food-more');
   more.classList.toggle('hidden', !(bigState === 'ready' && remaining > 0));
   more.disabled = bigBusy;
-  more.textContent = bigBusy ? 'Carico…' : `Mostra altri (${remaining.toLocaleString('it-IT')})`;
-  const listEmpty = results.length + bigResults.length === 0;
+  more.textContent = bigBusy ? 'Carico…' : 'Mostra altri';   // senza il totale: "2.826" scoraggia e non serve, per vederne meno si sceglie una marca o si scrive di più
+  const listEmpty = visibleFoods().length === 0;
   const note = bigState === 'loading' ? (listEmpty ? '' : 'Cerco anche tra i prodotti di marca…')
     : bigState === 'failed' ? 'I prodotti di marca non sono disponibili in questo momento.'
     : bigResults.length > 0 ? 'Prodotti di marca: dati di Open Food Facts (© contributori, licenza ODbL). Controlla sempre l\'etichetta.' : '';
@@ -181,13 +229,15 @@ function renderResults() {
   const text = $('food-search').value;
   const searching = text.trim() !== '';
   const use = usage();
-  // A ricerca vuota l'elenco ha solo gli alimenti tuoi: con il titolo "I tuoi alimenti", o un suggerimento se non ne hai.
+  const shown = visibleFoods();
+  // A ricerca vuota l'elenco ha solo gli alimenti tuoi: con il titolo "I tuoi alimenti", o un suggerimento se non ne hai. (Una marca si sceglie solo cercando:
+  // il titolo c'è solo senza ricerca, quindi con una marca scelta non c'è mai.)
   $('food-results-title').classList.toggle('hidden', searching || results.length === 0);
   const empty = bigState === 'loading' ? 'Cerco…'
     : searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.'
     : bigDictionary.status() === 'failed' ? 'Cerca tra oltre 500 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.'
-    : 'Cerca tra oltre 100.000 alimenti e prodotti: «pasta», «Nutella», «latte»… Se non c\'è, lo crei tu.';
-  $('food-results').innerHTML = [...results, ...bigResults].map(food => {
+    : 'Cerca tra oltre 90.000 alimenti e prodotti: «pasta», «Nutella», «latte»… Se non c\'è, lo crei tu.';
+  $('food-results').innerHTML = shown.map(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
     // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
     const offer = proposal(food, use);
@@ -195,15 +245,16 @@ function renderResults() {
     return `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `Aggiungi subito ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
   }).join('')
     || `<li class="text-sm text-muted">${empty}</li>`;
+  renderBrandChips();
   renderBigFooter();
-  renderCustomFoodOffer(text, searching, results.length + bigResults.length + (bigState === 'loading' ? 1 : 0));   // mentre cerca, non si offre di creare l'alimento
+  renderCustomFoodOffer(text, searching, shown.length + (bigState === 'loading' ? 1 : 0));   // mentre cerca, non si offre di creare l'alimento
   renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
 }
 
@@ -410,6 +461,10 @@ export function mountFoodPanel() {
     bigBusy = true;
     renderBigFooter();
     await loadBigPage(searchToken);
+  });
+  $('food-brands').addEventListener('click', event => {   // un chip: solo quella marca (di nuovo lo stesso: tutte)
+    const chip = event.target.closest('[data-brand-key]');
+    if (chip) chooseBrand(chip.dataset.brandKey);
   });
   $('food-grams').addEventListener('input', showPreview);
   $('food-meal-bar').addEventListener('click', () => setView('meal'));

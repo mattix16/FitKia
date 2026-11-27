@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, existsSync } from 'node:fs';
-import { HEADER, COLUMNS, MAX_NAME, MAX_BRAND, evaluateNutrition } from '../scripts/lib/dictionary.mjs';
+import { HEADER, COLUMNS, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, tidyRows } from '../scripts/lib/dictionary.mjs';
+import { nameKey } from '../src/data/searchText.js';
 
 const dataUrl = name => new URL(`../src/data/${name}`, import.meta.url);
 const text = readFileSync(dataUrl('foods-it.tsv'), 'utf8');
@@ -90,7 +91,16 @@ test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiar
   assert.equal(counts.written, rows.length);
   assert.equal(counts.italian, Object.values(rejected).reduce((sum, n) => sum + n, 0) + counts.valid, 'italiani = scartati + validi');
   assert.equal(counts.valid, counts.unique + counts.duplicates, 'validi = unici + doppioni');
-  assert.equal(counts.unique, counts.written + counts.cut, 'unici = scritti + tagliati dal tetto');
+  assert.equal(counts.unique, counts.written + counts.cut + counts.tidied, 'unici = scritti + tagliati dal tetto + tolti dalla pulizia');
+  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign, 'la pulizia ha tolto doppioni e nomi stranieri, e il rapporto lo dice');
+});
+
+test('foods-it.tsv: già ripulito (nessun doppione, nome straniero o marca finta); ripassarlo non toglie e non cambia nulla', () => {
+  const again = tidyRows(parseDictionary(text));
+  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0 });
+  assert.equal(again.brandsCleared, 0);
+  assert.ok(meta.counts.tidied > 0 && meta.tidy.brandsCleared > 0, 'il rapporto non dice che la pulizia sia stata fatta');
+  for (const key of NOT_A_BRAND) assert.equal(rows.some(([, , brand]) => nameKey(brand) === key), false, `una riga ha come marca «${key}»`);
 });
 
 test('LICENSE-OFF.md: dice da dove vengono i dati, con quale licenza e dove trovare l\'originale', () => {

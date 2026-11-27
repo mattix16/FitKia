@@ -69,7 +69,7 @@ Righe con LF (`.gitattributes`: `text eol=lf -diff linguist-generated`). L'id ne
 
 ### Integrazione (`src/ui/foodPanel.js`)
 
-- Ordine nel pannello: i tuoi alimenti, le voci curate, poi i prodotti del dizionario grande, 40 alla volta ("Mostra altri (N)"). Le voci curate e le tue compaiono subito; i prodotti di marca arrivano dopo.
+- Ordine nel pannello: i tuoi alimenti, le voci curate, poi i prodotti del dizionario grande, 40 alla volta ("Mostra altri"; la prima pagina è di 12 e c'è il filtro per marca: vedi `2026-11-26-elenco-snello-design.md`). Le voci curate e le tue compaiono subito; i prodotti di marca arrivano dopo.
   L'ultima ricerca vince: la risposta in ritardo di una ricerca precedente si scarta.
 - Una riga di un prodotto grande mostra nome e marca in grigio, poi la porzione scritta sulla confezione (se c'è) e le kcal; nel diario il nome è "Nome (Marca)" (la marca si aggiunge solo se il nome non la contiene già).
   Sotto la lista: "Prodotti di marca: dati di Open Food Facts (© contributori, licenza ODbL). Controlla sempre l'etichetta." In Impostazioni, la scheda "Fonti dei dati".
@@ -87,6 +87,8 @@ Righe con LF (`.gitattributes`: `text eol=lf -diff linguist-generated`). L'id ne
 - **Zero**: acque, bibite senza zuccheri, tè e tisane, sale e dolcificanti possono valere zero.
 - **Il file del dizionario non è nel precache obbligatorio**: un download di 6 MB che cade non deve poter impedire l'installazione dell'app.
 - **Memoria della pipeline**: le stringhe conservate si copiano; senza, la lettura esauriva 4 GB di memoria dopo un milione di righe.
+- **Elenco snello e pulizia** (dopo la prima consegna): un'elenco che non è più un muro di righe uguali, il filtro per marca e una pulizia di circa il 5,5% della ridondanza vera (doppioni quasi identici, nomi in francese o tedesco,
+  marche finte). Vedi `2026-11-26-elenco-snello-design.md`; il file consegnato ha circa 94.500 prodotti (il tetto resta 100.000: una rigenerazione dall'esportazione li riempie con prodotti buoni).
 
 ## Scelte mie (da controllare)
 

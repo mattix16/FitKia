@@ -33,7 +33,8 @@
     "duplicates": 9553,
     "unique": 119042,
     "cut": 19042,
-    "written": 100000
+    "written": 94457,
+    "tidied": 5543
   },
   "rejected": {
     "senza prove di vita": 71545,
@@ -45,5 +46,10 @@
     "valori impossibili": 989,
     "tutto a zero": 805,
     "codice non valido": 577
+  },
+  "tidy": {
+    "duplicates": 4605,
+    "foreign": 938,
+    "brandsCleared": 230
   }
 }

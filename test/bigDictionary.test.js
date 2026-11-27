@@ -66,6 +66,15 @@ test('answerRequest: il Worker risponde alle ricerche e ai codici con lo stesso 
   assert.throws(() => answerRequest(index, { type: 'boh' }), /richiesta/);
 });
 
+// Due marche con tre yogurt ciascuna: bastano per vedere i chip (almeno 3 prodotti e almeno 2 marche).
+const CROWD = `#fitkia-foods v1\n${['Mila', 'Fage'].flatMap((brand, b) => [1, 2, 3].map(n => `5${b}00000${n}\tYogurt ${brand} ${n}\t${brand}\t60\t3\t5\t1\t0\t`)).join('\n')}\n`;
+const crowd = createFoodIndex(CROWD);
+
+test('answerRequest: marca e marche arrivano all\'indice (stessa risposta di una ricerca diretta)', () => {
+  assert.deepEqual(answerRequest(crowd, { type: 'search', query: 'yogurt', brand: 'mila', facets: 4 }), crowd.search('yogurt', { brand: 'mila', facets: 4 }));
+  assert.deepEqual(answerRequest(crowd, { type: 'search', query: 'yogurt', facets: 4 }).brands.map(brand => brand.key), ['mila', 'fage']);
+});
+
 // ---- il protocollo con il Worker, con un Worker finto ----
 
 /** Un Worker finto: risponde come foodsWorker.js, con lo stesso `answerRequest`. `fail` = come risponde al caricamento. */
@@ -135,12 +144,22 @@ test('createBigDictionary: search carica da solo alla prima richiesta e risponde
   assert.equal(await big.find('0000'), null);
 });
 
+test('createBigDictionary: brand e facets passano e le marche tornano nel risultato', async () => {
+  const big = createBigDictionary({ start: async () => ({ load: async () => ({ size: crowd.size }), search: async (query, options) => crowd.search(query, options), byCode: async code => crowd.byCode(code) }) });
+  const found = await big.search('yogurt', { facets: 4 });
+  assert.equal(found.total, 6);
+  assert.deepEqual(found.brands, [{ key: 'mila', label: 'Mila', count: 3 }, { key: 'fage', label: 'Fage', count: 3 }]);
+  const mila = await big.search('yogurt', { brand: 'mila' });
+  assert.deepEqual(mila.foods.map(food => food.label), ['Yogurt Mila 1', 'Yogurt Mila 2', 'Yogurt Mila 3']);
+  assert.deepEqual(mila.brands, []);                                                                                  // senza `facets`: nessuna marca
+});
+
 test('createBigDictionary: se il caricamento fallisce, le ricerche dicono "failed" senza rompere nulla, e la volta dopo si riprova', async () => {
   let attempt = 0;
   const big = createBigDictionary({ start: async () => { attempt++; if (attempt === 1) throw new Error('offline'); return readyBackend(); } });
   assert.equal(await big.ensure(), false);
   assert.equal(big.status(), 'failed');
-  assert.deepEqual(await big.search('nutella'), { total: 0, foods: [], failed: true });
+  assert.deepEqual(await big.search('nutella'), { total: 0, foods: [], brands: [], failed: true });
   assert.equal(await big.find('80177173'), null);
   assert.equal(await big.ensure(), true);                                                                            // il pannello si riapre: si riprova
   assert.equal(big.status(), 'ready');
@@ -151,7 +170,7 @@ test('createBigDictionary: se una ricerca fallisce a metà (il Worker è morto),
   let started = 0;
   const broken = { ...readyBackend(), search: async () => { throw new Error('Worker morto'); }, stop() { broken.stopped = true; } };
   const big = createBigDictionary({ start: async () => (++started === 1 ? broken : readyBackend()) });
-  assert.deepEqual(await big.search('nutella'), { total: 0, foods: [], failed: true });
+  assert.deepEqual(await big.search('nutella'), { total: 0, foods: [], brands: [], failed: true });
   assert.equal(broken.stopped, true);                                                                                // il Worker rotto si butta
   assert.equal(big.status(), 'idle');
   assert.equal((await big.search('nutella')).total, 2);                                                              // ricarica da sola

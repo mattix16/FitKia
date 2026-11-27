@@ -47,7 +47,7 @@ export function foodFromEntry({ foodId, name, grams, kcal, protein, carbs, fat }
 /** Risponde a una richiesta del Worker con l'indice: la stessa funzione serve al Worker vero (foodsWorker.js) e al Worker finto dei test. */
 export function answerRequest(index, request) {
   switch (request.type) {
-    case 'search': return index.search(request.query, { limit: request.limit, offset: request.offset, exclude: request.exclude });
+    case 'search': return index.search(request.query, { limit: request.limit, offset: request.offset, exclude: request.exclude, brand: request.brand, facets: request.facets });
     case 'byCode': return index.byCode(request.code);
     default: throw new Error(`richiesta sconosciuta: ${request.type}`);
   }
@@ -135,15 +135,16 @@ export function createBigDictionary({ start = startBackend } = {}) {
   /** Il lato che lavora si è rotto a metà (Worker morto...): si butta e la richiesta dopo ricarica da sola. */
   const lose = () => { backend?.stop?.(); backend = null; state = 'idle'; };
 
-  /** I prodotti che corrispondono, già nel formato dell'app. `exclude`: nomi (nameKey) che il dizionario curato mostra già. */
-  async function search(query, { limit, offset, exclude } = {}) {
-    if (!(await ready())) return { total: 0, foods: [], failed: true };
+  /** I prodotti che corrispondono, già nel formato dell'app. `exclude`: nomi (nameKey) che il dizionario curato mostra già. `brand`: la chiave di una marca, per tenere solo i suoi
+   *  prodotti. `facets`: quante marche restituire in `brands` ({ key, label, count }); senza `facets` (o se non ce n'è abbastanza) `brands` è vuoto. */
+  async function search(query, { limit, offset, exclude, brand, facets } = {}) {
+    if (!(await ready())) return { total: 0, foods: [], brands: [], failed: true };
     try {
-      const { total, items } = await backend.search(query, { limit, offset, exclude });
-      return { total, foods: items.map(bigFood), failed: false };
+      const { total, items, brands } = await backend.search(query, { limit, offset, exclude, brand, facets });
+      return { total, foods: items.map(bigFood), brands: brands ?? [], failed: false };
     } catch {
       lose();
-      return { total: 0, foods: [], failed: true };
+      return { total: 0, foods: [], brands: [], failed: true };
     }
   }
 

@@ -2,7 +2,8 @@
 // Valori e nomi di prova sono quelli di prodotti veri; ogni controllo deve accettare quello che è giusto e scartare quello che è sbagliato, dicendo perché.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HEADER, cleanProductName, cleanBrand, evaluateNutrition, buildCandidate, scoreCandidate, dedupeAndSort, formatRow, createDictionaryBuilder } from '../scripts/lib/dictionary.mjs';
+import { HEADER, cleanProductName, cleanBrand, evaluateNutrition, buildCandidate, scoreCandidate, dedupeAndSort, formatRow, createDictionaryBuilder,
+  NOT_A_BRAND, isForeignName, tidyRows, parseDictionary, formatDictionary } from '../scripts/lib/dictionary.mjs';
 
 /** Le colonne dell'esportazione per un prodotto buono (Pavesini); `over` cambia quello che serve. */
 const fields = (over = {}) => ({ code: '8013355501520', product_name: 'Pavesini 200 gr', brands: 'Pavesi', categories_tags: 'en:biscuits', serving_quantity: '25',
@@ -134,6 +135,49 @@ test('buildCandidate: ciò che si salva è ciò che si è controllato (kcal inte
   assert.equal(edge.reason, 'valori impossibili');
 });
 
+// ---- pulizia: doppioni, nomi stranieri, marche finte ----
+
+test('isForeignName: parole francesi e tedesche inequivocabili sì; lettere con dieresi, parole usate in Italia e nomi italiani no', () => {
+  for (const foreign of ['Biscuit aux yaourt et miel', 'Kinder Schokolade', 'Tortellini sans gluten', "Lait d'Avoine sans sucres", 'Thunfisch-Salat mit Kichererbsen', 'Pâtes Farfalline']) {
+    assert.equal(isForeignName(foreign), true, foreign);
+  }
+  for (const italian of ['Würstel di puro suino', 'Crêpes', 'Müller yogurt zero pistacchio', 'Spätzle', 'Pasta al pomodoro', 'Pane e olio', 'Nature']) {
+    assert.equal(isForeignName(italian), false, italian);
+  }
+});
+
+test('tidyRows: toglie i doppioni (stesso nome e marca, kcal entro il 10% più 5) e tiene il primo; toglie i nomi stranieri; azzera le marche che non sono marche', () => {
+  const rows = [
+    { code: '1', name: 'Nutella', brand: 'Ferrero', kcal: 539 },
+    { code: '2', name: 'nutella', brand: 'FERRERO', kcal: 546 },                  // lo stesso prodotto (maiuscole a parte): doppione
+    { code: '3', name: 'Nutella', brand: 'Ferrero', kcal: 300 },                  // kcal molto diverse: un altro prodotto
+    { code: '4', name: 'Nutella', brand: 'Altra', kcal: 539 },                    // un'altra marca
+    { code: '5', name: 'Biscuit aux yaourt', brand: 'Alce Nero', kcal: 400 },     // nome francese
+    { code: '6', name: 'Yogurt greco', brand: 'Yogurt', kcal: 60 },               // "Yogurt" non è una marca
+  ];
+  const tidy = tidyRows(rows);
+  assert.deepEqual(tidy.rows.map(row => row.code), ['1', '3', '4', '6']);
+  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1 });
+  assert.equal(tidy.brandsCleared, 1);
+  assert.equal(tidy.rows.at(-1).brand, '');
+  assert.equal(rows[5].brand, 'Yogurt');                                          // l'originale non cambia
+  const chain = tidyRows([100, 108, 116, 125].map((kcal, i) => ({ code: String(i), name: 'Pane', brand: 'Coop', kcal })));
+  assert.deepEqual(chain.rows.map(row => row.kcal), [100, 125]);                  // si confronta solo con le righe tenute: 108 e 116 sono vicine a 100, 125 no
+  const again = tidyRows(tidy.rows);
+  assert.deepEqual([again.removed, again.brandsCleared, again.rows.length], [{ duplicates: 0, foreign: 0 }, 0, 4]);   // ripassare non cambia nulla
+  assert.deepEqual([...NOT_A_BRAND].sort(), ['bio', 'burro', 'contorno', 'latte', 'miele', 'yogurt']);
+});
+
+test('parseDictionary e formatDictionary: il file letto e riscritto è identico; un\'altra intestazione si rifiuta', () => {
+  const text = `${HEADER}\n8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\n8006890300246\tBirra\tMessina\t37\t0.5\t2.9\t0.1\t0\ta\n`;
+  const rows = parseDictionary(text);
+  assert.deepEqual(rows[0], { code: '8013355501520', name: 'Pavesini', brand: 'Pavesi', kcal: 389, protein: 7, carbs: 83, fat: 2.5, serving: 25, flags: '' });
+  assert.equal(rows[1].flags, 'a');
+  assert.equal(formatDictionary(rows), text);
+  assert.throws(() => parseDictionary('#fitkia-foods v2\n'), /formato/);
+  assert.throws(() => parseDictionary('code\tname\n'), /formato/);
+});
+
 // ---- createDictionaryBuilder: la lettura dell'esportazione, riga per riga, senza file (lo script lo alimenta in streaming) ----
 
 /** Un'esportazione in miniatura: più colonne di quelle che servono, in un altro ordine, e il paese nell'elenco con altri. */
@@ -160,7 +204,8 @@ test('createDictionaryBuilder: tiene i prodotti italiani buoni, in ordine di pop
   assert.equal(lines[0], HEADER);
   assert.deepEqual(lines.slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8000500310427', '8013355501520']);   // vince il Pavesini con più scansioni
   assert.equal(text.endsWith('\n'), true);
-  assert.deepEqual(report, { lines: 6, italian: 5, rejected: { 'codice non valido': 1, 'kcal non coerenti con i macro': 1 }, valid: 3, duplicates: 1, unique: 2, cut: 0, written: 2 });
+  assert.deepEqual(report, { lines: 6, italian: 5, rejected: { 'codice non valido': 1, 'kcal non coerenti con i macro': 1 }, valid: 3, duplicates: 1, unique: 2,
+    tidied: { duplicates: 0, foreign: 0 }, brandsCleared: 0, cut: 0, written: 2 });
 });
 
 test('createDictionaryBuilder: il tetto tiene i più popolari e il rapporto dice quanti ne ha tagliati', () => {
@@ -170,6 +215,20 @@ test('createDictionaryBuilder: il tetto tiene i più popolari e il rapporto dice
   assert.deepEqual(text.split('\n').slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8000500310427']);
   assert.equal(report.cut, 1);
   assert.equal(report.written, 1);
+});
+
+test('createDictionaryBuilder: la pulizia sta prima del tetto e il rapporto la conta', () => {
+  const builder = createDictionaryBuilder({ max: 2 });
+  for (const line of [header,
+    exportLine({}),                                                                                                                      // Pavesini, 389 kcal, 67 scansioni
+    exportLine({ code: '8000000000024', 'energy-kcal_100g': '400', 'energy-kj_100g': '', energy_100g: '', unique_scans_n: '3' }),       // lo stesso Pavesini con 400 kcal: un altro codice dello stesso prodotto
+    exportLine({ code: '8000000000031', product_name: 'Biscuit aux yaourt', brands: 'Alce Nero', unique_scans_n: '9' }),                // nome francese
+  ]) builder.addLine(line);
+  const { text, report } = builder.finish();
+  assert.deepEqual(text.split('\n').slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8013355501520']);
+  assert.deepEqual(report.tidied, { duplicates: 1, foreign: 1 });
+  assert.equal(report.brandsCleared, 0);
+  assert.deepEqual([report.unique, report.cut, report.written], [3, 0, 1]);                // tre unici, due tolti dalla pulizia, nessuno dal tetto di 2
 });
 
 test('createDictionaryBuilder: righe vuote e fine riga di Windows non rompono nulla; un nome di colonna mancante o un file vuoto fermano tutto', () => {
