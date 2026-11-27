@@ -1,6 +1,6 @@
 import { validateProfile } from '../validation.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, DEFAULT_SETTINGS } from '../config.js';
-import { fillChoices, showFieldErrors } from './forms.js';
+import { fillChoices, showFieldErrors, watchFieldErrors } from './forms.js';
 import { describeTargets } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -22,6 +22,7 @@ export function mountOnboarding(form, onValid) {
   fillChoices($('onboarding-goal'), 'goal', GOAL_OPTIONS, DEFAULT_SETTINGS.goal);
   fillChoices($('onboarding-activity'), 'activity', ACTIVITY_OPTIONS, DEFAULT_SETTINGS.activity);
   $('welcome-close').addEventListener('click', () => $('welcome-dialog').close());
+  watchFieldErrors(form, validateProfile);                 // un errore sparisce appena il campo diventa valido (non resta fino al nuovo invio)
   form.addEventListener('submit', event => {
     event.preventDefault();
     const raw = Object.fromEntries(new FormData(form));

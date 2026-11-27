@@ -209,29 +209,73 @@ const FOREIGN_WORDS = new RegExp(String.raw`\b(?:aux?|avec|sans|pour|des|du|goû
 /** Il nome è in francese o in tedesco (con almeno una parola inequivocabile)? Per l'app italiana sono voci che nessuno cerca. */
 export const isForeignName = name => FOREIGN_WORDS.test(name);
 
+// Alcuni nomi hanno davvero due forme: sotto lo stesso nome Open Food Facts mette i valori del "Caffè" preparato (1 kcal per 100 g) e quelli della polvere (397 kcal).
+// Un tester registrerebbe 397 kcal per un espresso, e nessuno mangia il caffè (o il tè, o il cappuccino) in polvere: per queste famiglie le kcal dicono la forma, sotto la soglia
+// "preparato" (il nome ne prende l'etichetta), nella fascia 250-480 "in polvere" (la riga si toglie, anche se il nome dice già «solubile», «macinato», «in cialde»).
+// Niente nel mezzo (un gelato al caffè sta a 219 kcal, un cioccolato al caffè sopra 480: non sono caffè) e niente se il nome dice che è pronto da bere.
+const FORM_FAMILIES = new Map([['caffe', 25], ['espresso', 25], ['te', 25], ['cappuccino', 150]]);   // prima parola del nome (come la legge `fold`) -> "preparato" sotto queste kcal
+const POWDER_KCAL = [250, 480];
+const READY_WORDS = new Set(['pronto', 'pronta', 'bevanda', 'preparato', 'preparata', 'freddo', 'fredda', 'lattina', 'bottiglia']);   // già da bere: mai una polvere, qualunque siano le kcal
+const DRY_WORDS = new Set(['polvere', 'solubile', 'solubili', 'istantaneo', 'istantanea', 'instant', 'liofilizzato', 'macinato', 'macinata', 'grani', 'chicchi', 'cialde', 'cialda',
+  'capsule', 'capsula', 'bustine', 'bustina', 'filtro', 'filtri', 'liquido', 'liquida']);   // il nome dice già che è la forma secca: senza kcal da polvere resta com'è, senza etichetta
+// «The», «Thè» e «Thé» si confondono con l'articolo inglese («The Protein Deal», «The Black liquorice»): sono un tè in polvere solo con una parola da tè e le kcal di una polvere.
+const TEA_MARKERS = new Set(['limone', 'pesca', 'verde', 'nero', 'bianco', 'solubile', 'solubili', 'istantaneo', 'istantanea', 'cialde', 'cialda', 'capsule', 'capsula', 'fruttosio', 'zuccherato', 'matcha', 'ginseng', 'curcuma']);
+
+/** La forma di un prodotto che ne ha due ('preparato' o 'in polvere'), o null: non è di una famiglia con due forme, le kcal non dicono nulla, o il nome dice già che è pronto o che è secco senza le kcal di una polvere. */
+export function formLabel(name, kcal) {
+  const words = fold(name).split(' ');
+  if (words.some(word => READY_WORDS.has(word))) return null;
+  const powder = kcal >= POWDER_KCAL[0] && kcal <= POWDER_KCAL[1];
+  if (words[0] === 'the') return powder && words.some(word => TEA_MARKERS.has(word)) ? 'in polvere' : null;
+  const preparedBelow = FORM_FAMILIES.get(words[0]);                // solo nomi che COMINCIANO con la famiglia: «Cioccolato fondente con caffè» non è caffè
+  if (preparedBelow === undefined) return null;
+  if (kcal < preparedBelow) return words.some(word => DRY_WORDS.has(word)) ? null : 'preparato';
+  return powder ? 'in polvere' : null;
+}
+
+// Un nome che è SOLO la famiglia («Caffè», «Cappuccino») con valori impossibili per una bevanda: un «Caffè» da 583 kcal è un cioccolato, un «Cappuccino» da 245 una polvere.
+const BARE_CEILING = new Map([['caffe', 60], ['espresso', 60], ['te', 60], ['cappuccino', 150]]);
+/** Il nome è solo la famiglia e le kcal sono oltre quelle di una bevanda? Ambiguo: non si sa cosa sia, si toglie. */
+export function isOddName(name, kcal) {
+  const words = fold(name).split(' ');
+  const ceiling = words.length === 1 ? BARE_CEILING.get(words[0]) : undefined;
+  return ceiling !== undefined && kcal > ceiling;
+}
+
+const POWDER_LABEL = /\(in polvere\)$/;                           // una polvere etichettata da un ripasso di prima: nei file già generati se ne trovano ancora
+
 /**
  * Toglie la ridondanza vera da righe già in ordine di rilevanza (la prima è la più rilevante). Per ogni riga, in quest'ordine: azzera la marca se non è una marca (NOT_A_BRAND);
- * la scarta se il nome è straniero; la scarta se una riga già tenuta ha lo stesso nome, la stessa marca e kcal entro il 10% (più 5): è lo stesso prodotto con un altro codice.
- * Si confronta solo con le righe tenute. Restituisce righe nuove: le originali non cambiano.
- * @returns {{ rows: object[], removed: { duplicates: number, foreign: number }, brandsCleared: number }}
+ * la scarta se il nome è straniero; la scarta se è la polvere di un caffè, un espresso, un tè o un cappuccino (formLabel, o già etichettata «(in polvere)»);
+ * la scarta se il nome è solo «Caffè», «Espresso», «Tè» o «Cappuccino» ma i valori sono impossibili per una bevanda (isOddName);
+ * aggiunge al nome la forma «(preparato)» se ne ha due (formLabel, solo se il nome resta entro MAX_NAME);
+ * la scarta se una riga già tenuta ha lo stesso nome, la stessa marca e kcal entro il 10% (più 5): è lo stesso prodotto con un altro codice. Si confronta solo con le righe tenute.
+ * L'ordine delle righe tenute non cambia. Restituisce righe nuove: le originali non cambiano.
+ * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number }, brandsCleared: number, labelled: number }}
  */
 export function tidyRows(rows) {
   const keptKcal = new Map();                                       // "nome|marca" -> kcal delle righe tenute con quel nome e quella marca
   const kept = [];
-  const removed = { duplicates: 0, foreign: 0 };
-  let brandsCleared = 0;
+  const removed = { duplicates: 0, foreign: 0, powders: 0, odd: 0 };
+  let brandsCleared = 0, labelled = 0;
   for (const original of rows) {
     const clear = NOT_A_BRAND.has(fold(original.brand));
     if (clear) brandsCleared++;
     const row = clear ? { ...original, brand: '' } : { ...original };
     if (isForeignName(row.name)) { removed.foreign++; continue; }
+    const form = formLabel(row.name, row.kcal);
+    if (form === 'in polvere' || POWDER_LABEL.test(row.name)) { removed.powders++; continue; }
+    if (isOddName(row.name, row.kcal)) { removed.odd++; continue; }
+    const labelledName = form && `${row.name} (${form})`.length <= MAX_NAME ? `${row.name} (${form})` : null;
+    if (labelledName) row.name = labelledName;
     const key = `${fold(row.name)}|${fold(row.brand)}`;
     const same = keptKcal.get(key);
     if (same?.some(kcal => Math.abs(kcal - row.kcal) <= 0.1 * Math.max(kcal, row.kcal) + 5)) { removed.duplicates++; continue; }
     if (same) same.push(row.kcal); else keptKcal.set(key, [row.kcal]);
+    if (labelledName) labelled++;
     kept.push(row);
   }
-  return { rows: kept, removed, brandsCleared };
+  return { rows: kept, removed, brandsCleared, labelled };
 }
 
 /** Il testo di un dizionario già generato (foods-it.tsv) -> le sue righe, con i numeri come numeri. Un'intestazione diversa si rifiuta. */
@@ -295,8 +339,8 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
       const valid = candidates.length, unique = valid - duplicates;
       const byCount = [...rejected].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
       return { text: formatDictionary(rows),
-        report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared,
-          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - rows.length, written: rows.length } };
+        report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared, labelled: tidy.labelled,
+          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - rows.length, written: rows.length } };
     },
   };
 }

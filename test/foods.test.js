@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
-  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor } from '../src/data/foods.js';
+  hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor, suggestQuery } from '../src/data/foods.js';
 import { isPlausibleFood } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
 import { LIMITS } from '../src/config.js';
@@ -159,7 +159,7 @@ test('matchFoods: query vuota = tutti nello stesso ordine; nessuna corrispondenz
 
 test('copertura: gli alimenti che si cercano di più ci sono (piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori)', () => {
   const queries = ['carbonara', 'lasagne', 'tiramisù', 'cotoletta', 'mozzarella di bufala', 'fiordilatte', 'burrata', 'gorgonzola', 'pollo arrosto', 'hamburger',
-    'patatine fritte', 'sushi', 'kebab', 'arancino', 'falafel', 'tè', 'acqua', 'ciabatta', 'pane di segale', 'focaccia', 'grissini', 'taralli', 'croissant', 'pancake',
+    'patatine fritte', 'sushi', 'kebab', 'arancino', 'falafel', 'tè', 'ciabatta', 'pane di segale', 'focaccia', 'grissini', 'taralli', 'croissant', 'pancake',
     'granola', 'frollini', 'amaretti', 'panettone', 'torrone', 'gelato al cioccolato', 'pesto', 'ketchup', 'whey', 'barretta proteica', 'olive', 'lamponi', 'limone',
     'mango', 'cocomero', 'datterini', 'spritz', 'prosecco', 'arachidi', 'pinoli', 'chia', 'pancetta', 'guanciale', 'mortadella', 'salame', 'wurstel', 'spigola',
     'trota', 'polpo', 'cozze', 'seitan', 'tempeh', 'edamame', 'minestrone', 'risotto', 'parmigiana', 'pizza marinara', 'pasta cotta', 'riso cotto', 'spremuta',
@@ -168,7 +168,7 @@ test('copertura: gli alimenti che si cercano di più ci sono (piatti italiani, f
 });
 
 test('copertura: nelle ricerche ambigue il primo risultato è quello giusto', () => {
-  for (const [query, first] of [['pizza marinara', 'Pizza marinara'], ['tè', 'Tè (senza zucchero)'], ['acqua', 'Acqua'], ['pollo arrosto', 'Pollo (Arrosto)'],
+  for (const [query, first] of [['pizza marinara', 'Pizza marinara'], ['tè', 'Tè (senza zucchero)'], ['pollo arrosto', 'Pollo (Arrosto)'],
     ['mozzarella di bufala', 'Mozzarella di bufala'], ['pasta cotta', 'Pasta (Cotta)'], ['riso cotto', 'Riso (Bianco cotto)'], ['carbonara', 'Pasta alla carbonara'],
     ['skyr', 'Yogurt (Skyr)'], ['ciabatta', 'Pane (Ciabatta)']]) {
     assert.equal(label(matchFoods(query, FOODS)[0]), first, query);
@@ -292,9 +292,20 @@ test('flatFoods: gli alimenti semplici restano, ogni gruppo diventa i suoi tipi'
 // Gli id finiscono nel diario (foodId): se uno sparisse, quelle voci perderebbero Recenti e porzioni. La lista si allunga e basta.
 const PAST_IDS = JSON.parse(readFileSync(new URL('./fixtures/food-ids.json', import.meta.url), 'utf8'));
 
-test('ogni id che il dizionario ha avuto si trova ancora (le voci già nei diari non perdono Recenti e porzioni)', () => {
+// Id tolti apposta, con il motivo. «acqua»: non è un alimento (0 kcal) e l'acqua si conta già nell'obiettivo giornaliero (scheda Acqua); le voci già nei diari restano com'erano
+// (sono copie: nome, grammi e valori), solo non compaiono più tra i Recenti.
+const REMOVED_ON_PURPOSE = ['acqua'];
+
+test('ogni id che il dizionario ha avuto si trova ancora, tranne quelli tolti apposta (le voci già nei diari non perdono Recenti e porzioni)', () => {
   assert.ok(PAST_IDS.length >= 424);
-  assert.deepEqual(PAST_IDS.filter(id => !findFood(id)), []);
+  assert.deepEqual(PAST_IDS.filter(id => !REMOVED_ON_PURPOSE.includes(id) && !findFood(id)), []);
+  assert.deepEqual(REMOVED_ON_PURPOSE.filter(id => findFood(id)), [], 'un id tolto apposta è tornato');
+});
+
+test('l\'acqua semplice non è una voce (si conta nella scheda Acqua): cercando «acqua» non c\'è una voce da 0 kcal, e l\'acqua tonica (zuccherata) resta', () => {
+  assert.equal(FOODS.some(food => food.id === 'acqua' || (food.per100g?.kcal === 0 && /^acqua\b/i.test(food.name))), false);
+  assert.equal(matchFoods('acqua', FOODS).some(food => food.id === 'acqua-tonica'), true);
+  assert.equal(FOODS.some(food => (food.aliases ?? []).some(alias => ['acqua naturale', 'acqua frizzante'].includes(alias))), false);
 });
 
 test('ogni id del dizionario è nella lista della guardia (un id nuovo va aggiunto a test/fixtures/food-ids.json)', () => {
@@ -416,4 +427,84 @@ test('defaultServing: grammi dell\'ultima volta non validi si ignorano', () => {
 test('la prima porzione è quella proposta: il latte una tazza, i nuggets sei', () => {
   assert.deepEqual(defaultServing(findFood('latte-ps')), { grams: 200, label: '1 tazza / bicchiere' });
   assert.deepEqual(defaultServing(findFood('nuggets-pollo')), { grams: 108, label: '6 nuggets' });
+});
+
+// ---------- Sinonimi e voci attese (Beta Testing Report, S8 e S12) ----------
+
+test('sinonimi del report: la voce giusta in cima e, quando si trova tramite un sinonimo, il sinonimo nella riga (matchedAlias)', () => {
+  // [cosa si scrive, id della prima voce, sinonimo mostrato (null = si è trovata dal nome)]
+  for (const [query, id, alias] of [
+    ['nutella', 'crema-nocciole', 'Nutella'], ['rughetta', 'rucola', 'Rughetta'], ["chiara d'uovo", 'albume', "Chiara d'uovo"], ['carne trita', 'macinato-manzo', 'Carne trita'],
+    ['french fries', 'patatine-fritte', 'French fries'], ['granoturco', 'mais-dolce', 'Granoturco'], ['pasta fredda', 'insalata-pasta', 'Pasta fredda'],
+    ['coca cola', 'cola', 'Coca cola'], ['fiordilatte', 'mozzarella', 'Fiordilatte'], ['the', 'te', 'The'], ['thè', 'te', 'The'], ['mcdonalds', 'big-mac', 'McDonalds'],
+    ['big mac', 'big-mac', null], ['supplì', 'suppli', null], ['parmigiana', 'parmigiana-melanzane', null], ['mela', 'mela', null], ['uova', 'uovo', null],
+  ]) {
+    const [match] = matchFoods(query, FOODS);
+    assert.equal(match?.id, id, `«${query}»: prima voce ${match?.id}`);
+    assert.equal(match?.matchedAlias ?? null, alias, `«${query}»: sinonimo mostrato`);
+  }
+});
+
+test('sinonimi: «supplì» non è più un alias dell\'arancino (sono due cose), «the» viene prima di Estathé, i tipi di un gruppo restano con il loro tipo e senza sinonimo', () => {
+  assert.equal(matchFoods('supplì', FOODS).some(food => food.id === 'arancino'), false);
+  assert.equal(matchFoods('arancino', FOODS)[0].id, 'arancino');
+  const the = matchFoods('the', FOODS).map(food => food.id);
+  assert.ok(the.indexOf('te') >= 0 && the.indexOf('te') < the.indexOf('estathe-limone'));
+  const skyr = matchFoods('skyr', FOODS)[0];
+  assert.deepEqual([skyr.id, skyr.matchedVariantId, skyr.matchedAlias], ['gruppo-yogurt', 'skyr', undefined]);
+});
+
+test('matchFoods: una voce trovata dal nome è la stessa dell\'elenco (nessuna copia), una trovata da un sinonimo è una copia con matchedAlias e l\'elenco non cambia', () => {
+  assert.equal(matchFoods('mela', FOODS)[0], FOODS.find(food => food.id === 'mela'));
+  const nutella = matchFoods('nutella', FOODS)[0];
+  assert.notEqual(nutella, FOODS.find(food => food.id === 'crema-nocciole'));
+  assert.equal(FOODS.find(food => food.id === 'crema-nocciole').matchedAlias, undefined);
+});
+
+test('Big Mac: i valori per 100 g della pagina ufficiale McDonald\'s (229 kcal) e il panino intero fanno le 524 kcal dichiarate', () => {
+  const bigMac = findFood('big-mac');
+  assert.deepEqual(bigMac.per100g, { kcal: 229, protein: 12, carbs: 19, fat: 12 });
+  assert.deepEqual(defaultServing(bigMac), { grams: 229, label: '1 panino' });
+  assert.equal(makeEntry(bigMac, 229).kcal, 524);
+});
+
+// ---------- Refusi (Beta Testing Report, S1): suggestQuery corregge ciò che il dizionario curato non trova ----------
+// Ogni riga: [refuso scritto, testo corretto, id che deve stare tra le prime due voci che il testo corretto trova].
+const TYPOS = [
+  ['bananna', 'banana', 'banana'], ['pomodorri', 'pomodori', 'pomodori'], ['lasange', 'lasagne', 'lasagne'], ['tiramissu', 'tiramisù', 'tiramisu'],
+  ['expresso', 'espresso', 'caffe'], ['mozarella', 'mozzarella', 'mozzarella'], ['parmiggiana', 'parmigiana', 'parmigiana-melanzane'],
+  ['hamburgher', 'hamburger', 'hamburger-manzo'], ['petto di polo', 'petto di pollo', 'gruppo-pollo'], ['biscoti', 'biscotti', 'biscotti-secchi'],
+  ['nutela', 'nutella', 'crema-nocciole'], ['capuccino', 'cappuccino', 'cappuccino'], ['pasta carbonarra', 'pasta carbonara', 'pasta-carbonara'],
+  ['spagetti', 'spaghetti', 'gruppo-pasta'], ['cioccolatto', 'cioccolato', 'cioccolato-fondente'], ['prosciuto', 'prosciutto', 'prosciutto-crudo'],
+  ['pizza margerita', 'pizza margherita', 'pizza-margherita'], ['gnochi', 'gnocchi', 'gnocchi'], ['ricota', 'ricotta', 'ricotta'],
+  ['mortadela', 'mortadella', 'mortadella'], ['iogurt', 'yogurt', 'gruppo-yogurt'], ['marmelata', 'marmellata', 'marmellata'],
+  ['broccolli', 'broccoli', 'broccoli'], ['zuchine', 'zucchine', 'zucchine'], ['spinnaci', 'spinaci', 'spinaci'], ['gelatto', 'gelato', 'gelato'],
+  ['cornneto', 'cornetto', 'cornetto'],
+];
+
+test('suggestQuery: i refusi del report portano alla voce giusta (e oggi, scritti così, non trovano nulla)', () => {
+  for (const [typo, text, id] of TYPOS) {
+    assert.deepEqual(matchFoods(typo, FOODS), [], `«${typo}» trova già qualcosa: non è un caso da correggere`);
+    const fix = suggestQuery(typo);
+    assert.ok(fix, `nessuna correzione per «${typo}»`);
+    assert.equal(fix.text, text, typo);
+    assert.ok(matchFoods(fix.text, FOODS).slice(0, 2).some(food => food.id === id), `«${typo}» → «${fix.text}»: manca ${id}`);
+  }
+  assert.ok(TYPOS.length >= 25);
+});
+
+test('suggestQuery: ciò che già si trova o è una parola nota non si corregge', () => {
+  for (const text of ['pasta', 'mela', 'uova', 'caffe', 'nutella', 'cappuccio', 'petto di pollo', 'pasta 80', '']) assert.equal(suggestQuery(text), null, `«${text}»`);   // «cappuccio» è il cavolo
+});
+
+test('suggestQuery: senza nulla di vicino non inventa, e il testo corretto deve trovare qualcosa', () => {
+  assert.equal(suggestQuery('xkqzvw'), null);
+  assert.equal(suggestQuery('bananna lasange'), null);                       // due parole corrette, ma nessuna voce le ha entrambe
+  assert.deepEqual(suggestQuery('petto di polo').changes, [{ from: 'polo', to: 'pollo' }]);
+});
+
+test('suggestQuery: i tuoi alimenti entrano nel lessico', () => {
+  const mine = [makeCustomFood({ name: 'Zuppetta Bellavista', per100g: { kcal: 50, protein: 2, carbs: 8, fat: 1 } })];
+  assert.equal(suggestQuery('zupetta bellavista'), null);                    // senza l'alimento tuo non c'è nulla di vicino
+  assert.equal(suggestQuery('zupetta bellavista', mine)?.text, 'zuppetta bellavista');
 });

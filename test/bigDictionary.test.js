@@ -30,15 +30,28 @@ test('bigFood: la voce nel formato dell\'app (id off-<codice>, nome per il diari
   assert.equal(isBigId(undefined), false);
 });
 
-test('bigFood: senza porzione non c\'è la porzione; la marca già nel nome non si ripete; senza marca il nome è quello; l\'alcol si segna', () => {
+test('bigFood: la marca già nel nome non si ripete; senza marca il nome è quello; l\'alcol si segna', () => {
   const pasta = bigFood(index.byCode('8076809541234'));
   assert.equal(pasta.name, 'Barilla Emiliane Pasta Filini');                                                         // "Barilla" è già nel nome
   assert.equal(pasta.brand, '');
-  assert.equal('portions' in pasta, false);                                                                          // porzione 0 = manca
   const milk = bigFood(index.byCode('8002670168631'));
   assert.deepEqual([milk.name, milk.label, milk.brand], ['Latte', 'Latte', '']);
   assert.equal(bigFood(index.byCode('8006890300246')).alcohol, true);
   assert.equal('alcohol' in milk, false);
+});
+
+test('bigFood: senza porzione dichiarata c\'è la porzione tipica della famiglia, e senza famiglia nessuna porzione (resta 100 g)', () => {
+  assert.deepEqual(bigFood(index.byCode('8076809541234')).portions, [{ label: 'Porzione tipica', grams: 80 }]);       // pasta secca, porzione 0 = manca
+  assert.deepEqual(bigFood(index.byCode('8002670168631')).portions, [{ label: '1 bicchiere', grams: 200 }]);          // latte
+  const unknown = { code: '8000000000017', name: 'Qualcosa di buono', brand: '', per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, serving: 0, alcohol: false };
+  assert.equal('portions' in bigFood(unknown), false);
+});
+
+test('bigFood: una porzione dichiarata assurda (un pacco da 200 g di pasta secca) si sostituisce con la tipica; una credibile resta', () => {
+  const spaghetti = { code: '8000000000024', name: 'De Cecco Spaghetti Nr. 12', brand: 'De Cecco', per100g: { kcal: 351, protein: 12, carbs: 71, fat: 1.5 }, alcohol: false };
+  assert.deepEqual(bigFood({ ...spaghetti, serving: 200 }).portions, [{ label: 'Porzione tipica', grams: 80 }]);
+  assert.deepEqual(bigFood({ ...spaghetti, serving: 80 }).portions, [{ label: '1 porzione', grams: 80 }]);
+  assert.deepEqual(bigFood({ ...spaghetti, serving: 100 }).portions, [{ label: '1 porzione', grams: 100 }]);          // fino al doppio resta com'è
 });
 
 test('una voce del dizionario grande si registra come ogni altro alimento: stessi valori, stessi calcoli, id e nome nel diario', () => {
@@ -75,6 +88,12 @@ test('answerRequest: marca e marche arrivano all\'indice (stessa risposta di una
   assert.deepEqual(answerRequest(crowd, { type: 'search', query: 'yogurt', facets: 4 }).brands.map(brand => brand.key), ['mila', 'fage']);
 });
 
+test('answerRequest: i refusi (suggest) hanno la stessa risposta dell\'indice', () => {
+  assert.deepEqual(answerRequest(index, { type: 'suggest', query: 'nutela' }), { text: 'nutella', changes: [{ from: 'nutela', to: 'nutella' }] });
+  assert.deepEqual(answerRequest(index, { type: 'suggest', query: 'nutela' }), index.suggest('nutela'));
+  assert.equal(answerRequest(index, { type: 'suggest', query: 'nutella' }), null);
+});
+
 // ---- il protocollo con il Worker, con un Worker finto ----
 
 /** Un Worker finto: risponde come foodsWorker.js, con lo stesso `answerRequest`. `fail` = come risponde al caricamento. */
@@ -101,6 +120,7 @@ test('startBackend: con un Worker che risponde, ricerche e codici passano dal Wo
   const backend = await startBackend({ createWorker: () => worker, fetchText: async () => assert.fail('con il Worker non si scarica nel thread principale') });
   assert.equal((await backend.search('nutella', { limit: 5 })).total, 2);
   assert.equal((await backend.byCode('80177173')).name, 'Nutella');
+  assert.equal((await backend.suggest('nutela')).text, 'nutella');
   assert.equal(worker.stopped, undefined);
 });
 
@@ -110,13 +130,14 @@ test('startBackend: se il Worker non parte, o non riesce a caricare, si ripiega 
     const backend = await startBackend({ createWorker, fetchText });
     assert.equal((await backend.search('nutella')).total, 2);
     assert.equal((await backend.byCode('8002670168631')).name, 'Latte');
+    assert.equal((await backend.suggest('nutela')).text, 'nutella');
   }
   await assert.rejects(startBackend({ createWorker: () => { throw new Error('niente Worker'); }, fetchText: async () => { throw new Error('offline'); } }), /offline/);
 });
 
 // ---- caricamento pigro e stato ----
 
-const readyBackend = () => ({ load: async () => ({ size: index.size }), search: async (query, options) => index.search(query, options), byCode: async code => index.byCode(code) });
+const readyBackend = () => ({ load: async () => ({ size: index.size }), search: async (query, options) => index.search(query, options), byCode: async code => index.byCode(code), suggest: async query => index.suggest(query) });
 
 test('createBigDictionary: non carica nulla finché non serve; due richieste insieme fanno un solo caricamento', async () => {
   const calls = [];
@@ -152,6 +173,35 @@ test('createBigDictionary: brand e facets passano e le marche tornano nel risult
   const mila = await big.search('yogurt', { brand: 'mila' });
   assert.deepEqual(mila.foods.map(food => food.label), ['Yogurt Mila 1', 'Yogurt Mila 2', 'Yogurt Mila 3']);
   assert.deepEqual(mila.brands, []);                                                                                  // senza `facets`: nessuna marca
+});
+
+test('createBigDictionary: suggest dà la correzione dei refusi, null se non c\'è, e null (senza "failed") se il dizionario non c\'è o il Worker cade', async () => {
+  const big = createBigDictionary({ start: async () => readyBackend() });
+  assert.deepEqual(await big.suggest('nutela'), { text: 'nutella', changes: [{ from: 'nutela', to: 'nutella' }] });
+  assert.equal(await big.suggest('nutella'), null);
+  assert.equal(await big.suggest('zzzzzz'), null);
+  const missing = createBigDictionary({ start: async () => { throw new Error('offline'); } });
+  assert.equal(await missing.suggest('nutela'), null);
+  assert.equal(missing.status(), 'failed');
+  const broken = { ...readyBackend(), suggest: async () => { throw new Error('Worker morto'); }, stop() { broken.stopped = true; } };
+  const dying = createBigDictionary({ start: async () => broken });
+  assert.equal(await dying.suggest('nutela'), null);
+  assert.equal(broken.stopped, true);                                                                                // il Worker rotto si butta, come per le ricerche
+  assert.equal(dying.status(), 'idle');
+});
+
+test('createBigDictionary: find con il Worker che cade a metà dà null, lo butta e la richiesta dopo ricarica da sola (il pannello legge status() per non dire «non esiste»)', async () => {
+  let starts = 0;
+  const broken = { ...readyBackend(), byCode: async () => { throw new Error('Worker morto'); }, stop() { broken.stopped = true; } };
+  const big = createBigDictionary({ start: async () => (++starts === 1 ? broken : readyBackend()) });
+  assert.equal(await big.find('80177173'), null);
+  assert.equal(broken.stopped, true);
+  assert.equal(big.status(), 'idle');                                                                                // non 'ready': un null qui non vuol dire «nessun prodotto con questo codice»
+  assert.equal((await big.find('80177173')).id, 'off-80177173');                                                     // la richiesta dopo ricarica da sola
+  assert.equal(big.status(), 'ready');
+  assert.equal(starts, 2);
+  assert.equal(await big.find('0000'), null);
+  assert.equal(big.status(), 'ready');                                                                               // un codice che non c'è lascia il dizionario pronto: lì il null è una risposta vera
 });
 
 test('createBigDictionary: se il caricamento fallisce, le ricerche dicono "failed" senza rompere nulla, e la volta dopo si riprova', async () => {

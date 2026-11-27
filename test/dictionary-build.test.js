@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HEADER, cleanProductName, cleanBrand, evaluateNutrition, buildCandidate, scoreCandidate, dedupeAndSort, formatRow, createDictionaryBuilder,
-  NOT_A_BRAND, isForeignName, tidyRows, parseDictionary, formatDictionary } from '../scripts/lib/dictionary.mjs';
+  NOT_A_BRAND, isForeignName, formLabel, tidyRows, parseDictionary, formatDictionary } from '../scripts/lib/dictionary.mjs';
 
 /** Le colonne dell'esportazione per un prodotto buono (Pavesini); `over` cambia quello che serve. */
 const fields = (over = {}) => ({ code: '8013355501520', product_name: 'Pavesini 200 gr', brands: 'Pavesi', categories_tags: 'en:biscuits', serving_quantity: '25',
@@ -157,15 +157,98 @@ test('tidyRows: toglie i doppioni (stesso nome e marca, kcal entro il 10% più 5
   ];
   const tidy = tidyRows(rows);
   assert.deepEqual(tidy.rows.map(row => row.code), ['1', '3', '4', '6']);
-  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1 });
+  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1, powders: 0, odd: 0 });
   assert.equal(tidy.brandsCleared, 1);
   assert.equal(tidy.rows.at(-1).brand, '');
   assert.equal(rows[5].brand, 'Yogurt');                                          // l'originale non cambia
   const chain = tidyRows([100, 108, 116, 125].map((kcal, i) => ({ code: String(i), name: 'Pane', brand: 'Coop', kcal })));
   assert.deepEqual(chain.rows.map(row => row.kcal), [100, 125]);                  // si confronta solo con le righe tenute: 108 e 116 sono vicine a 100, 125 no
   const again = tidyRows(tidy.rows);
-  assert.deepEqual([again.removed, again.brandsCleared, again.rows.length], [{ duplicates: 0, foreign: 0 }, 0, 4]);   // ripassare non cambia nulla
+  assert.deepEqual([again.removed, again.brandsCleared, again.rows.length], [{ duplicates: 0, foreign: 0, powders: 0, odd: 0 }, 0, 4]);   // ripassare non cambia nulla
   assert.deepEqual([...NOT_A_BRAND].sort(), ['bio', 'burro', 'contorno', 'latte', 'miele', 'yogurt']);
+});
+
+// ---- le due forme di uno stesso nome (Beta Testing Report, S2): «Caffè» da 1 a 397 kcal per 100 g ----
+
+test('formLabel: preparato o in polvere secondo le kcal, solo per caffè, espresso, tè e cappuccino', () => {
+  assert.equal(formLabel('Caffè', 1), 'preparato');
+  assert.equal(formLabel('Caffè', 24), 'preparato');                                       // sotto 25
+  assert.equal(formLabel('Caffe tostato classico', 397), 'in polvere');
+  assert.equal(formLabel('Caffè', 250), 'in polvere');                                      // da 250 a 480
+  assert.equal(formLabel('Caffè', 480), 'in polvere');
+  assert.equal(formLabel('Espresso 100% arabica', 397), 'in polvere');
+  assert.equal(formLabel('Tè verde biologico', 1), 'preparato');
+  assert.equal(formLabel('Te al limone', 395), 'in polvere');
+  assert.equal(formLabel('Cappuccino', 80), 'preparato');                                  // il cappuccino pronto sta sotto 150
+  assert.equal(formLabel('Cappuccino', 149), 'preparato');
+  assert.equal(formLabel('Cappuccino', 382), 'in polvere');
+});
+
+test('formLabel: anche se il nome dice già «solubile», «macinato», «cialde», «capsule», «liquido» o «istantaneo», con le kcal di una polvere è una polvere (da togliere)', () => {
+  for (const [name, kcal] of [['Caffè solubile', 301], ['Caffè macinato per moka', 397], ['Caffè in grani', 397], ['Caffè in cialde Suerte', 397], ['Caffè liquido', 423],
+    ['Caffè (in polvere)', 397], ['Cappuccino solubile', 418], ['Cappuccino cialde', 406], ['Tè solubile limone', 396], ['Te al limone capsule', 387], ['Caffè Classico istantaneo', 315]]) {
+    assert.equal(formLabel(name, kcal), 'in polvere', `${name} ${kcal}`);
+  }
+});
+
+test('formLabel: «The», «Thè» e «Thé» sono polvere solo con una parola da tè (limone, pesca, solubile…) e le kcal di una polvere; «The» all\'inglese resta com\'è', () => {
+  for (const [name, kcal] of [['The al limone', 386], ['Thè alla pesca solubile', 401], ['The solubile', 388], ['The matcha', 309], ['Thé verde istantaneo', 390]]) assert.equal(formLabel(name, kcal), 'in polvere', `${name} ${kcal}`);
+  for (const [name, kcal] of [['The Protein Deal', 393], ['The pandoro of Verona', 401], ['The Black liquorice', 362], ['The nature', 445], ['The Wonder Burger', 166], ['The verde', 31], ['Thè al limone', 33]]) {
+    assert.equal(formLabel(name, kcal), null, `${name} ${kcal}`);                           // il tè freddo zuccherato (33 kcal) è una bevanda vera, e nessun «The» inglese è un tè
+  }
+});
+
+test('formLabel: niente etichetta fuori dalle soglie, per nomi che non cominciano con la famiglia, o se il nome dice già la forma', () => {
+  for (const [name, kcal] of [['Caffè', 25], ['Caffè', 100], ['Caffè', 249], ['Caffè', 481], ['Cappuccino', 150], ['Cappuccino', 249]]) assert.equal(formLabel(name, kcal), null, `${name} ${kcal}`);   // soglie
+  for (const [name, kcal] of [['Espresso', 502], ['Caffè &Nougatine', 582], ['Caffe vaniglia nocciola', 219], ['Caffè e cioccolato', 546]]) assert.equal(formLabel(name, kcal), null, `${name} ${kcal}`);   // dolci e creme
+  for (const [name, kcal] of [['Cioccolato fondente con caffè', 400], ['The Protein Deal', 393], ['Pasta', 350], ['Terrina', 1], ['Caffelatte', 1]]) assert.equal(formLabel(name, kcal), null, `${name} ${kcal}`);   // un'altra famiglia
+  for (const [name, kcal] of [['Caffè Istantaneo', 1], ['Caffè in capsule', 1], ['Caffè (preparato)', 1], ['Tè freddo pronto', 30], ['Espresso cialde', 1],
+    ['Caffè macinato', 60], ['Cappuccino pronto', 300]]) assert.equal(formLabel(name, kcal), null, `${name} ${kcal}`);                              // la forma c'è già e le kcal non sono quelle di una polvere
+});
+
+test('tidyRows: il preparato prende la forma nel nome, una volta sola; la polvere si toglie (nessuno mangia il caffè in polvere)', () => {
+  const rows = [{ code: '1', name: 'Caffè', brand: 'Illy', kcal: 397 }, { code: '2', name: 'Caffè', brand: 'Illy', kcal: 1 }, { code: '3', name: 'Pasta', brand: 'Barilla', kcal: 350 }];
+  const tidy = tidyRows(rows);
+  assert.deepEqual(tidy.rows.map(row => row.name), ['Caffè (preparato)', 'Pasta']);
+  assert.equal(tidy.labelled, 1);
+  assert.deepEqual(tidy.removed, { duplicates: 0, foreign: 0, powders: 1, odd: 0 });
+  assert.equal(rows[0].name, 'Caffè');                                                      // l'originale non cambia
+  const again = tidyRows(tidy.rows);
+  assert.deepEqual([again.labelled, again.removed, again.rows.map(row => row.name)], [0, { duplicates: 0, foreign: 0, powders: 0, odd: 0 }, ['Caffè (preparato)', 'Pasta']]);   // ripassare non cambia nulla
+  assert.equal(tidyRows([{ code: '9', name: 'Caffè '.repeat(30).trim(), brand: '', kcal: 1 }]).labelled, 0);   // un nome già lungo non si allunga oltre il limite
+});
+
+test('tidyRows: le righe dal nome da caffè ma dai valori impossibili (un «Caffè» da 583 kcal, un «Cappuccino» da 245) si tolgono; un caffè con latte o un tè zuccherato no', () => {
+  const rows = [
+    { code: '1', name: 'Caffè', brand: 'Maglio', kcal: 583 }, { code: '2', name: 'Espresso', brand: 'Loacker', kcal: 502 }, { code: '3', name: 'Cappuccino', brand: 'Unilever', kcal: 245 },
+    { code: '4', name: 'Espresso', brand: 'Nescafe', kcal: 67 }, { code: '5', name: 'Caffè', brand: 'Conad', kcal: 1 }, { code: '6', name: 'Caffè macchiato', brand: 'Bar', kcal: 4 },
+    { code: '7', name: 'Caffè latte', brand: 'DmBio', kcal: 77 }, { code: '8', name: 'Cappuccino', brand: 'Pascià', kcal: 55 }, { code: '9', name: 'Tè', brand: 'Lipton', kcal: 33 },
+    { code: '10', name: 'Caffè &Nougatine', brand: 'Venchi', kcal: 582 },
+  ];
+  const tidy = tidyRows(rows);
+  assert.deepEqual(tidy.rows.map(row => row.code), ['5', '6', '7', '8', '9', '10']);
+  assert.equal(tidy.removed.odd, 4);
+  assert.equal(tidy.removed.powders, 0);
+});
+
+test('tidyRows: caffè solubile, macinato, in cialde o capsule e tè istantaneo con le kcal di una polvere si tolgono anche se il nome lo dice già', () => {
+  const tidy = tidyRows([
+    { code: '1', name: 'Caffè solubile', brand: 'Primia', kcal: 301 }, { code: '2', name: 'Cappuccino solubile', brand: 'Pascià', kcal: 418 }, { code: '3', name: 'The al limone', brand: 'Borbone', kcal: 386 },
+    { code: '4', name: 'Caffè Istantaneo', brand: 'Eurospin', kcal: 1 }, { code: '5', name: 'The Protein Deal', brand: 'Enervit', kcal: 393 }, { code: '6', name: 'Caffè macinato', brand: 'Hausbrandt', kcal: 397 },
+  ]);
+  assert.deepEqual(tidy.rows.map(row => row.code), ['4', '5']);
+  assert.equal(tidy.removed.powders, 4);
+});
+
+test('tidyRows: una polvere già etichettata (da un ripasso di prima) si toglie lo stesso; un tè, un caffè pronto e un dolce al caffè restano', () => {
+  const tidy = tidyRows([
+    { code: '1', name: 'Caffè (in polvere)', brand: 'Illy', kcal: 397 }, { code: '2', name: 'Tè verde (preparato)', brand: 'Pompadour', kcal: 1 },
+    { code: '3', name: 'Cappuccino', brand: 'Nescafè', kcal: 382 }, { code: '4', name: 'Tè al limone', brand: 'Lipton', kcal: 395 },
+    { code: '5', name: 'Espresso', brand: 'Loacker', kcal: 502 }, { code: '6', name: 'Caffe vaniglia nocciola', brand: 'Sammontana', kcal: 219 },
+  ]);
+  assert.deepEqual(tidy.rows.map(row => row.code), ['2', '6']);                            // tolte: la polvere etichettata, le due da etichettare (cappuccino e tè in polvere) e «Espresso» da 502 kcal
+  assert.equal(tidy.removed.powders, 3);
+  assert.equal(tidy.removed.odd, 1);
 });
 
 test('parseDictionary e formatDictionary: il file letto e riscritto è identico; un\'altra intestazione si rifiuta', () => {
@@ -205,7 +288,21 @@ test('createDictionaryBuilder: tiene i prodotti italiani buoni, in ordine di pop
   assert.deepEqual(lines.slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8000500310427', '8013355501520']);   // vince il Pavesini con più scansioni
   assert.equal(text.endsWith('\n'), true);
   assert.deepEqual(report, { lines: 6, italian: 5, rejected: { 'codice non valido': 1, 'kcal non coerenti con i macro': 1 }, valid: 3, duplicates: 1, unique: 2,
-    tidied: { duplicates: 0, foreign: 0 }, brandsCleared: 0, cut: 0, written: 2 });
+    tidied: { duplicates: 0, foreign: 0, powders: 0, odd: 0 }, brandsCleared: 0, labelled: 0, cut: 0, written: 2 });
+});
+
+test('createDictionaryBuilder: al preparato dà la forma, la polvere la toglie, e il rapporto conta tutto', () => {
+  const builder = createDictionaryBuilder({ max: 10 });
+  const coffee = over => exportLine({ product_name: 'Caffè', brands: 'Illy', 'energy-kj_100g': '', energy_100g: '', ...over });
+  for (const line of [header,
+    coffee({ code: '8000000000055', 'energy-kcal_100g': '397', proteins_100g: '14', carbohydrates_100g: '55', fat_100g: '14', unique_scans_n: '80' }),      // la polvere: più scansioni
+    coffee({ code: '8000000000062', 'energy-kcal_100g': '13', proteins_100g: '1', carbohydrates_100g: '2', fat_100g: '0.1', unique_scans_n: '70' }),        // il preparato
+  ]) builder.addLine(line);
+  const { text, report } = builder.finish();
+  assert.deepEqual(text.split('\n').slice(1).filter(Boolean).map(line => line.split('\t')[1]), ['Caffè (preparato)']);
+  assert.equal(report.labelled, 1);
+  assert.deepEqual(report.tidied, { duplicates: 0, foreign: 0, powders: 1, odd: 0 });
+  assert.deepEqual([report.unique, report.cut, report.written], [2, 0, 1]);                // due unici, uno tolto dalla pulizia (la polvere), nessuno dal tetto
 });
 
 test('createDictionaryBuilder: il tetto tiene i più popolari e il rapporto dice quanti ne ha tagliati', () => {
@@ -226,7 +323,7 @@ test('createDictionaryBuilder: la pulizia sta prima del tetto e il rapporto la c
   ]) builder.addLine(line);
   const { text, report } = builder.finish();
   assert.deepEqual(text.split('\n').slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8013355501520']);
-  assert.deepEqual(report.tidied, { duplicates: 1, foreign: 1 });
+  assert.deepEqual(report.tidied, { duplicates: 1, foreign: 1, powders: 0, odd: 0 });
   assert.equal(report.brandsCleared, 0);
   assert.deepEqual([report.unique, report.cut, report.written], [3, 0, 1]);                // tre unici, due tolti dalla pulizia, nessuno dal tetto di 2
 });

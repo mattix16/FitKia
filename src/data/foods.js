@@ -17,7 +17,8 @@
 //   alcohol  (opzionale): true per le bevande alcoliche. Le loro kcal vengono anche dall'alcol (7 kcal/g), che l'app non traccia: il test del
 //            dizionario le esenta dal controllo 4P+4C+9F (e controlla che il flag sia vero: le kcal devono superare 4P+4C+9F).
 import { newId } from '../id.js';
-import { foldText, stemWord, stemsOf, queryTokens } from './searchText.js';
+import { foldText, stemWord, stemsOf, wordsOf, queryTokens } from './searchText.js';
+import { createSpeller, correctQuery } from './spelling.js';
 
 export const FOODS = [
   // Latticini e uova
@@ -46,7 +47,7 @@ export const FOODS = [
       { id: 'latte-riso',           label: 'Riso',                  per100g: { kcal: 47, protein: 0.1, carbs: 9.5, fat: 1 } },
     ] },
   { id: 'uovo',            name: 'Uovo intero',                per100g: { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5 }, portions: [{ label: '1 uovo', grams: 60 }] },
-  { id: 'albume',          name: 'Albume',                     per100g: { kcal: 52,  protein: 10.9, carbs: 0.7, fat: 0.2 }, portions: [{ label: '1 albume', grams: 33 }] },
+  { id: 'albume',          name: 'Albume',                     per100g: { kcal: 52,  protein: 10.9, carbs: 0.7, fat: 0.2 }, portions: [{ label: '1 albume', grams: 33 }], aliases: ['chiara', "chiara d'uovo"] },
   { id: 'mozzarella', aliases: ['fiordilatte'],      name: 'Mozzarella di vacca',        per100g: { kcal: 253, protein: 18,   carbs: 1,   fat: 20 }, portions: [{ label: '1 mozzarella', grams: 125 }] },
   { id: 'ricotta',         name: 'Ricotta vaccina',            per100g: { kcal: 146, protein: 9,    carbs: 3.5, fat: 10.9 } },
   { id: 'fiocchi-latte',   name: 'Fiocchi di latte',           per100g: { kcal: 98,  protein: 11,   carbs: 3.4, fat: 4.3 } },
@@ -174,7 +175,7 @@ export const FOODS = [
     ] },
   { id: 'petto-tacchino',  name: 'Petto di tacchino',          per100g: { kcal: 104, protein: 24,   carbs: 0,   fat: 1 } },
   { id: 'manzo-magro',     name: 'Manzo magro',                per100g: { kcal: 120, protein: 21,   carbs: 0,   fat: 3.5 } },
-  { id: 'macinato-manzo',  name: 'Macinato di manzo',          per100g: { kcal: 254, protein: 17,   carbs: 0,   fat: 20 } },
+  { id: 'macinato-manzo',  name: 'Macinato di manzo',          per100g: { kcal: 254, protein: 17,   carbs: 0,   fat: 20 }, aliases: ['carne trita', 'carne macinata'] },
   { id: 'lonza-maiale',    name: 'Lonza di maiale',            per100g: { kcal: 143, protein: 22,   carbs: 0,   fat: 6 } },
   { id: 'salsiccia',       name: 'Salsiccia',                  per100g: { kcal: 316, protein: 15,   carbs: 0.5, fat: 28 }, portions: [{ label: '1 salsiccia', grams: 100 }] },
   { id: 'bresaola',        name: 'Bresaola',                   per100g: { kcal: 151, protein: 32,   carbs: 0,   fat: 2.6 } },
@@ -273,7 +274,7 @@ export const FOODS = [
   { id: 'asparagi',        name: 'Asparagi',                   per100g: { kcal: 20,  protein: 2.2,  carbs: 2,   fat: 0.1 } },
   { id: 'fagiolini',       name: 'Fagiolini',                  per100g: { kcal: 31,  protein: 1.8,  carbs: 5,   fat: 0.2 } },
   { id: 'radicchio', name: 'Radicchio', per100g: { kcal: 14, protein: 1.4, carbs: 1.8, fat: 0.1 } },
-  { id: 'rucola', name: 'Rucola', per100g: { kcal: 25, protein: 2.6, carbs: 3.7, fat: 0.7 } },
+  { id: 'rucola', name: 'Rucola', per100g: { kcal: 25, protein: 2.6, carbs: 3.7, fat: 0.7 }, aliases: ['rughetta'] },
   { id: 'cicoria', name: 'Cicoria', per100g: { kcal: 23, protein: 1.7, carbs: 4.7, fat: 0.3 } },
   { id: 'bietole', name: 'Bietole', per100g: { kcal: 19, protein: 1.8, carbs: 3.7, fat: 0.2 } },
   { id: 'cavolo-cappuccio', name: 'Cavolo cappuccio', per100g: { kcal: 25, protein: 1.3, carbs: 5.8, fat: 0.1 }, aliases: ['verza'] },
@@ -288,7 +289,7 @@ export const FOODS = [
   { id: 'carciofi', name: 'Carciofi', per100g: { kcal: 47, protein: 3.3, carbs: 11, fat: 0.2 } },
   { id: 'porcini', name: 'Funghi porcini (freschi)', per100g: { kcal: 26, protein: 3.4, carbs: 1, fat: 0.5 } },
   { id: 'germogli-soia', name: 'Germogli di soia', per100g: { kcal: 30, protein: 3, carbs: 5.9, fat: 0.2 } },
-  { id: 'mais-dolce', name: 'Mais dolce (in scatola)', per100g: { kcal: 84, protein: 2.6, carbs: 16, fat: 1.3 } },
+  { id: 'mais-dolce', name: 'Mais dolce (in scatola)', per100g: { kcal: 84, protein: 2.6, carbs: 16, fat: 1.3 }, aliases: ['granoturco', 'granturco'] },
   { id: 'verdure-grigliate', name: 'Verdure grigliate miste', per100g: { kcal: 55, protein: 1.5, carbs: 5, fat: 3 } },
   { id: 'pelati', name: 'Pomodori pelati', per100g: { kcal: 21, protein: 1.2, carbs: 3.7, fat: 0.2 } },
   { id: 'pomodori-secchi', name: 'Pomodori secchi', per100g: { kcal: 258, protein: 14, carbs: 43, fat: 3 } },
@@ -298,7 +299,7 @@ export const FOODS = [
   { id: 'patate-lesse', name: 'Patate (lesse)', per100g: { kcal: 87, protein: 1.9, carbs: 20, fat: 0.1 } },
   { id: 'patate-forno', name: 'Patate al forno', per100g: { kcal: 125, protein: 2.5, carbs: 19, fat: 4.5 } },
   { id: 'pure-patate', name: 'Purè di patate', per100g: { kcal: 95, protein: 2, carbs: 15, fat: 3 } },
-  { id: 'patatine-fritte', name: 'Patatine fritte', per100g: { kcal: 312, protein: 3.4, carbs: 41, fat: 15 }, portions: [{ label: '1 porzione', grams: 120 }] },
+  { id: 'patatine-fritte', name: 'Patatine fritte', per100g: { kcal: 312, protein: 3.4, carbs: 41, fat: 15 }, portions: [{ label: '1 porzione', grams: 120 }], aliases: ['french fries', 'patate fritte'] },
   // Frutta
   { id: 'banana',          name: 'Banana',                     per100g: { kcal: 89,  protein: 1.1,  carbs: 23,  fat: 0.3 }, portions: [{ label: '1 media', grams: 120 }] },
   { id: 'mela',            name: 'Mela',                       per100g: { kcal: 52,  protein: 0.3,  carbs: 14,  fat: 0.2 }, portions: [{ label: '1 media', grams: 150 }] },
@@ -428,7 +429,7 @@ export const FOODS = [
   { id: 'minestrone', name: 'Minestrone di verdure', per100g: { kcal: 38, protein: 1.8, carbs: 5.5, fat: 0.8 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['minestrone'] },
   { id: 'pasta-fagioli', name: 'Pasta e fagioli', per100g: { kcal: 105, protein: 5, carbs: 15, fat: 2.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'zuppa-legumi', name: 'Zuppa di legumi', per100g: { kcal: 85, protein: 5, carbs: 12, fat: 1.5 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['zuppa di lenticchie', 'zuppa di ceci'] },
-  { id: 'parmigiana-melanzane', name: 'Parmigiana di melanzane', per100g: { kcal: 150, protein: 7, carbs: 6, fat: 11 }, portions: [{ label: '1 porzione', grams: 250 }] },
+  { id: 'parmigiana-melanzane', name: 'Parmigiana di melanzane', per100g: { kcal: 150, protein: 7, carbs: 6, fat: 11 }, portions: [{ label: '1 porzione', grams: 250 }], aliases: ['parmigiana'] },
   { id: 'polpette', name: 'Polpette di carne', per100g: { kcal: 230, protein: 15, carbs: 8, fat: 15 }, portions: [{ label: '1 polpetta', grams: 40 }] },
   { id: 'spezzatino', name: 'Spezzatino di manzo', per100g: { kcal: 150, protein: 17, carbs: 4, fat: 7 }, portions: [{ label: '1 porzione', grams: 200 }] },
   { id: 'caprese', name: 'Insalata caprese', per100g: { kcal: 185, protein: 10, carbs: 2.5, fat: 15 }, portions: [{ label: '1 piatto', grams: 200 }], aliases: ['caprese'] },
@@ -442,14 +443,16 @@ export const FOODS = [
   { id: 'tramezzino', name: 'Tramezzino', per100g: { kcal: 250, protein: 8, carbs: 24, fat: 13 }, portions: [{ label: '1 triangolo', grams: 60 }] },
   { id: 'hamburger-panino', name: 'Hamburger (panino)', per100g: { kcal: 250, protein: 13, carbs: 27, fat: 10 }, portions: [{ label: '1 panino', grams: 120 }] },
   { id: 'cheeseburger', name: 'Cheeseburger', per100g: { kcal: 265, protein: 14, carbs: 26, fat: 12.5 }, portions: [{ label: '1 panino', grams: 130 }] },
+  // Big Mac: valori per 100 g (229 kcal; 524 kcal il panino intero, 229 g) dalla pagina ufficiale di McDonald's Belgio, letta il 27/11/2026 (la pagina italiana non era raggiungibile): è lo stesso panino.
+  { id: 'big-mac', name: 'Big Mac', per100g: { kcal: 229, protein: 12, carbs: 19, fat: 12 }, portions: [{ label: '1 panino', grams: 229 }], aliases: ["McDonald's", 'McDonalds'] },
   { id: 'hot-dog', name: 'Hot dog (con panino)', per100g: { kcal: 270, protein: 10, carbs: 26, fat: 14 }, portions: [{ label: '1 hot dog', grams: 120 }] },
   { id: 'kebab', name: 'Kebab (panino)', per100g: { kcal: 210, protein: 11, carbs: 22, fat: 8.5 }, portions: [{ label: '1 kebab', grams: 300 }] },
-  { id: 'arancino', name: 'Arancino al ragù', per100g: { kcal: 230, protein: 7, carbs: 30, fat: 9 }, portions: [{ label: '1 arancino', grams: 150 }], aliases: ['supplì'] },
+  { id: 'arancino', name: 'Arancino al ragù', per100g: { kcal: 230, protein: 7, carbs: 30, fat: 9 }, portions: [{ label: '1 arancino', grams: 150 }] },
   { id: 'crocchette-patate', name: 'Crocchette di patate', per100g: { kcal: 220, protein: 4, carbs: 25, fat: 11 }, portions: [{ label: '1 crocchetta', grams: 30 }] },
   { id: 'calamari-fritti', name: 'Calamari fritti', per100g: { kcal: 240, protein: 14, carbs: 14, fat: 14 }, portions: [{ label: '1 porzione', grams: 150 }], aliases: ['frittura di calamari'] },
   { id: 'sushi', name: 'Sushi misto', per100g: { kcal: 150, protein: 6, carbs: 28, fat: 1.5 }, portions: [{ label: '1 pezzo', grams: 30 }], aliases: ['nigiri', 'roll'] },
   { id: 'pasta-tonno', name: 'Pasta al tonno', per100g: { kcal: 175, protein: 8, carbs: 24, fat: 5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'insalata-pasta', name: 'Insalata di pasta', per100g: { kcal: 160, protein: 5, carbs: 22, fat: 6 }, portions: [{ label: '1 piatto', grams: 250 }] },
+  { id: 'insalata-pasta', name: 'Insalata di pasta', per100g: { kcal: 160, protein: 5, carbs: 22, fat: 6 }, portions: [{ label: '1 piatto', grams: 250 }], aliases: ['pasta fredda'] },
   { id: 'bruschetta', name: 'Bruschetta al pomodoro', per100g: { kcal: 200, protein: 5, carbs: 28, fat: 7.5 }, portions: [{ label: '1 fetta', grams: 60 }] },
   { id: 'riso-cantonese', name: 'Riso alla cantonese', per100g: { kcal: 170, protein: 5, carbs: 26, fat: 5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'involtini-primavera', name: 'Involtini primavera', per100g: { kcal: 230, protein: 4, carbs: 28, fat: 11 }, portions: [{ label: '1 involtino', grams: 80 }] },
@@ -460,9 +463,8 @@ export const FOODS = [
   { id: 'succo-arancia', aliases: ['succo di arancia', 'spremuta', 'spremuta di arancia'],   name: "Succo d'arancia",            per100g: { kcal: 45,  protein: 0.7,  carbs: 10.4, fat: 0.2 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
   { id: 'cola',            name: 'Cola',                       per100g: { kcal: 42,  protein: 0,    carbs: 10.6, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }],
     aliases: ['coca cola'] },
-  { id: 'acqua', name: 'Acqua', per100g: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }, { label: '1 bottiglia', grams: 500 }], aliases: ['acqua naturale', 'acqua frizzante'] },
-  { id: 'te', name: 'Tè (senza zucchero)', per100g: { kcal: 1, protein: 0, carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazza', grams: 200 }], aliases: ['tè verde', 'tisana', 'camomilla', 'infuso'] },
-  { id: 'te-freddo', name: 'Tè freddo', per100g: { kcal: 30, protein: 0, carbs: 7.5, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['ice tea'] },
+  { id: 'te', name: 'Tè (senza zucchero)', per100g: { kcal: 1, protein: 0, carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazza', grams: 200 }], aliases: ['tè verde', 'tisana', 'camomilla', 'infuso', 'the', 'thè'] },
+  { id: 'te-freddo', name: 'Tè freddo', per100g: { kcal: 30, protein: 0, carbs: 7.5, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['ice tea', 'the freddo', 'thè freddo'] },
   { id: 'caffe-macchiato', name: 'Caffè macchiato', per100g: { kcal: 10, protein: 0.6, carbs: 0.8, fat: 0.4 }, portions: [{ label: '1 tazzina', grams: 35 }] },
   { id: 'caffe-orzo', name: "Caffè d'orzo", per100g: { kcal: 3, protein: 0.2, carbs: 0.5, fat: 0 }, portions: [{ label: '1 tazza', grams: 150 }], aliases: ['caffè di orzo'] },
   { id: 'latte-macchiato', name: 'Latte macchiato', per100g: { kcal: 55, protein: 3, carbs: 4.5, fat: 2.5 }, portions: [{ label: '1 bicchiere', grams: 250 }] },
@@ -710,16 +712,27 @@ export { foldText, stemWord };
 function matchTier({ name, aliases = [], related = [] }, folded, tokens) {
   const nameFolded = foldText(name);
   const nameStems = stemsOf(name);
+  const nameWords = new Set(wordsOf(name));
   const pool = [...nameStems, ...[...aliases, ...related].flatMap(stemsOf)];
   const texts = [nameFolded, ...aliases.map(foldText)];
-  if (texts.includes(folded)) return 5;
+  /** Il sinonimo da mostrare nella riga ("Crema di nocciole e cacao · Nutella"): il primo alias che soddisfa `test`; niente se il nome ha già tutte le sue parole ("parmigiana"). */
+  const aliasThat = test => {
+    const alias = aliases.find((candidate, i) => test(texts[i + 1], candidate));
+    return alias && !wordsOf(alias).every(word => nameWords.has(word)) ? alias : null;
+  };
+  if (texts.includes(folded)) return { tier: 5, alias: nameFolded === folded ? null : aliasThat(text => text === folded) };
   // Parole intere (anche al plurale/singolare): ogni parola cercata deve coincidere con una parola del nome o di un alias.
   if (tokens.length > 0 && tokens.every(token => pool.includes(token))) {
-    return nameStems[0] === tokens[0] ? 4 : 3;
+    const viaName = tokens.every(token => nameStems.includes(token));
+    return { tier: nameStems[0] === tokens[0] ? 4 : 3, alias: viaName ? null : aliasThat((text, alias) => stemsOf(alias).some(stem => tokens.includes(stem))) };
   }
   // Digitazione a metà ("yogu", "gre", "ogurt"): inizio del nome, inizio di una parola, o testo dentro il nome.
-  if (texts.some(text => (` ${text}`).includes(` ${folded}`))) return nameFolded.startsWith(folded) ? 3 : 2;
-  return texts.some(text => text.includes(folded)) ? 1 : 0;
+  if (texts.some(text => (` ${text}`).includes(` ${folded}`))) {
+    const viaName = (` ${nameFolded}`).includes(` ${folded}`);
+    return { tier: nameFolded.startsWith(folded) ? 3 : 2, alias: viaName ? null : aliasThat(text => (` ${text}`).includes(` ${folded}`)) };
+  }
+  if (texts.some(text => text.includes(folded))) return { tier: 1, alias: nameFolded.includes(folded) ? null : aliasThat(text => text.includes(folded)) };
+  return { tier: 0, alias: null };
 }
 
 /** Livello di un gruppo: il migliore tra il gruppo (nome e alias) e i suoi tipi, ognuno cercato come "Gruppo Tipo" con i suoi alias.
@@ -728,10 +741,10 @@ function matchGroup(group, folded, tokens) {
   const own = matchTier(group, folded, tokens);
   let best = { tier: 0, variantId: undefined };
   for (const variant of group.variants) {
-    const tier = matchTier({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }, folded, tokens);
+    const { tier } = matchTier({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }, folded, tokens);
     if (tier > best.tier) best = { tier, variantId: variant.id };   // a parità vince il primo tipo (l'ordine dice quale è più comune)
   }
-  return best.tier > own ? best : { tier: own, variantId: undefined };
+  return best.tier > own.tier ? best : own;                         // { tier, variantId } se vince un tipo, altrimenti { tier, alias } del gruppo
 }
 
 /** I tuoi alimenti vengono prima di quelli del dizionario quando corrispondono bene (livello 3 o più): "pollo" mostra "Pollo di Chiara"
@@ -746,10 +759,11 @@ export function matchFoods(query, foods) {
   if (!folded) return [...foods];
   const tokens = queryTokens(query);
   return foods
-    .map((food, index) => ({ food, index, ...(hasVariants(food) ? matchGroup(food, folded, tokens) : { tier: matchTier(food, folded, tokens) }) }))
+    .map((food, index) => ({ food, index, ...(hasVariants(food) ? matchGroup(food, folded, tokens) : matchTier(food, folded, tokens)) }))
     .filter(match => match.tier > 0)
     .sort((a, b) => rank(b) - rank(a) || a.index - b.index)
-    .map(({ food, variantId }) => (variantId ? { ...food, matchedVariantId: variantId } : food));
+    .map(({ food, variantId, alias }) => (variantId ? { ...food, matchedVariantId: variantId }
+      : alias ? { ...food, matchedAlias: alias.charAt(0).toUpperCase() + alias.slice(1) } : food));
 }
 
 /** Cerca per nome. Async di proposito: domani sarà un fetch. */
@@ -761,6 +775,39 @@ export async function searchFoods(query, customFoods = []) {
  *  Il dizionario si cerca, non si scorre: 400 righe in ordine di categoria non aiutano nessuno a trovare il latte. */
 export async function listFoods(query, customFoods = []) {
   return foldText(query) ? searchFoods(query, customFoods) : [...customFoods];
+}
+
+// ---------- Refusi: il lessico del dizionario curato ----------
+
+const wordsWithAccents = text => String(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Le parole di un alimento (o gruppo) per il correttore, ognuna con il suo peso: quelle del nome valgono 2, quelle di alias e tipi 1. Gli accenti restano: si mostrano nell'avviso. */
+function lexiconOf(food) {
+  const entries = wordsWithAccents(food.name).map(word => [word, 2]);
+  const add = text => entries.push(...wordsWithAccents(text).map(word => [word, 1]));
+  for (const alias of food.aliases ?? []) add(alias);
+  for (const variant of food.variants ?? []) {
+    add(variant.label);
+    for (const alias of variant.aliases ?? []) add(alias);
+  }
+  return entries;
+}
+
+let spellerCache = { key: null, speller: null };               // il correttore dell'ultimo elenco di alimenti tuoi: si rifà solo se i loro nomi cambiano
+function spellerFor(customFoods) {
+  const key = customFoods.map(food => food.name).join('\n');
+  if (!spellerCache.speller || spellerCache.key !== key) spellerCache = { key, speller: createSpeller([...FOODS.flatMap(lexiconOf), ...customFoods.flatMap(lexiconOf)]) };
+  return spellerCache.speller;
+}
+
+/**
+ * Il refuso nella ricerca: se una parola scritta non è tra quelle del dizionario curato (nomi, alias, tipi e i tuoi alimenti) ma ce n'è una a poche lettere di distanza,
+ * restituisce { text, changes } con il testo corretto ("pomodorri" -> "pomodori"). null se non c'è nulla da correggere, o se il testo corretto non trova comunque nessuna voce.
+ * Chi lo usa lo chiama solo quando il testo scritto non trova nulla (vedi ui/foodPanel.js).
+ */
+export function suggestQuery(query, customFoods = []) {
+  const fix = correctQuery(query, spellerFor(customFoods));
+  return fix && matchFoods(fix.text, allFoods(customFoods)).length > 0 ? fix : null;
 }
 
 export const makeCustomFood = ({ name, per100g }) => ({ id: `custom-${newId()}`, name, per100g, custom: true });

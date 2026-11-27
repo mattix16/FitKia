@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, existsSync } from 'node:fs';
-import { HEADER, COLUMNS, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, tidyRows } from '../scripts/lib/dictionary.mjs';
-import { nameKey } from '../src/data/searchText.js';
+import { HEADER, COLUMNS, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, formatDictionary, tidyRows } from '../scripts/lib/dictionary.mjs';
+import { nameKey, foldText } from '../src/data/searchText.js';
 
 const dataUrl = name => new URL(`../src/data/${name}`, import.meta.url);
 const text = readFileSync(dataUrl('foods-it.tsv'), 'utf8');
@@ -69,7 +69,8 @@ test('foods-it.tsv: ogni riga ha valori plausibili e coerenti (kcal con i macro;
 
 test('foods-it.tsv: i prodotti più noti ci sono e stanno nei primi posti (l\'ordine è la rilevanza in Italia)', () => {
   const position = new Map(rows.map(([code], i) => [code, i]));
-  const famous = [['8000500415573', 'Nutella'], ['8076800195057', 'Barilla Spaghetti n. 5'], ['80052760', 'Kinder Bueno'], ['8013355999143', 'Gocciole Pavesi'], ['5449000214911', 'Coca-Cola']];
+  // (Barilla «Spaghetti n. 5» e la Coca-Cola ci sono con il codice di un'altra confezione: la pulizia a mano ha tenuto una riga per prodotto.)
+  const famous = [['8000500415573', 'Nutella'], ['8076800105056', 'Barilla Spaghetti n. 5'], ['80052760', 'Kinder Bueno'], ['8013355999143', 'Gocciole Pavesi'], ['5000112557664', 'Coca-Cola']];
   for (const [code, label] of famous) {
     assert.ok(position.has(code), `manca ${label} (${code})`);
     assert.ok(position.get(code) < 1000, `${label} è troppo in basso: posto ${position.get(code) + 1}`);
@@ -92,15 +93,32 @@ test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiar
   assert.equal(counts.italian, Object.values(rejected).reduce((sum, n) => sum + n, 0) + counts.valid, 'italiani = scartati + validi');
   assert.equal(counts.valid, counts.unique + counts.duplicates, 'validi = unici + doppioni');
   assert.equal(counts.unique, counts.written + counts.cut + counts.tidied, 'unici = scritti + tagliati dal tetto + tolti dalla pulizia');
-  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign, 'la pulizia ha tolto doppioni e nomi stranieri, e il rapporto lo dice');
+  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign + meta.tidy.powders + meta.tidy.odd + meta.tidy.curated,
+    'la pulizia ha tolto doppioni, nomi stranieri, polveri, righe dai valori impossibili e le righe tolte a mano, e il rapporto lo dice');
 });
 
-test('foods-it.tsv: già ripulito (nessun doppione, nome straniero o marca finta); ripassarlo non toglie e non cambia nulla', () => {
+test('foods-it.tsv: già ripulito (nessun doppione, nome straniero, polvere, marca finta o forma da aggiungere); ripassarlo non toglie e non cambia nulla', () => {
   const again = tidyRows(parseDictionary(text));
-  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0 });
+  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0 });
   assert.equal(again.brandsCleared, 0);
-  assert.ok(meta.counts.tidied > 0 && meta.tidy.brandsCleared > 0, 'il rapporto non dice che la pulizia sia stata fatta');
+  assert.equal(again.labelled, 0);
+  assert.equal(formatDictionary(again.rows), text, 'ripassarlo ha cambiato il file');
+  assert.ok(meta.counts.tidied > 0 && meta.tidy.brandsCleared > 0 && meta.tidy.labelled > 0, 'il rapporto non dice che la pulizia sia stata fatta');
   for (const key of NOT_A_BRAND) assert.equal(rows.some(([, , brand]) => nameKey(brand) === key), false, `una riga ha come marca «${key}»`);
+});
+
+test('foods-it.tsv: il caffè, l\'espresso, il tè e il cappuccino sono solo preparati e lo dicono (una volta sola); le polveri non ci sono', () => {
+  const names = rows.map(([, name, brand, kcal]) => ({ name, brand, kcal: Number(kcal) }));
+  assert.deepEqual(names.filter(row => /\(in polvere\)/.test(row.name)).map(row => row.name), [], 'nessuno mangia il caffè in polvere: la polvere non ci deve essere');
+  const labelled = names.filter(row => /\(preparato\)$/.test(row.name));
+  assert.ok(labelled.length > 100 && labelled.length <= meta.tidy.labelled, `${labelled.length} righe «(preparato)»: il rapporto ne ha date ${meta.tidy.labelled} (qualcuna è stata tolta a mano dopo)`);
+  assert.deepEqual(labelled.filter(row => /\((preparato|in polvere)\).*\((preparato|in polvere)\)/.test(row.name)), [], 'una forma scritta due volte');
+  for (const row of labelled) {
+    assert.match(foldText(row.name), /^(caffe|espresso|te|cappuccino)\b/, row.name);
+    assert.ok(row.kcal < 150, `${row.name}: ${row.kcal} kcal`);
+  }
+  assert.ok(labelled.some(row => row.name === 'Caffè (preparato)' && row.brand === 'Conad' && row.kcal === 1), '«Caffè» di Conad (1 kcal) è il preparato');
+  assert.equal(rows.some(([, name, brand]) => name === 'Caffe vaniglia nocciola' && brand === 'Sammontana'), true, 'un gelato al caffè non è un caffè: resta com\'è');
 });
 
 test('LICENSE-OFF.md: dice da dove vengono i dati, con quale licenza e dove trovare l\'originale', () => {

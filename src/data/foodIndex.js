@@ -6,6 +6,7 @@
 // (basta `includes` su stringhe corte: 100.000 prodotti in pochi millisecondi) e mette i risultati in quattro fasce; dentro una fascia vale l'ordine del file,
 // che è già quello di rilevanza (vedi scripts/build-dictionary.mjs). Nessun indice invertito da costruire e poca memoria.
 import { queryTokens, nameKey } from './searchText.js';
+import { createSpeller, correctQuery } from './spelling.js';
 
 const FORMAT = '#fitkia-foods v1';
 const DEFAULT_LIMIT = 40;
@@ -25,7 +26,8 @@ const stemmed = text => text.replace(/\b([a-z0-9]{3}[a-z0-9]*?)[aeiou]+\b/g, '$1
 
 /**
  * Legge il file del dizionario e prepara la ricerca. Un file di un'altra versione si rifiuta (meglio nessun dizionario grande che uno letto male).
- * @returns {{ size: number, search: (query: string, options?: { limit?: number, offset?: number, exclude?: Iterable<string>, brand?: string, facets?: number }) => { total: number, items: object[], brands?: { key: string, label: string, count: number }[] }, byCode: (code: string) => object | null }}
+ * @returns {{ size: number, search: (query: string, options?: { limit?: number, offset?: number, exclude?: Iterable<string>, brand?: string, facets?: number }) => { total: number, items: object[], brands?: { key: string, label: string, count: number }[] },
+ *   byCode: (code: string) => object | null, suggest: (query: string) => { text: string, changes: { from: string, to: string }[] } | null }}
  *  Ogni voce: { code, name, brand, per100g: { kcal, protein, carbs, fat }, serving (grammi, 0 se manca), alcohol }.
  */
 export function createFoodIndex(text) {
@@ -79,13 +81,15 @@ export function createFoodIndex(text) {
       if (!all) continue;
       const bar = h.indexOf(' | ');
       if (skipNames && skipNames.has(h.slice(1, bar))) continue;
-      const exact = h.startsWith(`${typed} |`);
+      const sameAsBrand = h.slice(1, bar) === h.slice(bar + 3).trim();          // il nome è la marca ("Granarolo · Granarolo"): non dice cosa sia
+      const exact = !sameAsBrand && h.startsWith(`${typed} |`);
       if (exact) exactTotal++;
       if (onlyBrand || counts) {
         const key = h.slice(bar + 3).trim();                                    // la marca come la legge l'indice
         if (counts && key) { counts.set(key, (counts.get(key) ?? 0) + 1); if (!firstAt.has(key)) firstAt.set(key, i); }
         if (onlyBrand && key !== onlyBrand) continue;
       }
+      if (sameAsBrand) { tiers[3].push(i); continue; }                          // scende in fondo (ma resta trovabile e conta nelle marche)
       if (exact) { tiers[0].push(i); continue; }
       const s = stems[i];
       const nameEnd = s.indexOf(' | ');
@@ -121,5 +125,33 @@ export function createFoodIndex(text) {
     return i === undefined ? null : itemAt(i);
   }
 
-  return { size: rows.length, search, byCode };
+  let speller = null;                                                           // il correttore dei refusi: si costruisce alla prima richiesta (serve solo quando una ricerca non trova nulla)
+
+  /** Il lessico del correttore: le parole dei prodotti (nomi e marche), ognuna con il numero di prodotti che la usano. */
+  function wordCounts() {
+    const counts = new Map();
+    for (const h of hay) {
+      // Si scorre il testo con indexOf invece di split(' '): nessun array per riga, un terzo di tempo in meno (è il grosso del costo della prima correzione).
+      for (let start = 0; start < h.length;) {
+        let end = h.indexOf(' ', start);
+        if (end < 0) end = h.length;
+        if (end - start >= 3) { const word = h.slice(start, end); counts.set(word, (counts.get(word) ?? 0) + 1); }
+        start = end + 1;
+      }
+    }
+    return counts;
+  }
+
+  /**
+   * Il refuso nella ricerca: se una parola scritta non è tra quelle dei prodotti ma ce n'è una a poche lettere di distanza (la più usata vince), restituisce
+   * { text, changes } con il testo corretto ("pomodorri" -> "pomodori"). null se non c'è nulla da correggere o se il testo corretto non trova comunque nessun prodotto.
+   * Una parola che c'è già (una marca, o un refuso scritto così in un prodotto) non si corregge.
+   */
+  function suggest(query) {
+    speller ??= createSpeller(wordCounts());
+    const fix = correctQuery(query, speller);
+    return fix && search(fix.text, { limit: 0 }).total > 0 ? fix : null;
+  }
+
+  return { size: rows.length, search, byCode, suggest };
 }

@@ -5,7 +5,7 @@ import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay } from '../store.js';
 import { renderMeals } from './meals.js';
 import { showUndo } from './toast.js';
-import { formatLiters, formatDecimal, formatFoodCount, formatLongDate } from './format.js';
+import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -39,13 +39,14 @@ let openPanel = () => {};
 /** Eventi della home (UNA volta). `onOpenMeal` apre il pannello alimenti (lo passa main.js). */
 export function mountDashboard(onOpenMeal) {
   openPanel = onOpenMeal;
+  // «Oggi in breve» e il suggerimento esistono solo per oggi: l'acqua va su oggi per dichiarazione, non perché è il giorno aperto per caso.
   $('home-water').closest('section').addEventListener('click', event => {
     const button = event.target.closest('[data-water]');
-    if (button) addWater(Number(button.dataset.water));
+    if (button) addWater(Number(button.dataset.water), todayKey());
   });
   $('next-step').addEventListener('click', event => {
     const water = event.target.closest('[data-water]');
-    if (water) return addWater(Number(water.dataset.water));
+    if (water) return addWater(Number(water.dataset.water), todayKey());
     const step = event.target.closest('[data-step]');
     if (!step) return;
     const mealId = step.dataset.meal;
@@ -73,7 +74,7 @@ export function renderDashboard(state) {
   setText('date-header', formatLongDate(viewed));
   // Giorno passato: striscia ben visibile ("Stai modificando...") e si nasconde ciò che riguarda solo OGGI (suggerimento, acqua, integratori, peso).
   $('day-banner').classList.toggle('hidden', isToday);
-  if (!isToday) setText('day-banner-text', `Stai modificando ${formatLongDate(viewed)}`);
+  if (!isToday) setText('day-banner-text', formatEditingDay(viewed));
   $('today-brief').classList.toggle('hidden', !isToday);
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
   setText('kcal-goal', fmt.format(goal));
@@ -88,7 +89,7 @@ export function renderDashboard(state) {
   swapClass($('kcal-remaining'), over, 'text-danger', 'text-ink');
   swapClass($('kcal-remaining-label'), over, 'text-danger', 'text-muted');
 
-  renderMacros(totals, calculateMacroTargets(goal, profile.weightKg));
+  $('macros').innerHTML = macroBarsMarkup(totals, calculateMacroTargets(goal, profile.weightKg));
   renderMeals($('meal-list'), day, yesterday, { isToday });
 
   // --- Oggi in breve
@@ -123,15 +124,19 @@ export function renderDashboard(state) {
   }
 }
 
-function renderMacros(totals, targets) {
-  $('macros').innerHTML = MACROS.map(({ key, label, colorClass }) => {
+/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre l'obiettivo la barra e il numero diventano rossi, come l'anello delle calorie
+ *  (Beta Testing Report, S13): la barra resta piena al 100%, il valore sì supera il massimo (265 su 187), e chi usa un lettore di schermo lo sente a parole.
+ *  «Oltre» si decide sul numero arrotondato che si legge: 187,4 su 187 è pari, 187,6 (si legge 188) è oltre. Solo numeri e testi nostri: innerHTML è sicuro. */
+export function macroBarsMarkup(totals, targets) {
+  return MACROS.map(({ key, label, colorClass }) => {
     const eaten = Math.round(totals[key]);
+    const over = eaten > targets[key];
     return `<div class="flex-1 flex flex-col gap-1.5">
       <span class="text-xs font-medium text-muted">${label}</span>
-      <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}" class="h-1.5 overflow-hidden rounded-full bg-track">
-        <div class="bar-fill h-1.5 rounded-full ${colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
+      <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}"${over ? ` aria-valuetext="${eaten} g su ${targets[key]} g: oltre l'obiettivo"` : ''} class="h-1.5 overflow-hidden rounded-full bg-track">
+        <div class="bar-fill h-1.5 rounded-full ${over ? 'bg-danger' : colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
       </div>
-      <span class="text-xs text-muted tabular-nums"><b class="text-[15px] font-semibold text-ink">${eaten}</b> / ${targets[key]} g</span>
+      <span class="text-xs text-muted tabular-nums"><b class="text-[15px] font-semibold ${over ? 'text-danger' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
     </div>`;
   }).join('');
 }

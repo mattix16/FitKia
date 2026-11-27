@@ -35,7 +35,23 @@ test('export -> import (round trip): i dati tornano identici', () => {
   assert.deepEqual(value.habits, state.habits);
   assert.deepEqual(value.customFoods, state.customFoods);
   assert.deepEqual(value.favorites, state.favorites);
-  assert.equal(describeBackup(value), 'Mattia · 1 giorni di diario · 1 pesi · 1 alimenti personali · 1 pasti preferiti');
+  assert.equal(describeBackup(value), 'Mattia · 1 giorno di diario · 1 peso · 1 alimento personale · 1 pasto preferito');
+});
+
+test('describeBackup: ogni voce va al singolare con 1 e al plurale con 0 e con più (Beta Testing Report, S17: «1 pesi»)', () => {
+  const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+  const summary = (days, weights, foods, favorites) => describeBackup({
+    profile,
+    logs: Object.fromEntries(many(days, i => [`2026-11-${String(10 + i).padStart(2, '0')}`, {}])),
+    habits: { weight: many(weights, i => ({ date: `2026-11-${String(10 + i).padStart(2, '0')}`, kg: 80 })) },
+    customFoods: many(foods, i => ({ id: `c${i}` })),
+    favorites: many(favorites, i => ({ id: `f${i}` })),
+  });
+  assert.equal(summary(1, 1, 1, 1), 'Mattia · 1 giorno di diario · 1 peso · 1 alimento personale · 1 pasto preferito');
+  assert.equal(summary(2, 2, 2, 2), 'Mattia · 2 giorni di diario · 2 pesi · 2 alimenti personali · 2 pasti preferiti');
+  assert.equal(summary(0, 0, 0, 0), 'Mattia · 0 giorni di diario · 0 pesi · 0 alimenti personali · 0 pasti preferiti');
+  assert.equal(summary(1, 2, 1, 2), 'Mattia · 1 giorno di diario · 2 pesi · 1 alimento personale · 2 pasti preferiti');   // le voci non si influenzano
+  assert.equal(summary(12, 1, 3, 1), 'Mattia · 12 giorni di diario · 1 peso · 3 alimenti personali · 1 pasto preferito');
 });
 
 test('retrocompatibilità: un backup vecchio (senza goal/activity, customFoods, favorites) è accettato', () => {

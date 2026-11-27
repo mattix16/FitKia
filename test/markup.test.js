@@ -37,8 +37,8 @@ test('nessuna <dialog> ha un display suo: flex, grid o block la terrebbero sempr
 test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione con ricerca, centro che scorre, piede con grammi e "Aggiungi"', () => {
   // Il centro ha due viste: "Aggiungi" (risultati, alimento tuo) e "Pasto" (già aggiunti, preferiti); "indietro" sta nell'intestazione, al posto della
   // ricerca, e la barra del pasto nel piede sopra il picker. Nel picker i tipi di un gruppo (Latte -> Intero, Scremato...) stanno sopra le porzioni.
-  // Le marche (chip per filtrare un elenco lungo) stanno tra i Recenti e l'elenco dei risultati: si scelgono prima di leggere le righe.
-  const order = ['food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-brands', 'food-results', 'food-more', 'food-big-note', 'custom-food-details', 'food-meal-view', 'food-entries',
+  // L'avviso dei refusi («Forse cercavi…») e le marche (chip per filtrare un elenco lungo) stanno tra i Recenti e l'elenco dei risultati: si leggono prima delle righe.
+  const order = ['food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-suggest', 'food-brands', 'food-results', 'food-more', 'food-big-note', 'custom-food-details', 'food-meal-view', 'food-entries',
     'favorite-form', 'food-undo', 'food-meal-bar', 'food-picker', 'food-variants', 'food-portions', 'food-grams', 'food-add'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti nel foglio');
@@ -76,4 +76,13 @@ test('non ci sono più <select> né fillOptions: le scelte sono schede (il menu 
 test('la barra in basso ha id="main-nav" e il CSS la ritira quando c\'è la tastiera (html[data-keyboard])', () => {
   assert.match(html, /<nav\b[^>]*\bid="main-nav"/);
   assert.ok(css.includes('html[data-keyboard] #main-nav'));
+});
+
+test('Progressi ha la striscia «Stai modificando…» (con «Torna a oggi») prima di tutte le schede: acqua, peso e integratori seguono il giorno aperto', () => {
+  const order = ['diary-banner', 'diary-banner-text', 'diary-banner-back', 'history-card', 'water-card', 'weight-card', 'supplements-card'];
+  const positions = order.map(id => html.indexOf(`id="${id}"`));
+  assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti in Progressi');
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'la striscia deve stare sopra le schede');
+  assert.match(html, /<section id="diary-banner" role="status" class="hidden">/);          // nascosta finché si guarda oggi (come day-banner in Home)
+  assert.match(html, /<button id="diary-banner-back" type="button"[^>]*>Torna a oggi<\/button>/);
 });

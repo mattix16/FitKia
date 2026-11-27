@@ -1,11 +1,11 @@
 // Lo store ha stato in memoria e scrive su localStorage: qui si prova con un localStorage finto (Node non ce l'ha).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hydrate, getState, setState, saveProfile, addWater, persistAll, resetAll,
+import { hydrate, getState, setState, saveProfile, createProfile, addWater, persistAll, resetAll, subscribe,
   markBackupDone, snoozeBackupReminder, dismissInstallHint, setWeightRange,
   getViewedDay, isViewingToday, setViewedDay, getDayLog, getPreviousDayLog, previousDayCount,
-  addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay } from '../src/store.js';
-import { waterOn } from '../src/habits.js';
+  addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, toggleSupplement, addSupplementItem, logWeight } from '../src/store.js';
+import { waterOn, isChecked } from '../src/habits.js';
 import { todayKey, shiftDayKey } from '../src/log.js';
 import { buildBackup } from '../src/backup.js';
 import { emptyMeta } from '../src/meta.js';
@@ -170,7 +170,7 @@ test('repeatPreviousDay copia dal giorno prima di quello mostrato, non da "ieri"
   assert.equal(previousDayCount('breakfast', todayKey()), 0);          // ieri è vuoto
 });
 
-test('updateEntry e replaceEntry lavorano sul giorno mostrato; acqua e peso restano di oggi', () => {
+test('updateEntry e replaceEntry lavorano sul giorno mostrato', () => {
   freshStore();
   const day = daysAgo(1);
   setViewedDay(day);
@@ -180,9 +180,106 @@ test('updateEntry e replaceEntry lavorano sul giorno mostrato; acqua e peso rest
   assert.equal(getDayLog(day).dinner[0].grams, 200);
   replaceEntry('dinner', previous);
   assert.equal(getDayLog(day).dinner[0].grams, 100);
-  addWater(250);                                                       // l'acqua è sempre di oggi, anche guardando un altro giorno
-  assert.equal(waterOn(getState().habits, todayKey()), 250);
-  assert.equal(waterOn(getState().habits, day), 0);
+});
+
+// ---------- Beta Testing Report, S9: acqua, integratori e peso seguono il giorno aperto ----------
+// In Progressi, con ieri aperto, «+250 ml» scriveva su OGGI e nessun avviso lo diceva: ora scrive sul giorno aperto (o su quello indicato).
+test('addWater scrive sul giorno aperto, non su oggi; con la data esplicita vince quella', () => {
+  freshStore();
+  setViewedDay(daysAgo(1));
+  addWater(250);
+  assert.equal(waterOn(getState().habits, daysAgo(1)), 250);
+  assert.equal(waterOn(getState().habits, todayKey()), 0);
+  addWater(500, todayKey());                                           // data esplicita: vince sul giorno aperto
+  assert.equal(waterOn(getState().habits, todayKey()), 500);
+  assert.equal(waterOn(getState().habits, daysAgo(1)), 250);
+  setViewedDay(null);
+  addWater(250);                                                       // nessun giorno scelto: oggi
+  assert.equal(waterOn(getState().habits, todayKey()), 750);
+  assert.equal(waterOn(getState().habits, daysAgo(1)), 250);
+});
+
+test('toggleSupplement spunta sul giorno aperto (o su quello indicato), mai su oggi per sbaglio', () => {
+  freshStore();
+  addSupplementItem('Creatina');
+  const { id } = getState().habits.supplements[0];
+  setViewedDay(daysAgo(2));
+  toggleSupplement(id);
+  assert.equal(isChecked(getState().habits, daysAgo(2), id), true);
+  assert.equal(isChecked(getState().habits, todayKey(), id), false);
+  toggleSupplement(id, todayKey());                                    // data esplicita
+  assert.equal(isChecked(getState().habits, todayKey(), id), true);
+  toggleSupplement(id);                                                // seconda volta sul giorno aperto: toglie la spunta di QUEL giorno
+  assert.equal(isChecked(getState().habits, daysAgo(2), id), false);
+  assert.equal(isChecked(getState().habits, todayKey(), id), true);
+});
+
+test('logWeight su un giorno passato registra la pesata di quel giorno e lascia il peso del profilo se oggi c\'è una pesata più recente', () => {
+  freshStore();
+  createProfile({ ...PROFILE, weightKg: 82 });                         // la pesata di oggi: 82
+  let notified = 0;
+  const off = subscribe(() => { notified++; });
+  setViewedDay(daysAgo(1));
+  notified = 0;
+  logWeight(80);
+  off();
+  assert.equal(notified, 1);                                           // un solo salvataggio e un solo render
+  assert.deepEqual(getState().habits.weight, [{ date: daysAgo(1), kg: 80 }, { date: todayKey(), kg: 82 }]);
+  assert.equal(getState().profile.weightKg, 82);                       // l'ultima pesata resta quella di oggi: i target non tornano indietro
+  logWeight(81, daysAgo(3));                                           // anche con la data esplicita
+  assert.deepEqual(getState().habits.weight.map(entry => entry.date), [daysAgo(3), daysAgo(1), todayKey()]);
+  assert.equal(getState().profile.weightKg, 82);
+});
+
+test('logWeight senza giorno aperto è la pesata di oggi e aggiorna il peso del profilo', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  logWeight(79.5);
+  assert.deepEqual(getState().habits.weight, [{ date: todayKey(), kg: 79.5 }]);
+  assert.equal(getState().profile.weightKg, 79.5);
+  logWeight(79);                                                       // la stessa giornata: la pesata si sostituisce, non si raddoppia
+  assert.deepEqual(getState().habits.weight, [{ date: todayKey(), kg: 79 }]);
+  assert.equal(getState().profile.weightKg, 79);
+});
+
+test('logWeight: il peso del profilo segue la pesata PIÙ RECENTE, anche scrivendo giorni passati in disordine', () => {
+  freshStore();
+  saveProfile(PROFILE);                                                // 80 kg, nessuna pesata
+  logWeight(78, daysAgo(2));                                           // la sola pesata: è la più recente
+  assert.equal(getState().profile.weightKg, 78);
+  logWeight(77, daysAgo(1));                                           // più recente della precedente
+  assert.equal(getState().profile.weightKg, 77);
+  logWeight(79, daysAgo(2));                                           // corregge la pesata più vecchia: il profilo non torna indietro
+  assert.equal(getState().profile.weightKg, 77);
+  logWeight(76.5, daysAgo(1));                                         // corregge proprio la più recente: il profilo la segue
+  assert.equal(getState().profile.weightKg, 76.5);
+});
+
+test('createProfile: salva il profilo e il peso dell\'onboarding come prima pesata di oggi (un solo salvataggio e un solo avviso)', () => {
+  const stub = freshStore();
+  let notified = 0;
+  const off = subscribe(() => { notified++; });
+  createProfile({ ...PROFILE, weightKg: 80.04 });
+  off();
+  assert.equal(notified, 1);
+  assert.deepEqual(getState().habits.weight, [{ date: todayKey(), kg: 80 }]);                    // a 1 decimale, come ogni pesata
+  assert.equal(getState().profile.weightKg, 80);
+  assert.ok(stub.items.has(STORAGE_KEYS.profile) && stub.items.has(STORAGE_KEYS.habits));
+  assert.equal(getState().saveFailed, false);
+});
+
+test('createProfile: la pesata di oggi sostituisce una pesata già presente (una sola per giorno) e non tocca gli altri dati', () => {
+  freshStore();
+  createProfile({ ...PROFILE, weightKg: 82 });
+  createProfile({ ...PROFILE, weightKg: 79.5 });
+  assert.deepEqual(getState().habits.weight, [{ date: todayKey(), kg: 79.5 }]);
+  assert.deepEqual(getState().logs, {});
+});
+
+test('saveProfile (ripristini, impostazioni) non aggiunge nessuna pesata: solo l\'onboarding la registra', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  assert.deepEqual(getState().habits.weight, []);
 });
 
 test('meta e saveFailed non entrano nel file di backup', () => {
@@ -192,4 +289,13 @@ test('meta e saveFailed non entrano nel file di backup', () => {
   const backup = buildBackup(getState());
   assert.equal('meta' in backup, false);
   assert.equal('saveFailed' in backup, false);
+});
+
+test('addCustomFood: restituisce l\'alimento creato (il pannello lo apre subito) e lo mette tra i tuoi', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  const food = addCustomFood({ name: 'Torta di Chiara', per100g: { kcal: 300, protein: 5, carbs: 40, fat: 12 } });
+  assert.deepEqual([food.name, food.custom, food.per100g.kcal], ['Torta di Chiara', true, 300]);
+  assert.match(food.id, /^custom-/);
+  assert.deepEqual(getState().customFoods, [food]);
 });

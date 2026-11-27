@@ -1,5 +1,5 @@
 // main.js COORDINA: collega i pezzi, non conosce i dettagli. Ordine di avvio in init().
-import { hydrate, getState, setState, saveProfile, subscribe, setViewedDay, getDayLog, isViewingToday } from './store.js';
+import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, getDayLog, isViewingToday } from './store.js';
 import { defaultMealId, firstEmptyMealId, todayKey } from './log.js';
 import { mountOnboarding } from './ui/onboarding.js';
 import { mountDashboard, renderDashboard } from './ui/dashboard.js';
@@ -17,6 +17,8 @@ import { onHardwareBack } from './native.js';
 const $ = id => document.getElementById(id);
 
 let shownDay = todayKey(); // il giorno che la schermata sta mostrando
+let onboardingShown = false; // l'onboarding era la schermata visibile all'ultimo disegno
+let shownView = null;        // la vista (home, diary, settings) mostrata all'ultimo disegno
 
 function render(state) {
   shownDay = todayKey();
@@ -24,10 +26,16 @@ function render(state) {
   renderNotices(state);                                  // avvisi: salvataggio non riuscito, suggerimento Home, promemoria backup
   $('onboarding-section').classList.toggle('hidden', hasProfile);
   $('app-section').classList.toggle('hidden', !hasProfile);
+  // Appena finito l'onboarding la pagina era scorsa fino al pulsante in fondo al modulo: la Home si apriva a metà, lontano dall'anello delle calorie.
+  if (onboardingShown && hasProfile) window.scrollTo(0, 0);
+  onboardingShown = !hasProfile;
   if (!hasProfile) return;
 
   // Una sola vista visibile alla volta: quella indicata dallo stato.
   document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('hidden', el.dataset.view !== state.view));
+  // Cambiando scheda (o aprendo un giorno da Progressi) la pagina è la stessa e restava scorsa dov'era: Progressi si apriva a metà, con lo storico fuori vista.
+  if (shownView !== null && shownView !== state.view) window.scrollTo(0, 0);
+  shownView = state.view;
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
   if (state.view === 'diary') renderDiary(state);
@@ -60,7 +68,7 @@ function syncView(animate = true) {
 
 function init() {
   hydrate();                                                                  // 1. leggi i dati salvati
-  mountOnboarding($('onboarding-form'), saveProfile);    // 2. collega gli eventi (una volta)
+  mountOnboarding($('onboarding-form'), createProfile);  // 2. collega gli eventi (una volta): l'onboarding salva anche il peso come prima pesata
   mountMeals($('meal-list'), openFoodPanel);
   mountDashboard(openFoodPanel);
   mountFoodPanel();

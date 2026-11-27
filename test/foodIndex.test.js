@@ -146,6 +146,42 @@ test('search: `facets` dà le marche con più prodotti (almeno 3, e solo se sono
   assert.deepEqual(idx.search('', { facets: 8 }), { total: 0, items: [], brands: [] });
 });
 
+test('search: una riga con il nome uguale alla marca non conta come «nome uguale»: scende in fondo, ma resta trovabile e conta nelle marche', () => {
+  const idx = build([row('60000001', 'Granarolo', 'Granarolo'), row('60000002', 'Granarolo Latte intero', 'Granarolo'), row('60000003', 'Yogurt Granarolo', 'Granarolo'),
+    row('60000010', 'Nutella', 'Nutella'), row('60000011', 'Nutella', 'Ferrero'), row('60000012', 'Nutella B-ready', 'Ferrero')]);
+  assert.deepEqual(idx.search('granarolo').items.map(item => item.name), ['Granarolo Latte intero', 'Yogurt Granarolo', 'Granarolo']);   // «Granarolo» non dice cosa sia
+  assert.equal(idx.search('granarolo').total, 3);
+  assert.deepEqual(idx.search('nutella').items.map(item => `${item.name}|${item.brand}`), ['Nutella|Ferrero', 'Nutella B-ready|Ferrero', 'Nutella|Nutella']);
+  assert.deepEqual(idx.search('granarolo', { facets: 4 }).brands, []);                       // una marca sola: nessun chip
+  const three = build([...[1, 2, 3].map(n => row(`7000000${n}`, 'Granarolo', 'Granarolo')), row('70000009', 'Granarolo Latte', 'Granarolo')]);
+  assert.equal(three.search('granarolo', { limit: 1 }).items[0].name, 'Granarolo Latte');     // anche se sono solo tre (sotto la soglia dei nomi uguali) e non otto
+  assert.equal(three.search('granarolo').total, 4);
+});
+
+// Il lessico dell'indice per i refusi: mozzarella in 6 prodotti, il refuso "Mozarella" in uno solo, pomodori in 4, Kinder (marca) in 5.
+const WORDY = build([
+  ...[1, 2, 3, 4, 5, 6].map(n => row(`2000000${n}`, 'Mozzarella di bufala', `Marca ${n}`)),
+  row('30000001', 'Mozarella light', 'Spinosa'),
+  ...[1, 2, 3, 4].map(n => row(`4000000${n}`, 'Pomodori datterini', `Orto ${n}`)),
+  ...[1, 2, 3, 4, 5].map(n => row(`5000000${n}`, 'Cioccolato', 'Kinder')),
+]);
+
+test('suggest: corregge una parola sconosciuta con la più usata tra i prodotti, e il testo corretto deve trovare qualcosa', () => {
+  assert.deepEqual(WORDY.suggest('mozzarela'), { text: 'mozzarella', changes: [{ from: 'mozzarela', to: 'mozzarella' }] });   // non "mozarella", che è in un prodotto solo
+  assert.equal(WORDY.suggest('pomodorri').text, 'pomodori');
+  assert.equal(WORDY.suggest('pomodorri datterini').text, 'pomodori datterini');
+  assert.equal(WORDY.suggest('mozzarela pomodorri'), null);                // due parole corrette, ma nessun prodotto le ha entrambe
+  assert.equal(WORDY.suggest('zzzzzz'), null);                             // nulla di vicino
+  assert.equal(WORDY.suggest(''), null);
+  assert.equal(WORDY.suggest('   '), null);
+});
+
+test('suggest: una parola che c\'è già (una marca, o un refuso scritto così in un prodotto) non si corregge', () => {
+  assert.equal(WORDY.suggest('kinder'), null);
+  assert.equal(WORDY.suggest('mozzarella'), null);
+  assert.equal(WORDY.suggest('mozarella'), null);                          // esiste "Mozarella light": l'indice lo trova, la correzione col dizionario curato la fa il pannello
+});
+
 test('nameKey: il nome come lo legge l\'indice (parole senza accenti, minuscole, separate da uno spazio)', () => {
   assert.equal(nameKey('Coca-Cola Original'), 'coca cola original');
   assert.equal(nameKey("  Caffè  d'orzo "), 'caffe d orzo');
@@ -215,4 +251,35 @@ test('file vero: ogni risultato contiene davvero le parole cercate (nessun falso
       for (const token of tokens) assert.ok(words.some(word => word.startsWith(token)), `"${query}": ${item.name} (${item.brand}) non ha "${token}"`);
     }
   }
+});
+
+test('file vero: cercando una marca («granarolo», «barilla», «esselunga») le righe che si chiamano come la marca non stanno tra le prime', () => {
+  for (const brand of ['granarolo', 'barilla', 'esselunga', 'conad']) {
+    const first = real.search(brand, { limit: 10 }).items;
+    assert.equal(first.filter(item => foldText(item.name) === foldText(item.brand)).length, 0, `${brand}: ${first.map(item => item.name).join(' | ')}`);
+  }
+  assert.equal(real.search('nutella', { limit: 1 }).items[0].brand, 'Ferrero');                  // il vero «Nutella» (Ferrero) prima di quello di marca «Nutella»
+});
+
+test('file vero: i refusi più comuni trovano una correzione che trova prodotti; le marche e le parole vere non si correggono', () => {
+  for (const [typo, fixed] of [['pomodorri', 'pomodori'], ['tiramissu', 'tiramisu'], ['bananna', 'banana'], ['lasange', 'lasagne']]) {
+    assert.equal(real.search(typo).total, 0, `«${typo}» trova già qualcosa`);
+    const fix = real.suggest(typo);
+    assert.equal(fix?.text, fixed, typo);
+    assert.ok(real.search(fix.text).total > 0, fixed);
+  }
+  for (const word of ['mulino', 'barilla', 'kinder', 'esselunga', 'granarolo', 'nutella', 'mulino bianco', 'pasta']) assert.equal(real.suggest(word), null, word);
+});
+
+test('file vero: i refusi si correggono in meno di 250 ms; la prima volta (che costruisce il lessico, una volta sola) resta nell\'ordine di un quarto di secondo', () => {
+  // Misurata a parte (vedi «Risultato» nel design): la prima volta è ~200 ms su un PC, poi ~0,1 ms. Qui il tetto della prima volta è largo (500 ms): una prova di tempo
+  // con il limite esatto diventerebbe rossa a caso con altri test in parallelo; questa prende solo le regressioni vere (un lessico rifatto a ogni ricerca, secondi).
+  const first = time(() => real.suggest('pomodorri'));
+  assert.ok(first.ms < 500, `la prima volta: ${Math.round(first.ms)} ms`);
+  const slow = [];
+  for (const typo of ['bananna', 'tiramissu', 'lasange', 'spagetti', 'zuchine', 'xkqzvw', 'petto di polo', 'ricota', 'cornneto']) {
+    const { ms } = time(() => real.suggest(typo));
+    if (ms > 250) slow.push(`"${typo}": ${Math.round(ms)} ms`);
+  }
+  assert.deepEqual(slow, []);
 });

@@ -70,6 +70,8 @@
   .eating-button { @apply hairline w-full rounded-2xl bg-surface p-4 flex items-center gap-3 text-left
     transition-transform duration-150 ease-out active:scale-[0.98]; }
   .eating-button:hover .pill-add { background-color: rgb(var(--brand) / .15); }
+  /* Nel foglio degli alimenti le righe sono più basse (due righe di testo e 10 px sopra e sotto invece di 16): più risultati per schermata, bersaglio comunque di oltre 44 px. */
+  #food-dialog .eating-button { @apply py-2.5; }
   /* Vetro smerigliato per barre e fogli (glassmorphism) */
   .glass { @apply backdrop-blur-xl backdrop-saturate-150; background-color: rgb(var(--canvas) / .75); }
   /* Icona monocromatica su quadratino tinto (stile Salute). --tone = colore della categoria (vedi ui/icons.js).

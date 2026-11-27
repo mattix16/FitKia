@@ -4,7 +4,7 @@ import { dailyEnergyDelta, effectiveWeeklyRateKg } from '../nutrition.js';
 import { validateGoalSettings, validateProfile, validateBackup } from '../validation.js';
 import { buildBackup, backupFileName, describeBackup } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone } from '../store.js';
-import { fillChoices, setChoice, showFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
+import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate } from './format.js';
 import { isNativeApp, shareTextFile } from '../native.js';
 
@@ -107,6 +107,7 @@ export function mountSettings() {
 
   // --- dati personali: validati con le STESSE regole dell'onboarding
   const personalForm = $('personal-form');
+  watchFieldErrors(personalForm, raw => validateProfile({ ...getState().profile, ...raw }));   // l'errore di un campo sparisce appena è valido
   personalForm.addEventListener('submit', event => {
     event.preventDefault();
     const merged = { ...getState().profile, ...Object.fromEntries(new FormData(personalForm)) }; // goal/activity restano quelli salvati

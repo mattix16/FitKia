@@ -79,3 +79,24 @@ export function showFieldErrors(form, errors) {
     firstInvalidInput.focus();
   }
 }
+
+/**
+ * Toglie l'errore dei campi che ora sono validi (testo e aria-invalid), senza mostrarne di nuovi: un campo non ancora toccato non diventa rosso mentre si scrive in un altro.
+ * `errors` = gli errori di adesso (di norma l'esito di una validazione di tutto il modulo). Senza questo, «Altezza tra 100 e 250 cm.» restava in rosso anche dopo aver scritto 178.
+ */
+export function clearFixedErrors(form, errors) {
+  form.querySelectorAll('p[data-error-for]').forEach(paragraph => {
+    const field = paragraph.getAttribute('data-error-for');
+    if (!paragraph.textContent || errors[field]) return;               // niente da togliere, o il campo è ancora sbagliato
+    paragraph.textContent = '';
+    form.querySelector(`[name="${field}"]`)?.setAttribute('aria-invalid', 'false');
+  });
+}
+
+/** Collega un modulo: a ogni input e change (anche i radio mandano change) rilegge i valori, li valida e toglie gli errori che non ci sono più. `validate` riceve i valori
+ *  del modulo e restituisce { errors }; `read` si cambia solo nei test (senza DOM non c'è FormData). */
+export function watchFieldErrors(form, validate, read = target => Object.fromEntries(new FormData(target))) {
+  const check = () => clearFixedErrors(form, validate(read(form)).errors);
+  form.addEventListener('input', check);
+  form.addEventListener('change', check);
+}

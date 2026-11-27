@@ -1,5 +1,5 @@
 // Il Worker del dizionario grande (vedi bigDictionary.js): scarica il file e costruisce l'indice FUORI dal thread dell'interfaccia, poi risponde alle ricerche.
-// Parla a messaggi: { id, type: 'load' | 'search' | 'byCode', ... } -> { id, ok: true, result } oppure { id, ok: false, error }.
+// Parla a messaggi: { id, type: 'load' | 'search' | 'byCode' | 'suggest', ... } -> { id, ok: true, result } oppure { id, ok: false, error }.
 import { createFoodIndex } from './foodIndex.js';
 import { answerRequest } from './bigDictionary.js';
 

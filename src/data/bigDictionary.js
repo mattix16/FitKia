@@ -4,6 +4,7 @@
 // con un Worker finto.
 import { createFoodIndex } from './foodIndex.js';
 import { nameKey } from './searchText.js';
+import { portionFor } from './portions.js';
 
 const DICTIONARY_URL = new URL('./foods-it.tsv', import.meta.url);
 const WORKER_URL = new URL('./foodsWorker.js', import.meta.url);
@@ -16,17 +17,19 @@ export const isBigId = id => typeof id === 'string' && id.startsWith('off-');
 
 /** Un prodotto dell'indice -> un alimento nel formato dell'app ({ id, name, per100g, portions? }), quindi addFood e makeEntry non cambiano.
  *  `name` è quello che finisce nel diario ("Nutella (Ferrero)": la marca si aggiunge se il nome non la contiene già); `label` e `brand` servono alla riga
- *  della lista, che mostra il nome e la marca in grigio. La porzione è quella scritta sulla confezione, se c'è. */
+ *  della lista, che mostra il nome e la marca in grigio. La porzione è quella scritta sulla confezione, se c'è ed è credibile; altrimenti, per le famiglie che si riconoscono
+ *  dal nome (pasta, biscotti, yogurt...), la porzione tipica (vedi portions.js); per il resto non c'è e l'app propone 100 g. */
 export function bigFood({ code, name, brand, per100g, serving, alcohol }) {
   const brandInName = brand !== '' && ` ${nameKey(name)} `.includes(` ${nameKey(brand)} `);
   const shownBrand = brandInName ? '' : brand;
+  const portion = portionFor({ name, kcal: per100g.kcal, serving });
   return {
     id: bigId(code),
     name: shownBrand ? `${name} (${shownBrand})` : name,
     label: name,
     brand: shownBrand,
     per100g,
-    ...(serving > 0 ? { portions: [{ label: '1 porzione', grams: serving }] } : {}),
+    ...(portion ? { portions: [portion] } : {}),
     ...(alcohol ? { alcohol: true } : {}),
     big: true,
   };
@@ -49,6 +52,7 @@ export function answerRequest(index, request) {
   switch (request.type) {
     case 'search': return index.search(request.query, { limit: request.limit, offset: request.offset, exclude: request.exclude, brand: request.brand, facets: request.facets });
     case 'byCode': return index.byCode(request.code);
+    case 'suggest': return index.suggest(request.query);
     default: throw new Error(`richiesta sconosciuta: ${request.type}`);
   }
 }
@@ -72,6 +76,7 @@ function workerBackend(worker) {
     load: () => call({ type: 'load' }),
     search: (query, options = {}) => call({ type: 'search', query, ...options }),
     byCode: code => call({ type: 'byCode', code }),
+    suggest: query => call({ type: 'suggest', query }),
     stop: () => worker.terminate(),
   };
 }
@@ -83,6 +88,7 @@ function inlineBackend(fetchText) {
     async load() { index ??= createFoodIndex(await fetchText()); return { size: index.size }; },
     async search(query, options) { return index.search(query, options); },
     async byCode(code) { return index.byCode(code); },
+    async suggest(query) { return index.suggest(query); },
     stop() {},
   };
 }
@@ -160,7 +166,19 @@ export function createBigDictionary({ start = startBackend } = {}) {
     }
   }
 
-  return { ensure, search, find, status: () => state };
+  /** La correzione di un refuso ({ text, changes }: "pomodorri" -> "pomodori"), oppure null: non c'è nulla da correggere, il dizionario non è disponibile o il Worker è caduto
+   *  (come per le ricerche si butta e la richiesta dopo ricarica; qui non serve dire "failed": senza correzione si mostra solo "Nessun risultato"). */
+  async function suggest(query) {
+    if (!(await ready())) return null;
+    try {
+      return await backend.suggest(query);
+    } catch {
+      lose();
+      return null;
+    }
+  }
+
+  return { ensure, search, find, suggest, status: () => state };
 }
 
 /** L'istanza dell'app. */

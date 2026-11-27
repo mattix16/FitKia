@@ -2,7 +2,7 @@
 // quindi si prova senza DOM. Radio veri = FormData, validazione e tastiera restano quelli di prima.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceMarkup } from '../src/ui/forms.js';
+import { choiceMarkup, clearFixedErrors, watchFieldErrors } from '../src/ui/forms.js';
 import { ACTIVITY_OPTIONS, GOAL_OPTIONS, RATE_OPTIONS, SEX_OPTIONS } from '../src/config.js';
 
 const radios = markup => [...markup.matchAll(/<input\b[^>]*>/g)].map(match => match[0]);
@@ -69,4 +69,43 @@ test('choiceMarkup: i radio sono nascosti con sr-only (restano raggiungibili con
       assert.equal(/\bhidden\b/.test(input), false, `${variant}: ${input}`);
     }
   }
+});
+
+// ---- gli errori di un campo spariscono appena il campo è valido (Beta Testing Report, S15) ----
+
+/** Un modulo finto: i paragrafi degli errori (<p data-error-for>) e i campi, con quel che serve a clearFixedErrors e a watchFieldErrors. */
+function fakeForm(shown) {
+  const inputs = Object.fromEntries(Object.keys(shown).map(name => [name, { attrs: { 'aria-invalid': 'true' }, setAttribute(key, value) { this.attrs[key] = value; } }]));
+  const paragraphs = Object.entries(shown).map(([name, text]) => ({ textContent: text, getAttribute: key => (key === 'data-error-for' ? name : null) }));
+  const listeners = {};
+  return { inputs, paragraphs, listeners,
+    querySelectorAll: selector => (selector === 'p[data-error-for]' ? paragraphs : []),
+    querySelector: selector => inputs[selector.match(/\[name="([^"]+)"\]/)?.[1]] ?? null,
+    addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+    fire: type => (listeners[type] ?? []).forEach(fn => fn({ type })) };
+}
+
+test('clearFixedErrors: toglie il messaggio dei campi che ora sono validi, lascia quelli ancora sbagliati e non scrive errori nuovi', () => {
+  const form = fakeForm({ heightCm: 'Altezza tra 100 e 250 cm.', sex: 'Scegli il sesso.', name: '' });
+  clearFixedErrors(form, { sex: 'Scegli il sesso.', age: 'Età tra 10 e 120 anni.' });            // l'altezza è a posto, il sesso no; l'età non ha il suo paragrafo
+  assert.deepEqual(form.paragraphs.map(p => p.textContent), ['', 'Scegli il sesso.', '']);
+  assert.equal(form.inputs.heightCm.attrs['aria-invalid'], 'false');
+  assert.equal(form.inputs.sex.attrs['aria-invalid'], 'true');                                   // ancora sbagliato: resta segnato
+  assert.equal(form.inputs.name.attrs['aria-invalid'], 'true');                                  // non aveva un messaggio: non si tocca
+});
+
+test('watchFieldErrors: a ogni input e change rilegge il modulo, lo valida e toglie gli errori corretti', () => {
+  const form = fakeForm({ heightCm: 'Altezza tra 100 e 250 cm.', sex: 'Scegli il sesso.' });
+  const seen = [];
+  const values = { heightCm: '99', sex: '' };
+  watchFieldErrors(form, raw => { seen.push({ ...raw }); return { errors: Number(raw.heightCm) < 100 ? { heightCm: 'x', sex: 'y' } : raw.sex ? {} : { sex: 'y' } }; }, () => values);
+  form.fire('input');                                                                            // ancora sbagliati: niente cambia
+  assert.deepEqual(form.paragraphs.map(p => p.textContent), ['Altezza tra 100 e 250 cm.', 'Scegli il sesso.']);
+  values.heightCm = '178';
+  form.fire('input');                                                                            // l'altezza è a posto
+  assert.deepEqual(form.paragraphs.map(p => p.textContent), ['', 'Scegli il sesso.']);
+  values.sex = 'male';
+  form.fire('change');                                                                           // scelto il sesso: anche i radio mandano change
+  assert.deepEqual(form.paragraphs.map(p => p.textContent), ['', '']);
+  assert.equal(seen.length, 3);
 });

@@ -1,16 +1,18 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca (con il filtro per marca), grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
-import { searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor } from '../data/foods.js';
+import { FOODS, searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
-import { nameKey } from '../data/searchText.js';
+import { nameKey, parseQuery } from '../data/searchText.js';
+import { isRealQuery } from '../data/spelling.js';
+import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage } from '../data/barcode.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
-import { escapeHtml as esc, showFieldErrors, choiceMarkup } from './forms.js';
+import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatWeekdayDate } from './format.js';
+import { formatFoodCount, formatWeekdayDate, formatInt, formatGrams } from './format.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, deleteCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, addFavoriteToMeal } from '../store.js';
 
@@ -30,6 +32,10 @@ let searchToken = 0;    // l'ultima ricerca vince: la risposta in ritardo di una
 const BIG_FIRST_PAGE = 12;   // la prima schermata è corta: una ricerca larga ("yogurt") non diventa un muro di righe uguali
 const BIG_PAGE = 40;         // poi "Mostra altri" ne porta 40 alla volta
 const BRAND_CHIPS = 8;       // quante marche offrono i chip
+let suggestion = null;      // { from, to }: il testo scritto e quello corretto, se la ricerca è stata corretta (avviso «Forse cercavi…»)
+let forceRaw = '';           // il testo che si è chiesto di cercare com'è (tasto «Cerca «…»» dell'avviso): per quel testo non si corregge; scrivere altro rimette la correzione
+let barcodeCode = null;      // se il testo scritto è un codice a barre (barcode.js): il codice, e si cerca quel prodotto invece di una parola; altrimenti null
+let barcodeNote = '';        // con un codice a barre senza prodotto da mostrare: la riga che dice perché («non è valido», «nessun prodotto»…)
 let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplice o un gruppo (Latte, Pasta...)
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
@@ -74,14 +80,30 @@ function usage() {
   return { ids: recent.map(item => item.foodId), grams: new Map(recent.map(item => [item.foodId, item.grams])) };
 }
 
-/** Cosa propone una riga: per un gruppo il tipo indicato dalla ricerca o il più usato; i grammi dell'ultima volta, o la prima porzione, o 100 g. */
+let typedQuantity = { grams: null, count: null };   // la quantità scritta nella ricerca ("100g di pasta", "2 uova"), se c'è
+
+/** I grammi che la ricerca ha scritto per questo alimento: "100g di pasta" = 100 g; "2 uova" = 2 volte la porzione di un uovo (se l'alimento ha una porzione a pezzi).
+ *  null se non si è scritta nessuna quantità o non si applica. */
+function typedServing(food) {
+  const { grams, count } = typedQuantity;
+  if (grams) return { grams, label: null };
+  if (count && food.portions?.length) {
+    const [first] = food.portions;
+    const unit = first.grams / (Number(/^\d+/.exec(first.label)?.[0]) || 1);          // "2 fette · 29 g" = 14,5 g a fetta
+    const total = Math.round(count * unit * 10) / 10;
+    if (total >= LIMITS.grams.min && total <= LIMITS.grams.max) return { grams: total, label: null };
+  }
+  return null;
+}
+
+/** Cosa propone una riga: per un gruppo il tipo indicato dalla ricerca o il più usato; i grammi scritti nella ricerca, o quelli dell'ultima volta, o la prima porzione, o 100 g. */
 function proposal(food, use) {
   const flat = variantFood(food, pickVariant(food, { matchedVariantId: food.matchedVariantId, recentIds: use.ids }));
-  return { food: flat, ...defaultServing(flat, use.grams.get(flat.id)) };
+  return { food: flat, ...(typedServing(flat) ?? defaultServing(flat, use.grams.get(flat.id))) };
 }
 
 /** "1 tazza / bicchiere · 200 g · 92 kcal", oppure "150 g · 69 kcal" se i grammi non sono una porzione. */
-const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${grams} g · ${nutrientsFor(food, grams).kcal} kcal`;
+const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${formatGrams(grams)} g · ${formatInt(nutrientsFor(food, grams).kcal)} kcal`;
 
 // ---------- "+" delle righe: un tocco aggiunge la porzione scritta nella riga (toccare la riga, invece, apre il pannello) ----------
 let justAdded = null;      // id della voce appena aggiunta con "+": il suo "+" resta una spunta per un momento
@@ -124,15 +146,19 @@ function addWithUndo(food, grams) {
 let customMode = 'off';  // come si presenta: 'off' (ricerca vuota: nascosto), 'link' (ci sono risultati: chiuso, una riga), 'form' (nessun risultato: aperto)
 let proposedName = '';   // l'ultimo nome proposto nel campo Nome: si aggiorna mentre si cerca, finché chi scrive non lo cambia
 
-function renderCustomFoodOffer(text, searching, count) {
+function renderCustomFoodOffer(text, searching, count, isCode = false) {
   const details = $('custom-food-details');
   const nameInput = $('custom-food-form').elements.name;
   const mode = !searching ? 'off' : count > 0 ? 'link' : 'form';
   details.classList.toggle('hidden', mode === 'off');
   if (mode !== customMode) details.open = mode === 'form';   // si apre o si chiude solo quando cambia il caso: non si richiude mentre si compila
   customMode = mode;
-  if (mode !== 'off') $('custom-food-summary').textContent = mode === 'link' ? `Non lo trovi? Crea «${text.trim()}»` : `Crea «${text.trim()}» come alimento tuo`;
-  const wanted = mode === 'off' ? '' : customFoodNameFor(text);
+  // Un codice a barre non è un nome: non si propone come nome dell'alimento (le cifre) e il titolo non lo ripete.
+  if (mode !== 'off') {
+    $('custom-food-summary').textContent = isCode ? (mode === 'link' ? 'Non è questo? Crea un alimento tuo' : 'Crea un alimento tuo')
+      : mode === 'link' ? `Non lo trovi? Crea «${text.trim()}»` : `Crea «${text.trim()}» come alimento tuo`;
+  }
+  const wanted = mode === 'off' || isCode ? '' : customFoodNameFor(text);
   if (nameInput.value === '' || nameInput.value === proposedName) {   // un nome scritto a mano non si sovrascrive
     nameInput.value = wanted;
     proposedName = wanted;
@@ -140,23 +166,95 @@ function renderCustomFoodOffer(text, searching, count) {
 }
 
 /** Cerca: i tuoi alimenti e quelli del dizionario curato subito, poi i prodotti di marca (dizionario grande, in un Worker). L'ultima ricerca vince:
- *  la risposta in ritardo di una ricerca precedente si scarta. */
+ *  la risposta in ritardo di una ricerca precedente si scarta. Un refuso si corregge (vedi suggestQuery) solo se i tuoi alimenti e quelli curati non trovano nulla. */
 async function showResults() {
   const token = ++searchToken;
   const text = $('food-search').value;
   const searching = text.trim() !== '';
-  const curated = (await listFoods(text, customFoods())).slice(0, MAX_RESULTS);
+  barcodeCode = barcodeOf(text);
+  barcodeNote = '';
+  if (barcodeCode) return showBarcode(token, barcodeCode);   // un codice a barre scritto o incollato: niente ricerca per nome
+  const parsed = parseQuery(text);                       // "una mela" -> mela; "100g di pasta" -> pasta e 100 g; "2 uova" -> uova e 2 pezzi
+  typedQuantity = { grams: parsed.grams, count: parsed.count };
+  let query = parsed.text;                               // ciò che si cerca davvero: il testo ripulito, o il suo refuso corretto
+  let curated = (await listFoods(query, customFoods())).slice(0, MAX_RESULTS);
   if (token !== searchToken) return;
+  let fix = null;                                        // { text, changes } se il testo scritto è stato corretto
+  if (searching && curated.length === 0 && forceRaw !== text) {
+    fix = suggestQuery(query, customFoods());
+    if (fix) {
+      // Un refuso può esistere come prodotto ("Mozarella · Spinosa", 12 prodotti contro i centinaia di "mozzarella"): una marca vera ("Mulino") invece non ha parole vicine più usate.
+      const [raw, corrected] = await Promise.all([bigDictionary.search(query, { limit: 0 }), bigDictionary.search(fix.text, { limit: 0 })]);
+      if (token !== searchToken) return;
+      if (raw.failed || corrected.failed || !isRealQuery(raw.total, corrected.total)) {
+        query = fix.text;
+        curated = (await listFoods(query, customFoods())).slice(0, MAX_RESULTS);
+        if (token !== searchToken) return;
+      } else fix = null;
+    }
+  }
   results = curated;
   bigResults = [];
   bigTotal = 0;
   bigBusy = false;
-  bigQuery = text;
+  bigQuery = query;
   bigBrand = null;                                       // scrivere toglie il filtro e le marche: erano quelle della ricerca di prima
   bigBrands = [];
+  suggestion = fix ? { from: text.trim(), to: fix.text } : null;
   bigState = searching ? 'loading' : 'idle';
   renderResults();                                       // subito: i tuoi alimenti e quelli curati; i prodotti di marca arrivano dopo, senza far aspettare
-  if (searching) await loadBigPage(token);
+  if (!searching) return;
+  await loadBigPage(token);
+  // Nessun risultato in nessuno dei due elenchi: si prova la correzione col vocabolario dei prodotti di marca.
+  if (token === searchToken && !fix && forceRaw !== text && curated.length === 0 && bigState === 'ready' && bigTotal === 0) await suggestFromProducts(token, text, query);
+}
+
+/** Un codice a barre nella ricerca (Beta Testing Report, S7): le cifre non sono una parola, quindi niente ricerca per nome. Si cerca quel prodotto nel dizionario grande:
+ *  trovato = una riga come le altre (con il «+»); non trovato = una riga che dice perché (cifra sbagliata, prodotto che non c'è, dizionario non disponibile) e, sotto,
+ *  l'alimento tuo da creare. Il «null» di bigDictionary.find vale «non c'è» solo se il dizionario è pronto: barcodeOutcome guarda lo stato. */
+async function showBarcode(token, code) {
+  typedQuantity = { grams: null, count: null };
+  results = [];
+  bigResults = [];
+  bigTotal = 0;
+  bigBusy = false;
+  bigQuery = code;
+  bigBrand = null;
+  bigBrands = [];
+  suggestion = null;
+  bigState = 'loading';
+  renderResults();                                       // «Cerco…» subito
+  const found = await findByBarcode(code, bigDictionary.find);
+  if (token !== searchToken) return;                     // nel frattempo si è scritto altro
+  const outcome = barcodeOutcome(code, found, bigDictionary.status());
+  barcodeNote = barcodeMessage(outcome);
+  bigResults = found ? [found] : [];
+  bigTotal = bigResults.length;
+  bigState = outcome === 'unavailable' ? 'failed' : 'ready';
+  renderResults();
+}
+
+/** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto e si avvisa. */
+async function suggestFromProducts(token, text, query) {
+  const fix = await bigDictionary.suggest(query);
+  if (!fix || token !== searchToken) return;
+  suggestion = { from: text.trim(), to: fix.text };
+  bigQuery = fix.text;
+  bigResults = [];
+  bigTotal = 0;
+  bigState = 'loading';
+  renderResults();
+  await loadBigPage(token);
+}
+
+/** L'avviso «Forse cercavi «…»?» sopra l'elenco, con il tasto per cercare invece il testo scritto. Testi sempre con `esc`: il testo scritto è dell'utente. */
+function renderSuggestion() {
+  const box = $('food-suggest');
+  box.classList.toggle('hidden', !suggestion);
+  box.innerHTML = suggestion
+    ? `<p class="min-w-0 flex-1 text-sm">Forse cercavi <b class="font-semibold">«${esc(suggestion.to)}»</b>?</p>`
+      + `<button type="button" data-raw-search class="btn-soft h-9 min-w-0 max-w-[50%] shrink-0 truncate px-3 text-xs">Cerca «${esc(suggestion.from)}»</button>`
+    : '';
 }
 
 /** La pagina successiva dei prodotti del dizionario grande (la prima, a ricerca nuova o a marca cambiata), senza i nomi che l'elenco curato mostra già.
@@ -234,9 +332,14 @@ function renderResults() {
   // il titolo c'è solo senza ricerca, quindi con una marca scelta non c'è mai.)
   $('food-results-title').classList.toggle('hidden', searching || results.length === 0);
   const empty = bigState === 'loading' ? 'Cerco…'
+    : barcodeCode ? barcodeNote
     : searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.'
     : bigDictionary.status() === 'failed' ? 'Cerca tra oltre 500 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.'
-    : 'Cerca tra oltre 90.000 alimenti e prodotti: «pasta», «Nutella», «latte»… Se non c\'è, lo crei tu.';
+    : 'Cerca tra oltre 70.000 alimenti e prodotti: «pasta», «Nutella», «latte»… o scrivi il codice a barre. Se non c\'è, lo crei tu.';
+  // Due prodotti con lo stesso nome e la stessa marca ("Mozzarella · Granarolo" da 131 e da 267 kcal) sembrano la stessa riga: a quelli si aggiungono le kcal per 100 g, per distinguerli.
+  const clashKey = food => (food.big ? `${nameKey(food.label)}|${nameKey(food.brand)}` : null);
+  const clashes = new Map();
+  for (const food of shown) { const key = clashKey(food); if (key) clashes.set(key, (clashes.get(key) ?? 0) + 1); }
   $('food-results').innerHTML = shown.map(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
     // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
@@ -245,16 +348,18 @@ function renderResults() {
     return `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
+          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[11px] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `Aggiungi subito ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
   }).join('')
     || `<li class="text-sm text-muted">${empty}</li>`;
+  renderSuggestion();
   renderBrandChips();
   renderBigFooter();
-  renderCustomFoodOffer(text, searching, shown.length + (bigState === 'loading' ? 1 : 0));   // mentre cerca, non si offre di creare l'alimento
+  renderCustomFoodOffer(text, searching, shown.length + (bigState === 'loading' ? 1 : 0), barcodeCode !== null);   // mentre cerca, non si offre di creare l'alimento
   renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
 }
 
@@ -318,7 +423,7 @@ function revealChosenVariant() {
 /** Chip delle porzioni a pezzi dell'alimento (nessuno = contenitore vuoto = nascosto). Il tocco imposta i grammi. */
 function renderPortions(food) {
   $('food-portions').innerHTML = (food?.portions ?? []).map(portion => `<button type="button" data-portion-grams="${portion.grams}" aria-pressed="false"
-      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(portion.label)} · ${portion.grams} g</button>`).join('');
+      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(portion.label)} · ${formatGrams(portion.grams)} g</button>`).join('');
 }
 
 /** Evidenzia il chip che corrisponde ai grammi scritti. */
@@ -368,7 +473,7 @@ function showPreview() {
   const n = target && grams ? (editing ? scaleEntry(editing.entry, grams) : nutrientsFor(chosenFood(), grams)) : null;
   $('food-add').disabled = !n;
   markPortions(grams);
-  $('food-preview').textContent = n ? `${n.kcal} kcal · P ${n.protein} g · C ${n.carbs} g · G ${n.fat} g` : '';   // calcolo dinamico mentre scrivi
+  $('food-preview').textContent = n ? `${formatInt(n.kcal)} kcal · Prot. ${formatGrams(n.protein)} g · Carb. ${formatGrams(n.carbs)} g · Gras. ${formatGrams(n.fat)} g` : '';   // calcolo dinamico mentre scrivi
 }
 
 /** Tocco su una voce già aggiunta: i suoi grammi si modificano nel picker. */
@@ -385,9 +490,9 @@ function startEdit(entryId) {
 function renderEntries() {
   const entries = dayLog()[currentMeal] ?? [];
   $('food-entries').innerHTML = entries.map(e => `<li class="flex items-center gap-3 rounded-xl bg-tint/60 px-4 py-2.5${editing?.entry.id === e.id ? ' ring-2 ring-brand/40' : ''}">
-      <button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${e.grams} g"
-        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${e.grams} g</span></button>
-      <span class="text-sm font-bold">${e.kcal} kcal</span>
+      <button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>
+      <span class="text-sm font-bold">${formatInt(e.kcal)} kcal</span>
       <button type="button" data-entry-id="${esc(e.id)}" aria-label="Rimuovi ${esc(e.name)}" class="h-11 w-11 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('')
     || '<li class="text-sm text-muted">Nessun alimento aggiunto</li>';
 
@@ -456,17 +561,33 @@ export function mountFoodPanel() {
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); });
   $('food-search').addEventListener('input', showResults);
+  // Dopo un «+» il testo cercato resta (si possono aggiungere più voci dalla stessa lista): toccando il campo si seleziona tutto, così scrivere lo sostituisce senza cancellare a mano.
+  // Il primo mouseup dopo il focus non deve rimettere il cursore, che toglierebbe la selezione.
+  const search = $('food-search');
+  let keepSelection = false;
+  search.addEventListener('focus', () => { search.select(); keepSelection = true; });
+  search.addEventListener('mouseup', event => { if (keepSelection) event.preventDefault(); keepSelection = false; });
   $('food-more').addEventListener('click', async () => {  // "Mostra altri": la pagina successiva dei prodotti di marca
     if (bigBusy || bigState !== 'ready') return;
     bigBusy = true;
     renderBigFooter();
     await loadBigPage(searchToken);
   });
+  $('food-suggest').addEventListener('click', event => {  // «Cerca «…»»: il testo scritto com'è, senza correzione
+    if (!event.target.closest('[data-raw-search]')) return;
+    forceRaw = $('food-search').value;
+    showResults();
+  });
   $('food-brands').addEventListener('click', event => {   // un chip: solo quella marca (di nuovo lo stesso: tutte)
     const chip = event.target.closest('[data-brand-key]');
     if (chip) chooseBrand(chip.dataset.brandKey);
   });
   $('food-grams').addEventListener('input', showPreview);
+  $('food-grams').addEventListener('keydown', event => {   // Invio nei grammi = «Aggiungi» (se i grammi sono validi), come con una tastiera fisica ci si aspetta
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    if (!$('food-add').disabled) $('food-add').click();
+  });
   $('food-meal-bar').addEventListener('click', () => setView('meal'));
   $('food-meal-back').addEventListener('click', () => setView('add'));
   dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // Esc: dalla vista Pasto si torna ad aggiungere
@@ -547,7 +668,7 @@ export function mountFoodPanel() {
       closePicker();
       if (grams !== entry.grams) {
         const previous = updateEntry(mealId, entry.id, grams, day);
-        if (previous) showUndo($('food-undo'), `${previous.name}: ${previous.grams} g → ${grams} g`, () => replaceEntry(mealId, previous, day));
+        if (previous) showUndo($('food-undo'), `${previous.name}: ${formatGrams(previous.grams)} g → ${formatGrams(grams)} g`, () => replaceEntry(mealId, previous, day));
       }
       renderEntries();
       return;
@@ -579,6 +700,7 @@ export function mountFoodPanel() {
 
   const favoriteForm = $('favorite-form');
   favoriteForm.elements.name.maxLength = LIMITS.favoriteName.max;
+  watchFieldErrors(favoriteForm, raw => validateFavoriteName(raw, getState().favorites.map(f => f.name), (dayLog()[currentMeal] ?? []).length));   // l'errore sparisce appena il nome è valido
   favoriteForm.addEventListener('submit', event => {
     event.preventDefault();
     const names = getState().favorites.map(f => f.name);
@@ -604,17 +726,29 @@ export function mountFoodPanel() {
 
   // Alimento personale
   const form = $('custom-food-form');
+  watchFieldErrors(form, raw => validateCustomFood(raw, [...customFoods(), ...FOODS].map(food => food.name), customFoods().length));   // i nomi che esistono già: dizionario + tuoi
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const names = (await searchFoods('', customFoods())).map(food => food.name);   // dizionario + tuoi
     const { ok, errors, value } = validateCustomFood(Object.fromEntries(new FormData(form)), names, customFoods().length);
     showFieldErrors(form, errors);
     if (!ok) return;
-    addCustomFood(value);
+    const food = addCustomFood(value);
     form.reset();
     $('custom-food-details').open = false;
-    $('food-search').value = value.name;                  // lo mostra subito tra i risultati
+    $('food-search').value = food.name;                   // lo mostra tra i risultati
     showResults();
+    // E lo apre pronto da aggiungere al pasto (prima il modulo si chiudeva in silenzio e l'alimento non entrava nel pasto): un messaggio dice cosa è successo, con «Annulla».
+    selected = food;
+    variantId = null;
+    editing = null;
+    showPicker({ title: food.name, food, grams: defaultServing(food).grams });
+    renderEntries();
+    showUndo($('food-undo'), `«${food.name}» creato tra i tuoi alimenti`, () => {
+      deleteCustomFood(food.id);
+      if (selected?.id === food.id) closePicker();
+      showResults();
+    });
   });
 
   // Se lo stato cambia mentre la finestra è aperta (aggiungi, annulla...), aggiorna le liste.
@@ -637,6 +771,7 @@ export function openFoodPanel(mealId) {
   const label = MEALS.find(meal => meal.id === mealId).label;
   $('food-dialog-title').textContent = currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
   $('food-search').value = '';
+  forceRaw = '';                                         // ogni apertura riparte con la correzione attiva
   $('food-undo').textContent = '';
   $('favorite-error').textContent = '';
   $('favorite-form').reset();

@@ -7,7 +7,7 @@ import { logWeight, deleteWeight, setWeightRange } from '../store.js';
 import { weightHistory } from '../habits.js';
 import { todayKey } from '../log.js';
 import { escapeHtml as esc } from './forms.js';
-import { formatDecimal, formatShortDate, formatSigned, formatDateWithYear, formatRate } from './format.js';
+import { formatDecimal, formatShortDate, formatSigned, formatDateWithYear, formatRate, titleForDay, ofDay } from './format.js';
 
 const $ = id => document.getElementById(id);
 
@@ -35,7 +35,7 @@ export function mountWeight() {
     const { ok, errors, value } = validateWeightInput(Object.fromEntries(new FormData(form)));
     $('weight-error').textContent = errors.weightKg ?? '';
     if (!ok) return;
-    logWeight(value.weightKg);
+    logWeight(value.weightKg);                           // il peso del giorno aperto (di default): su un giorno passato il titolo della scheda lo dice
     form.reset();
   });
   $('weight-list').addEventListener('click', event => {
@@ -81,9 +81,10 @@ function renderChart(weight, state) {
   const empty = $('weight-chart-empty');
   const { width, height, padding } = WEIGHT_CHART;
   const { profile, meta } = state;
+  const today = todayKey();
   const range = WEIGHT_RANGES.find(r => r.id === meta.weightRange) ?? WEIGHT_RANGES[0];
   const targetKg = profile.goal === 'maintain' ? null : profile.targetWeightKg;        // il peso obiettivo conta solo se si dimagrisce o si ingrassa
-  const chart = weightTrendChart(weight, { ...WEIGHT_CHART, rangeDays: range.days, today: todayKey(), targetKg });
+  const chart = weightTrendChart(weight, { ...WEIGHT_CHART, rangeDays: range.days, today, targetKg });
   const { points, weightLine, averageLine, grid, target } = chart;
   chartPoints = points;
   renderRange(range.id);
@@ -91,7 +92,7 @@ function renderChart(weight, state) {
   $('weight-legend-target').classList.toggle('inline-flex', Boolean(target));
 
   const message = points.length === 0
-    ? (weight.length > 0 ? 'Nessuna pesata in questo periodo: scegli un intervallo più lungo.' : 'Registra il peso di oggi: qui vedrai il tuo andamento.')
+    ? (weight.length > 0 ? 'Nessuna pesata in questo periodo: scegli un intervallo più lungo.' : `Registra il peso ${ofDay(state.viewedDay ?? today, today)}: qui vedrai il tuo andamento.`)
     : points.length === 1 ? 'Ottimo inizio! Dalla prossima pesata vedrai la linea del trend.' : '';
   empty.textContent = message;
   empty.classList.toggle('hidden', !message);
@@ -151,6 +152,11 @@ function renderGoalSummary(state) {
 }
 
 export function renderWeight(state) {
+  const today = todayKey();
+  const day = state.viewedDay ?? today;                  // il modulo registra il peso del giorno aperto: su un giorno passato lo dice
+  $('weight-title').textContent = titleForDay('Peso', day, today);
+  $('weight-label').textContent = `Peso ${ofDay(day, today)} (kg)`;
+  $('weight-form').elements.weightKg.placeholder = day === today ? 'Peso di oggi (kg)' : 'Peso (kg)';   // il titolo ha già il giorno: il segnaposto resta corto
   renderChart(state.habits.weight, state);
   renderGoalSummary(state);
   const rows = weightHistory(state.habits, WEIGHT_HISTORY_SHOWN);
@@ -159,5 +165,5 @@ export function renderWeight(state) {
       ${delta === null ? '' : `<span class="text-xs font-semibold text-muted">${formatSigned(delta)} kg</span>`}
       <span class="text-sm font-bold">${formatDecimal(kg)} kg</span>
       <button type="button" data-weight-date="${esc(date)}" aria-label="Rimuovi il peso del ${formatShortDate(date)}" class="h-11 w-11 rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`
-  ).join('') || '<li class="text-sm text-muted">Nessun peso registrato: scrivi qui sopra quello di oggi.</li>';
+  ).join('') || `<li class="text-sm text-muted">Nessun peso registrato: scrivi qui sopra quello ${ofDay(day, today)}.</li>`;
 }

@@ -10,6 +10,10 @@ test('rifiuta un sesso non valido e un nome vuoto', () => {
   const { errors } = validateProfile({ ...ok, sex: 'maschio', name: ' ' });
   assert.ok(errors.sex && errors.name);
 });
+test('il sesso mancante dice «Scegli il sesso.» (non «Seleziona un sesso valido»: nessuno ne ha scelto uno sbagliato)', () => {
+  assert.equal(validateProfile({ ...ok, sex: '' }).errors.sex, 'Scegli il sesso.');
+  assert.equal(validateProfile({ ...ok, sex: undefined }).errors.sex, 'Scegli il sesso.');
+});
 
 test('obiettivo e attività finiscono nel profilo validato', () => {
   const { value } = validateProfile({ ...ok, goal: 'gain', activity: 'active' });

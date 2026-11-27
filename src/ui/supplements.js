@@ -4,6 +4,7 @@ import { getState, addSupplementItem, deleteSupplement, toggleSupplement } from 
 import { isChecked } from '../habits.js';
 import { todayKey } from '../log.js';
 import { escapeHtml as esc } from './forms.js';
+import { titleForDay } from './format.js';
 
 const $ = id => document.getElementById(id);
 
@@ -21,7 +22,7 @@ export function mountSupplements() {
   });
   const list = $('supplements-list');
   list.addEventListener('change', event => {
-    if (event.target.matches('[data-supplement-id]')) toggleSupplement(event.target.dataset.supplementId);
+    if (event.target.matches('[data-supplement-id]')) toggleSupplement(event.target.dataset.supplementId);   // spunta sul giorno aperto (di default)
   });
   list.addEventListener('click', event => {
     const button = event.target.closest('[data-remove-id]');
@@ -31,9 +32,11 @@ export function mountSupplements() {
 
 export function renderSupplements(state) {
   const today = todayKey();
+  const day = state.viewedDay ?? today;                  // le spunte sono quelle del giorno aperto; su un giorno passato il titolo lo dice
+  $('supplements-title').textContent = titleForDay('Integratori', day, today);
   // I nomi li scrive l'utente: SEMPRE escapeHtml prima di metterli in innerHTML.
   $('supplements-list').innerHTML = state.habits.supplements.map(({ id, name }) => {
-    const done = isChecked(state.habits, today, id);
+    const done = isChecked(state.habits, day, id);
     return `<li class="flex items-center gap-3 rounded-xl bg-tint/60 px-4 py-2.5">
       <label class="flex min-h-11 min-w-0 flex-1 items-center gap-3">
         <input type="checkbox" data-supplement-id="${esc(id)}" ${done ? 'checked' : ''} class="h-5 w-5 accent-action">

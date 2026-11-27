@@ -168,6 +168,13 @@
     <section data-view="diary" class="hidden px-4 pt-14">
       <h1 class="px-1 text-[34px] font-bold leading-tight tracking-tight">Progressi</h1>
       <div class="mt-4 flex flex-col gap-4">
+        <!-- Con un giorno passato aperto, acqua, peso e integratori scrivono su QUEL giorno: la striscia lo dice, come in Home (ui/diary.js) -->
+        <section id="diary-banner" role="status" class="hidden">
+          <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
+            <p id="diary-banner-text" class="text-sm font-semibold text-deep"></p>
+            <button id="diary-banner-back" type="button" class="btn-soft h-9 shrink-0 px-4 text-sm">Torna a oggi</button>
+          </div>
+        </section>
         <section id="history-card" aria-labelledby="history-title" class="reveal card" style="--i:1">
           <h2 id="history-title" class="text-[17px] font-semibold tracking-tight">Ultimi 7 giorni</h2>
           <p class="mt-0.5 text-xs text-muted">Tocca un giorno per aprirlo e registrarlo o correggerlo.</p>
@@ -191,7 +198,7 @@
         <section id="weight-card" aria-labelledby="weight-title" class="reveal card" style="--i:3">
           <h2 id="weight-title" class="text-[17px] font-semibold tracking-tight">Peso</h2>
           <form id="weight-form" novalidate class="mt-3 flex items-start gap-2">
-            <label class="flex-1"><span class="sr-only">Peso di oggi (kg)</span>
+            <label class="flex-1"><span id="weight-label" class="sr-only">Peso di oggi (kg)</span>
               <input name="weightKg" type="number" step="0.1" inputmode="decimal" placeholder="Peso di oggi (kg)" class="field-input"></label>
             <button type="submit" class="btn-primary !w-auto px-5">Salva</button>
           </form>
@@ -368,6 +375,10 @@
             <ul id="food-recents" class="flex flex-col gap-2"></ul>
           </div>
         </div>
+
+        <!-- Refusi (vedi renderSuggestion in ui/foodPanel.js): se ciò che hai scritto non trova nulla e una parola vicina sì, l'elenco è quello della parola corretta e qui lo dice,
+             con un tasto per cercare invece ciò che hai scritto. Nascosto quando non c'è nessuna correzione. -->
+        <div id="food-suggest" aria-live="polite" class="hidden flex items-center gap-3 rounded-2xl bg-tint/60 px-4 py-2.5"></div>
 
         <!-- Marche (vedi renderBrandChips in ui/foodPanel.js): a ricerca fatta, se i prodotti sono di più marche, un chip per marca restringe l'elenco a quella;
              un secondo tocco lo allarga. Nascosta a ricerca vuota e con una marca sola. -->

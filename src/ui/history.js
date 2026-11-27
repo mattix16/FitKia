@@ -4,7 +4,7 @@ import { HISTORY_DAYS, TARGET_BAND } from '../config.js';
 import { calculateTargets, summarizeDays, toPercent } from '../nutrition.js';
 import { recentDays, todayKey } from '../log.js';
 import { setViewedDay } from '../store.js';
-import { formatInt, formatDayLabel, formatNarrowWeekday } from './format.js';
+import { formatInt, formatDayLabel, formatWeekdayShort } from './format.js';
 
 const $ = id => document.getElementById(id);
 const BAR_HEADROOM = 1.3;   // l'altezza piena della colonna vale il 130% dell'obiettivo: si vede anche chi lo supera
@@ -39,7 +39,7 @@ export function renderHistory(state) {
         <span class="absolute inset-x-0 border-t border-dashed border-muted/40" style="bottom:${goalLine}%"></span>
         <span class="block w-3.5 rounded-full ${day.kcal === 0 ? 'bg-track' : over ? 'bg-danger' : 'bg-brand'}" style="height:${height}%"></span>
       </span>
-      <span aria-hidden="true" class="text-[11px] font-semibold uppercase ${day.date === today ? 'text-deep' : 'text-muted'}">${formatNarrowWeekday(day.date)}</span>
+      <span aria-hidden="true" class="text-[11px] font-semibold ${day.date === today ? 'text-deep' : 'text-muted'}">${formatWeekdayShort(day.date)}</span>
     </button>`;
   }).join('');
 

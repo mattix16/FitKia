@@ -19,13 +19,16 @@ export function buildBackup(state, now = new Date()) {
 /** fitkia-backup-YYYY-MM-DD.json con la data LOCALE ('sv-SE' formatta già come ISO). */
 export const backupFileName = (now = new Date()) => `fitkia-backup-${now.toLocaleDateString('sv-SE')}.json`;
 
-/** Riassunto da mostrare prima di sovrascrivere i dati: "Mattia · 12 giorni di diario · ..." */
+/** "1 peso" / "3 pesi" (anche "0 pesi"). */
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Riassunto da mostrare prima di sovrascrivere i dati: "Mattia · 12 giorni di diario · 1 peso · ..." */
 export function describeBackup({ profile, logs, habits, customFoods, favorites = [] }) {
   return [
     profile.name,
-    `${Object.keys(logs).length} giorni di diario`,
-    `${habits.weight.length} pesi`,
-    `${customFoods.length} alimenti personali`,
-    `${favorites.length} pasti preferiti`,
+    count(Object.keys(logs).length, 'giorno di diario', 'giorni di diario'),
+    count(habits.weight.length, 'peso', 'pesi'),
+    count(customFoods.length, 'alimento personale', 'alimenti personali'),
+    count(favorites.length, 'pasto preferito', 'pasti preferiti'),
   ].join(' · ');
 }

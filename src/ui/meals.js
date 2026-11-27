@@ -4,7 +4,7 @@ import { MEALS } from '../config.js';
 import { mealTotals } from '../log.js';
 import { repeatPreviousDay, removeFood, getViewedDay, isViewingToday } from '../store.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount } from './format.js';
+import { formatFoodCount, formatGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const fmt = new Intl.NumberFormat('it-IT');
@@ -36,7 +36,7 @@ export function renderMeals(container, day, yesterday = {}, { isToday = true } =
   MEALS.forEach(meal => {
     const entries = day[meal.id] ?? [];
     container.querySelector(`[data-summary-for="${meal.id}"]`).textContent = entries.length > 0
-      ? entries.map(entry => `${entry.name} (${entry.grams} g)`).join(', ')   // es. "Yogurt greco 0% (200 g), Fiocchi d'avena (50 g)"
+      ? entries.map(entry => `${entry.name} (${formatGrams(entry.grams)} g)`).join(', ')   // es. "Yogurt greco 0% (200 g), Fiocchi d'avena (50 g)"
       : meal.empty;                                            // es. "Aggiungi il pranzo": invita invece di dire "vuoto"
   });
 }

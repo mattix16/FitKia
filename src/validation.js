@@ -20,7 +20,7 @@ export function validateProfile(raw) {
   if (!inRange(age, LIMITS.age)) errors.age = `Età tra ${LIMITS.age.min} e ${LIMITS.age.max} anni.`;
   if (!inRange(weightKg, LIMITS.weightKg)) errors.weightKg = `Peso tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`;
   if (!inRange(heightCm, LIMITS.heightCm)) errors.heightCm = `Altezza tra ${LIMITS.heightCm.min} e ${LIMITS.heightCm.max} cm.`;
-  if (!SEX_OFFSET.hasOwnProperty(sex)) errors.sex = 'Seleziona un sesso valido.';
+  if (!SEX_OFFSET.hasOwnProperty(sex)) errors.sex = 'Scegli il sesso.';
 
   // Obiettivo e attività hanno una validazione propria: la riusa anche la pagina Impostazioni.
   const settings = validateGoalSettings(raw);

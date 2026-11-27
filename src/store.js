@@ -81,6 +81,13 @@ export function saveProfile(profile) {
   setState({ profile: normalizeProfile(profile) });
 }
 
+/** L'onboarding: salva il profilo E registra il peso scritto come prima pesata di oggi, così «Peso» in Home non dice «—» e il grafico ha il suo primo punto.
+ *  Solo da qui: chi ripristina un backup o cambia le impostazioni non inventa pesate. Un solo setState: un solo salvataggio e un solo render. */
+export function createProfile(profile) {
+  const kg = Math.round(profile.weightKg * 10) / 10;                 // come validateWeightInput: 1 decimale
+  setState({ profile: normalizeProfile({ ...profile, weightKg: kg }), habits: addWeight(state.habits, todayKey(), kg) });
+}
+
 /** Cambia solo alcuni campi del profilo (es. { goal, activity }), tenendo gli altri. */
 export function updateProfile(patch) {
   saveProfile({ ...state.profile, ...patch });
@@ -164,25 +171,32 @@ export function addFavoriteToMeal(mealId, favoriteId, date = getViewedDay()) {
 }
 
 // ---------- alimenti personali ----------
-export const addCustomFood = value => setState({ customFoods: [...state.customFoods, makeCustomFood(value)] });
+/** Crea un alimento tuo e lo restituisce (il pannello lo apre subito, pronto da aggiungere). */
+export function addCustomFood(value) {
+  const food = makeCustomFood(value);
+  setState({ customFoods: [...state.customFoods, food] });
+  return food;
+}
 export const deleteCustomFood = id => setState({ customFoods: state.customFoods.filter(food => food.id !== id) });
 
 // ---------- abitudini (acqua, peso, integratori): la logica è in habits.js, qui si applica allo stato ----------
+// Come il diario, acqua, spunte e peso lavorano su `date` (ultimo parametro, di default il giorno aperto): con ieri aperto in Progressi,
+// «+250 ml» è l'acqua di ieri e non di oggi (Beta Testing Report, S9).
 const setHabits = habits => setState({ habits });
 
-export const addWater = ml => setHabits(addWaterTo(state.habits, todayKey(), ml));
+export const addWater = (ml, date = getViewedDay()) => setHabits(addWaterTo(state.habits, date, ml));
 export const deleteWeight = date => setHabits(removeWeight(state.habits, date));
 export const addSupplementItem = name => setHabits(addSupplement(state.habits, name));
 export const deleteSupplement = id => setHabits(removeSupplement(state.habits, id));
-export const toggleSupplement = id => setHabits(toggleSupplementOn(state.habits, todayKey(), id));
+export const toggleSupplement = (id, date = getViewedDay()) => setHabits(toggleSupplementOn(state.habits, date, id));
 
-/** Registra il peso di oggi E aggiorna quello del profilo: i target (BMR, macro, acqua) si ricalcolano da soli.
- *  Un solo setState con due campi = un solo salvataggio per chiave e un solo render. */
-export function logWeight(kg) {
-  setState({
-    habits: addWeight(state.habits, todayKey(), kg),
-    profile: normalizeProfile({ ...state.profile, weightKg: kg }),
-  });
+/** Registra il peso del giorno `date` (di default quello aperto). Il peso del profilo, da cui i target (BMR, macro, acqua) si ricalcolano da soli,
+ *  è quello dell'ULTIMA pesata: cambia solo se `date` non è precedente a una pesata già registrata, così correggere un giorno passato
+ *  non riporta indietro i target. Un solo setState: un solo salvataggio per chiave e un solo render. */
+export function logWeight(kg, date = getViewedDay()) {
+  const habits = addWeight(state.habits, date, kg);
+  const isLatest = !state.habits.weight.some(entry => entry.date > date);   // 'YYYY-MM-DD' si confronta come testo
+  setState(isLatest ? { habits, profile: normalizeProfile({ ...state.profile, weightKg: kg }) } : { habits });
 }
 
 // ---------- promemoria del dispositivo (meta.js) ----------
