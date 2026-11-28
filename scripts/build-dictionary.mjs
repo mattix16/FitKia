@@ -17,7 +17,7 @@ import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { COLUMNS, HEADER, createDictionaryBuilder, formatDictionary, parseDictionary, tidyRows } from './lib/dictionary.mjs';
+import { HEADER, HEADER_V2, createDictionaryBuilder, formatDictionary, formatOf, parseDictionary, tidyRows } from './lib/dictionary.mjs';
 
 const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella]';
 const PROGRESS_EVERY = 500000;
@@ -39,13 +39,14 @@ function parseArgs(argv) {
   return options;
 }
 
-/** Il file è un dizionario già generato (comincia con l'intestazione del formato) e non un'esportazione? Si leggono solo i primi byte: l'esportazione pesa 10 GB. */
+/** Il file è un dizionario già generato (comincia con l'intestazione di un formato, v1 o v2) e non un'esportazione? Si leggono solo i primi byte: l'esportazione pesa 10 GB. */
 async function isDictionary(path) {
   if (path.endsWith('.gz')) return false;
+  const length = Math.max(HEADER.length, HEADER_V2.length);
   const handle = await open(path);
   try {
-    const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEADER.length), 0, HEADER.length, 0);
-    return buffer.toString('utf8', 0, bytesRead) === HEADER;
+    const { bytesRead, buffer } = await handle.read(Buffer.alloc(length), 0, length, 0);
+    return [HEADER, HEADER_V2].includes(buffer.toString('utf8', 0, bytesRead));
   } finally { await handle.close(); }
 }
 
@@ -64,6 +65,9 @@ async function retidy(input, out) {
   meta.tidy = { duplicates: (meta.tidy?.duplicates ?? 0) + tidy.removed.duplicates, foreign: (meta.tidy?.foreign ?? 0) + tidy.removed.foreign,
     powders: (meta.tidy?.powders ?? 0) + tidy.removed.powders, odd: (meta.tidy?.odd ?? 0) + tidy.removed.odd, curated: (meta.tidy?.curated ?? 0) + curated,
     brandsCleared: (meta.tidy?.brandsCleared ?? 0) + tidy.brandsCleared, labelled: (meta.tidy?.labelled ?? 0) + tidy.labelled };
+  const format = formatOf(tidy.rows);                                                // v2 solo se qualche riga ha fibre, saturi, sale o zuccheri noti
+  meta.format = format.header.slice(1);
+  meta.columns = format.columns;
   await mkdir(out, { recursive: true });
   await writeFile(join(out, 'foods-it.tsv'), formatDictionary(tidy.rows));
   await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
@@ -96,9 +100,9 @@ async function main() {
   }
   if (carry) builder.addLine(carry);
 
-  const { text, report } = builder.finish();
+  const { text, report, format } = builder.finish();
   const meta = {
-    format: HEADER.slice(1),
+    format: format.header.slice(1),
     generatedBy: 'scripts/build-dictionary.mjs',
     source: { name: 'Open Food Facts', site: 'https://world.openfoodfacts.org', export: 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz' },
     exportDate,
@@ -107,7 +111,7 @@ async function main() {
       contents: 'Database Contents License (DbCL) 1.0', contentsUrl: 'https://opendatacommons.org/licenses/dbcl/1-0/',
       notice: 'Contiene informazioni da Open Food Facts (https://world.openfoodfacts.org), disponibili con licenza ODbL 1.0.',
     },
-    columns: COLUMNS,
+    columns: format.columns,
     max,
     counts: { exportRows: report.lines, italian: report.italian, valid: report.valid, duplicates: report.duplicates, unique: report.unique,
       tidied: report.tidied.duplicates + report.tidied.foreign + report.tidied.powders + report.tidied.odd, cut: report.cut, written: report.written },

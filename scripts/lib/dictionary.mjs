@@ -2,10 +2,17 @@
 // Niente file e niente rete qui: ogni funzione prende testo o numeri e restituisce un risultato, così si prova con righe di esempio (test/dictionary-build.test.js).
 // I dati dell'esportazione sono scritti da volontari e NON sono fidati: si leggono come testo e si controllano uno per uno; qui non si interpreta nulla come istruzione.
 
+import { EXTENDED_NUTRIENTS, EXTENDED_KEYS } from '../../src/config.js';
+import { isKnownAmount, roundTo, extendedMismatches, saltGFromSodiumMg } from '../../src/nutrition.js';
+
 /** Prima riga del file generato (la versione del formato, non dei dati). */
 export const HEADER = '#fitkia-foods v1';
 /** Colonne del file, separate da tabulazione. `flags`: "a" = bevanda con alcol, "f" = le kcal tornano solo contando fibre o polioli (le kcal in più o in meno vengono da lì). */
 export const COLUMNS = ['code', 'name', 'brand', 'kcal', 'protein', 'carbs', 'fat', 'serving', 'flags'];
+/** Formato v2 (schema 3 dell'app): le stesse colonne e, dopo i flag, fibre, grassi saturi, sale e zuccheri (grammi per 100 g; una colonna vuota = sconosciuto, mai 0).
+ *  Un file è v2 solo se almeno una riga ha un nuovo valore noto: altrimenti resta v1, identico a prima byte per byte (vedi formatOf). */
+export const HEADER_V2 = '#fitkia-foods v2';
+export const COLUMNS_V2 = [...COLUMNS, ...EXTENDED_KEYS];
 export const MAX_NAME = 60;
 export const MAX_BRAND = 24;
 const MAX_RAW_NAME = 80;          // un nome più lungo è quasi sempre una descrizione o un elenco di ingredienti, non il nome del prodotto
@@ -156,6 +163,27 @@ export function scoreCandidate(fields) {
 }
 
 /**
+ * Fibre, grassi saturi, sale e zuccheri per 100 g di un prodotto (colonne `fiber_100g`, `saturated-fat_100g`, `salt_100g`, `sugars_100g`) come l'app li vuole (schema 3):
+ * in grammi, arrotondati come in config.js (1 decimale, il sale 2). Un valore mancante, illeggibile, negativo o che non torna con i macro NON c'è nel risultato
+ * (sconosciuto, mai zero) e il prodotto resta; 0 è un dato. Il sale è `salt_100g`; se manca si ricava dal sodio (`sodium_100g` nell'esportazione è in GRAMMI): sale = sodio × 2,5.
+ * `macros` sono i valori già arrotondati e controllati ({ protein, carbs, fat }). Restituisce solo le chiavi note: { fiberG?, satFatG?, saltG?, sugarsG? }.
+ */
+export function extractExtended(fields, { protein, carbs, fat }) {
+  const label = num(fields.salt_100g);
+  const sodiumG = num(fields.sodium_100g);
+  const given = {
+    fiberG: num(fields.fiber_100g),
+    satFatG: num(fields['saturated-fat_100g']),
+    saltG: isKnownAmount(label) ? label : saltGFromSodiumMg(sodiumG === null ? null : sodiumG * 1000),   // `null * 1000` farebbe 0: lo sconosciuto non è zero
+    sugarsG: num(fields.sugars_100g),
+  };
+  const rounded = {};
+  for (const { key, decimals } of EXTENDED_NUTRIENTS) if (isKnownAmount(given[key])) rounded[key] = roundTo(given[key], decimals);
+  const wrong = extendedMismatches({ protein, carbs, fat, ...rounded });
+  return Object.fromEntries(Object.entries(rounded).filter(([key]) => !wrong.includes(key)));
+}
+
+/**
  * Da una riga dell'esportazione (valori testuali con i nomi delle sue colonne) a una voce del dizionario, oppure il motivo dello scarto.
  * @returns {{ ok: true, candidate: object } | { ok: false, reason: string }}
  */
@@ -180,7 +208,7 @@ export function buildCandidate(fields) {
   const brand = cleanBrand(fields.brands);
   const grams = servingOf(fields);
   return { ok: true, candidate: { code, name, brand, kcal, protein, carbs, fat, serving: (grams * kcal) / 100 > MAX_SERVING_KCAL ? 0 : grams,
-    flags: nutrition.flags, score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
+    flags: nutrition.flags, ...extractExtended(fields, { protein, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
 }
 
 /** Un prodotto con più codici (formati diversi, ristampe) è una voce sola: si tiene la più popolare. Poi ordine per punteggio e tetto. */
@@ -194,8 +222,15 @@ export function dedupeAndSort(candidates, max = Infinity) {
   return { rows, duplicates: candidates.length - best.size };
 }
 
-/** Una riga del file: le colonne di COLUMNS separate da tabulazione (nome e marca sono già puliti: niente tabulazioni). */
-export const formatRow = c => [c.code, c.name, c.brand, c.kcal, c.protein, c.carbs, c.fat, c.serving, c.flags].join('\t');
+/** Una riga del file: le colonne di COLUMNS (o di COLUMNS_V2, con `extended`) separate da tabulazione (nome e marca sono già puliti: niente tabulazioni).
+ *  Un nuovo valore sconosciuto è una colonna vuota. ATTENZIONE: non passarla a `.map(formatRow)` (il secondo argomento sarebbe l'indice). */
+export const formatRow = (c, extended = false) => [c.code, c.name, c.brand, c.kcal, c.protein, c.carbs, c.fat, c.serving, c.flags,
+  ...(extended ? EXTENDED_KEYS.map(key => (isKnownAmount(c[key]) ? c[key] : '')) : [])].join('\t');
+
+/** Il formato giusto per queste righe: v2 se almeno una ha un nuovo valore noto, altrimenti v1 (e il file resta identico a prima, byte per byte). */
+export function formatOf(rows) {
+  return rows.some(row => EXTENDED_KEYS.some(key => isKnownAmount(row[key]))) ? { header: HEADER_V2, columns: COLUMNS_V2 } : { header: HEADER, columns: COLUMNS };
+}
 
 // ---------- Pulizia: ridondanza vera (doppioni, nomi in altre lingue, marche finte) ----------
 
@@ -278,23 +313,34 @@ export function tidyRows(rows) {
   return { rows: kept, removed, brandsCleared, labelled };
 }
 
-/** Il testo di un dizionario già generato (foods-it.tsv) -> le sue righe, con i numeri come numeri. Un'intestazione diversa si rifiuta. */
+/** Il testo di un dizionario già generato (foods-it.tsv, v1 o v2) -> le sue righe, con i numeri come numeri. Un nuovo valore vuoto non ha chiave (sconosciuto, non 0).
+ *  Un'intestazione diversa (anche una versione futura) si rifiuta. */
 export function parseDictionary(text) {
   const lines = String(text).split('\n').map(line => (line.endsWith('\r') ? line.slice(0, -1) : line));
-  if (lines[0] !== HEADER) throw new Error('formato del dizionario non riconosciuto');
+  if (lines[0] !== HEADER && lines[0] !== HEADER_V2) throw new Error('formato del dizionario non riconosciuto');
   return lines.slice(1).filter(Boolean).map(line => {
-    const [code, name, brand, kcal, protein, carbs, fat, serving, flags = ''] = line.split('\t');
-    return { code, name, brand, kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), serving: Number(serving), flags };
+    const [code, name, brand, kcal, protein, carbs, fat, serving, flags = '', ...extended] = line.split('\t');
+    const row = { code, name, brand, kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), serving: Number(serving), flags };
+    EXTENDED_KEYS.forEach((key, i) => {
+      const value = extended[i] === undefined || extended[i] === '' ? null : Number(extended[i]);      // Number('') sarebbe 0: lo sconosciuto non è zero
+      if (isKnownAmount(value)) row[key] = value;
+    });
+    return row;
   });
 }
 
-/** Le righe -> il testo del file (il contrario di parseDictionary). */
-export const formatDictionary = rows => `${HEADER}\n${rows.map(formatRow).join('\n')}\n`;
+/** Le righe -> il testo del file (il contrario di parseDictionary): v2 se c'è almeno un nuovo valore noto, altrimenti v1 come sempre. */
+export function formatDictionary(rows) {
+  const { header } = formatOf(rows);
+  return `${header}\n${rows.map(row => formatRow(row, header === HEADER_V2)).join('\n')}\n`;
+}
 
 /** Le colonne dell'esportazione che servono; si cercano per nome nell'intestazione (l'ordine e le altre colonne non contano). */
 export const NEEDED_COLUMNS = ['code', 'product_name', 'brands', 'categories_tags', 'countries_tags', 'serving_quantity', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g',
   'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'alcohol_100g', 'fiber_100g', 'polyols_100g', 'sugars_100g', 'saturated-fat_100g', 'unique_scans_n', 'completeness',
   'popularity_tags', 'data_quality_errors_tags'];
+/** Colonne che aiutano ma non sono indispensabili (il sale e il sodio per `saltG`): se l'esportazione non le ha, quel valore resta sconosciuto e il file si costruisce lo stesso. */
+export const OPTIONAL_COLUMNS = ['salt_100g', 'sodium_100g'];
 
 /** Le stringhe estratte da una riga sono "fette" del blocco letto dal file (1 MB): conservarne una tiene vivo tutto il blocco, e con 100.000 voci sparse su 10 GB
  *  di esportazione la memoria esaurisce. Una copia nuova, ricavata dai byte, non si porta dietro il blocco. */
@@ -317,7 +363,7 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
         const names = line.split('\t');
         const missing = NEEDED_COLUMNS.filter(name => !names.includes(name));
         if (missing.length) throw new Error(`nell'esportazione mancano le colonne: ${missing.join(', ')}`);
-        position = Object.fromEntries(NEEDED_COLUMNS.map(name => [name, names.indexOf(name)]));
+        position = Object.fromEntries([...NEEDED_COLUMNS, ...OPTIONAL_COLUMNS].map(name => [name, names.indexOf(name)]));   // una colonna facoltativa assente vale -1: la cella manca e il valore è sconosciuto
         return;
       }
       lines++;
@@ -326,7 +372,7 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
       if (!/(^|,)en:italy(,|$)/.test(cells[position.countries_tags] ?? '')) return;
       italian++;
       const fields = {};
-      for (const name of NEEDED_COLUMNS) fields[name] = cells[position[name]] ?? '';
+      for (const name of [...NEEDED_COLUMNS, ...OPTIONAL_COLUMNS]) fields[name] = cells[position[name]] ?? '';
       const result = buildCandidate(fields);
       if (result.ok) { const c = result.candidate; candidates.push({ ...c, code: detach(c.code), name: detach(c.name), brand: detach(c.brand), key: detach(c.key) }); }
       else rejected.set(result.reason, (rejected.get(result.reason) ?? 0) + 1);
@@ -338,7 +384,7 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
       const rows = tidy.rows.slice(0, max);
       const valid = candidates.length, unique = valid - duplicates;
       const byCount = [...rejected].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-      return { text: formatDictionary(rows),
+      return { text: formatDictionary(rows), format: formatOf(rows),
         report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared, labelled: tidy.labelled,
           cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - rows.length, written: rows.length } };
     },

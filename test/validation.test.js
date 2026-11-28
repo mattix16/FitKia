@@ -96,3 +96,43 @@ test('alimento personale: nome doppio, macro oltre 100 g, kcal che non tornano',
   assert.ok(validateCustomFood({ ...base, kcal: '' }).errors.kcal);
   assert.ok(validateCustomFood(base, [], 50).errors.name);                  // troppi alimenti personali
 });
+
+// ---------- alimento personale: nutrienti estesi facoltativi (schema 3): fibre, grassi saturi, sale, zuccheri ----------
+const PANE = { name: 'Pane di casa', kcal: '260', protein: '9', carbs: '49', fat: '3' };
+
+test('alimento personale: senza i nuovi valori tutto come prima (nessuna chiave in più, nessuno zero inventato)', () => {
+  const { ok, value } = validateCustomFood(PANE);
+  assert.equal(ok, true);
+  assert.deepEqual(value.per100g, { kcal: 260, protein: 9, carbs: 49, fat: 3 });
+  for (const empty of ['', '   ', undefined, null]) {
+    assert.deepEqual(validateCustomFood({ ...PANE, fiberG: empty, saltG: empty, satFatG: empty, sugarsG: empty }).value.per100g, { kcal: 260, protein: 9, carbs: 49, fat: 3 }, String(empty));
+  }
+});
+
+test('alimento personale: fibre, saturi, sale e zuccheri sono facoltativi, con la virgola decimale e gli arrotondamenti (1 decimale, il sale 2); 0 è un dato', () => {
+  const { ok, errors, value } = validateCustomFood({ ...PANE, fiberG: '2,5', satFatG: '0,5', saltG: '1,257', sugarsG: '0' });
+  assert.deepEqual(errors, {});
+  assert.equal(ok, true);
+  assert.deepEqual(value.per100g, { kcal: 260, protein: 9, carbs: 49, fat: 3, fiberG: 2.5, satFatG: 0.5, saltG: 1.26, sugarsG: 0 });
+  assert.deepEqual(validateCustomFood({ ...PANE, saltG: '1' }).value.per100g, { kcal: 260, protein: 9, carbs: 49, fat: 3, saltG: 1 });   // solo quelli scritti
+});
+
+test('alimento personale: un nuovo valore sbagliato dà il suo errore sul suo campo e blocca il salvataggio', () => {
+  const bad = extra => validateCustomFood({ ...PANE, ...extra });
+  assert.deepEqual(Object.keys(bad({ fiberG: 'molte' }).errors), ['fiberG']);
+  assert.match(bad({ fiberG: 'molte' }).errors.fiberG, /Tra 0 e 100 g/);
+  assert.match(bad({ saltG: '-1' }).errors.saltG, /Tra 0 e 100 g/);
+  assert.match(bad({ saltG: '101' }).errors.saltG, /Tra 0 e 100 g/);
+  assert.match(bad({ satFatG: '5' }).errors.satFatG, /saturi non possono superare i grassi/);                       // 5 g di saturi in 3 g di grassi
+  assert.equal(bad({ satFatG: '3,4' }).ok, true);                                                                   // 0,5 g di tolleranza
+  assert.match(bad({ sugarsG: '60' }).errors.sugarsG, /zuccheri non possono superare i carboidrati/);
+  assert.match(bad({ fiberG: '45' }).errors.fiberG, /100 g/);                                                       // 9 + 49 + 3 + 45
+  const failed = bad({ fiberG: 'molte' });
+  assert.deepEqual([failed.ok, failed.value], [false, null]);
+});
+
+test('alimento personale: gli errori dei nuovi valori non nascondono quelli di nome e macro, e viceversa', () => {
+  const { errors } = validateCustomFood({ ...PANE, name: '', protein: '120', satFatG: '5' });
+  assert.ok(errors.name && errors.protein);
+  assert.equal('satFatG' in errors, false);                                                                         // i macro non sono validi: il confronto con i saturi non si fa
+});

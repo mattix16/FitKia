@@ -7,13 +7,17 @@
 // che è già quello di rilevanza (vedi scripts/build-dictionary.mjs). Nessun indice invertito da costruire e poca memoria.
 import { queryTokens, nameKey } from './searchText.js';
 import { createSpeller, correctQuery } from './spelling.js';
+import { EXTENDED_KEYS } from '../config.js';
+import { isPer100Amount } from '../nutrition.js';
 
-const FORMAT = '#fitkia-foods v1';
+// v1: codice, nome, marca, kcal, proteine, carboidrati, grassi, porzione, flag. v2 (schema 3): in più, dopo i flag, fibre, grassi saturi, sale e zuccheri (vuoto = sconosciuto).
+// Sono le intestazioni che scrive scripts/lib/dictionary.mjs (HEADER e HEADER_V2): un test controlla che coincidano. Una versione futura si rifiuta.
+const FORMATS = ['#fitkia-foods v1', '#fitkia-foods v2'];
 const DEFAULT_LIMIT = 40;
 const MANY_EXACT = 8;           // più di 8 prodotti con il nome uguale a ciò che si è scritto ("Yogurt" x126): è un nome generico e non passa avanti ai prodotti con un nome vero
 const MIN_BRAND_PRODUCTS = 3;   // una marca ha un chip solo con almeno 3 prodotti tra i risultati
-// Una riga buona: codice a barre, nome, marca, kcal, proteine, carboidrati, grassi, porzione e (facoltativo) i flag.
-const GOOD_ROW = /^\d{8,14}\t[^\t]+\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*(\t[^\t]*)?$/;
+// Una riga buona: codice a barre, nome, marca, kcal, proteine, carboidrati, grassi, porzione e (facoltativi) i flag e i quattro nuovi valori. Più colonne di così: riga rotta.
+const GOOD_ROW = /^\d{8,14}\t[^\t]+\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*(\t[^\t]*){0,5}$/;
 
 /** Il testo di tutte le righe, ridotto a " nome parole | marca parole " (una riga per prodotto): minuscolo, senza accenti, solo lettere e cifre separate da spazi. */
 const searchableLines = rowsText => rowsText
@@ -28,11 +32,12 @@ const stemmed = text => text.replace(/\b([a-z0-9]{3}[a-z0-9]*?)[aeiou]+\b/g, '$1
  * Legge il file del dizionario e prepara la ricerca. Un file di un'altra versione si rifiuta (meglio nessun dizionario grande che uno letto male).
  * @returns {{ size: number, search: (query: string, options?: { limit?: number, offset?: number, exclude?: Iterable<string>, brand?: string, facets?: number }) => { total: number, items: object[], brands?: { key: string, label: string, count: number }[] },
  *   byCode: (code: string) => object | null, suggest: (query: string) => { text: string, changes: { from: string, to: string }[] } | null }}
- *  Ogni voce: { code, name, brand, per100g: { kcal, protein, carbs, fat }, serving (grammi, 0 se manca), alcohol }.
+ *  Ogni voce: { code, name, brand, per100g: { kcal, protein, carbs, fat, e, solo se il file li ha: fiberG, satFatG, saltG, sugarsG }, serving (grammi, 0 se manca), alcohol }.
+ *  Un nuovo valore vuoto, illeggibile o fuori scala (0-100 g) non ha chiave: sconosciuto, mai zero.
  */
 export function createFoodIndex(text) {
   const lines = String(text).split('\n');
-  if ((lines[0] ?? '').replace(/\r$/, '') !== FORMAT) throw new Error('formato del dizionario non riconosciuto');
+  if (!FORMATS.includes((lines[0] ?? '').replace(/\r$/, ''))) throw new Error('formato del dizionario non riconosciuto');
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].endsWith('\r') ? lines[i].slice(0, -1) : lines[i];
@@ -43,8 +48,14 @@ export function createFoodIndex(text) {
   let codes = null;
 
   function itemAt(i) {
-    const [code, name, brand, kcal, protein, carbs, fat, serving, flags = ''] = rows[i].split('\t');
-    return { code, name, brand, per100g: { kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat) }, serving: Number(serving), alcohol: flags.includes('a') };
+    const [code, name, brand, kcal, protein, carbs, fat, serving, flags = '', ...extended] = rows[i].split('\t');
+    const per100g = { kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat) };
+    EXTENDED_KEYS.forEach((key, n) => {
+      if (!extended[n]) return;                                                  // colonna vuota o assente: sconosciuto (Number('') sarebbe 0)
+      const value = Number(extended[n]);
+      if (isPer100Amount(value)) per100g[key] = value;
+    });
+    return { code, name, brand, per100g, serving: Number(serving), alcohol: flags.includes('a') };
   }
 
   /** Le marche per i chip: quelle con almeno MIN_BRAND_PRODUCTS prodotti, per numero decrescente e poi per rilevanza; meno di 2 marche = nessun chip. */

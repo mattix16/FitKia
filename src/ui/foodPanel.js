@@ -11,10 +11,10 @@ import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey } from '../log.js';
-import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
+import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, EXTENDED_KEYS } from '../config.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatWeekdayDate, formatInt, formatGrams } from './format.js';
+import { formatFoodCount, formatWeekdayDate, formatInt, formatGrams, describeExtended } from './format.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, deleteCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, addFavoriteToMeal } from '../store.js';
 
@@ -496,6 +496,7 @@ function showPreview() {
   $('food-add').disabled = !n;
   markPortions(grams);
   $('food-preview').textContent = n ? `${formatInt(n.kcal)} kcal · Prot. ${formatGrams(n.protein)} g · Carb. ${formatGrams(n.carbs)} g · Gras. ${formatGrams(n.fat)} g` : '';   // calcolo dinamico mentre scrivi
+  $('food-preview-extra').textContent = n ? describeExtended(n) : '';   // fibre, saturi, sale, zuccheri: solo i noti; senza nessuno la riga è vuota e sparisce (empty:hidden)
 }
 
 /** Tocco su una voce già aggiunta: i suoi grammi si modificano nel picker. */
@@ -778,9 +779,11 @@ export function mountFoodPanel() {
     const names = (await searchFoods('', customFoods())).map(food => food.name);   // dizionario + tuoi
     const { ok, errors, value } = validateCustomFood(Object.fromEntries(new FormData(form)), names, customFoods().length);
     showFieldErrors(form, errors);
+    if (EXTENDED_KEYS.some(key => errors[key])) $('custom-food-extra').open = true;   // l'errore è in «Altri valori»: si apre da sola, sennò non si vedrebbe
     if (!ok) return;
     const food = addCustomFood(value);
     form.reset();
+    $('custom-food-extra').open = false;
     $('custom-food-details').open = false;
     $('food-search').value = food.name;                   // lo mostra tra i risultati
     showResults();

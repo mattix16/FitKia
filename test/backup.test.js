@@ -66,11 +66,11 @@ test('retrocompatibilità: un backup vecchio (senza goal/activity, customFoods, 
   assert.deepEqual(value.habits, emptyHabits());
 });
 
-test('schema 2: il backup porta la versione corrente e peso obiettivo e ritmo tornano identici', () => {
+test('schema 3: il backup porta la versione corrente e peso obiettivo e ritmo tornano identici', () => {
   const withTarget = { ...state, profile: { ...profile, goal: 'gain', targetWeightKg: 85.5, weeklyRateKg: 0.75 } };
   const backup = buildBackup(withTarget);
   assert.equal(backup.schema, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 2);
+  assert.equal(SCHEMA_VERSION, 3);
   const { ok, value } = validateBackup(JSON.stringify(backup));
   assert.equal(ok, true);
   assert.deepEqual(value.profile, withTarget.profile);
@@ -117,4 +117,68 @@ test('file malevolo: chiavi sconosciute e __proto__ non arrivano allo store; fil
   assert.equal('onclick' in value.logs['2026-11-12'].breakfast[0], false);
   assert.equal({}.polluted, undefined);
   assert.equal(validateBackup(' '.repeat(BACKUP.maxBytes + 1)).ok, false);
+});
+
+// ---------- schema 3: i nuovi valori (fibre, grassi saturi, sale, zuccheri) nel backup ----------
+const withExtended = () => ({
+  ...state,
+  logs: { '2026-11-12': { breakfast: [{ ...entry, fiberG: 2.5, satFatG: 0.5, saltG: 1.25, sugarsG: 3 }], lunch: [], dinner: [], snack: [] } },
+  customFoods: [{ id: 'custom-1', name: 'Pane di casa', per100g: { kcal: 260, protein: 9, carbs: 49, fat: 3, fiberG: 2.5, saltG: 1.25 }, custom: true }],
+  favorites: [{ id: 'f1', name: 'Colazione tipo', mealId: 'breakfast', items: [{ foodId: 'banana', name: 'Banana', grams: 120, kcal: 107, protein: 1.3, carbs: 27.6, fat: 0.4, fiberG: 3.1, sugarsG: 14.4 }] }],
+});
+
+test('schema 3: i nuovi valori di diario, alimenti personali e preferiti tornano identici da un backup (andata e ritorno)', () => {
+  const source = withExtended();
+  const { ok, errors, value } = validateBackup(JSON.stringify(buildBackup(source)));
+  assert.equal(ok, true, JSON.stringify(errors));
+  assert.deepEqual(value.logs, source.logs);
+  assert.deepEqual(value.customFoods, source.customFoods);
+  assert.deepEqual(value.favorites, source.favorites);
+  assert.equal(describeBackup(value), 'Mattia · 1 giorno di diario · 1 peso · 1 alimento personale · 1 pasto preferito');
+});
+
+test('backup di schema 1 e 2, senza i nuovi valori: accettati così come sono, senza chiavi in più e senza zeri inventati', () => {
+  for (const schema of [1, 2]) {
+    const { ok, value } = validateBackup({ ...buildBackup(state), schema });
+    assert.equal(ok, true, `schema ${schema}`);
+    assert.deepEqual(value.logs, state.logs);
+    const [saved] = value.logs['2026-11-12'].breakfast;
+    for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) assert.equal(key in saved, false, key);
+  }
+});
+
+test('un backup più recente dell\'app (schema 4) si rifiuta con il messaggio solito', () => {
+  const result = validateBackup({ ...buildBackup(state), schema: SCHEMA_VERSION + 1 });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.file, /versione più recente/);
+});
+
+test('un nuovo valore rovinato o fuori scala in un backup: rifiutato TUTTO (come ogni altro valore), con l\'errore della sezione', () => {
+  const broken = patch => validateBackup(buildBackup({ ...withExtended(), ...patch }));
+  const entryWith = extra => ({ '2026-11-12': { breakfast: [{ ...entry, ...extra }], lunch: [], dinner: [], snack: [] } });
+  for (const extra of [{ fiberG: 'molte' }, { saltG: -1 }, { satFatG: 1e9 }, { sugarsG: {} }, { fiberG: NaN }]) assert.ok(broken({ logs: entryWith(extra) }).errors.logs, JSON.stringify(extra));
+  assert.ok(broken({ customFoods: [{ id: 'c', name: 'X', per100g: { kcal: 10, protein: 1, carbs: 1, fat: 0, saltG: 500 } }] }).errors.customFoods);
+  assert.ok(broken({ favorites: [{ id: 'f', name: 'P', items: [{ ...entry, id: undefined, fiberG: 'x' }] }] }).errors.favorites);
+});
+
+test('null al posto di un nuovo valore vale «sconosciuto»: la chiave non c\'è nel risultato (mai uno zero)', () => {
+  const nulls = { '2026-11-12': { breakfast: [{ ...entry, fiberG: null, saltG: 1.25 }], lunch: [], dinner: [], snack: [] } };
+  const { ok, value } = validateBackup(buildBackup({ ...state, logs: nulls }));
+  assert.equal(ok, true);
+  const [saved] = value.logs['2026-11-12'].breakfast;
+  assert.equal('fiberG' in saved, false);
+  assert.equal(saved.saltG, 1.25);
+});
+
+test('chiavi sconosciute non passano mai, anche accanto ai nuovi valori', () => {
+  const tricky = JSON.parse(JSON.stringify(buildBackup(withExtended())));
+  tricky.logs['2026-11-12'].breakfast[0].onclick = 'alert(1)';
+  tricky.logs['2026-11-12'].breakfast[0].potassiumMg = 300;
+  tricky.customFoods[0].per100g.potassiumMg = 300;
+  const { ok, value } = validateBackup(tricky);
+  assert.equal(ok, true);
+  assert.equal('onclick' in value.logs['2026-11-12'].breakfast[0], false);
+  assert.equal('potassiumMg' in value.logs['2026-11-12'].breakfast[0], false);
+  assert.equal('potassiumMg' in value.customFoods[0].per100g, false);
+  assert.equal(value.logs['2026-11-12'].breakfast[0].fiberG, 2.5);
 });

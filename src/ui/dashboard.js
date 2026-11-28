@@ -1,11 +1,11 @@
-import { MEALS } from '../config.js';
+import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
 import { calculateTargets, calculateMacroTargets, ringDashArray, toPercent } from '../nutrition.js';
-import { dayTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
+import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay } from '../store.js';
 import { renderMeals } from './meals.js';
 import { showUndo } from './toast.js';
-import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay } from './format.js';
+import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -90,6 +90,7 @@ export function renderDashboard(state) {
   swapClass($('kcal-remaining-label'), over, 'text-danger', 'text-muted');
 
   $('macros').innerHTML = macroBarsMarkup(totals, calculateMacroTargets(goal, profile.weightKg));
+  $('nutrient-details-list').innerHTML = extendedDetailsMarkup(dayExtendedTotals(day));   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
   renderMeals($('meal-list'), day, yesterday, { isToday });
 
   // --- Oggi in breve
@@ -137,6 +138,23 @@ export function macroBarsMarkup(totals, targets) {
         <div class="bar-fill h-1.5 rounded-full ${over ? 'bg-danger' : colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
       </div>
       <span class="text-xs text-muted tabular-nums"><b class="text-[15px] font-semibold ${over ? 'text-danger' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
+    </div>`;
+  }).join('');
+}
+
+/** Le righe di «Dettagli»: fibre, grassi saturi, sale e zuccheri del giorno (testo HTML: si prova senza DOM). Ogni riga è il totale dei soli alimenti che riportano il dato,
+ *  e quando sono meno di tutti dice quanti ("Fibre 14 g · 6 alimenti su 9"): una somma parziale non si spaccia per completa. Se nessuno lo riporta c'è «—» (a chi ascolta
+ *  «nessun dato»), mai «0 g»: «non lo so» non è «0». Niente rosso, niente barre, niente obiettivi: per questi valori non ne imponiamo (sugli zuccheri meno che mai).
+ *  `totals` è il risultato di dayExtendedTotals. Solo numeri e testi nostri: innerHTML è sicuro. */
+export function extendedDetailsMarkup(totals) {
+  return EXTENDED_NUTRIENTS.map(({ key, label, decimals }) => {
+    const { amount, coverage } = describeExtendedTotal(totals[key], decimals);
+    const value = amount === null
+      ? '<span aria-hidden="true">—</span><span class="sr-only">nessun dato</span>'
+      : `<span class="whitespace-nowrap">${amount}</span>${coverage ? ` <span class="whitespace-nowrap text-xs font-medium text-muted">· ${coverage}</span>` : ''}`;   // a capo solo tra il totale e la copertura
+    return `<div class="flex items-baseline justify-between gap-3">
+      <dt class="text-muted">${label}</dt>
+      <dd class="text-right font-semibold tabular-nums">${value}</dd>
     </div>`;
   }).join('');
 }

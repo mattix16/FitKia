@@ -2,7 +2,7 @@
 // Valori e nomi di prova sono quelli di prodotti veri; ogni controllo deve accettare quello che è giusto e scartare quello che è sbagliato, dicendo perché.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HEADER, cleanProductName, cleanBrand, evaluateNutrition, buildCandidate, scoreCandidate, dedupeAndSort, formatRow, createDictionaryBuilder,
+import { HEADER, HEADER_V2, COLUMNS, COLUMNS_V2, NEEDED_COLUMNS, OPTIONAL_COLUMNS, formatOf, cleanProductName, cleanBrand, evaluateNutrition, buildCandidate, scoreCandidate, dedupeAndSort, formatRow, createDictionaryBuilder,
   NOT_A_BRAND, isForeignName, formLabel, tidyRows, parseDictionary, formatDictionary } from '../scripts/lib/dictionary.mjs';
 
 /** Le colonne dell'esportazione per un prodotto buono (Pavesini); `over` cambia quello che serve. */
@@ -257,7 +257,7 @@ test('parseDictionary e formatDictionary: il file letto e riscritto è identico;
   assert.deepEqual(rows[0], { code: '8013355501520', name: 'Pavesini', brand: 'Pavesi', kcal: 389, protein: 7, carbs: 83, fat: 2.5, serving: 25, flags: '' });
   assert.equal(rows[1].flags, 'a');
   assert.equal(formatDictionary(rows), text);
-  assert.throws(() => parseDictionary('#fitkia-foods v2\n'), /formato/);
+  assert.throws(() => parseDictionary('#fitkia-foods v3\n'), /formato/);
   assert.throws(() => parseDictionary('code\tname\n'), /formato/);
 });
 
@@ -435,4 +435,102 @@ test('scoreCandidate: pesa ciò che conta per chi usa l\'app in Italia (scansion
   const foreign = score({ code: '3274080005003', unique_scans_n: '1750', countries_tags: 'en:france,en:italy' });      // un prodotto francese famoso nel mondo...
   const local = score({ code: '8002330017620', unique_scans_n: '14', countries_tags: 'en:italy', popularity_tags: 'top-5000-it-scans-2026' });
   assert.ok(local > foreign, `${local} contro ${foreign}`);                                                             // ...non supera uno italiano scansionato in Italia
+});
+
+// ---- schema 3: fibre, grassi saturi, sale e zuccheri (formato v2 del file; il v1 resta valido) ----
+
+test('buildCandidate: fibre, grassi saturi, sale e zuccheri per 100 g, arrotondati come nell\'app (1 decimale, il sale 2); uno zero è un dato', () => {
+  const { candidate } = buildCandidate(fields({ fiber_100g: '3.14', 'saturated-fat_100g': '1.26', sugars_100g: '5.44', salt_100g: '0.957' }));
+  assert.deepEqual([candidate.fiberG, candidate.satFatG, candidate.sugarsG, candidate.saltG], [3.1, 1.3, 5.4, 0.96]);
+  const zero = buildCandidate(fields({ fiber_100g: '0', 'saturated-fat_100g': '0', sugars_100g: '0', salt_100g: '0' })).candidate;
+  assert.deepEqual([zero.fiberG, zero.satFatG, zero.sugarsG, zero.saltG], [0, 0, 0, 0]);                           // «0 g di fibre» è un dato
+  assert.equal(buildCandidate(fields({ fiber_100g: '3,14' })).candidate.fiberG, 3.1);                              // la virgola decimale, come nel resto dell'esportazione
+});
+
+test('buildCandidate: un nuovo valore mancante, illeggibile o negativo NON c\'è (sconosciuto, mai zero) e il prodotto resta', () => {
+  for (const bad of ['', ' ', 'abc', '-1']) {
+    const result = buildCandidate(fields({ fiber_100g: bad, 'saturated-fat_100g': bad, sugars_100g: bad, salt_100g: bad, sodium_100g: bad }));
+    assert.equal(result.ok, true, JSON.stringify(bad));
+    for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) assert.equal(key in result.candidate, false, `${key} con ${JSON.stringify(bad)}`);
+  }
+  assert.equal('fiberG' in buildCandidate(fields()).candidate, false);                                              // colonne assenti del tutto
+});
+
+test('buildCandidate: il sale si ricava dal sodio quando manca (sodium_100g è in grammi: sale = sodio × 2,5); se ci sono entrambi vale il sale', () => {
+  const salt = over => buildCandidate(fields(over)).candidate.saltG;
+  assert.equal(salt({ sodium_100g: '0.4' }), 1);
+  assert.equal(salt({ sodium_100g: '0.1' }), 0.25);
+  assert.equal(salt({ sodium_100g: '0' }), 0);
+  assert.equal(salt({ salt_100g: '0.9', sodium_100g: '0.1' }), 0.9);
+  assert.equal(salt({ salt_100g: '', sodium_100g: '0.4' }), 1);
+  assert.equal(salt({}), undefined);
+});
+
+test('buildCandidate: un nuovo valore che non torna con i macro si scarta da solo (le fibre oltre la massa che resta, il sale oltre 100 g) e il prodotto resta', () => {
+  const { ok, candidate } = buildCandidate(fields({ fiber_100g: '60', salt_100g: '150', sugars_100g: '5' }));      // 7 + 83 + 2,5 + 60 supera 100 g
+  assert.equal(ok, true);
+  assert.equal('fiberG' in candidate, false);
+  assert.equal('saltG' in candidate, false);
+  assert.equal(candidate.sugarsG, 5);                                                                              // gli altri restano
+});
+
+test('formato v2: quattro colonne in più dopo i flag (vuote = sconosciuto); senza nuovi valori il file resta v1, byte per byte come prima', () => {
+  assert.equal(HEADER_V2, '#fitkia-foods v2');
+  assert.deepEqual(COLUMNS_V2, [...COLUMNS, 'fiberG', 'satFatG', 'saltG', 'sugarsG']);
+  const plain = { code: '8013355501520', name: 'Pavesini', brand: 'Pavesi', kcal: 389, protein: 7, carbs: 83, fat: 2.5, serving: 25, flags: '' };
+  const rich = { ...plain, code: '8000500310427', name: 'Kinder Bueno', fiberG: 3.1, satFatG: 0, saltG: 0.96 };
+  assert.equal(formatRow(plain), '8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t');                        // come prima
+  assert.equal(formatRow(plain, true), '8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\t\t\t\t');
+  assert.equal(formatRow(rich, true), '8000500310427\tKinder Bueno\tPavesi\t389\t7\t83\t2.5\t25\t\t3.1\t0\t0.96\t');
+  assert.deepEqual(formatOf([plain]), { header: HEADER, columns: COLUMNS });
+  assert.deepEqual(formatOf([]), { header: HEADER, columns: COLUMNS });
+  assert.deepEqual(formatOf([plain, rich]), { header: HEADER_V2, columns: COLUMNS_V2 });
+  assert.equal(formatDictionary([plain]), `${HEADER}\n8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\n`);
+  const lines = formatDictionary([plain, rich]).split('\n');
+  assert.equal(lines[0], HEADER_V2);
+  assert.ok(lines.slice(1).filter(Boolean).every(line => line.split('\t').length === 13), 'tutte le righe di un file v2 hanno tredici colonne');
+});
+
+test('parseDictionary: legge anche il formato v2 (vuoto = sconosciuto, non 0); riscritto è identico; una versione futura si rifiuta', () => {
+  const text = `${HEADER_V2}\n8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\t3.1\t0\t0.96\t\n8006890300246\tBirra\tMessina\t37\t0.5\t2.9\t0.1\t0\ta\t\t\t\t\n`;
+  const rows = parseDictionary(text);
+  assert.deepEqual(rows[0], { code: '8013355501520', name: 'Pavesini', brand: 'Pavesi', kcal: 389, protein: 7, carbs: 83, fat: 2.5, serving: 25, flags: '', fiberG: 3.1, satFatG: 0, saltG: 0.96 });
+  assert.equal('sugarsG' in rows[0], false);                                                                       // vuoto: sconosciuto, non 0
+  assert.deepEqual(rows[1], { code: '8006890300246', name: 'Birra', brand: 'Messina', kcal: 37, protein: 0.5, carbs: 2.9, fat: 0.1, serving: 0, flags: 'a' });
+  assert.equal(formatDictionary(rows), text);
+  assert.throws(() => parseDictionary('#fitkia-foods v3\n'), /formato/);
+});
+
+test('tidyRows: i nuovi valori viaggiano con la riga, anche quando il nome prende «(preparato)»', () => {
+  const row = { code: '8000000000062', name: 'Caffè', brand: 'Illy', kcal: 13, protein: 1, carbs: 2, fat: 0.1, serving: 0, flags: '', fiberG: 0, saltG: 0.01 };
+  assert.deepEqual(tidyRows([row]).rows, [{ ...row, name: 'Caffè (preparato)' }]);
+});
+
+test('createDictionaryBuilder: con le colonne salt_100g e sodium_100g (facoltative) il file esce in v2, col sale anche dal solo sodio; il rapporto dice il formato', () => {
+  const columns = [...EXPORT_COLUMNS, 'salt_100g', 'sodium_100g'];
+  const line = over => { const row = { ...fields(), url: 'http://x', countries_tags: 'en:italy', image_url: '', ...over }; return columns.map(name => row[name] ?? '').join('\t'); };
+  const builder = createDictionaryBuilder({ max: 10 });
+  for (const input of [columns.join('\t'),
+    line({ fiber_100g: '3.14', salt_100g: '0.957' }),                                                              // Pavesini, col sale e le fibre
+    line({ code: '8000500310427', product_name: 'KINDER BUENO', brands: 'Kinder', 'energy-kcal_100g': '572', 'energy-kj_100g': '2387', energy_100g: '2387',
+      proteins_100g: '8.6', carbohydrates_100g: '49.5', fat_100g: '37', unique_scans_n: '300', sodium_100g: '0.1' }),   // Kinder Bueno: solo il sodio
+  ]) builder.addLine(input);
+  const { text, format } = builder.finish();
+  assert.equal(text.split('\n')[0], HEADER_V2);
+  assert.deepEqual(format, { header: HEADER_V2, columns: COLUMNS_V2 });
+  const rows = parseDictionary(text);
+  assert.deepEqual(rows.map(row => row.code), ['8000500310427', '8013355501520']);
+  assert.deepEqual([rows[0].saltG, 'fiberG' in rows[0]], [0.25, false]);
+  assert.deepEqual([rows[1].saltG, rows[1].fiberG], [0.96, 3.1]);
+});
+
+test('createDictionaryBuilder: sale e sodio sono colonne facoltative (un\'esportazione senza non si ferma); senza nuovi valori il file è v1 come prima', () => {
+  assert.deepEqual(OPTIONAL_COLUMNS, ['salt_100g', 'sodium_100g']);
+  for (const name of OPTIONAL_COLUMNS) assert.equal(NEEDED_COLUMNS.includes(name), false, name);
+  const builder = createDictionaryBuilder({ max: 10 });
+  for (const input of [header, exportLine({})]) builder.addLine(input);                                            // nessuna colonna del sale e nessun nuovo valore
+  const { text, format } = builder.finish();
+  assert.equal(text.split('\n')[0], HEADER);
+  assert.deepEqual(format, { header: HEADER, columns: COLUMNS });
+  assert.ok(text.split('\n').slice(1).filter(Boolean).every(line => line.split('\t').length === 9));
 });

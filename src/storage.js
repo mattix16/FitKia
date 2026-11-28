@@ -18,6 +18,9 @@ function addTargetAndRate(profile) {
  *  Un passo assente vale come "nessun cambio di forma" (versione alzata, dati uguali). */
 export const MIGRATIONS = {
   1: (data, key) => (key === STORAGE_KEYS.profile ? addTargetAndRate(data) : data),
+  // v2 -> v3: i nutrienti estesi (fibre, saturi, sale, zuccheri) sono OPZIONALI e un valore assente vuol dire «sconosciuto»: i dati di prima non cambiano forma e non c'è
+  // nulla da inventare (il giorno scrive «—», mai «0 g»). Il passo c'è lo stesso: la versione sale, e un'app più vecchia che trova dati v3 li legge così come sono.
+  2: data => data,
 };
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);

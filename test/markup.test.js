@@ -116,3 +116,43 @@ test('righe dell\'elenco: il «+» è un pulsante SEPARATO dalla riga (mai dentr
     assert.equal(panel.slice(start - 60, start).includes('quickAddButton'), false);
   }
 });
+
+// ---------- schema 3: «Dettagli» in Home, i valori facoltativi nel modulo «alimento tuo», la riga dei nuovi valori nell'anteprima ----------
+test('Home: sotto i macro c\'è UNA riga «Dettagli» (un <details> chiuso) con fibre, grassi saturi, sale e zuccheri; dashboard.js riscrive la lista e mai il <details>', () => {
+  const macros = html.indexOf('id="macros"');
+  const details = html.indexOf('<details id="nutrient-details"');
+  const brief = html.indexOf('id="today-brief"');
+  assert.ok(macros > 0 && details > macros && brief > details, 'ordine: macro, Dettagli, Oggi in breve');
+  const block = html.slice(details, html.indexOf('</details>', details));
+  assert.equal(/\bopen\b/.test(block.slice(0, block.indexOf('>'))), false);                                    // parte chiusa: si apre con un tocco
+  assert.match(block, /<summary[^>]*>[\s\S]*Dettagli/);
+  assert.match(block, /<dl id="nutrient-details-list"/);
+  const dashboard = readFileSync(join(ROOT, 'src', 'ui', 'dashboard.js'), 'utf8');
+  assert.match(dashboard, /\$\('nutrient-details-list'\)\.innerHTML = extendedDetailsMarkup\(dayExtendedTotals\(/);
+  assert.equal(/\$\('nutrient-details'\)\.innerHTML/.test(dashboard), false);                                  // il <details> non si riscrive: si richiuderebbe a ogni aggiornamento
+});
+
+test('alimento tuo: dopo i grassi, in un <details id="custom-food-extra"> chiuso, i quattro valori facoltativi (fibre, saturi, sale, zuccheri), ognuno col suo errore e nessuno obbligatorio', () => {
+  const start = html.indexOf('id="custom-food-form"');
+  const form = html.slice(start, html.indexOf('</form>', start));
+  const fat = form.indexOf('name="fat"'), extra = form.indexOf('id="custom-food-extra"'), submit = form.indexOf('type="submit"');
+  assert.ok(fat > 0 && extra > fat && submit > extra, 'ordine: grassi, altri valori, Salva');
+  for (const name of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) {
+    const at = form.indexOf(`name="${name}"`);
+    assert.ok(at > extra && at < submit, `${name} sta nei valori facoltativi`);
+    assert.match(form, new RegExp(`data-error-for="${name}"`));
+    assert.equal(/\brequired\b/.test(form.slice(form.lastIndexOf('<input', at), form.indexOf('>', at))), false, `${name} non è obbligatorio`);
+  }
+  assert.equal(/<details id="custom-food-extra"[^>]*\bopen\b/.test(form), false);
+  assert.match(form, /name="saltG"[^>]*step="0\.01"/);                                                          // il sale ha due decimali
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  assert.match(panel, /custom-food-extra'\)\.open = true/);                                                    // un errore là dentro lo apre (sennò non si vede)
+  assert.match(panel, /custom-food-extra'\)\.open = false/);                                                   // salvato: si richiude
+});
+
+test('foglio alimenti: sotto l\'anteprima kcal e macro c\'è la riga dei nuovi valori noti (vuota se non ce ne sono), scritta da describeExtended', () => {
+  assert.ok(html.indexOf('id="food-preview-extra"') > html.indexOf('id="food-preview"'));
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  assert.match(panel, /describeExtended/);
+  assert.match(panel, /food-preview-extra/);
+});

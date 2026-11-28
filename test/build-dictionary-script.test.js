@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HEADER } from '../scripts/lib/dictionary.mjs';
+import { HEADER, HEADER_V2, COLUMNS, COLUMNS_V2 } from '../scripts/lib/dictionary.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/build-dictionary.mjs', import.meta.url));
 const DICTIONARY = `${[HEADER,
@@ -74,4 +74,37 @@ test('ripasso: senza foods-it.meta.json si ferma con un messaggio che lo dice e 
   assert.equal(run.status, 1);
   assert.match(run.stderr, /foods-it\.meta\.json/);
   assert.equal(readFileSync(join(dir, 'foods-it.tsv'), 'utf8'), DICTIONARY);
+}));
+
+// ---- schema 3: un dizionario v2 (con fibre, grassi saturi, sale, zuccheri) si ripassa restando v2 ----
+const DICTIONARY_V2 = `${[HEADER_V2,
+  '8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\t3.1\t\t0.96\t5.4',
+  '8013355501537\tPavesini\tPavesi\t400\t7\t83\t2.5\t0\t\t\t\t\t',                                   // doppione: i suoi (nessun) valori non contano
+  '8000500310427\tKinder Bueno\tKinder\t572\t8.6\t49.5\t37\t22\t\t\t\t0.25\t',
+  '8000000000062\tCaffè\tIlly\t13\t1\t2\t0.1\t0\t\t0\t\t0.01\t'].join('\n')}\n`;                   // il preparato: fibre 0 e sale 0,01 sono dati
+
+test('ripasso di un dizionario v2: resta v2, i nuovi valori viaggiano con le righe, il rapporto dice formato e colonne; una seconda volta non cambia nulla', () => inTemp(dir => {
+  writeFileSync(join(dir, 'foods-it.tsv'), DICTIONARY_V2);
+  const run = ripassa(dir);
+  assert.equal(run.status, 0, run.stderr);
+  const text = readFileSync(join(dir, 'foods-it.tsv'), 'utf8');
+  assert.equal(text.split('\n')[0], HEADER_V2);
+  const rows = text.split('\n').filter(Boolean).slice(1).map(line => line.split('\t'));
+  assert.deepEqual(rows.map(row => row.slice(0, 2)), [['8013355501520', 'Pavesini'], ['8000500310427', 'Kinder Bueno'], ['8000000000062', 'Caffè (preparato)']]);
+  assert.deepEqual(rows.map(row => row.slice(9)), [['3.1', '', '0.96', '5.4'], ['', '', '0.25', ''], ['0', '', '0.01', '']]);
+  assert.ok(rows.every(row => row.length === 13));
+  const meta = JSON.parse(readFileSync(join(dir, 'foods-it.meta.json'), 'utf8'));
+  assert.equal(meta.format, 'fitkia-foods v2');
+  assert.deepEqual(meta.columns, COLUMNS_V2);
+  const first = files(dir);
+  assert.equal(ripassa(dir).status, 0);
+  assert.deepEqual(files(dir), first);
+}));
+
+test('ripasso di un dizionario v1: resta v1, formato e colonne nel rapporto sono quelli di prima', () => inTemp(dir => {
+  assert.equal(ripassa(dir).status, 0);
+  assert.equal(readFileSync(join(dir, 'foods-it.tsv'), 'utf8').split('\n')[0], HEADER);
+  const meta = JSON.parse(readFileSync(join(dir, 'foods-it.meta.json'), 'utf8'));
+  assert.equal(meta.format, 'fitkia-foods v1');
+  assert.deepEqual(meta.columns, COLUMNS);
 }));

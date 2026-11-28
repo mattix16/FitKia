@@ -16,7 +16,12 @@
 //            le porzioni di un tipo sostituiscono quelle del gruppo, i suoi alias si aggiungono.
 //   alcohol  (opzionale): true per le bevande alcoliche. Le loro kcal vengono anche dall'alcol (7 kcal/g), che l'app non traccia: il test del
 //            dizionario le esenta dal controllo 4P+4C+9F (e controlla che il flag sia vero: le kcal devono superare 4P+4C+9F).
+//   per100g  (di ogni voce): { kcal, protein, carbs, fat } e, FACOLTATIVI, fiberG, satFatG, saltG, sugarsG (grammi per 100 g, schema 3). Assente = sconosciuto, MAI 0:
+//            «0 g di fibre» è un dato (l'olio non ne ha), «non lo so» no, e la schermata scrive «—». Si compilano a poco a poco (gli alimenti base dalle tabelle CREA,
+//            i prodotti di marca da Open Food Facts: sale = sodio × 2,5); il test del dizionario controlla che, dove ci sono, tornino con i macro (vedi extendedMismatches).
 import { newId } from '../id.js';
+import { EXTENDED_KEYS } from '../config.js';
+import { isPer100Amount } from '../nutrition.js';
 import { foldText, stemWord, stemsOf, wordsOf, queryTokens } from './searchText.js';
 import { createSpeller, correctQuery } from './spelling.js';
 
@@ -810,7 +815,14 @@ export function suggestQuery(query, customFoods = []) {
   return fix && matchFoods(fix.text, allFoods(customFoods)).length > 0 ? fix : null;
 }
 
-export const makeCustomFood = ({ name, per100g }) => ({ id: `custom-${newId()}`, name, per100g, custom: true });
+/** I nuovi valori (fibre, saturi, sale, zuccheri) validi di un per100g: gli altri restano sconosciuti, cioè senza chiave (mai null, mai uno zero inventato). */
+const validExtended = per100g => Object.fromEntries(EXTENDED_KEYS.filter(key => isPer100Amount(per100g[key])).map(key => [key, per100g[key]]));
+
+/** Un alimento personale nuovo: `per100g` = { kcal, protein, carbs, fat } e, solo se noti, fiberG, satFatG, saltG, sugarsG (vedi validateCustomFood). */
+export const makeCustomFood = ({ name, per100g }) => ({
+  id: `custom-${newId()}`, name, custom: true,
+  per100g: { kcal: per100g.kcal, protein: per100g.protein, carbs: per100g.carbs, fat: per100g.fat, ...validExtended(per100g) },
+});
 
 /** Il nome che il modulo "alimento tuo" propone per ciò che hai cercato: "torta  della nonna" -> "Torta della nonna". */
 export function customFoodNameFor(query) {
@@ -818,11 +830,18 @@ export function customFoodNameFor(query) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Alimenti personali letti dal disco o da un backup -> solo quelli ben formati. */
+/** Il per100g letto dal disco con i nuovi valori rovinati tolti (restano sconosciuti); il resto, anche i campi che non conosciamo (li può aver scritto una versione più nuova), non si tocca. */
+function withoutBrokenExtended(per100g) {
+  const clean = { ...per100g };
+  for (const key of EXTENDED_KEYS) if (key in clean && !isPer100Amount(clean[key])) delete clean[key];
+  return clean;
+}
+
+/** Alimenti personali letti dal disco o da un backup -> solo quelli ben formati (kcal e macro numeri; i nuovi valori, se rovinati, si scartano uno per uno). */
 export function normalizeCustomFoods(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter(f => f && typeof f.id === 'string' && typeof f.name === 'string' && f.per100g
       && ['kcal', 'protein', 'carbs', 'fat'].every(k => Number.isFinite(f.per100g[k])))
-    .map(f => ({ id: f.id, name: f.name, per100g: f.per100g, custom: true }));
+    .map(f => ({ id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true }));
 }

@@ -1,7 +1,7 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE } from './config.js';
-import { isPlausibleFood } from './nutrition.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS } from './config.js';
+import { isPlausibleFood, extendedMismatches, roundTo } from './nutrition.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -92,7 +92,18 @@ export function validateSupplementName(raw, existingNames = []) {
   return { ok: !error, errors: error ? { name: error } : {}, value: error ? null : { name } };
 }
 
-/** Alimento personale: nome e valori per 100 g. `existingNames` = nomi già presenti (dizionario + tuoi). */
+/** Cosa dire di un nuovo valore che non torna con i macro (vedi extendedMismatches). Il sale non ha un confronto: solo l'intervallo, già controllato prima. */
+const EXTENDED_MISMATCH_MESSAGE = {
+  fiberG: 'Con le fibre, proteine + carboidrati + grassi + fibre superano 100 g.',
+  satFatG: 'I grassi saturi non possono superare i grassi totali.',
+  sugarsG: 'Gli zuccheri non possono superare i carboidrati.',
+};
+
+/**
+ * Alimento personale: nome e valori per 100 g. `existingNames` = nomi già presenti (dizionario + tuoi).
+ * Fibre, grassi saturi, sale e zuccheri (`fiberG`, `satFatG`, `saltG`, `sugarsG`) sono FACOLTATIVI: vuoto o assente = sconosciuto (la chiave non c'è nel risultato,
+ * mai uno zero inventato); «0» è un dato. Con la virgola decimale va bene; si arrotondano come in config.js (1 decimale, il sale 2).
+ */
 export function validateCustomFood(raw, existingNames = [], customCount = 0) {
   const { nameMax, kcalMax, macroMax } = LIMITS.customFood;
   const errors = {};
@@ -109,12 +120,25 @@ export function validateCustomFood(raw, existingNames = [], customCount = 0) {
   if (!inRange(carbs, { min: 0, max: macroMax })) errors.carbs = `Tra 0 e ${macroMax} g.`;
   if (!inRange(fat, { min: 0, max: macroMax })) errors.fat = `Tra 0 e ${macroMax} g.`;
 
+  const extended = {};
+  for (const { key, decimals } of EXTENDED_NUTRIENTS) {
+    const typed = raw[key];
+    if (typed === undefined || typed === null || String(typed).trim() === '') continue;     // vuoto = sconosciuto
+    const amount = roundTo(parseNumber(typed), decimals);
+    if (inRange(amount, { min: 0, max: macroMax })) extended[key] = amount;
+    else errors[key] = `Tra 0 e ${macroMax} g.`;
+  }
+
   // Controllo incrociato, solo se i singoli numeri sono validi: i valori devono "tornare" tra loro.
-  if (!errors.kcal && !errors.protein && !errors.carbs && !errors.fat && !isPlausibleFood({ kcal, protein, carbs, fat })) {
+  const macrosValid = !errors.kcal && !errors.protein && !errors.carbs && !errors.fat;
+  if (macrosValid && !isPlausibleFood({ kcal, protein, carbs, fat })) {
     errors.kcal = `I valori non tornano: con questi macro le kcal sarebbero circa ${Math.round(4 * protein + 4 * carbs + 9 * fat)} (e i macro non possono superare 100 g).`;
+  } else if (macrosValid) {
+    // I nuovi valori tornano con i macro? Ognuno col suo errore sul suo campo: se i macro non sono validi il confronto non si fa (l'errore giusto è già il loro).
+    for (const key of extendedMismatches({ protein, carbs, fat, ...extended })) errors[key] = EXTENDED_MISMATCH_MESSAGE[key];
   }
   const ok = Object.keys(errors).length === 0;
-  return { ok, errors, value: ok ? { name, per100g: { kcal, protein, carbs, fat } } : null };
+  return { ok, errors, value: ok ? { name, per100g: { kcal, protein, carbs, fat, ...extended } } : null };
 }
 
 /** Nome di un pasto preferito: ripulito, non vuoto, non troppo lungo, senza doppioni; il pasto non deve essere vuoto. */
@@ -147,12 +171,29 @@ const MAX_ENTRY_KCAL = (LIMITS.customFood.kcalMax * LIMITS.grams.max) / 100;   /
 const MAX_ENTRY_MACRO = (LIMITS.customFood.macroMax * LIMITS.grams.max) / 100;
 const isNutrientSnapshot = e => isAmount(e.kcal, MAX_ENTRY_KCAL) && ['protein', 'carbs', 'fat'].every(k => isAmount(e[k], MAX_ENTRY_MACRO));
 
+/**
+ * I nuovi valori (fibre, grassi saturi, sale, zuccheri) di una voce o di un alimento, ricopiati uno per uno: assenti o null = sconosciuti (la chiave non c'è, mai uno zero),
+ * altrimenti numeri da 0 a `max`. Un backup di schema 1 o 2 non ne ha: passa così com'è. null = uno dei valori è rovinato.
+ */
+function cleanExtended(source, max) {
+  const clean = {};
+  for (const key of EXTENDED_KEYS) {
+    const value = source[key];
+    if (value === undefined || value === null) continue;
+    if (!isAmount(value, max)) return null;
+    clean[key] = value;
+  }
+  return clean;
+}
+
 /** Una voce del diario (o di un preferito, senza id): snapshot dei valori + grammi nei limiti. null = non valida. */
 function cleanEntry(e, withId = true) {
   if (!isPlainObject(e) || !isText(e.name) || !inRange(e.grams, LIMITS.grams) || !isNutrientSnapshot(e)) return null;
   if (withId && !isText(e.id)) return null;
   if (e.foodId != null && !isText(e.foodId)) return null;
-  const clean = { foodId: e.foodId ?? null, name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat };
+  const extended = cleanExtended(e, MAX_ENTRY_MACRO);
+  if (extended === null) return null;
+  const clean = { foodId: e.foodId ?? null, name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
   return withId ? { id: e.id, ...clean } : clean;
 }
 
@@ -219,10 +260,17 @@ function cleanHabits(raw = {}) {
 
 function cleanCustomFoods(raw = []) {
   const { nameMax, kcalMax, macroMax } = LIMITS.customFood;
-  const isFood = f => isPlainObject(f) && isText(f.id) && isText(f.name) && f.name.length <= nameMax && isPlainObject(f.per100g)
-    && isAmount(f.per100g.kcal, kcalMax) && ['protein', 'carbs', 'fat'].every(k => isAmount(f.per100g[k], macroMax));
-  if (!Array.isArray(raw) || raw.length > MAX_CUSTOM_FOODS || !raw.every(isFood)) return { error: 'Alimenti personali non validi.' };
-  return { value: raw.map(f => ({ id: f.id, name: f.name, per100g: Object.fromEntries(NUTRIENTS.map(k => [k, f.per100g[k]])), custom: true })) };
+  const invalid = { error: 'Alimenti personali non validi.' };
+  const cleanFood = f => {
+    if (!(isPlainObject(f) && isText(f.id) && isText(f.name) && f.name.length <= nameMax && isPlainObject(f.per100g)
+      && isAmount(f.per100g.kcal, kcalMax) && ['protein', 'carbs', 'fat'].every(k => isAmount(f.per100g[k], macroMax)))) return null;
+    const extended = cleanExtended(f.per100g, macroMax);
+    if (extended === null) return null;
+    return { id: f.id, name: f.name, per100g: { ...Object.fromEntries(NUTRIENTS.map(k => [k, f.per100g[k]])), ...extended }, custom: true };
+  };
+  if (!Array.isArray(raw) || raw.length > MAX_CUSTOM_FOODS) return invalid;
+  const foods = raw.map(cleanFood);
+  return foods.includes(null) ? invalid : { value: foods };
 }
 
 function cleanFavorites(raw = []) {

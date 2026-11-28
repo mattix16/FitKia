@@ -2,7 +2,7 @@
 // macroBarsMarkup è pura: restituisce il markup come testo, quindi si prova senza DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { macroBarsMarkup } from '../src/ui/dashboard.js';
+import { macroBarsMarkup, extendedDetailsMarkup } from '../src/ui/dashboard.js';
 
 const TARGETS = { protein: 120, carbs: 187, fat: 50 };
 const bars = markup => markup.split('<div class="flex-1').slice(1);   // una voce per barra: Proteine, Carboidrati, Grassi
@@ -41,4 +41,40 @@ test('macroBarsMarkup: a chi usa un lettore di schermo dice «oltre l\'obiettivo
   assert.match(carbs, /aria-valuetext="265 g su 187 g: oltre l'obiettivo"/);
   const [, calm] = bars(macroBarsMarkup({ protein: 0, carbs: 100, fat: 0 }, TARGETS));
   assert.equal(calm.includes('aria-valuetext'), false);
+});
+
+// ---------- «Dettagli»: fibre, grassi saturi, sale e zuccheri del giorno, con la copertura; mai rosso, mai un obiettivo ----------
+const plainText = markup => markup.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+const rowsOf = markup => markup.match(/<div class="flex[\s\S]*?<\/div>/g) ?? [];                              // una voce per riga: Fibre, Grassi saturi, Sale, Zuccheri
+const NONE = { value: 0, knownCount: 0, totalCount: 9 };
+const DETAILS = { fiberG: { value: 14, knownCount: 6, totalCount: 9 }, satFatG: NONE, saltG: { value: 3.25, knownCount: 9, totalCount: 9 }, sugarsG: { value: 41.5, knownCount: 4, totalCount: 9 } };
+
+test('extendedDetailsMarkup: quattro righe in ordine fisso; il totale con la copertura («Fibre 14 g · 6 alimenti su 9»), da solo se tutti gli alimenti hanno il dato, «—» se nessuno', () => {
+  const rows = rowsOf(extendedDetailsMarkup(DETAILS));
+  assert.equal(rows.length, 4);
+  assert.equal(plainText(rows[0]), 'Fibre 14 g · 6 alimenti su 9');
+  assert.equal(plainText(rows[1]), 'Grassi saturi — nessun dato');                                            // «—» per chi vede, «nessun dato» per chi ascolta
+  assert.equal(plainText(rows[2]), 'Sale 3,25 g');
+  assert.equal(plainText(rows[3]), 'Zuccheri 41,5 g · 4 alimenti su 9');
+  assert.match(rows[1], /<span aria-hidden="true">—<\/span><span class="sr-only">nessun dato<\/span>/);
+  assert.match(rows[0], /<span class="whitespace-nowrap">14 g<\/span>/);                                       // «14 g» non si spezza tra il numero e il g...
+  assert.match(rows[0], /<span class="whitespace-nowrap text-xs font-medium text-muted">· 6 alimenti su 9<\/span>/);   // ...e la copertura va a capo tutta intera o per niente
+});
+
+test('extendedDetailsMarkup: senza dati (giorno vuoto, o i vecchi dati) è «—» ovunque e mai «0 g»; uno zero noto resta «0 g»', () => {
+  const empty = { value: 0, knownCount: 0, totalCount: 0 };
+  const markup = extendedDetailsMarkup({ fiberG: empty, satFatG: NONE, saltG: empty, sugarsG: NONE });
+  assert.equal(/\b0 g\b/.test(plainText(markup)), false);
+  assert.equal(rowsOf(markup).filter(row => plainText(row).endsWith('— nessun dato')).length, 4);
+  const known = rowsOf(extendedDetailsMarkup({ ...DETAILS, fiberG: { value: 0, knownCount: 2, totalCount: 2 } }));
+  assert.equal(plainText(known[0]), 'Fibre 0 g');
+});
+
+test('extendedDetailsMarkup: nessun avviso rosso, nessuna barra e nessun obiettivo (sugli zuccheri non se ne forza uno), anche con valori enormi', () => {
+  const huge = { value: 999, knownCount: 3, totalCount: 3 };
+  for (const totals of [DETAILS, { fiberG: huge, satFatG: huge, saltG: huge, sugarsG: huge }]) {
+    const markup = extendedDetailsMarkup(totals);
+    assert.equal(/danger|progressbar|aria-valuemax|aria-valuetext|bg-fat|bg-protein|bg-carbs/.test(markup), false);
+    assert.equal(rowsOf(markup).some(row => /\bsu \d+ g\b|\/ \d+ g\b|obiettivo|oltre/i.test(plainText(row))), false);   // «6 alimenti su 9» sì, «14 g su 25 g» no
+  }
 });

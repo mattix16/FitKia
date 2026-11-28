@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
   hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor, suggestQuery } from '../src/data/foods.js';
-import { isPlausibleFood } from '../src/nutrition.js';
+import { isPlausibleFood, isPer100Amount, extendedMismatches } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
 import { LIMITS } from '../src/config.js';
 
@@ -507,4 +507,33 @@ test('suggestQuery: i tuoi alimenti entrano nel lessico', () => {
   const mine = [makeCustomFood({ name: 'Zuppetta Bellavista', per100g: { kcal: 50, protein: 2, carbs: 8, fat: 1 } })];
   assert.equal(suggestQuery('zupetta bellavista'), null);                    // senza l'alimento tuo non c'è nulla di vicino
   assert.equal(suggestQuery('zupetta bellavista', mine)?.text, 'zuppetta bellavista');
+});
+
+// ---------- nutrienti estesi (schema 3): alimenti personali e dizionario curato ----------
+const EXTENDED_KEYS_FOR_TEST = ['fiberG', 'satFatG', 'saltG', 'sugarsG'];
+
+test('alimenti personali: makeCustomFood e normalizeCustomFoods portano i nuovi valori noti, scartano quelli rovinati e non inventano zeri', () => {
+  const mine = makeCustomFood({ name: 'Pane di casa', per100g: { kcal: 260, protein: 9, carbs: 49, fat: 3, fiberG: 2.5, saltG: 1.25 } });
+  assert.deepEqual(mine.per100g, { kcal: 260, protein: 9, carbs: 49, fat: 3, fiberG: 2.5, saltG: 1.25 });
+  const [back] = normalizeCustomFoods(JSON.parse(JSON.stringify([mine])));
+  assert.deepEqual(back.per100g, mine.per100g);
+  const [dirty] = normalizeCustomFoods([{ ...mine, per100g: { ...mine.per100g, fiberG: 'molte', saltG: -2, sugarsG: null, satFatG: 0.5, potassiumMg: 300 } }]);
+  for (const key of ['fiberG', 'saltG', 'sugarsG']) assert.equal(key in dirty.per100g, false, key);
+  assert.equal(dirty.per100g.satFatG, 0.5);
+  assert.equal(dirty.per100g.potassiumMg, 300);                                                                     // i campi di una versione più nuova non si buttano
+  const [plain] = normalizeCustomFoods([makeCustomFood({ name: 'Semplice', per100g: { kcal: 10, protein: 1, carbs: 1, fat: 0 } })]);
+  for (const key of EXTENDED_KEYS_FOR_TEST) assert.equal(key in plain.per100g, false, key);
+});
+
+test('dizionario curato: i nuovi valori sono facoltativi, ma dove ci sono devono tornare (saturi ≤ grassi, zuccheri ≤ carboidrati, totale ≤ 100 g, sale ≤ 100 g)', () => {
+  const problems = [];
+  let filled = 0;
+  for (const food of LOGGABLE) {
+    const values = EXTENDED_KEYS_FOR_TEST.filter(key => food.per100g[key] !== undefined);
+    if (values.length > 0) filled++;
+    for (const key of extendedMismatches(food.per100g)) problems.push(`${food.id}: ${key} non torna con i macro`);   // le bevande alcoliche restano esenti da 4P+4C+9F: lo controlla il test sopra
+    for (const key of values) if (!isPer100Amount(food.per100g[key])) problems.push(`${food.id}: ${key} = ${food.per100g[key]}`);
+  }
+  assert.deepEqual(problems, []);
+  assert.ok(filled >= 0 && filled <= LOGGABLE.length);                                                              // oggi nessuna voce curata li ha: si compilano a poco a poco
 });

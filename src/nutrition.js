@@ -1,5 +1,5 @@
 import { SEX_OFFSET, ACTIVITY, RING_CIRCUMFERENCE, MOVING_AVERAGE_DAYS, WEIGHT_CHART, KCAL_PER_KG, RATES, DEFAULT_RATE, TARGET_BAND,
-  WEIGHT_TREND_DAYS, MIN_TREND_KG_PER_WEEK, MAX_ETA_WEEKS, TARGET_SCALE_GAP_KG } from './config.js';
+  WEIGHT_TREND_DAYS, MIN_TREND_KG_PER_WEEK, MAX_ETA_WEEKS, TARGET_SCALE_GAP_KG, EXTENDED_NUTRIENTS, EXTENDED_KEYS } from './config.js';
 
 export function calculateBmr({ weightKg, heightCm, age, sex }) {
   if (!(sex in SEX_OFFSET)) throw new Error(`Sesso non valido: ${sex}`);
@@ -58,13 +58,38 @@ export function calculateMacroTargets(kcalGoal, weightKg) {
   }
 }
 
+// ---------- Nutrienti estesi (schema 3): fibre, grassi saturi, sale, zuccheri. Opzionali: assente = sconosciuto, mai zero ----------
+
+/** Un valore noto: un numero finito da 0 in su. 0 è un dato («0 g di fibre»); null, undefined, testi e negativi no. */
+export const isKnownAmount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** Un nuovo valore PER 100 g valido: noto (vedi isKnownAmount) e non oltre 100 g, perché in 100 g di alimento non ce ne possono stare di più. */
+export const isPer100Amount = value => isKnownAmount(value) && value <= 100;
+
+/** Arrotonda a `decimals` cifre (round-half-up come Math.round: lo stesso arrotondamento di kcal e macro). */
+export const roundTo = (value, decimals) => { const factor = 10 ** decimals; return Math.round(value * factor) / factor; };
+
+/** Solo i nutrienti estesi NOTI e validi di un oggetto (per100g di un alimento, voce del diario...), senza chiavi per quelli sconosciuti: mai null, mai uno zero inventato. */
+export function pickExtended(source) {
+  const picked = {};
+  if (source === null || typeof source !== 'object') return picked;
+  for (const { key } of EXTENDED_NUTRIENTS) if (isKnownAmount(source[key])) picked[key] = source[key];
+  return picked;
+}
+
+/** Il sale a partire dal sodio in MILLIGRAMMI (come lo scrivono molte etichette e fonti): sale = sodio × 2,5, in grammi. Un dato mancante o impossibile resta sconosciuto (null). */
+export const saltGFromSodiumMg = sodiumMg => (isKnownAmount(sodiumMg) ? (sodiumMg / 1000) * 2.5 : null);
+
 /** Valori nutrizionali di `grams` grammi di un alimento (food.per100g è riferito a 100 g).
- *  Restituisce { kcal, protein, carbs, fat }: kcal intere, macro con 1 decimale. */
+ *  Restituisce { kcal, protein, carbs, fat }: kcal intere, macro con 1 decimale; e, solo per quelli che l'alimento ha, fiberG, satFatG, saltG, sugarsG
+ *  (1 decimale, il sale 2): un nutriente sconosciuto NON compare, non viene mai messo a zero. */
 export function nutrientsFor(food, grams) {
   const k = grams / 100;                        // proporzione: i dati sono "per 100 g"
   const n = food.per100g;
   const round1 = x => Math.round(x * 10) / 10;  // 1 decimale per i macro
-  return { kcal: Math.round(n.kcal * k), protein: round1(n.protein * k), carbs: round1(n.carbs * k), fat: round1(n.fat * k) };
+  const values = { kcal: Math.round(n.kcal * k), protein: round1(n.protein * k), carbs: round1(n.carbs * k), fat: round1(n.fat * k) };
+  for (const { key, decimals } of EXTENDED_NUTRIENTS) if (isKnownAmount(n[key])) values[key] = roundTo(n[key] * k, decimals);
+  return values;
 }
 
 /** Percentuale intera tra 0 e 100 (per le barre dei macro). */
@@ -86,11 +111,29 @@ export function summarizeDays(days, goalKcal, today) {
   return { completeDays: complete.length, avgKcal: average('kcal'), avgProtein: average('protein'), daysInTarget };
 }
 
+/**
+ * Quali nuovi valori di un alimento (per 100 g) NON tornano con i suoi macro: l'elenco delle chiavi, nell'ordine di EXTENDED_KEYS e senza doppioni; [] se torna tutto.
+ * Le regole: ognuno tra 0 e 100 g; i grassi saturi non superano i grassi e gli zuccheri non superano i carboidrati (0,5 g di tolleranza per gli arrotondamenti);
+ * con le fibre il totale proteine + carboidrati + grassi + fibre non supera 100 g (le fibre non sono nei carboidrati). Quelli assenti o null sono sconosciuti: non si controllano.
+ * Una sola fonte per il modulo «alimento tuo», per il backup e per i test del dizionario.
+ */
+export function extendedMismatches(food) {
+  const { protein, carbs, fat, fiberG, satFatG, sugarsG } = food;
+  const wrong = new Set(EXTENDED_KEYS.filter(key => food[key] !== undefined && food[key] !== null && !isPer100Amount(food[key])));
+  if (isPer100Amount(fiberG) && protein + carbs + fat + fiberG > 100.5) wrong.add('fiberG');
+  if (isPer100Amount(satFatG) && satFatG > fat + 0.5) wrong.add('satFatG');
+  if (isPer100Amount(sugarsG) && sugarsG > carbs + 0.5) wrong.add('sugarsG');
+  return EXTENDED_KEYS.filter(key => wrong.has(key));
+}
+
 /** Valori per 100 g fisicamente plausibili: macro <= 100 g e kcal vicine a 4P + 4C + 9F
- *  (tolleranza per fibre, alcol e arrotondamenti). Serve a bloccare errori di battitura. */
-export function isPlausibleFood({ kcal, protein, carbs, fat }) {
+ *  (tolleranza per fibre, alcol e arrotondamenti). Serve a bloccare errori di battitura.
+ *  I nuovi valori (fibre, saturi, sale, zuccheri), se ci sono, devono tornare anche loro: vedi extendedMismatches. */
+export function isPlausibleFood(food) {
+  const { kcal, protein, carbs, fat } = food;
   const atwater = 4 * protein + 4 * carbs + 9 * fat;
-  return protein + carbs + fat <= 100.5 && Math.abs(atwater - kcal) <= 0.25 * Math.max(atwater, kcal) + 15;
+  if (!(protein + carbs + fat <= 100.5 && Math.abs(atwater - kcal) <= 0.25 * Math.max(atwater, kcal) + 15)) return false;
+  return extendedMismatches(food).length === 0;
 }
 
 // ---------- Trend del peso: media mobile e coordinate del grafico (PURO: la UI disegna, qui si calcola) ----------

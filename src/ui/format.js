@@ -1,5 +1,6 @@
 // Formattazione per la UI (numeri e date in italiano). I formattatori si creano UNA volta: costruirli costa.
-import { calculateTargets, calculateMacroTargets } from '../nutrition.js';
+import { EXTENDED_NUTRIENTS } from '../config.js';
+import { calculateTargets, calculateMacroTargets, pickExtended } from '../nutrition.js';
 
 const int = new Intl.NumberFormat('it-IT');
 const one = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -42,6 +43,37 @@ const rate = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumF
 export const formatRate = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${rate.format(Math.abs(n))}`;
 /** "1 alimento" / "3 alimenti" */
 export const formatFoodCount = n => `${n} ${n === 1 ? 'alimento' : 'alimenti'}`;
+
+// ---------- Fibre, grassi saturi, sale e zuccheri (schema 3) ----------
+// Un valore sconosciuto non si scrive mai «0»: dove manca la schermata mette «—» (vedi extendedDetailsMarkup) o non scrive niente (describeExtended).
+
+const nutrientFormats = new Map();   // decimali -> formattatore, creato alla prima richiesta e poi riusato (costruirli costa)
+/** "14", "2,5", "0,06": grammi di un nuovo valore, con la virgola e fino a `decimals` decimali (il sale ne ha due), senza ",0" sugli interi. */
+export function formatNutrientGrams(n, decimals = 1) {
+  let format = nutrientFormats.get(decimals);
+  if (!format) nutrientFormats.set(decimals, format = new Intl.NumberFormat('it-IT', { maximumFractionDigits: decimals }));
+  return format.format(n);
+}
+
+/** Il totale di un giorno o di un pasto ({ value, knownCount, totalCount }, vedi sumExtended) a parole: `amount` "14 g" e, solo se non tutti gli alimenti hanno il dato,
+ *  `coverage` "6 alimenti su 9". Nessun alimento col dato = niente numero (`amount` null): chi scrive deve mettere «—», non «0 g». */
+export function describeExtendedTotal({ value, knownCount, totalCount }, decimals = 1) {
+  if (!(knownCount > 0)) return { amount: null, coverage: null };
+  return {
+    amount: `${formatNutrientGrams(value, decimals)} g`,
+    coverage: knownCount < totalCount ? `${formatFoodCount(knownCount)} su ${totalCount}` : null,
+  };
+}
+
+/** I nuovi valori NOTI di una porzione (o di un alimento) in una riga: "Fibre 2,5 g · Sale 0,06 g". Quelli che mancano non compaiono; se non ce n'è nessuno, testo vuoto.
+ *  Dentro una voce gli spazi sono «non divisibili» (U+00A0): su uno schermo stretto la riga va a capo tra una voce e l'altra, mai tra il 5 e il g di «Zuccheri 5 g». */
+export function describeExtended(nutrients) {
+  const known = pickExtended(nutrients);
+  return EXTENDED_NUTRIENTS.filter(({ key }) => key in known)
+    .map(({ key, label, decimals }) => `${label} ${formatNutrientGrams(known[key], decimals)} g`.replaceAll(' ', ' '))
+    .join(' · ');
+}
+
 /** "1.780 kcal · proteine 144 g · carboidrati 160 g · grassi 59 g" per un profilo (anche ipotetico). Lo usano Impostazioni e il riepilogo dell'onboarding:
  *  le sigle P, C e G non le spiegava nessuno, e qui c'è posto per le parole intere. */
 export function describeTargets(profile) {

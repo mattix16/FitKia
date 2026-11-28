@@ -5,6 +5,8 @@
 import { createFoodIndex } from './foodIndex.js';
 import { nameKey } from './searchText.js';
 import { portionFor } from './portions.js';
+import { EXTENDED_NUTRIENTS } from '../config.js';
+import { pickExtended, roundTo } from '../nutrition.js';
 
 const DICTIONARY_URL = new URL('./foods-it.tsv', import.meta.url);
 const WORKER_URL = new URL('./foodsWorker.js', import.meta.url);
@@ -35,14 +37,18 @@ export function bigFood({ code, name, brand, per100g, serving, alcohol }) {
   };
 }
 
-/** Un prodotto ricostruito da una sua voce del diario: i valori per 100 g si ricavano dallo snapshot (kcal e macro per quei grammi).
- *  Serve ai Recenti, che devono comparire subito anche se il dizionario non è ancora caricato (o non c'è: offline mai scaricato).
- *  Con gli stessi grammi dell'ultima volta dà esattamente gli stessi valori; cambiando i grammi può scostarsi di un decimale dai valori veri. */
-export function foodFromEntry({ foodId, name, grams, kcal, protein, carbs, fat }) {
+/** Un prodotto ricostruito da una sua voce del diario: i valori per 100 g si ricavano dallo snapshot (kcal e macro per quei grammi; e fibre, grassi saturi, sale e zuccheri,
+ *  solo se la voce li ha: uno sconosciuto resta senza chiave, mai zero). Serve ai Recenti, che devono comparire subito anche se il dizionario non è ancora caricato
+ *  (o non c'è: offline mai scaricato). Con gli stessi grammi dell'ultima volta dà esattamente gli stessi valori; cambiando i grammi può scostarsi di un decimale dai valori veri. */
+export function foodFromEntry(entry) {
+  const { foodId, name, grams, kcal, protein, carbs, fat } = entry;
   if (!Number.isFinite(grams) || grams <= 0) return null;
   const per100 = value => (value * 100) / grams;
   const round1 = x => Math.round(x * 10) / 10;
-  return { id: foodId, name, per100g: { kcal: Math.round(per100(kcal)), protein: round1(per100(protein)), carbs: round1(per100(carbs)), fat: round1(per100(fat)) }, big: true };
+  const per100g = { kcal: Math.round(per100(kcal)), protein: round1(per100(protein)), carbs: round1(per100(carbs)), fat: round1(per100(fat)) };
+  const known = pickExtended(entry);
+  for (const { key, decimals } of EXTENDED_NUTRIENTS) if (key in known) per100g[key] = roundTo(per100(known[key]), decimals);
+  return { id: foodId, name, per100g, big: true };
 }
 
 // ---------- Il protocollo con il Worker ----------

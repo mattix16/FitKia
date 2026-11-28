@@ -226,3 +226,16 @@ test('createBigDictionary: se una ricerca fallisce a metà (il Worker è morto),
   assert.equal((await big.search('nutella')).total, 2);                                                              // ricarica da sola
   assert.equal(started, 2);
 });
+
+test('bigFood e foodFromEntry: i nuovi valori noti viaggiano dall\'indice al diario e ai Recenti; gli sconosciuti non compaiono', () => {
+  const v2 = createFoodIndex('#fitkia-foods v2\n80177173\tNutella\tFerrero\t539\t6.3\t57.5\t30.9\t15\t\t3.4\t10.6\t0.11\t56.3\n');
+  const food = bigFood(v2.byCode('80177173'));
+  assert.deepEqual(food.per100g, { kcal: 539, protein: 6.3, carbs: 57.5, fat: 30.9, fiberG: 3.4, satFatG: 10.6, saltG: 0.11, sugarsG: 56.3 });
+  const entry = makeEntry(food, 100);
+  assert.deepEqual([entry.fiberG, entry.satFatG, entry.saltG, entry.sugarsG], [3.4, 10.6, 0.11, 56.3]);
+  assert.deepEqual(foodFromEntry(entry).per100g, food.per100g);                                                      // 100 g: gli stessi valori, nuovi compresi
+  const plain = foodFromEntry(makeEntry(bigFood(nutella), 15));                                                      // un prodotto senza i nuovi valori
+  for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) assert.equal(key in plain.per100g, false, key);
+  const half = foodFromEntry({ ...entry, grams: 50, fiberG: 1.7, satFatG: 5.3, saltG: 0.06, sugarsG: 28.2 });
+  assert.deepEqual([half.per100g.fiberG, half.per100g.satFatG, half.per100g.saltG, half.per100g.sugarsG], [3.4, 10.6, 0.12, 56.4]);
+});

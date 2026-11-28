@@ -1,6 +1,6 @@
 // Logica PURA del diario: niente DOM, niente localStorage. Un "giorno" è { breakfast: [...], lunch: [...], ... }
-import { MEALS } from './config.js';
-import { nutrientsFor } from './nutrition.js';
+import { MEALS, EXTENDED_NUTRIENTS } from './config.js';
+import { nutrientsFor, pickExtended, isKnownAmount, roundTo } from './nutrition.js';
 import { newId } from './id.js';
 
 /** Chiave del giorno YYYY-MM-DD in ora LOCALE (toISOString userebbe l'UTC e di notte sbaglierebbe giorno). */
@@ -43,14 +43,20 @@ export function replaceEntry(day, mealId, entry) {
   return { ...day, [mealId]: entries.map(e => (e.id === entry.id ? entry : e)) };
 }
 
-/** La stessa voce (stesso id) ai nuovi grammi: kcal e macro dello SNAPSHOT scalati in proporzione (kcal intere, macro con 1 decimale).
+/** La stessa voce (stesso id) ai nuovi grammi: kcal e macro dello SNAPSHOT scalati in proporzione (kcal intere, macro con 1 decimale); lo stesso per fibre, saturi, sale e zuccheri
+ *  se la voce li ha (un valore sconosciuto resta sconosciuto: non compare, non diventa 0).
  *  null se i grammi non sono un numero > 0 o se la voce non ha grammi validi (niente divisioni per zero).
  *  Si scala dallo snapshot, non dal dizionario: la voce resta "fotografia" anche se l'alimento cambia o viene eliminato. */
 export function scaleEntry(entry, grams) {
   if (!Number.isFinite(grams) || grams <= 0 || !Number.isFinite(entry.grams) || entry.grams <= 0) return null;
   const ratio = grams / entry.grams;
   const round1 = x => Math.round(x * 10) / 10;
-  return { ...entry, grams, kcal: Math.round(entry.kcal * ratio), protein: round1(entry.protein * ratio), carbs: round1(entry.carbs * ratio), fat: round1(entry.fat * ratio) };
+  const scaled = { ...entry, grams, kcal: Math.round(entry.kcal * ratio), protein: round1(entry.protein * ratio), carbs: round1(entry.carbs * ratio), fat: round1(entry.fat * ratio) };
+  for (const { key, decimals } of EXTENDED_NUTRIENTS) {
+    if (isKnownAmount(entry[key])) scaled[key] = roundTo(entry[key] * ratio, decimals);
+    else delete scaled[key];
+  }
+  return scaled;
 }
 
 /** Somma kcal e macro di un elenco di voci. reduce: parte da un totale a zero e lo aggiorna a ogni voce. */
@@ -59,6 +65,19 @@ export function sumEntries(entries) {
     (total, e) => ({ kcal: total.kcal + e.kcal, protein: total.protein + e.protein, carbs: total.carbs + e.carbs, fat: total.fat + e.fat }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
   );
+}
+
+/** Somma fibre, grassi saturi, sale e zuccheri di un elenco di voci, con la COPERTURA: per ogni nutriente { value, knownCount, totalCount } = la somma dei valori NOTI,
+ *  quante voci hanno il dato e quante voci ci sono. Zero è un dato (conta in knownCount), un valore assente o rovinato no: con knownCount 0 la schermata scrive «—», mai «0 g».
+ *  Un totale con knownCount < totalCount è una somma PARZIALE (almeno quel tanto): la schermata lo dice. */
+export function sumExtended(entries) {
+  const totals = {};
+  for (const { key, decimals } of EXTENDED_NUTRIENTS) {
+    let value = 0, knownCount = 0;
+    for (const entry of entries) if (isKnownAmount(entry[key])) { value += entry[key]; knownCount++; }
+    totals[key] = { value: roundTo(value, decimals), knownCount, totalCount: entries.length };
+  }
+  return totals;
 }
 
 /** Giorno prima/dopo una chiave 'YYYY-MM-DD' (ora locale: new Date(a, m, g + delta) gestisce da solo mesi, anni e ora legale). */
@@ -112,7 +131,7 @@ export function copyMeal(day, sourceDay, mealId) {
 }
 
 // ---------- Pasti preferiti: un nome + gli SNAPSHOT degli alimenti (senza id: gli id nascono quando li rimetti nel diario) ----------
-const snapshot = ({ foodId, name, grams, kcal, protein, carbs, fat }) => ({ foodId, name, grams, kcal, protein, carbs, fat });
+const snapshot = item => ({ foodId: item.foodId, name: item.name, grams: item.grams, kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
 
 /** Crea un preferito dalle voci di un pasto. favorite = { id, name, mealId, items: [{ foodId, name, grams, kcal, ... }] } */
 export const makeFavorite = (name, mealId, entries) => ({ id: newId(), name, mealId, items: entries.map(snapshot) });
@@ -139,19 +158,30 @@ export function normalizeFavorites(raw) {
 const isEntry = e => isObject(e) && typeof e.id === 'string' && typeof e.name === 'string'
   && ['grams', 'kcal', 'protein', 'carbs', 'fat'].every(k => Number.isFinite(e[k]));
 
+/** Una voce letta dal disco: i nutrienti estesi rovinati (testi, negativi, null) si tolgono (diventano sconosciuti); tutto il resto, anche i campi che non conosciamo
+ *  (dati di una versione più nuova), resta com'è. */
+const sanitizeEntry = entry => {
+  const clean = { ...entry };
+  for (const { key } of EXTENDED_NUTRIENTS) if (key in clean && !isKnownAmount(clean[key])) delete clean[key];
+  return clean;
+};
+
 /** Diario letto dal disco o da un backup -> solo giorni e voci ben formati (il resto viene scartato). */
 export function normalizeLogs(raw) {
   if (!isObject(raw)) return {};
   const logs = {};
   for (const [date, day] of Object.entries(raw)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isObject(day)) continue;
-    logs[date] = Object.fromEntries(MEALS.map(meal => [meal.id, (Array.isArray(day[meal.id]) ? day[meal.id] : []).filter(isEntry)]));
+    logs[date] = Object.fromEntries(MEALS.map(meal => [meal.id, (Array.isArray(day[meal.id]) ? day[meal.id] : []).filter(isEntry).map(sanitizeEntry)]));
   }
   return logs;
 }
 
 export const mealTotals = (day, mealId) => sumEntries(day[mealId] ?? []);
 export const dayTotals = day => sumEntries(Object.values(day).flat());
+/** Fibre, saturi, sale e zuccheri di un pasto o di un giorno, con la copertura (vedi sumExtended). */
+export const mealExtendedTotals = (day, mealId) => sumExtended(day[mealId] ?? []);
+export const dayExtendedTotals = day => sumExtended(Object.values(day).flat());
 
 /** Quanti giorni hanno almeno un alimento (i giorni vuoti non contano): dice se c'è qualcosa che vale la pena salvare. */
 export const daysWithEntries = logs => Object.values(logs).filter(day => Object.values(day).some(entries => entries.length > 0)).length;

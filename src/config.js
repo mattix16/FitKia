@@ -1,6 +1,19 @@
 // Versione della FORMA dei dati salvati. 2 = il profilo ha anche targetWeightKg e weeklyRateKg (passo 1 -> 2 in storage.js).
-// I campi opzionali che non cambiano la forma di ciò che c'è già NON alzano la versione (vedi `favorites` e `meta` sotto).
-export const SCHEMA_VERSION = 2;
+// 3 = alimenti, voci del diario e preferiti possono avere i nutrienti estesi (EXTENDED_NUTRIENTS): campi OPZIONALI, quindi nessun dato cambia forma (passo 2 -> 3 in storage.js),
+// ma una versione più vecchia dell'app che trova dati v3 li legge così come sono e non li butta (vedi `migrate`).
+// Gli altri campi opzionali che non cambiano la forma di ciò che c'è già NON alzano la versione (vedi `favorites` e `meta` sotto).
+export const SCHEMA_VERSION = 3;
+
+// Nutrienti oltre alle kcal e ai tre macro (schema 3). Tutti in GRAMMI, tutti OPZIONALI: un valore assente (undefined, o la chiave mancante) vuol dire «sconosciuto»,
+// MAI zero: «0 g di fibre» è un dato (l'olio non ne ha), «nessun dato» no. Le chiavi portano l'unità nel nome; `decimals` è l'arrotondamento di una porzione
+// (il sale di una porzione è spesso sotto il grammo: due decimali).
+export const EXTENDED_NUTRIENTS = [
+  { key: 'fiberG',  label: 'Fibre',         decimals: 1 },
+  { key: 'satFatG', label: 'Grassi saturi', decimals: 1 },
+  { key: 'saltG',   label: 'Sale',          decimals: 2 },
+  { key: 'sugarsG', label: 'Zuccheri',      decimals: 1 },
+];
+export const EXTENDED_KEYS = EXTENDED_NUTRIENTS.map(nutrient => nutrient.key);   // derivato: non si può disallineare
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
   meta: 'fitkia:v1:meta' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).

@@ -136,8 +136,20 @@
       <!-- Macro e diario: il contenuto lo GENERA il JS da array di dati (niente markup copiato) -->
       <section id="macros" aria-label="Macronutrienti" class="reveal card flex gap-5" style="--i:2"></section>
 
+      <!-- «Dettagli»: UNA riga chiusa sotto i macro (fibre, grassi saturi, sale, zuccheri del giorno). La lista la scrive dashboard.js (extendedDetailsMarkup) e
+           il <details> non si riscrive mai, così resta aperto o chiuso come l'ha lasciato chi guarda. Il «—» vuol dire «nessun alimento riporta il dato», non «zero». -->
+      <details id="nutrient-details" class="reveal hairline -mt-2 rounded-2xl bg-surface px-4" style="--i:3">
+        <summary class="disclosure-summary">
+          <span>Dettagli</span>
+          <span class="text-xs font-medium text-muted">fibre, saturi, sale, zuccheri</span>
+          <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
+        </summary>
+        <dl id="nutrient-details-list" class="flex flex-col gap-2 pb-1 text-sm"></dl>
+        <p class="pb-3 pt-1 text-xs text-muted">Conta solo gli alimenti che riportano il dato; «—» se nessuno lo riporta.</p>
+      </details>
+
       <!-- Oggi in breve: acqua, integratori e peso a portata di pollice (i dettagli sono in Progressi) -->
-      <section id="today-brief" aria-label="Oggi in breve" class="reveal grid grid-cols-3 gap-3" style="--i:3">
+      <section id="today-brief" aria-label="Oggi in breve" class="reveal grid grid-cols-3 gap-3" style="--i:4">
         <div class="hairline flex flex-col gap-2 rounded-2xl bg-surface p-4">
           <span class="flex flex-col items-start gap-2 text-xs font-medium text-muted"><span aria-hidden="true" class="tone-icon h-7 w-7 rounded-lg" style="--tone: var(--water)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s6 6.3 6 10.6a6 6 0 0 1-12 0C6 9.8 12 3.5 12 3.5z"/></svg></span> Acqua</span>
           <span id="home-water" class="text-[17px] font-semibold leading-tight tabular-nums"></span>
@@ -157,8 +169,8 @@
         </a>
       </section>
 
-      <h2 class="reveal mt-2 px-1 text-[22px] font-bold tracking-tight" style="--i:4">Diario alimentare</h2>
-      <ul id="meal-list" class="reveal -mt-2 flex flex-col gap-2.5" style="--i:5"></ul>
+      <h2 class="reveal mt-2 px-1 text-[22px] font-bold tracking-tight" style="--i:5">Diario alimentare</h2>
+      <ul id="meal-list" class="reveal -mt-2 flex flex-col gap-2.5" style="--i:6"></ul>
     
     </main>
 
@@ -413,6 +425,29 @@
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
               <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
               <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <!-- Facoltativi: se sull'etichetta non ci sono si lasciano vuoti («non lo so» non è «0»: un campo vuoto resta sconosciuto, non diventa 0).
+                 Un errore qui dentro apre la sezione da solo (vedi il submit in ui/foodPanel.js), sennò non si vedrebbe. -->
+            <details id="custom-food-extra" class="rounded-xl bg-tint px-3">
+              <summary class="disclosure-summary !min-h-11 !rounded-xl">
+                <span>Altri valori <span class="font-medium text-muted">(facoltativi)</span></span>
+                <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
+              </summary>
+              <div class="flex flex-col gap-2 pb-2">
+                <p class="text-xs text-muted">Se sull'etichetta non ci sono, lasciali vuoti: «non lo so» non è «0».</p>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Fibre (g)</span>
+                  <input name="fiberG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="fiberG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi saturi (g)</span>
+                  <input name="satFatG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="satFatG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Sale (g)</span>
+                  <input name="saltG" type="number" step="0.01" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="saltG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Zuccheri (g)</span>
+                  <input name="sugarsG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+              </div>
+            </details>
             <button type="submit" class="btn-primary">Salva alimento</button>
           </form>
         </details>
@@ -448,6 +483,8 @@
         <div class="min-w-0 flex-1">
           <p id="food-selected" class="truncate font-bold"></p>
           <p id="food-preview" class="text-xs text-muted"></p>
+          <!-- Fibre, saturi, sale e zuccheri della porzione scelta: solo quelli che l'alimento riporta (describeExtended); senza nessuno la riga sparisce -->
+          <p id="food-preview-extra" class="text-xs text-muted empty:hidden"></p>
         </div>
         <!-- Scarta la scelta (o la modifica) e torna all'elenco con la ricerca intatta: lo stesso di Esc e del tasto Indietro (foodSheetBack in router.js) -->
         <button id="food-picker-close" type="button" aria-label="Annulla la scelta" class="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>

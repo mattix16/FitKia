@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFoodIndex } from '../src/data/foodIndex.js';
 import { foldText, stemWord, nameKey } from '../src/data/searchText.js';
+import { HEADER, HEADER_V2 } from '../scripts/lib/dictionary.mjs';
 
 const ROWS = [
   ['80177173', 'Nutella', 'Ferrero', 539, 6.3, 57.5, 30.9, 15, ''],
@@ -29,7 +30,7 @@ test('createFoodIndex: legge le righe, conta i prodotti, ignora righe vuote e ri
   assert.equal(createFoodIndex(`${FIXTURE}\n\nriga rotta senza colonne\n`).size, 12);
   assert.equal(createFoodIndex(FIXTURE.replace(/\n/g, '\r\n')).search('nutella').items[0].name, 'Nutella');          // file con fine riga di Windows
   assert.throws(() => createFoodIndex('code\tname\n1\tx'), /formato/);
-  assert.throws(() => createFoodIndex('#fitkia-foods v2\n80177173\tNutella\t\t1\t1\t1\t1\t1\t'), /formato/);           // un file di una versione futura non si legge a metà
+  assert.throws(() => createFoodIndex('#fitkia-foods v3\n80177173\tNutella\t\t1\t1\t1\t1\t1\t'), /formato/);           // un file di una versione futura non si legge a metà
 });
 
 test('search: la forma di una voce (codice, nome, marca, valori per 100 g, porzione, alcol)', () => {
@@ -282,4 +283,41 @@ test('file vero: i refusi si correggono in meno di 250 ms; la prima volta (che c
     if (ms > 250) slow.push(`"${typo}": ${Math.round(ms)} ms`);
   }
   assert.deepEqual(slow, []);
+});
+
+// ---- schema 3: i nuovi valori (fibre, grassi saturi, sale, zuccheri) nel formato v2 del file ----
+const V2_ROWS = [
+  ['8013355501520', 'Pavesini', 'Pavesi', 389, 7, 83, 2.5, 25, '', 3.1, 0.3, 0.96, 24],
+  ['8000500310427', 'Kinder Bueno', 'Kinder', 572, 8.6, 49.5, 37, 22, '', '', '', 0.25, ''],
+  ['8076800195057', 'Spaghetti Nº5', 'Barilla', 359, 13, 71, 2, 85, '', 0, '', 0.01, 3.2],
+];
+const V2 = `#fitkia-foods v2\n${V2_ROWS.map(row => row.join('\t')).join('\n')}\n`;
+
+test('formato v2: le voci portano i nuovi valori noti (0 compreso) e nessuna chiave per quelli vuoti', () => {
+  const v2 = createFoodIndex(V2);
+  assert.equal(v2.size, 3);
+  assert.deepEqual(v2.byCode('8013355501520').per100g, { kcal: 389, protein: 7, carbs: 83, fat: 2.5, fiberG: 3.1, satFatG: 0.3, saltG: 0.96, sugarsG: 24 });
+  assert.deepEqual(v2.byCode('8000500310427').per100g, { kcal: 572, protein: 8.6, carbs: 49.5, fat: 37, saltG: 0.25 });
+  assert.deepEqual(v2.byCode('8076800195057').per100g, { kcal: 359, protein: 13, carbs: 71, fat: 2, fiberG: 0, saltG: 0.01, sugarsG: 3.2 });
+  assert.deepEqual(v2.search('kinder').items[0].per100g, v2.byCode('8000500310427').per100g);                         // anche la ricerca
+  assert.deepEqual(v2.search('pavesini').items[0], { code: '8013355501520', name: 'Pavesini', brand: 'Pavesi',
+    per100g: { kcal: 389, protein: 7, carbs: 83, fat: 2.5, fiberG: 3.1, satFatG: 0.3, saltG: 0.96, sugarsG: 24 }, serving: 25, alcohol: false });
+});
+
+test('formato v2: un nuovo valore illeggibile, negativo o oltre 100 g si butta (resta sconosciuto) e il resto della riga vale; una riga troppo larga si scarta', () => {
+  const broken = '#fitkia-foods v2\n8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\tmolte\t-1\t150\t5\n';
+  assert.deepEqual(createFoodIndex(broken).byCode('8013355501520').per100g, { kcal: 389, protein: 7, carbs: 83, fat: 2.5, sugarsG: 5 });
+  const tooWide = '#fitkia-foods v2\n8013355501520\tPavesini\tPavesi\t389\t7\t83\t2.5\t25\t\t1\t1\t1\t1\t1\n';
+  assert.equal(createFoodIndex(tooWide).size, 0);
+});
+
+test('un file v1 non cambia (kcal e macro e basta); un file v2 può avere righe senza i nuovi valori', () => {
+  assert.deepEqual(index.byCode('80177173').per100g, { kcal: 539, protein: 6.3, carbs: 57.5, fat: 30.9 });
+  const narrow = createFoodIndex('#fitkia-foods v2\n80177173\tNutella\tFerrero\t539\t6.3\t57.5\t30.9\t15\t\n');
+  assert.deepEqual(narrow.byCode('80177173').per100g, { kcal: 539, protein: 6.3, carbs: 57.5, fat: 30.9 });
+});
+
+test('le intestazioni che la pipeline scrive (v1 e v2) sono quelle che l\'indice legge; una versione futura si rifiuta', () => {
+  for (const firstLine of [HEADER, HEADER_V2]) assert.equal(createFoodIndex(`${firstLine}\n80177173\tNutella\tFerrero\t539\t6.3\t57.5\t30.9\t15\t\n`).size, 1, firstLine);
+  assert.throws(() => createFoodIndex('#fitkia-foods v3\n'), /formato/);
 });
