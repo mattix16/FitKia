@@ -359,17 +359,21 @@
 
   <!-- FINESTRA "aggiungi alimento": <dialog> è nativo (showModal/close, tasto Esc e focus gestiti dal browser).
        Tre fasce: intestazione fissa (titolo, chiudi, ricerca), centro che scorre, piede fisso (barra del pasto, alimento scelto, grammi, "Aggiungi") che resta
-       sopra la tastiera. Il centro ha due viste: "Aggiungi" (ricerca, risultati) e "Pasto" (già aggiunti, preferito), la seconda dietro la barra del
-       piede; l'intestazione cambia di conseguenza (ricerca o "indietro"). Sulla <dialog> mai flex da solo (la terrebbe sempre aperta): solo open:flex. -->
+       sopra la tastiera. Il centro ha tre viste: "Aggiungi" (ricerca, risultati), "Pasto" (già aggiunti, preferito), dietro la barra del piede, e "Ricetta"
+       (un piatto di più ingredienti), dietro il pulsante in alto; l'intestazione cambia di conseguenza (ricerca o "indietro"). La vista "Aggiungi" serve anche a scegliere
+       gli ingredienti della ricetta (vedi `picking` in ui/foodPanel.js). Sulla <dialog> mai flex da solo (la terrebbe sempre aperta): solo open:flex. -->
   <dialog id="food-dialog" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm open:flex open:flex-col">
     <div class="flex shrink-0 flex-col gap-3 px-5 pb-3 pt-5">
-      <div class="flex items-center justify-between">
-        <h2 id="food-dialog-title" class="text-[17px] font-semibold tracking-tight"></h2>
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="food-dialog-title" class="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight"></h2>
+        <!-- Ricetta (Fase 3): un piatto di più ingredienti, salvato tra i tuoi alimenti. Solo nella vista Aggiungi e non mentre si sceglie un ingrediente (vedi syncRecipeEntry
+             in ui/foodPanel.js); con una ricetta scritta a metà dice «Riprendi». -->
+        <button id="recipe-new" type="button" aria-label="Crea una nuova ricetta" class="btn-soft flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-xs"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span id="recipe-new-label">Ricetta</span></button>
         <button id="food-close" type="button" aria-label="Chiudi" class="flex h-9 w-9 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
       </div>
       <input id="food-search" type="search" placeholder="Cerca un alimento..." autocomplete="off" aria-label="Cerca un alimento" class="field-input">
-      <!-- Vista "Pasto" (al posto della ricerca): torna ad aggiungere alimenti -->
-      <button id="food-meal-back" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-1.5 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg>Aggiungi altri alimenti</button>
+      <!-- Viste "Pasto" e "Ricetta" (al posto della ricerca): torna ad aggiungere alimenti. Il testo lo sceglie applyView (ui/foodPanel.js). -->
+      <button id="food-meal-back" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-1.5 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg><span id="food-meal-back-label">Aggiungi altri alimenti</span></button>
     </div>
 
     <div id="food-scroll" class="flex min-h-[6rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
@@ -467,6 +471,32 @@
           <p id="favorite-error" data-error-for="name" role="alert" class="text-sm text-danger empty:hidden"></p>
         </form>
       </div>
+
+      <!-- Vista "Ricetta" (Fase 3, vedi ui/recipePanel.js): nome, ingredienti, peso dopo la cottura (obbligatorio: i valori per 100 g si calcolano su quello) e porzioni,
+           con il riepilogo in diretta. Ci si arriva dal pulsante «Ricetta» in alto o da «Modifica ricetta» nell'alimento scelto; si torna con «indietro». I grammi
+           degli ingredienti sono campi senza `name`: non entrano nei dati del modulo (li legge la bozza). «Salva» sta nel piede (#food-recipe-bar) e vi si collega con form="recipe-form". -->
+      <div id="food-recipe-view" class="hidden">
+        <form id="recipe-form" novalidate class="flex flex-col gap-4">
+          <p class="text-xs text-muted">Aggiungi gli ingredienti e scrivi quanto pesa il piatto finito, dopo la cottura: i valori per 100 g si calcolano su quel peso (la pasta e il riso assorbono acqua, la carne ne perde).</p>
+          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
+            <input name="name" type="text" autocomplete="off" class="field-input">
+            <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+          <section aria-labelledby="recipe-ingredients-title" class="flex flex-col gap-2">
+            <h3 id="recipe-ingredients-title" class="text-sm font-semibold text-muted">Ingredienti</h3>
+            <ul id="recipe-ingredients" class="flex flex-col gap-2"></ul>
+            <button id="recipe-add-ingredient" type="button" class="btn-soft flex h-11 items-center justify-center gap-1.5 text-sm disabled:opacity-60"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span id="recipe-add-ingredient-label">Aggiungi un ingrediente</span></button>
+            <p data-error-for="ingredients" role="alert" class="min-h-5 text-sm text-danger"></p>
+          </section>
+          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Peso totale dopo la cottura (g)</span>
+            <input name="cookedWeightG" type="number" step="0.1" inputmode="decimal" placeholder="es. 220" aria-describedby="recipe-summary" class="field-input">
+            <p data-error-for="cookedWeightG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Porzioni <span class="font-medium text-muted">(facoltativo)</span></span>
+            <input name="servings" type="number" step="1" inputmode="numeric" placeholder="es. 4: così trovi «1 porzione» già pronta" enterkeyhint="done" class="field-input">
+            <p data-error-for="servings" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+          <div id="recipe-summary" class="rounded-2xl bg-tint/60 px-4 py-3 text-sm"></div>
+          <button id="recipe-reset" type="button" class="hidden min-h-11 self-start rounded-full px-3 text-sm font-semibold text-muted underline underline-offset-4">Svuota la ricetta</button>
+        </form>
+      </div>
     </div>
 
     <!-- Piede fisso: conferma dell'ultima azione (con "Annulla"), barra del pasto e alimento scelto con grammi e "Aggiungi", sempre sopra la tastiera -->
@@ -478,6 +508,16 @@
       <span id="food-meal-bar-kcal" class="shrink-0 font-bold"></span>
       <svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
     </button>
+    <!-- Ricetta (Fase 3, vedi renderRecipeBars in ui/foodPanel.js). Mentre si sceglie un ingrediente (vista Aggiungi aperta dalla ricetta) questa barra prende il posto di
+         quella del pasto: un tocco riporta alla ricetta. Nella vista Ricetta il piede ha «Salva», sempre a portata di pollice. -->
+    <button id="recipe-picking-bar" type="button" class="hidden flex min-h-12 shrink-0 items-center gap-3 border-t border-line/10 bg-surface px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-left text-sm transition active:bg-tint/60">
+      <svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg>
+      <span class="min-w-0 flex-1 truncate font-semibold">Torna alla ricetta</span>
+      <span id="recipe-picking-count" class="shrink-0 text-muted"></span>
+    </button>
+    <div id="food-recipe-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <button id="recipe-save" type="submit" form="recipe-form" class="btn-primary">Salva ricetta</button>
+    </div>
     <div id="food-picker" class="hidden flex flex-col gap-2 shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div class="flex items-start gap-2">
         <div class="min-w-0 flex-1">
@@ -494,6 +534,11 @@
       <div id="food-variants" role="radiogroup" aria-label="Tipo" class="-m-1 flex gap-2 overflow-x-auto p-1 empty:hidden"></div>
       <!-- Porzioni a pezzi (1 uovo, 1 fetta...): il tocco imposta i grammi. Vuoto = nascosto. -->
       <div id="food-portions" role="group" aria-label="Porzioni" class="flex gap-2 overflow-x-auto empty:hidden"></div>
+      <!-- Una ricetta scelta: com'è fatta e il modo di correggerla (apre la vista Ricetta). Nascosto per ogni altro alimento e mentre si sceglie un ingrediente. -->
+      <div id="food-recipe-actions" class="hidden flex items-center gap-2">
+        <p id="food-recipe-note" class="min-w-0 flex-1 truncate text-xs text-muted"></p>
+        <button id="recipe-edit" type="button" class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">Modifica ricetta</button>
+      </div>
       <div class="flex items-center gap-2">
         <div class="relative flex-1">
           <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-9">

@@ -35,11 +35,13 @@ test('nessuna <dialog> ha un display suo: flex, grid o block la terrebbero sempr
 });
 
 test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione con ricerca, centro che scorre, piede con grammi e "Aggiungi"', () => {
-  // Il centro ha due viste: "Aggiungi" (risultati, alimento tuo) e "Pasto" (già aggiunti, preferiti); "indietro" sta nell'intestazione, al posto della
-  // ricerca, e la barra del pasto nel piede sopra il picker. Nel picker i tipi di un gruppo (Latte -> Intero, Scremato...) stanno sopra le porzioni.
+  // Il centro ha tre viste: "Aggiungi" (risultati, alimento tuo), "Pasto" (già aggiunti, preferiti) e "Ricetta" (Fase 3); "indietro" sta nell'intestazione, al posto della
+  // ricerca, il pulsante «Ricetta» accanto alla ✕, e le barre (del pasto, «Torna alla ricetta», «Salva ricetta») nel piede sopra il picker. Nel picker i tipi di un gruppo
+  // (Latte -> Intero, Scremato...) stanno sopra le porzioni, e le azioni di una ricetta scelta sotto le porzioni e sopra i grammi.
   // L'avviso dei refusi («Forse cercavi…») e le marche (chip per filtrare un elenco lungo) stanno tra i Recenti e l'elenco dei risultati: si leggono prima delle righe.
-  const order = ['food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-suggest', 'food-brands', 'food-results', 'food-more', 'food-big-note', 'custom-food-details', 'food-meal-view', 'food-entries',
-    'favorite-form', 'food-undo', 'food-meal-bar', 'food-picker', 'food-variants', 'food-portions', 'food-grams', 'food-add'];
+  const order = ['food-dialog-title', 'recipe-new', 'food-close', 'food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-suggest', 'food-brands', 'food-results', 'food-more', 'food-big-note',
+    'custom-food-details', 'food-meal-view', 'food-entries', 'favorite-form', 'food-recipe-view', 'recipe-form', 'recipe-ingredients', 'recipe-add-ingredient', 'recipe-summary', 'food-undo', 'food-meal-bar',
+    'recipe-picking-bar', 'food-recipe-bar', 'recipe-save', 'food-picker', 'food-variants', 'food-portions', 'food-recipe-actions', 'recipe-edit', 'food-grams', 'food-add'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti nel foglio');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'le fasce non sono nell\'ordine intestazione, centro, piede');
@@ -155,4 +157,59 @@ test('foglio alimenti: sotto l\'anteprima kcal e macro c\'è la riga dei nuovi v
   const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
   assert.match(panel, /describeExtended/);
   assert.match(panel, /food-preview-extra/);
+});
+
+// ---------- ricette (Fase 3): la terza vista del foglio alimenti ----------
+const recipeForm = () => {
+  const start = html.indexOf('<form id="recipe-form"');
+  return html.slice(start, html.indexOf('</form>', start));
+};
+
+test('ricette: la vista Ricetta parte nascosta e il suo modulo ha nome, peso dopo la cottura e porzioni, ognuno col suo errore (più quello degli ingredienti, che non ha un campo)', () => {
+  assert.match(html, /<div id="food-recipe-view" class="hidden">/);
+  const form = recipeForm();
+  assert.match(form, /^<form id="recipe-form" novalidate /);                                                  // gli errori li mostra l'app (showFieldErrors), non il browser
+  for (const field of ['name', 'cookedWeightG', 'servings']) {
+    assert.match(form, new RegExp(`<input name="${field}"`), `${field}: il campo`);
+    assert.match(form, new RegExp(`<p data-error-for="${field}" role="alert"`), `${field}: il suo errore`);
+  }
+  assert.match(form, /<p data-error-for="ingredients" role="alert"/);                                          // «Aggiungi almeno un ingrediente» sta sotto l'elenco
+  assert.ok(form.indexOf('data-error-for="ingredients"') > form.indexOf('id="recipe-ingredients"'));
+});
+
+test('ricette: il peso dopo la cottura è un numero con decimali, scritto per esteso e con l\'unità, e non è mai «required» (lo dice la validazione, in italiano)', () => {
+  const form = recipeForm();
+  assert.match(form, /Peso totale dopo la cottura \(g\)/);
+  const weight = form.slice(form.indexOf('<input name="cookedWeightG"'), form.indexOf('>', form.indexOf('<input name="cookedWeightG"')));
+  assert.match(weight, /type="number"/);
+  assert.match(weight, /step="0\.1"/);
+  assert.match(weight, /inputmode="decimal"/);
+  assert.equal(/\brequired\b/.test(weight), false);
+  const servings = form.slice(form.indexOf('<input name="servings"'), form.indexOf('>', form.indexOf('<input name="servings"')));
+  assert.match(servings, /inputmode="numeric"/);                                                               // intere: niente tastiera con la virgola
+  assert.match(form, /Porzioni <span[^>]*>\(facoltativo\)<\/span>/);                                           // le porzioni si dichiarano facoltative
+});
+
+test('ricette: «Salva» sta nel piede ma appartiene al modulo (form="recipe-form"); le barre della ricetta partono nascoste e «Torna alla ricetta» si ritira con la tastiera', () => {
+  assert.match(html, /<button id="recipe-save" type="submit" form="recipe-form"/);
+  assert.ok(html.indexOf('id="recipe-save"') > html.indexOf('</form>', html.indexOf('<form id="recipe-form"')), '«Salva» sta fuori dal modulo, nel piede');
+  assert.match(html, /<div id="food-recipe-bar" class="hidden /);
+  assert.match(html, /<button id="recipe-picking-bar" type="button" class="hidden /);
+  assert.ok(css.includes('html[data-keyboard] #recipe-picking-bar'));
+});
+
+test('ricette: il pulsante «Ricetta» in alto, «Modifica ricetta» nel picker e il testo dell\'«indietro» (cambia con la vista) hanno gli id che il foglio cerca', () => {
+  assert.match(html, /<button id="recipe-new" type="button" aria-label="Crea una nuova ricetta"/);
+  assert.match(html, /<span id="recipe-new-label">Ricetta<\/span>/);
+  assert.match(html, /<span id="food-meal-back-label">Aggiungi altri alimenti<\/span>/);
+  assert.match(html, /<div id="food-recipe-actions" class="hidden /);                                         // una ricetta scelta lo mostra, ogni altro alimento no
+  assert.match(html, /<button id="recipe-edit" type="button"/);
+});
+
+test('ricette: foodPanelBack dà alla scaletta anche «sto scegliendo un ingrediente» e conosce il gradino «torna alla ricetta»', () => {
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  assert.match(panel, /foodSheetBack\(\{[^}]*\bpicking\b[^}]*\}\)/);
+  assert.match(panel, /step === 'show-recipe'/);
+  assert.match(panel, /import \{[^}]*mountRecipePanel[^}]*\} from '\.\/recipePanel\.js'/);
+  assert.ok(existsSync(join(ROOT, 'src', 'ui', 'recipePanel.js')));
 });

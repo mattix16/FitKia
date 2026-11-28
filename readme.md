@@ -44,6 +44,7 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Porzione tipica: i prodotti di marca senza porzione scritta sulla confezione (l'83% del dizionario grande) non propongono più 100 g. Per le famiglie che si riconoscono dal nome e dalle kcal (pasta e riso 80 g, biscotti e fette biscottate 30 g, yogurt 125 g, latte 200 g, formaggi 50 g, olio 10 g...) il «+» aggiunge la porzione tipica, scritta come tale («Porzione tipica · 80 g»); una porzione dichiarata assurda («200 g» di pasta secca, il vasetto di pesto) si sostituisce. Per il resto resta 100 g. Le regole sono in `src/data/portions.js`
 - ✅ Elenco snello: una ricerca larga («yogurt») mostra 12 prodotti veri, non un muro di righe uguali, e le marche in fila come chip, ognuno con il suo numero di prodotti: un tocco e vedi solo quella marca, un altro tocco e torni a tutte. Il dizionario è ripulito dai doppioni quasi identici, dai nomi in francese o tedesco e dalle marche finte («Yogurt», «Bio»)
 - ✅ Fibre, grassi saturi, sale e zuccheri (schema dei dati 3): oltre alle kcal e ai tre macro, un alimento, una voce del diario e un «alimento tuo» possono avere questi quattro valori, **facoltativi** («non lo so» non è «0»). Si scrivono nel modulo «alimento tuo» (sezione «Altri valori», vuoti se sull'etichetta non ci sono), compaiono sotto l'anteprima del foglio alimenti (solo quelli noti) e in Home in una riga chiusa «Dettagli» sotto i macro, che somma il giorno e dice quanti alimenti hanno il dato («Fibre 14 g · 6 alimenti su 9»; «—» se nessuno lo riporta). Niente avvisi rossi e nessun obiettivo, neanche per gli zuccheri. I vecchi dati e i vecchi backup (v1 e v2) si leggono come prima e mostrano «—». Il dizionario grande e quello curato sono pronti a riceverli (vedi «Modello dei dati»)
+- ✅ Ricette: un piatto con più ingredienti (pasta e olio) si salva tra i tuoi alimenti dal pulsante «Ricetta» in alto nel foglio alimenti. Scegli gli ingredienti con la ricerca di sempre, scrivi i grammi di ognuno e il **peso totale dopo la cottura** (obbligatorio: la pasta cotta pesa più della cruda): i valori per 100 g si calcolano su quel peso (80 g di pasta + 10 g di olio = 220 g di piatto → 168 kcal per 100 g) e, se dichiari le porzioni, trovi «1 porzione» già pronta. La ricetta si trova in ricerca e nei Recenti, finisce nel backup e si aggiunge a un pasto come ogni alimento: nel diario resta una voce normale, quindi correggerla dopo non cambia i giorni passati. «Modifica ricetta» la riapre (con «Annulla»); una ricetta lasciata a metà si riprende da «Riprendi ricetta». Fibre, grassi saturi, sale e zuccheri della ricetta si salvano solo se li conoscono tutti gli ingredienti, e il riepilogo dice quali no
 - ✅ Water tracker
 - ✅ Weight log con storico
 - ✅ Impostazioni (ricalcolo dei target)
@@ -111,6 +112,7 @@ fitkia/
 │   ├── nutrition.js     # logica pura: BMR, target, anello, macro, grafico peso
 │   ├── habits.js        # logica pura: acqua, peso, integratori
 │   ├── log.js           # logica pura: diario dei pasti
+│   ├── recipes.js       # logica pura: ricette (somma degli ingredienti, valori per 100 g sul peso dopo la cottura, porzioni)
 │   ├── backup.js        # logica pura: export/import JSON
 │   ├── meta.js          # logica pura: promemoria del dispositivo (ultimo backup, suggerimenti, periodo del grafico)
 │   ├── keyboard.js      # logica pura: riconosce la tastiera del telefono aperta (la barra in basso si ritira)
@@ -132,7 +134,7 @@ fitkia/
 ### Regole di dipendenza
 
 - `config.js` non importa nessuno.
-- `nutrition.js` e `validation.js` importano solo `config.js` (niente DOM, niente storage).
+- La logica pura (`nutrition.js`, `log.js`, `recipes.js`, `validation.js`) importa solo `config.js` e altra logica pura, senza giri: `log.js` usa `nutrition.js`, `recipes.js` usa `nutrition.js` e `log.js`, `validation.js` usa `nutrition.js` e `recipes.js`. Niente DOM, niente storage.
 - `storage.js` importa solo `config.js`.
 - `native.js` non importa nessuno: è l'unico file che parla con Capacitor, come `storage.js` lo è per `localStorage`. Legge `Capacitor` al momento della chiamata e nel browser non fa nulla.
 - `store.js` importa `storage.js` e `config.js`.
@@ -170,6 +172,35 @@ Oltre alle kcal e ai tre macro, un alimento (`per100g`), una voce del diario (`F
 - **Versione**: `SCHEMA_VERSION = 3`. Il passo 2 → 3 (`MIGRATIONS[2]` in `storage.js`) non cambia nulla, perché i campi sono opzionali: i dati e i backup v1 e v2 si leggono come prima (con «—» nei dettagli) e una versione più vecchia dell'app non butta i dati v3. `migrate()` è deterministica e a ogni passo ha un test.
 - **Il dizionario curato** (`data/foods.js`): una voce può avere questi valori in `per100g`; si compilano a poco a poco, cominciando dagli alimenti base (tabelle CREA). Nessuno è stato inventato: finché una voce non ha una fonte verificata resta senza, e la schermata scrive «—». `test/foods.test.js` controlla che quelli scritti siano coerenti.
 - **Il dizionario grande** (`foods-it.tsv`): il formato `#fitkia-foods v2` ha in più, dopo i flag, fibre, grassi saturi, sale e zuccheri per 100 g (vuoto = sconosciuto); il generatore scrive la `v2` solo se almeno una riga ha un valore noto, quindi il file consegnato resta `v1` finché non si rigenera dall'esportazione (vedi sotto) e ripassarlo non cambia un byte. `data/foodIndex.js` legge entrambi i formati.
+
+### Ricette
+
+Una ricetta è un **alimento tuo** (`custom: true`) con due campi facoltativi in più, `portions` e `recipe`. Non c'è uno schema nuovo: i dati e i backup di prima si leggono uguali (`SCHEMA_VERSION` resta 3).
+
+```js
+// Un alimento tuo che è una ricetta
+{
+  id: 'custom-…', name: 'Pasta e olio', custom: true,
+  per100g: { kcal: 168.18, protein: 3.95, carbs: 28.73, fat: 5.05 },   // DERIVATO: si ricalcola a ogni salvataggio, così ricerca, «+», Recenti e backup lo trattano come ogni alimento
+  portions: [{ label: '1 porzione', grams: 110 }],                      // solo se dichiari le porzioni: peso dopo la cottura ÷ porzioni
+  recipe: {
+    cookedWeightG: 220,                                                 // il peso di TUTTO il piatto finito: obbligatorio, da 10 a 10.000 g
+    servings: 2,                                                        // facoltativo, intero da 1 a 50
+    ingredients: [                                                      // da 1 a 20 fotografie, come le voci del diario ma senza id
+      { foodId: 'pasta', name: 'Pasta (Cruda)', grams: 80, kcal: 282, protein: 8.7, carbs: 63.2, fat: 1.1 },
+      { foodId: 'olio-evo', name: 'Olio extravergine', grams: 10, kcal: 88, protein: 0, carbs: 0, fat: 10 },
+    ],
+  },
+}
+```
+
+- **Il peso dopo la cottura non si stima**: `computeRecipe` (`recipes.js`, pura) somma le fotografie degli ingredienti e riporta tutto a 100 g su quel peso; senza un peso valido non c'è nessun «per 100 g» (l'anteprima mostra solo il crudo).
+- **Fotografie, non riferimenti**: se l'alimento da cui viene un ingrediente cambia o sparisce, la ricetta resta com'era. Aggiungere una ricetta a un pasto crea una voce normale del diario (`makeEntry`), senza traccia della ricetta: modificarla dopo non cambia i giorni passati.
+- **Nuovi valori solo se completi**: fibre, grassi saturi, sale e zuccheri della ricetta si salvano solo se li conoscono tutti gli ingredienti (una somma parziale riportata a 100 g sembrerebbe intera); il riepilogo dice cosa non si salva.
+- **Coerenza** (`validateRecipe`, `validation.js`, Result Pattern con errori per campo): contano le sole masse: kcal ≤ 900 per 100 g, proteine + carboidrati + grassi (+ fibre) ≤ 100,5 g, ogni nuovo valore ≤ 100. Un peso troppo basso le rompe, e l'errore compare sul campo del peso.
+- **Limiti**: `LIMITS.recipe` in `config.js` (20 ingredienti, 10-10.000 g, 1-50 porzioni, e una porzione non supera i 2000 g di una voce del diario); le ricette contano nel tetto comune di 50 alimenti tuoi. Il backup accetta al massimo `BACKUP.maxPortions` (10) porzioni per alimento.
+- **Backup**: `cleanRecipe` e `cleanPortions` (`validation.js`) copiano solo i campi noti; una ricetta rovinata fa rifiutare tutto il file, come ogni altro valore; un alimento tuo senza ricetta si legge com'era. Dal disco (`normalizeRecipe`) una ricetta rovinata si perde ma l'alimento resta usabile col suo `per100g`.
+- **La schermata** (`ui/recipePanel.js`): è la terza vista del foglio alimenti (Aggiungi, Pasto, Ricetta), non un secondo dialog; per scegliere un ingrediente il foglio torna alla ricerca di sempre con una barra «Torna alla ricetta». La ricetta nuova a metà resta in memoria (non su disco) finché non si salva o non si svuota; la modifica di una ricetta salvata si butta uscendo dalla vista. I due moduli della UI si parlano con callback (`recipePanel.js` non importa `foodPanel.js`).
 
 ## Per iniziare
 

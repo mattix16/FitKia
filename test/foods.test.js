@@ -5,7 +5,7 @@ import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, fol
   hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor, suggestQuery } from '../src/data/foods.js';
 import { isPlausibleFood, isPer100Amount, extendedMismatches } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
-import { LIMITS } from '../src/config.js';
+import { LIMITS, BACKUP } from '../src/config.js';
 
 // Le voci registrabili: gli alimenti semplici e i tipi dei gruppi (Latte -> Intero, Scremato...) già "appiattiti" come finiscono nel diario.
 const LOGGABLE = flatFoods();
@@ -536,4 +536,95 @@ test('dizionario curato: i nuovi valori sono facoltativi, ma dove ci sono devono
   }
   assert.deepEqual(problems, []);
   assert.ok(filled >= 0 && filled <= LOGGABLE.length);                                                              // oggi nessuna voce curata li ha: si compilano a poco a poco
+});
+
+// ---------- ricette (Fase 3): un alimento tuo che si ricorda gli ingredienti e la porzione ----------
+const recipeInput = () => ({
+  name: 'Pasta al pomodoro',
+  per100g: { kcal: 169.09, protein: 4.36, carbs: 26.18, fat: 5.09, fiberG: 1.18, satFatG: 0.73, saltG: 0.005, sugarsG: 1.09 },
+  portions: [{ label: '1 porzione', grams: 55 }],
+  recipe: {
+    cookedWeightG: 220, servings: 4,
+    ingredients: [
+      { foodId: 'pasta-cruda', name: 'Pasta (cruda)', grams: 80, kcal: 284, protein: 9.6, carbs: 57.6, fat: 1.2, fiberG: 2.6, satFatG: 0.2, saltG: 0.01, sugarsG: 2.4 },
+      { foodId: 'olio', name: 'Olio extravergine', grams: 10, kcal: 88, protein: 0, carbs: 0, fat: 10, fiberG: 0, satFatG: 1.4, saltG: 0, sugarsG: 0 },
+    ],
+  },
+});
+
+test("makeCustomFood con una ricetta: porta valori, porzioni e ingredienti (copie, non gli stessi oggetti); l'id si può dare per la modifica", () => {
+  const input = recipeInput();
+  const mine = makeCustomFood(input);
+  assert.match(mine.id, /^custom-/);
+  assert.equal(mine.custom, true);
+  assert.deepEqual(mine.per100g, input.per100g);
+  assert.deepEqual(mine.portions, input.portions);
+  assert.deepEqual(mine.recipe, input.recipe);
+  input.recipe.ingredients[0].grams = 1;
+  input.portions[0].grams = 1;
+  assert.equal(mine.recipe.ingredients[0].grams, 80);                       // nessun oggetto in comune con l'input
+  assert.equal(mine.portions[0].grams, 55);
+  assert.equal(makeCustomFood(recipeInput(), 'custom-vecchio').id, 'custom-vecchio');
+  assert.notEqual(makeCustomFood(recipeInput()).id, makeCustomFood(recipeInput()).id);
+});
+
+test('makeCustomFood senza ricetta né porzioni: nessuna chiave in più (gli alimenti tuoi di prima restano com\'erano)', () => {
+  const plain = makeCustomFood({ name: 'Semplice', per100g: { kcal: 10, protein: 1, carbs: 1, fat: 0 } });
+  assert.deepEqual(Object.keys(plain).sort(), ['custom', 'id', 'name', 'per100g']);
+  const empty = makeCustomFood({ name: 'Vuoto', per100g: { kcal: 10, protein: 1, carbs: 1, fat: 0 }, portions: [], recipe: null });
+  assert.deepEqual(Object.keys(empty).sort(), ['custom', 'id', 'name', 'per100g']);
+});
+
+test("normalizeCustomFoods: una ricetta ben formata fa il giro del disco identica; una rovinata si perde ma l'alimento resta; le porzioni rovinate si scartano una per una", () => {
+  const mine = makeCustomFood(recipeInput());
+  const [back] = normalizeCustomFoods(JSON.parse(JSON.stringify([mine])));
+  assert.deepEqual(back, mine);
+
+  const rottenRecipes = [{ ...mine.recipe, cookedWeightG: 0 }, { ...mine.recipe, ingredients: [] }, { ...mine.recipe, ingredients: [{ ...mine.recipe.ingredients[0], kcal: 'tante' }] }, 'pasta', 5, []];
+  for (const recipe of rottenRecipes) {
+    const [kept] = normalizeCustomFoods([{ ...mine, recipe }]);
+    assert.equal(kept.id, mine.id);
+    assert.deepEqual(kept.per100g, mine.per100g);                           // l'alimento si può usare come alimento tuo qualunque
+    assert.equal('recipe' in kept, false);
+    assert.deepEqual(kept.portions, mine.portions);
+  }
+
+  const [mixed] = normalizeCustomFoods([{ ...mine, portions: [{ label: '1 porzione', grams: 55 }, { label: '', grams: 10 }, { label: 'troppa', grams: 5000 }, null, 'x'] }]);
+  assert.deepEqual(mixed.portions, [{ label: '1 porzione', grams: 55 }]);
+  for (const portions of [[], [{ label: '', grams: 10 }], 'boh', null, undefined, {}]) {
+    const [none] = normalizeCustomFoods([{ ...mine, portions }]);
+    assert.equal('portions' in none, false, JSON.stringify(portions));
+  }
+});
+
+test("normalizeCustomFoods: di una ricetta restano solo le chiavi note (anche negli ingredienti); un valore nuovo rovinato di un ingrediente diventa sconosciuto; le porzioni sono al massimo BACKUP.maxPortions", () => {
+  const mine = makeCustomFood(recipeInput());
+  const dirty = JSON.parse(JSON.stringify(mine));
+  dirty.recipe.onclick = 'alert(1)';
+  dirty.recipe.ingredients[0].potassiumMg = 300;
+  dirty.recipe.ingredients[0].fiberG = 'molte';
+  dirty.colour = 'rosso';
+  dirty.portions = Array.from({ length: BACKUP.maxPortions + 3 }, (_, i) => ({ label: `porzione ${i}`, grams: 10 + i }));
+  const [clean] = normalizeCustomFoods([dirty]);
+  assert.equal('onclick' in clean.recipe, false);
+  assert.equal('potassiumMg' in clean.recipe.ingredients[0], false);
+  assert.equal('fiberG' in clean.recipe.ingredients[0], false);              // sconosciuto, non zero
+  assert.equal(clean.recipe.ingredients[1].fiberG, 0);                       // uno zero noto resta zero
+  assert.equal('colour' in clean, false);
+  assert.equal(clean.portions.length, BACKUP.maxPortions);
+});
+
+test('una ricetta è un alimento tuo come gli altri: si cerca per nome, si trova per id, propone la sua porzione (o i grammi dell\'ultima volta) e il diario ne fa una fotografia di soli valori', async () => {
+  const mine = makeCustomFood(recipeInput());
+  assert.deepEqual((await searchFoods('pasta al pomodoro', [mine])).map(f => f.id).slice(0, 1), [mine.id]);
+  assert.equal((await listFoods('', [mine]))[0].recipe.cookedWeightG, 220);   // anche a ricerca vuota, dove ci sono solo gli alimenti tuoi
+  assert.equal(findFood(mine.id, [mine]), mine);
+  assert.deepEqual(defaultServing(mine), { grams: 55, label: '1 porzione' });
+  assert.deepEqual(defaultServing(mine, 120), { grams: 120, label: null });
+  const entry = makeEntry(mine, 275);                                         // 275 g = 5 porzioni da 55 g
+  assert.equal(entry.foodId, mine.id);
+  assert.equal(entry.grams, 275);
+  assert.equal(entry.kcal, Math.round((169.09 * 275) / 100));
+  assert.equal(entry.fiberG, 3.2);
+  assert.deepEqual(Object.keys(entry).sort(), ['carbs', 'fat', 'fiberG', 'foodId', 'grams', 'id', 'kcal', 'name', 'protein', 'saltG', 'satFatG', 'sugarsG']);
 });

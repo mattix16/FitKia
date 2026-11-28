@@ -12,10 +12,11 @@ import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, EXTENDED_KEYS } from '../config.js';
-import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
+import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatWeekdayDate, formatInt, formatGrams, describeExtended } from './format.js';
-import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, deleteCustomFood, getState, getDayLog, getViewedDay,
+import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, describeExtended, describeMacros } from './format.js';
+import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
+import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, updateCustomFood, deleteCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, addFavoriteToMeal } from '../store.js';
 
 const $ = id => document.getElementById(id);
@@ -44,8 +45,9 @@ let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stann
 let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (riga, recente, voce del pasto): scartando la scelta il focus torna lì, e da tastiera non si perde
 let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
-let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati) o 'meal' (gli alimenti già aggiunti, dietro la barra in fondo)
-let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal': tornando si riprende
+let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo) o 'recipe' (la ricetta in corso, dietro il pulsante in alto)
+let picking = false;    // la vista 'add' è aperta per scegliere un INGREDIENTE della ricetta: stessa ricerca, ma ogni «aggiungi» va nella ricetta e non nel pasto (vedi startPicking)
+let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal' o 'recipe': tornando si riprende
 
 const customFoods = () => getState().customFoods;
 /** Cosa si registra: l'alimento scelto o, per un gruppo, il tipo scelto con nome "Gruppo (Tipo)" (la forma di un alimento semplice). */
@@ -138,12 +140,30 @@ const readGrams = () => {
   return grams >= LIMITS.grams.min && grams <= LIMITS.grams.max ? grams : null; // null = non valido
 };
 
-/** Aggiunge e offre subito "Annulla". `meal` e `day` si leggono ORA: il toast può essere premuto più tardi. */
+/** Cosa dice il «+» di una riga (e il suo nome per chi usa un lettore di schermo): mentre si sceglie un ingrediente, che va nella ricetta. */
+const addVerb = () => (picking ? 'Aggiungi alla ricetta' : 'Aggiungi subito');
+
+/** Un ingrediente nella ricetta in corso, con "Annulla" (toglie proprio quella voce). false, con un messaggio, se la ricetta ha già il massimo di ingredienti. */
+function addToRecipe(food, grams) {
+  const item = addIngredient(food, grams);
+  if (!item) {
+    flashStatus($('food-undo'), `La ricetta ha già ${LIMITS.recipe.maxIngredients} ingredienti: togline uno per aggiungerne altri.`, 4000);
+    return false;
+  }
+  renderRecipeBars();                                    // il conteggio della barra «Torna alla ricetta»
+  showUndo($('food-undo'), `${food.name} aggiunto alla ricetta`, () => { removeIngredient(item); renderRecipeBars(); });
+  return true;
+}
+
+/** Aggiunge (al pasto, o alla ricetta mentre se ne sceglie un ingrediente) e offre subito "Annulla". `meal` e `day` si leggono ORA: il toast può essere premuto più tardi.
+ *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. */
 function addWithUndo(food, grams) {
+  if (picking) return addToRecipe(food, grams);
   const meal = currentMeal;
   const day = currentDay;
   const entry = addFood(meal, food, grams, day);
   showUndo($('food-undo'), `${food.name} aggiunto`, () => removeFood(meal, entry.id, day));
+  return true;
 }
 
 // ---------- Modulo "alimento tuo": si vede solo cercando ----------
@@ -352,11 +372,11 @@ function renderResults() {
     return `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ' <span class="text-xs font-semibold text-deep">· tuo</span>' : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
           ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[11px] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
         </span></button>
-      ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `Aggiungi subito ${offer.food.name}: ${servingText(offer)}`)}
+      ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
   }).join('')
     || `<li class="text-sm text-muted">${empty}</li>`;
@@ -370,7 +390,8 @@ function renderResults() {
 /** Preferiti del pasto aperto per primi, poi gli altri (una colazione salvata si può usare anche come snack). */
 const sortedFavorites = () => [...getState().favorites].sort((a, b) => Number(b.mealId === currentMeal) - Number(a.mealId === currentMeal));
 
-/** "Copia dal giorno prima", "Preferiti" e "Recenti": visibili solo se la ricerca è vuota e c'è qualcosa da proporre. */
+/** "Copia dal giorno prima", "Preferiti" e "Recenti": visibili solo se la ricerca è vuota e c'è qualcosa da proporre. Mentre si sceglie un ingrediente restano solo i Recenti:
+ *  copiare un giorno o aggiungere un pasto intero non c'entra con una ricetta. */
 function renderQuick() {
   // I recenti di questo pasto vengono per primi (la colazione propone prima ciò che di solito si mangia a colazione).
   // Contano i giorni a partire da quello aperto all'indietro: su un giorno passato non si vede mai il "futuro".
@@ -384,11 +405,11 @@ function renderQuick() {
       <button type="button" class="eating-button flex-1 min-w-0" data-recent-id="${esc(item.foodId)}" data-grams="${item.grams}">
         <span class="min-w-0 flex-1"><span class="block truncate">${esc(food.name)}</span>
           <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span></span></button>
-      ${quickAddButton(item.foodId, `data-recent-add-id="${esc(item.foodId)}" data-grams="${item.grams}"`, `Aggiungi subito ${food.name}: ${servingText(offer)}`)}</li>`;
+      ${quickAddButton(item.foodId, `data-recent-add-id="${esc(item.foodId)}" data-grams="${item.grams}"`, `${addVerb()} ${food.name}: ${servingText(offer)}`)}</li>`;
   }).join('');
   markAdded();
 
-  const favorites = sortedFavorites();
+  const favorites = picking ? [] : sortedFavorites();
   // Nomi scelti dall'utente: SEMPRE escapeHtml prima di innerHTML (anche negli aria-label).
   $('food-favorites').innerHTML = favorites.map(f => `<li class="flex items-center gap-2">
       <button type="button" data-favorite-id="${esc(f.id)}" aria-label="Aggiungi il preferito ${esc(f.name)}: ${formatFoodCount(f.items.length)}, ${favoriteKcal(f)} kcal"
@@ -398,7 +419,7 @@ function renderQuick() {
         <span class="text-xs text-muted">${f.items.length} · ${favoriteKcal(f)} kcal</span></button>
       <button type="button" data-delete-favorite-id="${esc(f.id)}" aria-label="Elimina il preferito ${esc(f.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('');
 
-  const count = previousDayCount(currentMeal, currentDay);
+  const count = picking ? 0 : previousDayCount(currentMeal, currentDay);
   $('food-repeat').classList.toggle('hidden', count === 0);
   $('food-repeat').textContent = `↻ Copia ${currentDay === todayKey() ? 'da ieri' : 'dal giorno prima'} (${formatFoodCount(count)})`;
   $('food-recents-block').classList.toggle('hidden', recents.length === 0);
@@ -440,10 +461,17 @@ function markPortions(grams) {
   });
 }
 
-/** Il pulsante principale dice "Aggiorna" in modifica; "Annulla modifica" compare solo allora. */
+/** Il pulsante principale dice "Aggiorna" in modifica e «Aggiungi alla ricetta» mentre si sceglie un ingrediente; "Annulla modifica" compare solo in modifica. */
 function syncPicker() {
-  $('food-add').textContent = editing ? 'Aggiorna' : 'Aggiungi';
+  $('food-add').textContent = editing ? 'Aggiorna' : picking ? 'Aggiungi alla ricetta' : 'Aggiungi';
   $('food-picker-close').setAttribute('aria-label', editing ? 'Annulla la modifica' : 'Annulla la scelta');   // la ✕ vale per l'aggiunta e per la modifica
+}
+
+/** Una ricetta scelta (per aggiungerla a un pasto): com'è fatta e il pulsante per correggerla (apre la vista Ricetta). Con `null`, o con un alimento qualunque, si nasconde. */
+function showRecipeActions(food) {
+  const recipe = food?.recipe;
+  $('food-recipe-actions').classList.toggle('hidden', !recipe);
+  $('food-recipe-note').textContent = recipe ? `${formatIngredientCount(recipe.ingredients.length)} · ${formatGrams(recipe.cookedWeightG)} g dopo la cottura` : '';
 }
 
 function showPicker({ title, food, grams }) {
@@ -452,6 +480,7 @@ function showPicker({ title, food, grams }) {
   renderVariants(food);
   renderPortions(variantFood(food, variantId));          // per un gruppo: le porzioni del tipo scelto
   syncPicker();
+  showRecipeActions(editing || picking ? null : food);   // non si corregge una ricetta mentre si cambiano i grammi di una voce del diario, o mentre se ne sceglie un'altra come ingrediente
   $('food-picker').classList.remove('hidden');
   renderMealBar();                                       // il picker occupa il piede: la barra del pasto si ritira
   revealChosenVariant();
@@ -468,7 +497,8 @@ function closePicker() {
   pickerOpener = null;
   $('food-picker').classList.add('hidden');
   syncPicker();
-  renderMealBar();                                       // piede libero: torna la barra del pasto
+  showRecipeActions(null);
+  renderMealBar();                                       // piede libero: tornano le barre (del pasto, o della ricetta)
 }
 
 /** Scarta la scelta (o la modifica in corso) e torna all'elenco, con la ricerca intatta: la ✕ del picker, Esc e «indietro» passano da qui.
@@ -495,7 +525,7 @@ function showPreview() {
   const n = target && grams ? (editing ? scaleEntry(editing.entry, grams) : nutrientsFor(chosenFood(), grams)) : null;
   $('food-add').disabled = !n;
   markPortions(grams);
-  $('food-preview').textContent = n ? `${formatInt(n.kcal)} kcal · Prot. ${formatGrams(n.protein)} g · Carb. ${formatGrams(n.carbs)} g · Gras. ${formatGrams(n.fat)} g` : '';   // calcolo dinamico mentre scrivi
+  $('food-preview').textContent = n ? describeMacros(n) : '';   // calcolo dinamico mentre scrivi
   $('food-preview-extra').textContent = n ? describeExtended(n) : '';   // fibre, saturi, sale, zuccheri: solo i noti; senza nessuno la riga è vuota e sparisce (empty:hidden)
 }
 
@@ -527,56 +557,163 @@ function renderEntries() {
   renderMealBar();                                       // conteggio e kcal della barra in fondo
 }
 
-// ---------- Le due viste del centro: "Aggiungi" e "Pasto" (la seconda dietro la barra in fondo) ----------
+// ---------- Le tre viste del centro: "Aggiungi", "Pasto" (dietro la barra in fondo) e "Ricetta" (dietro il pulsante in alto) ----------
 
-/** La barra in fondo: "Pranzo · 2 alimenti" e le kcal del pasto, un tocco per vederli. Solo nella vista Aggiungi, con almeno un alimento e a picker
- *  chiuso (il picker occupa già il piede); con la tastiera aperta la nasconde il CSS. */
+/** La barra in fondo: "Pranzo · 2 alimenti" e le kcal del pasto, un tocco per vederli. Solo nella vista Aggiungi, con almeno un alimento, a picker
+ *  chiuso (il picker occupa già il piede) e non mentre si sceglie un ingrediente (lì c'è la barra della ricetta); con la tastiera aperta la nasconde il CSS. */
 function renderMealBar() {
   const entries = dayLog()[currentMeal] ?? [];
   const label = MEALS.find(meal => meal.id === currentMeal).label;
   const kcal = mealTotals(dayLog(), currentMeal).kcal;
   const count = formatFoodCount(entries.length);
-  $('food-meal-bar').classList.toggle('hidden', view !== 'add' || entries.length === 0 || Boolean(selected || editing));
+  $('food-meal-bar').classList.toggle('hidden', view !== 'add' || picking || entries.length === 0 || Boolean(selected || editing));
   $('food-meal-bar-label').textContent = `${label} · ${count}`;
   $('food-meal-bar-kcal').textContent = `${kcal} kcal`;
   $('food-meal-bar').setAttribute('aria-label', `Vedi gli alimenti di ${label}: ${count}, ${kcal} kcal`);
+  renderRecipeBars();                                    // le barre del piede sono tutte qui: quando cambia una, cambiano le altre
 }
 
-/** Mostra la vista: nel centro "Aggiungi" o "Pasto"; nell'intestazione la ricerca o "indietro". */
+/** Le barre del piede della ricetta. Mentre si sceglie un ingrediente (e a picker chiuso) «Torna alla ricetta · 2 ingredienti» prende il posto della barra del pasto;
+ *  nella vista Ricetta c'è «Salva». */
+function renderRecipeBars() {
+  const count = ingredientCount();
+  const text = count === 0 ? 'Nessun ingrediente' : formatIngredientCount(count);
+  $('recipe-picking-bar').classList.toggle('hidden', !(view === 'add' && picking) || Boolean(selected || editing));
+  $('recipe-picking-count').textContent = text;
+  $('recipe-picking-bar').setAttribute('aria-label', `Torna alla ricetta: ${text.toLowerCase()}`);
+  $('food-recipe-bar').classList.toggle('hidden', view !== 'recipe');
+}
+
+/** Il titolo del foglio: il pasto (e il giorno, se non è oggi); mentre si sceglie un ingrediente o si scrive la ricetta, dice quello. */
+function syncTitle() {
+  const label = MEALS.find(meal => meal.id === currentMeal).label;
+  $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : picking ? 'Scegli un ingrediente'
+    : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
+}
+
+/** Il pulsante «Ricetta» in alto: solo nella vista Aggiungi e non mentre si sceglie un ingrediente (una ricetta dentro una ricetta si fa salvando la prima: poi si cerca
+ *  come un alimento). Con una ricetta nuova scritta a metà dice «Riprendi». */
+function syncRecipeEntry() {
+  const resume = hasRecipeDraft();
+  $('recipe-new').classList.toggle('hidden', view !== 'add' || picking);
+  $('recipe-new-label').textContent = resume ? 'Riprendi ricetta' : 'Ricetta';
+  $('recipe-new').setAttribute('aria-label', resume ? 'Riprendi ricetta in corso' : 'Crea una nuova ricetta');   // il nome accessibile contiene il testo visibile («Riprendi ricetta», «Ricetta»)
+}
+
+/** Mostra la vista: nel centro "Aggiungi", "Pasto" o "Ricetta"; nell'intestazione la ricerca o "indietro". */
 function applyView(next) {
   view = next;
   const meal = view === 'meal';
-  $('food-add-view').classList.toggle('hidden', meal);
+  const recipe = view === 'recipe';
+  $('food-add-view').classList.toggle('hidden', meal || recipe);
   $('food-meal-view').classList.toggle('hidden', !meal);
-  $('food-search').classList.toggle('hidden', meal);
-  $('food-meal-back').classList.toggle('hidden', !meal);
+  $('food-recipe-view').classList.toggle('hidden', !recipe);
+  $('food-search').classList.toggle('hidden', meal || recipe);
+  $('food-meal-back').classList.toggle('hidden', !(meal || recipe));
+  $('food-meal-back-label').textContent = recipe ? 'Torna agli alimenti' : 'Aggiungi altri alimenti';
+  syncTitle();
+  syncRecipeEntry();
   renderMealBar();
 }
 
-/** Cambio di vista fatto da chi usa il foglio: ricorda e riprende lo scorrimento, chiude una modifica aperta (la vista Aggiungi non ha "Aggiorna")
- *  e porta il focus dove serve, mai sulla ricerca (si aprirebbe la tastiera). */
+/** Cambio di vista fatto da chi usa il foglio: ricorda e riprende lo scorrimento della vista Aggiungi, chiude una modifica aperta (solo la vista Pasto ha "Aggiorna") o un alimento
+ *  scelto (entrando nella ricetta) e porta il focus dove serve, mai sulla ricerca (si aprirebbe la tastiera). */
 function setView(next) {
   if (next === view) return;
-  if (next === 'meal') addScroll = $('food-scroll').scrollTop;
-  if (next === 'add' && editing) {
+  if (view === 'add') addScroll = $('food-scroll').scrollTop;
+  if ((next !== 'meal' && editing) || (next === 'recipe' && selected)) {
     closePicker();
     renderEntries();                                     // toglie l'evidenziazione della riga che si stava modificando
   }
   applyView(next);
-  $('food-scroll').scrollTop = next === 'meal' ? 0 : addScroll;
-  const bar = $('food-meal-bar');
-  (next === 'meal' ? $('food-meal-back') : bar.classList.contains('hidden') ? $('food-close') : bar).focus();
+  $('food-scroll').scrollTop = next === 'add' ? addScroll : 0;
+  const footerBar = [$('recipe-picking-bar'), $('food-meal-bar')].find(bar => !bar.classList.contains('hidden'));   // la barra del piede visibile, se c'è
+  (next === 'add' ? footerBar ?? $('food-close') : $('food-meal-back')).focus();
+}
+
+/** «Indietro» dalle viste Pasto e Ricetta (il pulsante in alto, Esc, Indietro di Android): si torna ad aggiungere. Una MODIFICA di ricetta non salvata si lascia cadere
+ *  (la ricetta salvata non è stata toccata); una ricetta NUOVA resta come bozza. */
+function showAddView() {
+  if (view === 'recipe') leaveRecipeEditor();
+  setView('add');
+}
+
+// ---------- Scegliere gli ingredienti: la vista Aggiungi, con ogni «aggiungi» che va nella ricetta ----------
+
+/** Cosa dice il campo di ricerca (anche per i lettori di schermo). */
+function syncSearchLabels() {
+  $('food-search').placeholder = picking ? 'Cerca un ingrediente...' : 'Cerca un alimento...';
+  $('food-search').setAttribute('aria-label', picking ? 'Cerca un ingrediente' : 'Cerca un alimento');
+}
+
+/** Si entra o si esce dalla scelta di un ingrediente: la ricerca riparte vuota e lo scorrimento da capo (erano di un altro uso della stessa lista). */
+function setPicking(next) {
+  picking = next;
+  addScroll = 0;
+  $('food-search').value = '';
+  forceRaw = '';
+  syncSearchLabels();
+  syncTitle();
+  syncRecipeEntry();
+  showResults();                                         // i risultati si ridisegnano da soli: «+» con un'altra etichetta, senza i preferiti
+}
+
+/** «Aggiungi un ingrediente» nella vista Ricetta: si apre la ricerca di sempre, in modo «scelta di un ingrediente». */
+function startPicking() {
+  setPicking(true);
+  setView('add');
+}
+
+/** Si torna alla ricetta (la barra «Torna alla ricetta», o «indietro» a ricerca vuota): gli ingredienti scelti sono già nella bozza. */
+function finishPicking() {
+  setView('recipe');
+  setPicking(false);                                     // dopo il cambio di vista: setView ricorda lo scorrimento della lista, e setPicking lo azzera
+}
+
+/** Il pulsante «Ricetta» in alto: la ricetta nuova (o quella lasciata a metà), con il testo cercato come nome se la bozza non ne ha uno. */
+function openNewRecipe() {
+  const typed = $('food-search').value;
+  const name = barcodeOf(typed) ? '' : customFoodNameFor(typed).slice(0, LIMITS.customFood.nameMax);   // un codice a barre non è un nome
+  openRecipeEditor({ name });
+  setView('recipe');
+}
+
+/** «Modifica ricetta» nell'alimento scelto: la ricetta si apre nella sua vista, con i suoi ingredienti (setView chiude il picker). */
+function editSelectedRecipe() {
+  if (!selected?.recipe) return;
+  if (openRecipeEditor({ recipeId: selected.id })) setView('recipe');
+}
+
+/** La ricetta è stata salvata (nuova, o corretta): si torna all'elenco con la ricetta scelta, pronta da aggiungere al pasto, e un messaggio con «Annulla» dice cosa è successo.
+ *  Come per un alimento tuo appena creato. `previous` = com'era la ricetta, se si stava modificando. */
+function recipeSaved(food, { previous }) {
+  setView('add');
+  $('food-search').value = food.name;                    // la mostra tra i risultati
+  forceRaw = '';
+  showResults();
+  selected = food;
+  variantId = null;
+  editing = null;
+  showPicker({ title: food.name, food, grams: defaultServing(food).grams });
+  renderEntries();
+  showUndo($('food-undo'), previous ? `«${food.name}» aggiornata` : `«${food.name}» salvata tra i tuoi alimenti`, () => {
+    if (previous) updateCustomFood(previous.id, previous);   // com'era: il diario non cambia mai, le sue voci sono fotografie
+    else deleteCustomFood(food.id);
+    if (selected?.id === food.id) closePicker();
+    showResults();
+  });
 }
 
 /** «Indietro» nel foglio: Esc, il tasto Indietro di Android (main.js) e quello del browser (la guardia di cronologia) passano tutti da qui. Una scaletta (foodSheetBack):
- *  alimento scelto -> ricerca -> foglio, e dalla vista Pasto prima si torna ad aggiungere. true = ha scartato qualcosa e il foglio resta aperto;
- *  false = non c'era niente da scartare (o il foglio non è aperto): chi chiama lo chiude. */
+ *  alimento scelto -> ricerca -> (se si sceglieva un ingrediente) ricetta -> foglio, e dalle viste Pasto e Ricetta prima si torna ad aggiungere. true = ha scartato qualcosa e il foglio
+ *  resta aperto; false = non c'era niente da scartare (o il foglio non è aperto): chi chiama lo chiude. */
 export function foodPanelBack() {
   if (!$('food-dialog').open) return false;
-  const step = foodSheetBack({ pickerOpen: Boolean(selected || editing), view, searchText: $('food-search').value });
+  const step = foodSheetBack({ pickerOpen: Boolean(selected || editing), view, searchText: $('food-search').value, picking });
   if (step === 'close-picker') discardPicker();
-  else if (step === 'show-add') setView('add');
+  else if (step === 'show-add') showAddView();
   else if (step === 'clear-search') clearSearch();
+  else if (step === 'show-recipe') finishPicking();
   return step !== 'close-panel';
 }
 
@@ -629,7 +766,12 @@ export function mountFoodPanel() {
     if (!$('food-add').disabled) $('food-add').click();
   });
   $('food-meal-bar').addEventListener('click', () => setView('meal'));
-  $('food-meal-back').addEventListener('click', () => setView('add'));
+  $('food-meal-back').addEventListener('click', showAddView);
+  // Ricette (Fase 3): la vista, gli eventi del suo modulo e i tre modi di entrarci o uscirne (il pulsante in alto, «Modifica ricetta», la barra «Torna alla ricetta»).
+  mountRecipePanel({ startPicking, onSaved: recipeSaved });
+  $('recipe-new').addEventListener('click', openNewRecipe);
+  $('recipe-edit').addEventListener('click', editSelectedRecipe);
+  $('recipe-picking-bar').addEventListener('click', finishPicking);
   // Esc: la scaletta decide (alimento scelto -> ricerca -> foglio). Si intercetta il tasto e non solo `cancel`: in un campo di ricerca il browser svuota il testo
   // e chiude il foglio insieme, saltando un gradino.
   dialog.addEventListener('keydown', event => {
@@ -652,8 +794,8 @@ export function mountFoodPanel() {
       const food = findResult(quick.dataset.quickAddId);
       if (!food) return;
       const offer = proposal(food, usage());
-      addWithUndo(offer.food, offer.grams);
-      return flashAdded(offer.food.id);
+      if (addWithUndo(offer.food, offer.grams)) flashAdded(offer.food.id);   // niente spunta se la ricetta è piena: il messaggio lo dice
+      return;
     }
     const button = event.target.closest('[data-food-id]');
     if (!button) return;
@@ -687,8 +829,8 @@ export function mountFoodPanel() {
     if (add) {                                            // "+": la porzione dell'ultima volta, subito, con "Annulla"
       const food = foodById(add.dataset.recentAddId);
       if (!food) return;
-      addWithUndo(food, Number(add.dataset.grams));
-      return flashAdded(food.id);
+      if (addWithUndo(food, Number(add.dataset.grams))) flashAdded(food.id);
+      return;
     }
     const row = event.target.closest('[data-recent-id]');
     const food = row && foodById(row.dataset.recentId);
@@ -724,7 +866,7 @@ export function mountFoodPanel() {
       return;
     }
     if (!selected) return;
-    addWithUndo(chosenFood(), grams);                    // un gruppo registra il tipo scelto: id del tipo, nome "Gruppo (Tipo)"
+    if (!addWithUndo(chosenFood(), grams)) return;       // un gruppo registra il tipo scelto: id del tipo, nome "Gruppo (Tipo)"; false = la ricetta è piena, la scelta resta
     closePicker();
     $('food-search').value = '';
     showResults();
@@ -814,11 +956,12 @@ export function mountFoodPanel() {
 export function openFoodPanel(mealId) {
   currentMeal = mealId;
   currentDay = getViewedDay();                           // fissato ORA: da qui in poi la finestra non cambia giorno
+  picking = false;                                       // si apre sempre per aggiungere al pasto, non per scegliere un ingrediente
+  leaveRecipeEditor();                                   // una modifica di ricetta lasciata a metà si butta; una ricetta nuova resta come bozza (il pulsante «Ricetta» dirà «Riprendi»)
+  syncSearchLabels();
   closePicker();
   addScroll = 0;
-  applyView('add');                                      // si apre sempre sulla vista Aggiungi
-  const label = MEALS.find(meal => meal.id === mealId).label;
-  $('food-dialog-title').textContent = currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
+  applyView('add');                                      // si apre sempre sulla vista Aggiungi (il titolo, che dice il pasto e il giorno, lo scrive applyView)
   $('food-search').value = '';
   forceRaw = '';                                         // ogni apertura riparte con la correzione attiva
   $('food-undo').textContent = '';

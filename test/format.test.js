@@ -1,7 +1,8 @@
 // ui/format.js: numeri e testi per la schermata (Beta Testing Report, S17): virgola decimale ovunque, sigle scritte per esteso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatGrams, formatInt, describeTargets, formatWeekdayShort, formatEditingDay, titleForDay, ofDay, formatNutrientGrams, describeExtendedTotal, describeExtended } from '../src/ui/format.js';
+import { formatGrams, formatInt, describeTargets, formatWeekdayShort, formatEditingDay, titleForDay, ofDay, formatNutrientGrams, describeExtendedTotal, describeExtended,
+  describeMacros, formatIngredientCount, describeExtendedGaps } from '../src/ui/format.js';
 
 test('formatGrams: virgola decimale all\'italiana, al massimo un decimale, e niente «,0» sui numeri interi', () => {
   assert.equal(formatGrams(6.8), '6,8');
@@ -64,7 +65,7 @@ test('describeExtendedTotal: «14 g · 6 alimenti su 9»; se tutti gli alimenti 
 });
 
 // Dentro ogni voce lo spazio è «non divisibile»: la riga va a capo solo tra una voce e l'altra, mai tra il 5 e il g di «Zuccheri 5 g».
-const noBreak = text => text.replaceAll(' ', ' ');
+const noBreak = text => text.replaceAll(' ', '\u00a0');
 const line = (...items) => items.map(noBreak).join(' · ');
 
 test('describeExtended: solo i nuovi valori NOTI di una porzione, nell\'ordine fisso e con le etichette per esteso; nessuno noto = testo vuoto', () => {
@@ -78,4 +79,33 @@ test('describeExtended: le voci si separano con « · » (spazi veri, dove si pu
   const items = describeExtended({ fiberG: 3.5, satFatG: 2.5, saltG: 1.2, sugarsG: 5 }).split(' · ');
   assert.equal(items.length, 4);
   for (const item of items) assert.equal(item.includes(' '), false, `«${item}» contiene uno spazio che permette di andare a capo`);
+});
+
+// ---------- ricette (Fase 3): la riga di kcal e macro e ciò che di una ricetta non si salva ----------
+
+test('describeMacros: kcal intere e macro con la virgola e un decimale, per una porzione come per 100 g di ricetta (che ha due decimali)', () => {
+  assert.equal(describeMacros({ kcal: 372, protein: 9.6, carbs: 57.6, fat: 11.2 }), line('372 kcal', 'Prot. 9,6 g', 'Carb. 57,6 g', 'Gras. 11,2 g'));
+  assert.equal(describeMacros({ kcal: 169.09, protein: 4.36, carbs: 26.18, fat: 5.09 }), line('169 kcal', 'Prot. 4,4 g', 'Carb. 26,2 g', 'Gras. 5,1 g'));
+  assert.equal(describeMacros({ kcal: 0, protein: 0, carbs: 0, fat: 0 }), line('0 kcal', 'Prot. 0 g', 'Carb. 0 g', 'Gras. 0 g'));
+  assert.equal(describeMacros({ kcal: 12345.4, protein: 0, carbs: 0, fat: 0 }), line('12.345 kcal', 'Prot. 0 g', 'Carb. 0 g', 'Gras. 0 g'));   // il punto dei migliaia da cinque cifre, come formatInt
+});
+
+test('describeMacros: come describeExtended, le voci si separano con « · » (spazi veri) e dentro una voce non c\'è nessuno spazio divisibile: su uno schermo stretto non resta una «g» da sola', () => {
+  const items = describeMacros({ kcal: 372, protein: 9.6, carbs: 57.6, fat: 11.2 }).split(' · ');
+  assert.equal(items.length, 4);
+  for (const item of items) assert.equal(item.includes(' '), false, `«${item}» contiene uno spazio che permette di andare a capo`);
+});
+
+test('formatIngredientCount: «1 ingrediente» / «3 ingredienti» (anche 0)', () => {
+  assert.deepEqual([0, 1, 2, 20].map(formatIngredientCount), ['0 ingredienti', '1 ingrediente', '2 ingredienti', '20 ingredienti']);
+});
+
+test('describeExtendedGaps: per ogni nuovo valore che non tutti gli ingredienti conoscono dice «nessun dato» o in quanti ingredienti è noto; i completi non compaiono', () => {
+  const entry = (knownCount, totalCount) => ({ value: 1, knownCount, totalCount });
+  assert.deepEqual(describeExtendedGaps({ fiberG: entry(3, 3), satFatG: entry(3, 3), saltG: entry(3, 3), sugarsG: entry(3, 3) }), []);
+  assert.deepEqual(describeExtendedGaps({ fiberG: entry(1, 3), satFatG: entry(3, 3), saltG: entry(0, 3), sugarsG: entry(2, 3) }),
+    ['fibre (noto in 1 ingrediente su 3)', 'sale (nessun dato)', 'zuccheri (noto in 2 ingredienti su 3)']);
+  assert.deepEqual(describeExtendedGaps({ fiberG: entry(0, 1), satFatG: entry(0, 1), saltG: entry(0, 1), sugarsG: entry(0, 1) }),
+    ['fibre (nessun dato)', 'grassi saturi (nessun dato)', 'sale (nessun dato)', 'zuccheri (nessun dato)']);
+  assert.deepEqual(describeExtendedGaps({ fiberG: entry(0, 0), satFatG: entry(0, 0), saltG: entry(0, 0), sugarsG: entry(0, 0) }), []);     // nessun ingrediente: niente da dire
 });

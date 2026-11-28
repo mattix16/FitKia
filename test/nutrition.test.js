@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateBmr, calculateTargets, ringDashArray, nutrientsFor, toPercent, dailyEnergyDelta, weeklyRateFor, effectiveWeeklyRateKg,
-  weightTrendKgPerWeek, estimateGoalDate, projectGoal, summarizeDays } from '../src/nutrition.js';
-import { RING_CIRCUMFERENCE } from '../src/config.js';
+  weightTrendKgPerWeek, estimateGoalDate, projectGoal, summarizeDays, isPortion } from '../src/nutrition.js';
+import { RING_CIRCUMFERENCE, BACKUP } from '../src/config.js';
 
 const man = { weightKg: 80, heightCm: 180, age: 30, sex: 'male' };
 
@@ -152,4 +152,16 @@ test('summarizeDays: la banda è 85%-105% dell\'obiettivo; nessun giorno complet
   assert.equal(summarizeDays(day(2101), 2000, TODAY).daysInTarget, 0);
   assert.deepEqual(summarizeDays([{ date: TODAY, kcal: 900, protein: 30 }], 2000, TODAY), { completeDays: 0, avgKcal: null, avgProtein: null, daysInTarget: 0 });
   assert.deepEqual(summarizeDays([], 2000, TODAY), { completeDays: 0, avgKcal: null, avgProtein: null, daysInTarget: 0 });
+});
+
+// ---------- porzioni (Fase 3): una porzione valida, una sola regola per il file letto dal disco e per il backup ----------
+test("isPortion: etichetta di testo non vuota (al massimo BACKUP.maxTextLength) e grammi tra 1 e 2000; niente altro passa per valido", () => {
+  for (const fine of [{ label: '1 porzione', grams: 55 }, { label: 'x', grams: 1 }, { label: 'x'.repeat(BACKUP.maxTextLength), grams: 2000 }, { label: '1 uovo', grams: 60.5 }, { label: 'a', grams: 1, extra: true }]) {
+    assert.equal(isPortion(fine), true, JSON.stringify(fine));
+  }
+  for (const bad of [null, undefined, 'porzione', 5, [], {}, { label: '1 porzione' }, { grams: 55 }, { label: '', grams: 55 }, { label: '   ', grams: 55 }, { label: 5, grams: 55 },
+    { label: 'x'.repeat(BACKUP.maxTextLength + 1), grams: 55 }, { label: 'a', grams: 0 }, { label: 'a', grams: 0.9 }, { label: 'a', grams: 2001 }, { label: 'a', grams: -5 },
+    { label: 'a', grams: NaN }, { label: 'a', grams: Infinity }, { label: 'a', grams: '55' }, { label: 'a', grams: null }]) {
+    assert.equal(isPortion(bad), false, JSON.stringify(bad));
+  }
 });

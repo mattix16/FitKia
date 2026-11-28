@@ -1,5 +1,5 @@
 import { SEX_OFFSET, ACTIVITY, RING_CIRCUMFERENCE, MOVING_AVERAGE_DAYS, WEIGHT_CHART, KCAL_PER_KG, RATES, DEFAULT_RATE, TARGET_BAND,
-  WEIGHT_TREND_DAYS, MIN_TREND_KG_PER_WEEK, MAX_ETA_WEEKS, TARGET_SCALE_GAP_KG, EXTENDED_NUTRIENTS, EXTENDED_KEYS } from './config.js';
+  WEIGHT_TREND_DAYS, MIN_TREND_KG_PER_WEEK, MAX_ETA_WEEKS, TARGET_SCALE_GAP_KG, EXTENDED_NUTRIENTS, EXTENDED_KEYS, LIMITS, BACKUP } from './config.js';
 
 export function calculateBmr({ weightKg, heightCm, age, sex }) {
   if (!(sex in SEX_OFFSET)) throw new Error(`Sesso non valido: ${sex}`);
@@ -65,6 +65,12 @@ export const isKnownAmount = value => typeof value === 'number' && Number.isFini
 
 /** Un nuovo valore PER 100 g valido: noto (vedi isKnownAmount) e non oltre 100 g, perché in 100 g di alimento non ce ne possono stare di più. */
 export const isPer100Amount = value => isKnownAmount(value) && value <= 100;
+
+/** Una porzione di un alimento, come quelle del dizionario ({ label: «1 uovo», grams: 60 }): etichetta di testo non vuota (al massimo BACKUP.maxTextLength caratteri) e grammi
+ *  nei limiti di una voce del diario. Una sola regola per ciò che si legge dal disco (foods.js) e per il backup (validation.js). */
+export const isPortion = portion => portion !== null && typeof portion === 'object' && !Array.isArray(portion)
+  && typeof portion.label === 'string' && portion.label.trim() !== '' && portion.label.length <= BACKUP.maxTextLength
+  && Number.isFinite(portion.grams) && portion.grams >= LIMITS.grams.min && portion.grams <= LIMITS.grams.max;
 
 /** Arrotonda a `decimals` cifre (round-half-up come Math.round: lo stesso arrotondamento di kcal e macro). */
 export const roundTo = (value, decimals) => { const factor = 10 ** decimals; return Math.round(value * factor) / factor; };

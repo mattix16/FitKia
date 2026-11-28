@@ -20,8 +20,9 @@
 //            «0 g di fibre» è un dato (l'olio non ne ha), «non lo so» no, e la schermata scrive «—». Si compilano a poco a poco (gli alimenti base dalle tabelle CREA,
 //            i prodotti di marca da Open Food Facts: sale = sodio × 2,5); il test del dizionario controlla che, dove ci sono, tornino con i macro (vedi extendedMismatches).
 import { newId } from '../id.js';
-import { EXTENDED_KEYS } from '../config.js';
-import { isPer100Amount } from '../nutrition.js';
+import { EXTENDED_KEYS, BACKUP } from '../config.js';
+import { isPer100Amount, isPortion } from '../nutrition.js';
+import { normalizeRecipe } from '../recipes.js';
 import { foldText, stemWord, stemsOf, wordsOf, queryTokens } from './searchText.js';
 import { createSpeller, correctQuery } from './spelling.js';
 
@@ -818,11 +819,26 @@ export function suggestQuery(query, customFoods = []) {
 /** I nuovi valori (fibre, saturi, sale, zuccheri) validi di un per100g: gli altri restano sconosciuti, cioè senza chiave (mai null, mai uno zero inventato). */
 const validExtended = per100g => Object.fromEntries(EXTENDED_KEYS.filter(key => isPer100Amount(per100g[key])).map(key => [key, per100g[key]]));
 
-/** Un alimento personale nuovo: `per100g` = { kcal, protein, carbs, fat } e, solo se noti, fiberG, satFatG, saltG, sugarsG (vedi validateCustomFood). */
-export const makeCustomFood = ({ name, per100g }) => ({
-  id: `custom-${newId()}`, name, custom: true,
-  per100g: { kcal: per100g.kcal, protein: per100g.protein, carbs: per100g.carbs, fat: per100g.fat, ...validExtended(per100g) },
-});
+/** Le porzioni valide di un alimento tuo, ricopiate una per una: le rovinate si scartano, al massimo BACKUP.maxPortions. */
+const validPortions = raw => (Array.isArray(raw) ? raw.filter(isPortion).slice(0, BACKUP.maxPortions).map(({ label, grams }) => ({ label, grams })) : []);
+
+/** Una ricetta come la dà validateRecipe, ricopiata (due livelli: la ricetta e i suoi ingredienti) così l'alimento e chi l'ha creato non condividono nulla. */
+const copyRecipe = recipe => ({ ...recipe, ingredients: recipe.ingredients.map(item => ({ ...item })) });
+
+/**
+ * Un alimento personale nuovo: `per100g` = { kcal, protein, carbs, fat } e, solo se noti, fiberG, satFatG, saltG, sugarsG (vedi validateCustomFood).
+ * Una RICETTA (vedi validateRecipe) è lo stesso alimento con in più `recipe` (gli ingredienti e il peso dopo la cottura, per poterla modificare) e, se dichiarate, le `portions`:
+ * per100g è il suo valore calcolato, quello che usano la ricerca, il tasto + e i Recenti senza sapere cosa sia una ricetta. `id` si dà solo per rifare un alimento esistente (modifica).
+ */
+export const makeCustomFood = ({ name, per100g, portions, recipe }, id = `custom-${newId()}`) => {
+  const kept = validPortions(portions);
+  return {
+    id, name, custom: true,
+    per100g: { kcal: per100g.kcal, protein: per100g.protein, carbs: per100g.carbs, fat: per100g.fat, ...validExtended(per100g) },
+    ...(kept.length > 0 ? { portions: kept } : {}),
+    ...(recipe ? { recipe: copyRecipe(recipe) } : {}),
+  };
+};
 
 /** Il nome che il modulo "alimento tuo" propone per ciò che hai cercato: "torta  della nonna" -> "Torta della nonna". */
 export function customFoodNameFor(query) {
@@ -837,11 +853,19 @@ function withoutBrokenExtended(per100g) {
   return clean;
 }
 
-/** Alimenti personali letti dal disco o da un backup -> solo quelli ben formati (kcal e macro numeri; i nuovi valori, se rovinati, si scartano uno per uno). */
+/**
+ * Alimenti personali letti dal disco o da un backup -> solo quelli ben formati (kcal e macro numeri; i nuovi valori, se rovinati, si scartano uno per uno).
+ * Porzioni e ricetta (Fase 3) sono facoltative e si ripuliscono da sole: una porzione rovinata si scarta, una ricetta rovinata si perde, ma l'alimento resta usabile
+ * come alimento tuo qualunque (ha il suo per100g). Il backup è più severo: vedi cleanCustomFoods in validation.js.
+ */
 export function normalizeCustomFoods(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter(f => f && typeof f.id === 'string' && typeof f.name === 'string' && f.per100g
       && ['kcal', 'protein', 'carbs', 'fat'].every(k => Number.isFinite(f.per100g[k])))
-    .map(f => ({ id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true }));
+    .map(f => {
+      const portions = validPortions(f.portions);
+      const recipe = normalizeRecipe(f.recipe);
+      return { id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true, ...(portions.length > 0 ? { portions } : {}), ...(recipe ? { recipe } : {}) };
+    });
 }

@@ -1,7 +1,8 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
   DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS } from './config.js';
-import { isPlausibleFood, extendedMismatches, roundTo } from './nutrition.js';
+import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
+import { computeRecipe, recipePortions } from './recipes.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -99,19 +100,29 @@ const EXTENDED_MISMATCH_MESSAGE = {
   sugarsG: 'Gli zuccheri non possono superare i carboidrati.',
 };
 
+/** Il nome di un alimento tuo o di una ricetta (sono lo stesso elenco): ripulito, non vuoto, non troppo lungo, senza doppioni (`existingNames` = dizionario + tuoi) e sotto
+ *  il tetto di alimenti personali (`customCount` = quanti ce ne sono già). Restituisce il nome ripulito e l'errore, o null. */
+function checkFoodName(rawName, existingNames, customCount, emptyMessage) {
+  const { nameMax } = LIMITS.customFood;
+  const name = String(rawName ?? '').trim().replace(/\s+/g, ' ');
+  let error = null;
+  if (!name) error = emptyMessage;
+  else if (name.length > nameMax) error = `Massimo ${nameMax} caratteri.`;
+  else if (customCount >= MAX_CUSTOM_FOODS) error = `Massimo ${MAX_CUSTOM_FOODS} alimenti personali.`;
+  else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un alimento con questo nome.';
+  return { name, error };
+}
+
 /**
  * Alimento personale: nome e valori per 100 g. `existingNames` = nomi già presenti (dizionario + tuoi).
  * Fibre, grassi saturi, sale e zuccheri (`fiberG`, `satFatG`, `saltG`, `sugarsG`) sono FACOLTATIVI: vuoto o assente = sconosciuto (la chiave non c'è nel risultato,
  * mai uno zero inventato); «0» è un dato. Con la virgola decimale va bene; si arrotondano come in config.js (1 decimale, il sale 2).
  */
 export function validateCustomFood(raw, existingNames = [], customCount = 0) {
-  const { nameMax, kcalMax, macroMax } = LIMITS.customFood;
+  const { kcalMax, macroMax } = LIMITS.customFood;
   const errors = {};
-  const name = String(raw.name ?? '').trim().replace(/\s+/g, ' ');
-  if (!name) errors.name = "Scrivi il nome dell'alimento.";
-  else if (name.length > nameMax) errors.name = `Massimo ${nameMax} caratteri.`;
-  else if (customCount >= MAX_CUSTOM_FOODS) errors.name = `Massimo ${MAX_CUSTOM_FOODS} alimenti personali.`;
-  else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) errors.name = 'Esiste già un alimento con questo nome.';
+  const { name, error: nameError } = checkFoodName(raw.name, existingNames, customCount, "Scrivi il nome dell'alimento.");
+  if (nameError) errors.name = nameError;
 
   const kcal = Math.round(parseNumber(raw.kcal));
   const [protein, carbs, fat] = ['protein', 'carbs', 'fat'].map(k => Math.round(parseNumber(raw[k]) * 10) / 10);
@@ -139,6 +150,90 @@ export function validateCustomFood(raw, existingNames = [], customCount = 0) {
   }
   const ok = Object.keys(errors).length === 0;
   return { ok, errors, value: ok ? { name, per100g: { kcal, protein, carbs, fat, ...extended } } : null };
+}
+
+/** I valori per 100 g di una ricetta sono fisicamente possibili? Contano solo le MASSE (100 g di piatto non contengono più di 100 g di nutrienti) e il tetto delle kcal:
+ *  la coerenza fine tra i valori (saturi sotto i grassi, zuccheri sotto i carboidrati, 4P+4C+9G) è già stata controllata sugli alimenti da cui vengono gli ingredienti,
+ *  e sommata su più ingredienti rifarebbe l'errore degli arrotondamenti una volta per ingrediente. Un peso troppo basso rompe proprio queste masse. */
+function isPossibleRecipe(per100g) {
+  const { kcal, protein, carbs, fat, fiberG } = per100g;
+  const mass = protein + carbs + fat;
+  return kcal <= LIMITS.customFood.kcalMax && mass <= 100.5
+    && (fiberG === undefined || mass + fiberG <= 100.5)
+    && EXTENDED_KEYS.every(key => per100g[key] === undefined || isPer100Amount(per100g[key]));
+}
+
+/** Il peso della ricetta dopo la cottura come lo scrive il modulo: { value } in grammi con un decimale, o { error } a parole. Vuoto non è 0 (parseNumber('') darebbe 0), e senza
+ *  non si può calcolare nulla. Lo usano validateRecipe e l'anteprima in diretta del foglio, così le regole sono una sola. */
+export function readCookedWeight(raw) {
+  const limits = LIMITS.recipe.cookedWeightG;
+  const typed = String(raw ?? '').trim();
+  const value = roundTo(parseNumber(typed), 1);
+  if (typed === '' || !Number.isFinite(value)) return { error: 'Scrivi il peso totale dopo la cottura, in grammi.' };
+  if (!inRange(value, limits)) return { error: `Il peso dopo la cottura va da ${limits.min} a ${limits.max} g.` };
+  return { value };
+}
+
+/** Le porzioni come le scrive il modulo (facoltative): { value } intero da 1 a 50, { value: undefined } se il campo è vuoto (nessun errore), o { error }. */
+export function readServings(raw) {
+  const limits = LIMITS.recipe.servings;
+  const typed = String(raw ?? '').trim();
+  if (typed === '') return { value: undefined };
+  const count = parseNumber(typed);
+  return Number.isInteger(count) && inRange(count, limits) ? { value: count } : { error: `Le porzioni sono un numero intero da ${limits.min} a ${limits.max}.` };
+}
+
+/**
+ * Ricetta: nome, ingredienti, peso totale DOPO la cottura (obbligatorio: è su quel peso che si calcolano i valori per 100 g) e, facoltative, le porzioni.
+ * `raw` = { name, cookedWeightG, servings?, ingredients } con gli ingredienti già fotografati (makeIngredient: kcal e macro dei grammi usati); `existingNames` = nomi già
+ * presenti (dizionario + tuoi, senza quello della ricetta che si sta modificando); `customCount` = quanti alimenti personali (ricette comprese) ci sono già.
+ * Errori per campo: `name`, `ingredients`, `cookedWeightG`, `servings`. Se va bene, `value` è pronto per makeCustomFood:
+ * { name, per100g, portions?, recipe: { cookedWeightG, servings?, ingredients } }. Funzione pura: non tocca `raw`.
+ */
+export function validateRecipe(raw, existingNames = [], customCount = 0) {
+  const { maxIngredients } = LIMITS.recipe;
+  const errors = {};
+  const { name, error: nameError } = checkFoodName(raw.name, existingNames, customCount, 'Dai un nome alla ricetta.');
+  if (nameError) errors.name = nameError;
+
+  const list = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+  const ingredients = list.length > 0 && list.length <= maxIngredients ? list.map(item => cleanEntry(item, false)) : [];   // cleanEntry: copia pulita, o null se i valori non sono validi
+  if (list.length === 0) errors.ingredients = 'Aggiungi almeno un ingrediente.';
+  else if (list.length > maxIngredients) errors.ingredients = `Massimo ${maxIngredients} ingredienti.`;
+  else if (ingredients.includes(null)) errors.ingredients = 'Un ingrediente ha valori non validi.';
+
+  const weight = readCookedWeight(raw.cookedWeightG);
+  const cookedWeightG = weight.value;
+  if (weight.error) errors.cookedWeightG = weight.error;
+  const { value: servings, error: servingsError } = readServings(raw.servings);
+  if (servingsError) errors.servings = servingsError;
+
+  let computed = null;
+  if (!errors.ingredients && !errors.cookedWeightG) {
+    computed = computeRecipe(ingredients, cookedWeightG);
+    if (!computed || !isPossibleRecipe(computed.per100g)) {
+      errors.cookedWeightG = 'Il peso dopo la cottura è troppo basso per questi ingredienti: 100 g di ricetta avrebbero più di 100 g di nutrienti.';
+    }
+  }
+  const portions = recipePortions(cookedWeightG, servings);
+  if (servings !== undefined && portions.length === 0 && !errors.servings && !errors.cookedWeightG) {
+    errors.servings = cookedWeightG / servings > LIMITS.grams.max
+      ? `Una porzione non può superare i ${LIMITS.grams.max} g: scrivi più porzioni.`      // una porzione sola di una pentola grande: non entrerebbe in una voce del diario
+      : 'Troppe porzioni per il peso del piatto.';
+  }
+
+  const ok = Object.keys(errors).length === 0;
+  if (!ok) return { ok, errors, value: null };
+  return {
+    ok,
+    errors,
+    value: {
+      name,
+      per100g: computed.per100g,
+      ...(portions.length > 0 ? { portions } : {}),
+      recipe: { cookedWeightG, ...(servings !== undefined ? { servings } : {}), ingredients },
+    },
+  };
 }
 
 /** Nome di un pasto preferito: ripulito, non vuoto, non troppo lungo, senza doppioni; il pasto non deve essere vuoto. */
@@ -258,6 +353,23 @@ function cleanHabits(raw = {}) {
   };
 }
 
+/** Le porzioni di un alimento tuo ({ label, grams }, come quelle del dizionario), ricopiate una per una. null = rovinate. */
+function cleanPortions(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > BACKUP.maxPortions) return null;
+  return raw.every(isPortion) ? raw.map(({ label, grams }) => ({ label, grams })) : null;
+}
+
+/** La ricetta di un alimento tuo: peso dopo la cottura, porzioni facoltative e ingredienti (fotografie come quelle dei preferiti, senza id). null = rovinata. */
+function cleanRecipe(raw) {
+  const { cookedWeightG, servings, maxIngredients } = LIMITS.recipe;
+  if (!isPlainObject(raw) || !inRange(raw.cookedWeightG, cookedWeightG)) return null;
+  if (raw.servings != null && !(Number.isInteger(raw.servings) && inRange(raw.servings, servings))) return null;
+  if (!Array.isArray(raw.ingredients) || raw.ingredients.length === 0 || raw.ingredients.length > maxIngredients) return null;
+  const ingredients = raw.ingredients.map(item => cleanEntry(item, false));
+  if (ingredients.includes(null)) return null;
+  return { cookedWeightG: raw.cookedWeightG, ...(raw.servings != null ? { servings: raw.servings } : {}), ingredients };
+}
+
 function cleanCustomFoods(raw = []) {
   const { nameMax, kcalMax, macroMax } = LIMITS.customFood;
   const invalid = { error: 'Alimenti personali non validi.' };
@@ -266,7 +378,19 @@ function cleanCustomFoods(raw = []) {
       && isAmount(f.per100g.kcal, kcalMax) && ['protein', 'carbs', 'fat'].every(k => isAmount(f.per100g[k], macroMax)))) return null;
     const extended = cleanExtended(f.per100g, macroMax);
     if (extended === null) return null;
-    return { id: f.id, name: f.name, per100g: { ...Object.fromEntries(NUTRIENTS.map(k => [k, f.per100g[k]])), ...extended }, custom: true };
+    const clean = { id: f.id, name: f.name, per100g: { ...Object.fromEntries(NUTRIENTS.map(k => [k, f.per100g[k]])), ...extended }, custom: true };
+    // Porzioni e ricetta (Fase 3) sono facoltative: assenti o null = l'alimento non le ha; presenti ma rovinate = file da rifiutare, come ogni altro valore.
+    if (f.portions != null) {
+      const portions = cleanPortions(f.portions);
+      if (portions === null) return null;
+      clean.portions = portions;
+    }
+    if (f.recipe != null) {
+      const recipe = cleanRecipe(f.recipe);
+      if (recipe === null) return null;
+      clean.recipe = recipe;
+    }
+    return clean;
   };
   if (!Array.isArray(raw) || raw.length > MAX_CUSTOM_FOODS) return invalid;
   const foods = raw.map(cleanFood);

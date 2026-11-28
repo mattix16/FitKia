@@ -43,6 +43,14 @@ const rate = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumF
 export const formatRate = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${rate.format(Math.abs(n))}`;
 /** "1 alimento" / "3 alimenti" */
 export const formatFoodCount = n => `${n} ${n === 1 ? 'alimento' : 'alimenti'}`;
+/** "1 ingrediente" / "3 ingredienti" */
+export const formatIngredientCount = n => `${n} ${n === 1 ? 'ingrediente' : 'ingredienti'}`;
+/** Dentro una voce gli spazi sono «non divisibili» (U+00A0): su uno schermo stretto la riga va a capo tra una voce e l'altra, mai tra il 9,6 e il g di «Prot. 9,6 g». */
+export const noBreak = text => text.replaceAll(' ', '\u00a0');
+/** "372 kcal · Prot. 9,6 g · Carb. 57,6 g · Gras. 11,2 g": la riga di kcal e macro di una porzione (anteprima del foglio alimenti) o di 100 g di ricetta.
+ *  Le voci si separano con « · » (spazi veri, dove si può andare a capo); dentro una voce no (noBreak). */
+export const describeMacros = ({ kcal, protein, carbs, fat }) => [`${formatInt(Math.round(kcal))} kcal`, `Prot. ${formatGrams(protein)} g`, `Carb. ${formatGrams(carbs)} g`, `Gras. ${formatGrams(fat)} g`]
+  .map(noBreak).join(' · ');
 
 // ---------- Fibre, grassi saturi, sale e zuccheri (schema 3) ----------
 // Un valore sconosciuto non si scrive mai «0»: dove manca la schermata mette «—» (vedi extendedDetailsMarkup) o non scrive niente (describeExtended).
@@ -70,8 +78,19 @@ export function describeExtendedTotal({ value, knownCount, totalCount }, decimal
 export function describeExtended(nutrients) {
   const known = pickExtended(nutrients);
   return EXTENDED_NUTRIENTS.filter(({ key }) => key in known)
-    .map(({ key, label, decimals }) => `${label} ${formatNutrientGrams(known[key], decimals)} g`.replaceAll(' ', ' '))
+    .map(({ key, label, decimals }) => noBreak(`${label} ${formatNutrientGrams(known[key], decimals)} g`))
     .join(' · ');
+}
+
+/** Cosa NON si salva dei nuovi valori di una ricetta, a parole: per ogni nutriente che non tutti gli ingredienti conoscono, «fibre (noto in 1 ingrediente su 3)» o «sale (nessun dato)».
+ *  `extended` = quello di computeRecipe, { chiave: { value, knownCount, totalCount } }. Vuoto se tutti i valori si salvano (o se non ci sono ingredienti). */
+export function describeExtendedGaps(extended) {
+  return EXTENDED_NUTRIENTS.flatMap(({ key, label }) => {
+    const { knownCount, totalCount } = extended[key];
+    if (knownCount === totalCount) return [];
+    const name = label.toLowerCase();
+    return [knownCount === 0 ? `${name} (nessun dato)` : `${name} (noto in ${formatIngredientCount(knownCount)} su ${totalCount})`];
+  });
 }
 
 /** "1.780 kcal · proteine 144 g · carboidrati 160 g · grassi 59 g" per un profilo (anche ipotetico). Lo usano Impostazioni e il riepilogo dell'onboarding:

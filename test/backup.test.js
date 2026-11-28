@@ -182,3 +182,114 @@ test('chiavi sconosciute non passano mai, anche accanto ai nuovi valori', () => 
   assert.equal('potassiumMg' in value.customFoods[0].per100g, false);
   assert.equal(value.logs['2026-11-12'].breakfast[0].fiberG, 2.5);
 });
+
+// ---------- ricette (Fase 3): un alimento tuo che si ricorda gli ingredienti e la porzione ----------
+const recipeFood = () => ({
+  id: 'custom-r1', name: 'Pasta al pomodoro', custom: true,
+  per100g: { kcal: 169.09, protein: 4.36, carbs: 26.18, fat: 5.09, fiberG: 1.18, satFatG: 0.73, saltG: 0.005, sugarsG: 1.09 },
+  portions: [{ label: '1 porzione', grams: 55 }],
+  recipe: {
+    cookedWeightG: 220, servings: 4,
+    ingredients: [
+      { foodId: 'pasta-cruda', name: 'Pasta (cruda)', grams: 80, kcal: 284, protein: 9.6, carbs: 57.6, fat: 1.2, fiberG: 2.6, satFatG: 0.2, saltG: 0.01, sugarsG: 2.4 },
+      { foodId: 'olio', name: 'Olio extravergine', grams: 10, kcal: 88, protein: 0, carbs: 0, fat: 10, fiberG: 0, satFatG: 1.4, saltG: 0, sugarsG: 0 },
+    ],
+  },
+});
+const withRecipe = (patch = {}) => buildBackup({ ...state, customFoods: [{ ...recipeFood(), ...patch }] });
+
+test('ricetta: andata e ritorno di un backup, con ingredienti, peso dopo la cottura, porzioni e valori noti (uno zero noto resta zero)', () => {
+  const source = { ...state, customFoods: [recipeFood(), state.customFoods[0]] };
+  const { ok, errors, value } = validateBackup(JSON.stringify(buildBackup(source)));
+  assert.equal(ok, true, JSON.stringify(errors));
+  assert.deepEqual(value.customFoods, source.customFoods);
+  assert.equal(value.customFoods[0].recipe.ingredients[1].fiberG, 0);
+  assert.equal(describeBackup(value), 'Mattia · 1 giorno di diario · 1 peso · 2 alimenti personali · 1 pasto preferito');
+});
+
+test("ricetta: un alimento tuo senza ricetta né porzioni resta com'era, senza chiavi inventate (i backup di prima si leggono uguali)", () => {
+  const { ok, value } = validateBackup(buildBackup(state));
+  assert.equal(ok, true);
+  assert.equal('recipe' in value.customFoods[0], false);
+  assert.equal('portions' in value.customFoods[0], false);
+});
+
+test('ricetta senza porzioni dichiarate: si accetta, e le porzioni (senza ricetta) si accettano da sole', () => {
+  const { servings, ...recipeNoServings } = recipeFood().recipe;
+  const noPortions = validateBackup(withRecipe({ portions: undefined, recipe: recipeNoServings }));
+  assert.equal(noPortions.ok, true);
+  assert.equal('portions' in noPortions.value.customFoods[0], false);
+  assert.equal('servings' in noPortions.value.customFoods[0].recipe, false);
+  const onlyPortions = validateBackup(withRecipe({ recipe: undefined }));
+  assert.equal(onlyPortions.ok, true);
+  assert.deepEqual(onlyPortions.value.customFoods[0].portions, [{ label: '1 porzione', grams: 55 }]);
+  assert.equal('recipe' in onlyPortions.value.customFoods[0], false);
+});
+
+test("ricetta rovinata in un backup: rifiutato TUTTO con l'errore degli alimenti personali (peso, porzioni, ingredienti, valori)", () => {
+  const patchRecipe = change => withRecipe({ recipe: { ...recipeFood().recipe, ...change } });
+  const firstIngredient = recipeFood().recipe.ingredients[0];
+  const brokenRecipes = [
+    patchRecipe({ cookedWeightG: 0 }), patchRecipe({ cookedWeightG: 9 }), patchRecipe({ cookedWeightG: 10001 }), patchRecipe({ cookedWeightG: '220' }),
+    patchRecipe({ cookedWeightG: undefined }), patchRecipe({ cookedWeightG: NaN }),
+    patchRecipe({ servings: 2.5 }), patchRecipe({ servings: 0 }), patchRecipe({ servings: 51 }), patchRecipe({ servings: '4' }),
+    patchRecipe({ ingredients: [] }), patchRecipe({ ingredients: 'pasta' }), patchRecipe({ ingredients: undefined }),
+    patchRecipe({ ingredients: Array.from({ length: 21 }, () => firstIngredient) }),
+    patchRecipe({ ingredients: [{ ...firstIngredient, kcal: 'tante' }] }),
+    patchRecipe({ ingredients: [{ ...firstIngredient, grams: 3000 }] }),
+    patchRecipe({ ingredients: [{ ...firstIngredient, name: '' }] }),
+    patchRecipe({ ingredients: [{ ...firstIngredient, fiberG: -1 }] }),
+    patchRecipe({ ingredients: [null] }),
+    withRecipe({ recipe: 'pasta' }), withRecipe({ recipe: [] }),
+  ];
+  brokenRecipes.forEach((backup, index) => {
+    const result = validateBackup(backup);
+    assert.equal(result.ok, false, `ricetta rovinata n. ${index}`);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.customFoods, 'Alimenti personali non validi.');
+  });
+  assert.equal(validateBackup(patchRecipe({ cookedWeightG: 10 })).ok, true);       // i due estremi del peso si accettano
+  assert.equal(validateBackup(patchRecipe({ cookedWeightG: 10000 })).ok, true);
+  assert.equal(validateBackup(patchRecipe({ servings: 1 })).ok, true);
+  assert.equal(validateBackup(patchRecipe({ servings: 50 })).ok, true);
+  assert.equal(validateBackup(patchRecipe({ ingredients: Array.from({ length: 20 }, () => firstIngredient) })).ok, true);
+});
+
+test('porzioni rovinate in un backup: rifiutato tutto (non un array, vuote, troppe, senza etichetta, grammi fuori scala)', () => {
+  const portion = { label: '1 porzione', grams: 55 };
+  const brokenPortions = ['1 porzione', {}, [], [{ ...portion, label: '' }], [{ ...portion, label: 'x'.repeat(BACKUP.maxTextLength + 1) }], [{ ...portion, grams: 0 }],
+    [{ ...portion, grams: 2001 }], [{ ...portion, grams: '55' }], [null], Array.from({ length: BACKUP.maxPortions + 1 }, () => portion)];
+  for (const portions of brokenPortions) {
+    const result = validateBackup(withRecipe({ portions }));
+    assert.equal(result.ok, false, JSON.stringify(portions));
+    assert.equal(result.errors.customFoods, 'Alimenti personali non validi.');
+  }
+  assert.equal(validateBackup(withRecipe({ portions: Array.from({ length: BACKUP.maxPortions }, () => portion) })).ok, true);
+});
+
+test("ricetta: chiavi sconosciute (anche in ingredienti e porzioni) e __proto__ non passano; il risultato non condivide nulla con l'input", () => {
+  const attack = '"cookedWeightG":220,"__proto__":{"polluted":true},"onclick":"alert(1)"';           // letto da JSON, «__proto__» è una chiave vera e propria, non il prototipo
+  const tricky = JSON.parse(JSON.stringify(withRecipe()).replace('"cookedWeightG":220', attack));
+  assert.equal(Object.hasOwn(tricky.customFoods[0].recipe, '__proto__'), true);                    // il file d'attacco è davvero tale
+  tricky.customFoods[0].recipe.ingredients[0].potassiumMg = 300;
+  tricky.customFoods[0].portions[0].colour = 'rosso';
+  const { ok, value } = validateBackup(tricky);
+  assert.equal(ok, true);
+  const [food] = value.customFoods;
+  assert.equal('onclick' in food.recipe, false);
+  assert.equal('potassiumMg' in food.recipe.ingredients[0], false);
+  assert.equal('colour' in food.portions[0], false);
+  assert.equal({}.polluted, undefined);
+  assert.equal(food.recipe.ingredients[0].fiberG, 2.6);
+  food.recipe.ingredients[0].name = 'cambiato';
+  food.portions[0].grams = 1;
+  assert.equal(tricky.customFoods[0].recipe.ingredients[0].name, 'Pasta (cruda)');
+  assert.equal(tricky.customFoods[0].portions[0].grams, 55);
+});
+
+test('ricetta: nel diario e nei preferiti non resta nulla della ricetta (sono fotografie di valori, non rimandano a lei)', () => {
+  const diaryEntry = { ...entry, id: 'e2', foodId: 'custom-r1', name: 'Pasta al pomodoro', grams: 275, kcal: 465, protein: 12, carbs: 72, fat: 14, recipe: recipeFood().recipe };
+  const { ok, value } = validateBackup(buildBackup({ ...state, customFoods: [recipeFood()], logs: { '2026-11-12': { breakfast: [diaryEntry], lunch: [], dinner: [], snack: [] } } }));
+  assert.equal(ok, true);
+  assert.equal('recipe' in value.logs['2026-11-12'].breakfast[0], false);
+});

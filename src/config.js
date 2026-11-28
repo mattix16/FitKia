@@ -61,6 +61,9 @@ export const LIMITS = {                                                    // al
   supplementName: { min: 1, max: 30 },
   customFood: { nameMax: 40, kcalMax: 900, macroMax: 100 },
   favoriteName: { min: 1, max: 30 },
+  // Ricette (Fase 3): una ricetta è un alimento tuo (conta nel tetto di MAX_CUSTOM_FOODS) con gli ingredienti dentro. I grammi di un ingrediente sono quelli di LIMITS.grams;
+  // il peso dopo la cottura è quello di tutto il piatto (una pentola grande può superare i 2 kg di una singola voce del diario); le porzioni sono un intero.
+  recipe: { maxIngredients: 20, cookedWeightG: { min: 10, max: 10000 }, servings: { min: 1, max: 50 } },
 };
 
 // Diario (M3)
@@ -119,6 +122,7 @@ export const BACKUP = {
   maxBytes: 5 * 1024 * 1024, // 5 MB: anni di diario stanno in poche centinaia di KB
   maxDays: 3650,             // giorni di diario accettati (10 anni)
   maxEntriesPerMeal: 100,
+  maxPortions: 10,           // porzioni di un alimento personale (una ricetta ne ha al massimo una; il tetto serve a rifiutare gli elenchi costruiti ad arte)
   maxWeights: 3650,
   maxTextLength: 120,        // nomi e id
 };

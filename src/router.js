@@ -26,16 +26,19 @@ export function backAction({ hasOpenDialog = false, view = 'home', viewedDay = n
 /**
  * Che cosa deve fare «indietro» (Esc, tasto Indietro di Android, gesto indietro) dentro il foglio alimenti? Una scaletta, dal più interno al più esterno:
  *   'close-picker' = c'è un alimento scelto (o una voce in modifica): si scarta e si torna all'elenco, con la ricerca intatta
- *   'show-add'     = si guarda la vista Pasto: si torna ad aggiungere
+ *   'show-add'     = si guarda la vista Pasto o la vista Ricetta: si torna ad aggiungere (la ricetta in corso resta come bozza)
  *   'clear-search' = la ricerca contiene testo: si svuota e torna l'elenco predefinito
+ *   'show-recipe'  = si stava scegliendo un ingrediente e non c'è altro da scartare: si torna alla ricetta
  *   'close-panel'  = non c'è niente da scartare: si chiude il foglio
  * Riceve solo valori semplici (il DOM lo legge ui/foodPanel.js).
- * @param {{ pickerOpen?: boolean, view?: 'add' | 'meal', searchText?: string | null }} [state]
- * @returns {'close-picker' | 'show-add' | 'clear-search' | 'close-panel'}
+ * @param {{ pickerOpen?: boolean, view?: 'add' | 'meal' | 'recipe', searchText?: string | null, picking?: boolean }} [state]
+ *   `picking` = la vista Aggiungi è aperta per scegliere un ingrediente della ricetta (non per aggiungere a un pasto)
+ * @returns {'close-picker' | 'show-add' | 'clear-search' | 'show-recipe' | 'close-panel'}
  */
-export function foodSheetBack({ pickerOpen = false, view = 'add', searchText = '' } = {}) {
+export function foodSheetBack({ pickerOpen = false, view = 'add', searchText = '', picking = false } = {}) {
   if (pickerOpen) return 'close-picker';
-  if (view === 'meal') return 'show-add';
+  if (view === 'meal' || view === 'recipe') return 'show-add';
   if (String(searchText ?? '').trim() !== '') return 'clear-search';
+  if (picking) return 'show-recipe';
   return 'close-panel';
 }

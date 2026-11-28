@@ -177,7 +177,7 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
 #main-nav { transition: transform 240ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease-out; }
 html[data-keyboard] #main-nav { transform: translateY(110%); opacity: 0; visibility: hidden; transition: none; }
 /* Barra del pasto nel foglio alimenti (#food-meal-bar): con la tastiera aperta lo spazio è poco, si ritira come la barra in basso dell'app */
-html[data-keyboard] #food-meal-bar { display: none; }
+html[data-keyboard] #food-meal-bar, html[data-keyboard] #recipe-picking-bar { display: none; }
 /* Toast globale (sopra la barra): scuro su chiaro e viceversa, sempre leggibile */
 #app-toast [data-undo] { color: rgb(var(--canvas)); }
 /* Tastiera: un contorno ben visibile su tutto ciò che si può attivare */

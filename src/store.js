@@ -171,10 +171,19 @@ export function addFavoriteToMeal(mealId, favoriteId, date = getViewedDay()) {
 }
 
 // ---------- alimenti personali ----------
-/** Crea un alimento tuo e lo restituisce (il pannello lo apre subito, pronto da aggiungere). */
+/** Crea un alimento tuo (o una ricetta: `value` = esito di validateCustomFood o di validateRecipe) e lo restituisce (il pannello lo apre subito, pronto da aggiungere). */
 export function addCustomFood(value) {
   const food = makeCustomFood(value);
   setState({ customFoods: [...state.customFoods, food] });
+  return food;
+}
+
+/** Rifà un alimento tuo (di solito una ricetta che si corregge) con i valori nuovi, tenendo id e posizione. Il diario non cambia: le sue voci sono fotografie dei valori di quel
+ *  momento. Restituisce l'alimento nuovo, o null (e non cambia nulla) se l'id non c'è. */
+export function updateCustomFood(id, value) {
+  if (!state.customFoods.some(food => food.id === id)) return null;
+  const food = makeCustomFood(value, id);
+  setState({ customFoods: state.customFoods.map(current => (current.id === id ? food : current)) });
   return food;
 }
 export const deleteCustomFood = id => setState({ customFoods: state.customFoods.filter(food => food.id !== id) });

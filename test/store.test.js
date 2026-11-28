@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import { hydrate, getState, setState, saveProfile, createProfile, addWater, persistAll, resetAll, subscribe,
   markBackupDone, snoozeBackupReminder, dismissInstallHint, setWeightRange,
   getViewedDay, isViewingToday, setViewedDay, getDayLog, getPreviousDayLog, previousDayCount,
-  addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, toggleSupplement, addSupplementItem, logWeight } from '../src/store.js';
+  addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, updateCustomFood, deleteCustomFood, restoreAll, toggleSupplement, addSupplementItem, logWeight } from '../src/store.js';
 import { waterOn, isChecked } from '../src/habits.js';
-import { todayKey, shiftDayKey } from '../src/log.js';
+import { todayKey, shiftDayKey, makeEntry, dayTotals, recentFoods } from '../src/log.js';
+import { makeIngredient } from '../src/recipes.js';
+import { validateRecipe, validateBackup } from '../src/validation.js';
 import { buildBackup } from '../src/backup.js';
 import { emptyMeta } from '../src/meta.js';
-import { STORAGE_KEYS } from '../src/config.js';
+import { STORAGE_KEYS, SCHEMA_VERSION } from '../src/config.js';
 
 const PROFILE = { name: 'Ada', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'lose', activity: 'light' };
 
@@ -298,4 +300,103 @@ test('addCustomFood: restituisce l\'alimento creato (il pannello lo apre subito)
   assert.deepEqual([food.name, food.custom, food.per100g.kcal], ['Torta di Chiara', true, 300]);
   assert.match(food.id, /^custom-/);
   assert.deepEqual(getState().customFoods, [food]);
+});
+
+// ---------- ricette (Fase 3): un alimento tuo con gli ingredienti dentro; nel diario resta una fotografia ----------
+const R_PASTA = { id: 'pasta-cruda', name: 'Pasta (cruda)', per100g: { kcal: 355, protein: 12, carbs: 72, fat: 1.5, fiberG: 3.2, satFatG: 0.3, saltG: 0.01, sugarsG: 3 } };
+const R_OLIO = { id: 'olio', name: 'Olio extravergine', per100g: { kcal: 884, protein: 0, carbs: 0, fat: 100, fiberG: 0, satFatG: 14, saltG: 0, sugarsG: 0 } };
+/** Il valore di una ricetta come lo dà il modulo (validateRecipe): 80 g di pasta + 10 g di olio, `cookedWeightG` g di piatto finito. */
+const recipeValue = (cookedWeightG = '220', servings = '4') => {
+  const { ok, errors, value } = validateRecipe({ name: 'Pasta al pomodoro', cookedWeightG, servings, ingredients: [makeIngredient(R_PASTA, 80), makeIngredient(R_OLIO, 10)] });
+  assert.equal(ok, true, JSON.stringify(errors));
+  return value;
+};
+
+test('ricetta: addCustomFood la crea con ingredienti e porzione, finisce su disco e dopo un riavvio (hydrate) è identica', () => {
+  const stub = freshStore();
+  saveProfile(PROFILE);
+  const recipe = addCustomFood(recipeValue());
+  assert.deepEqual([recipe.custom, recipe.per100g.kcal, recipe.recipe.cookedWeightG, recipe.recipe.ingredients.length], [true, 169.09, 220, 2]);
+  assert.deepEqual(recipe.portions, [{ label: '1 porzione', grams: 55 }]);
+  assert.ok(JSON.parse(stub.items.get(STORAGE_KEYS.customFoods)).data[0].recipe);        // la ricetta è su disco, non solo in memoria
+  setState({ customFoods: [] });
+  stub.items.set(STORAGE_KEYS.customFoods, JSON.stringify({ v: SCHEMA_VERSION, data: [recipe] }));
+  hydrate();
+  assert.deepEqual(getState().customFoods, [recipe]);
+});
+
+test('ricetta nel diario: addFood ne fa una fotografia di soli valori (nessuna chiave «recipe»), uguale a quella di ogni altro alimento', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  const recipe = addCustomFood(recipeValue());
+  const entry = addFood('lunch', recipe, 275);                             // 5 porzioni da 55 g
+  assert.deepEqual(entry, { ...makeEntry(recipe, 275), id: entry.id });
+  assert.equal(entry.foodId, recipe.id);
+  assert.equal('recipe' in entry, false);
+  assert.equal('portions' in entry, false);
+  assert.deepEqual(dayTotals(getDayLog()), { kcal: 465, protein: 12, carbs: 72, fat: 14 });
+});
+
+test('ricetta modificata dopo: i giorni già registrati NON cambiano (le voci sono fotografie); le nuove prendono i valori nuovi; id e posizione restano', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  const other = addCustomFood({ name: 'Altro', per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 } });
+  const recipe = addCustomFood(recipeValue('220'));
+  const yesterday = addFood('lunch', recipe, 220, daysAgo(1));
+  const before = JSON.parse(JSON.stringify(getDayLog(daysAgo(1))));
+  const totalsBefore = dayTotals(getDayLog(daysAgo(1)));
+
+  const updated = updateCustomFood(recipe.id, recipeValue('110', ''));       // la pasta si è asciugata: 110 g di piatto, senza porzioni
+  assert.equal(updated.id, recipe.id);
+  assert.equal(updated.per100g.kcal, 338.18);
+  assert.equal('portions' in updated, false);
+  assert.equal(updated.recipe.cookedWeightG, 110);
+  assert.deepEqual(getState().customFoods.map(f => f.id), [other.id, recipe.id]);   // stessa posizione
+  assert.deepEqual(getState().customFoods[0], other);                                // gli altri non si toccano
+
+  assert.deepEqual(getDayLog(daysAgo(1)), before);                                   // ieri è uguale, voce per voce
+  assert.deepEqual(dayTotals(getDayLog(daysAgo(1))), totalsBefore);
+  assert.equal(getDayLog(daysAgo(1)).lunch[0].kcal, yesterday.kcal);
+  const today = addFood('lunch', getState().customFoods[1], 220);
+  assert.equal(today.kcal, 744);                                                     // 338,18 kcal per 100 g x 2,2
+  assert.notEqual(today.kcal, yesterday.kcal);
+});
+
+test('updateCustomFood: un id che non c\'è non cambia nulla e restituisce null; si può rifare anche un alimento senza ricetta', () => {
+  const stub = freshStore();
+  saveProfile(PROFILE);
+  const plain = addCustomFood({ name: 'Semplice', per100g: { kcal: 10, protein: 1, carbs: 1, fat: 0 } });
+  const written = stub.items.get(STORAGE_KEYS.customFoods);
+  assert.equal(updateCustomFood('custom-non-esiste', recipeValue()), null);
+  assert.equal(stub.items.get(STORAGE_KEYS.customFoods), written);
+  const remade = updateCustomFood(plain.id, { name: 'Semplice 2', per100g: { kcal: 20, protein: 2, carbs: 2, fat: 0 } });
+  assert.deepEqual([remade.id, remade.name, remade.per100g.kcal, 'recipe' in remade], [plain.id, 'Semplice 2', 20, false]);
+  assert.deepEqual(getState().customFoods, [remade]);
+});
+
+test('ricetta eliminata: il diario resta com\'è (le voci non rimandano alla ricetta), e il suo nome compare ancora tra i Recenti', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  const recipe = addCustomFood(recipeValue());
+  addFood('dinner', recipe, 220);
+  const [recent] = recentFoods(getState().logs, 8);
+  assert.deepEqual([recent.foodId, recent.name, recent.grams, recent.count], [recipe.id, 'Pasta al pomodoro', 220, 1]);   // i Recenti vanno per foodId: la ricetta non serve a saperlo
+  deleteCustomFood(recipe.id);
+  assert.deepEqual(getState().customFoods, []);
+  assert.equal(getDayLog().dinner.length, 1);
+  assert.equal(getDayLog().dinner[0].name, 'Pasta al pomodoro');
+  assert.equal(getDayLog().dinner[0].kcal, 372);
+});
+
+test('ricetta e backup: esporto, convalido e ripristino con restoreAll; la ricetta torna identica, con i suoi ingredienti', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  const recipe = addCustomFood(recipeValue());
+  addFood('lunch', recipe, 220);
+  const { ok, errors, value } = validateBackup(JSON.stringify(buildBackup(getState())));
+  assert.equal(ok, true, JSON.stringify(errors));
+  freshStore();
+  restoreAll(value);
+  assert.deepEqual(getState().customFoods, [recipe]);
+  assert.equal(getDayLog().lunch[0].foodId, recipe.id);
 });

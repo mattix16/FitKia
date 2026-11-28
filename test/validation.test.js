@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateProfile, validateGoalSettings, validateWeightInput, validateSupplementName, validateCustomFood } from '../src/validation.js';
+import { validateProfile, validateGoalSettings, validateWeightInput, validateSupplementName, validateCustomFood, validateRecipe, readCookedWeight, readServings } from '../src/validation.js';
+import { makeIngredient, computeRecipe } from '../src/recipes.js';
 
 const ok = { name: 'Mattia', age: '30', weightKg: '72,5', heightCm: '175', sex: 'male', goal: 'lose', activity: 'sedentary' };
 
@@ -135,4 +136,137 @@ test('alimento personale: gli errori dei nuovi valori non nascondono quelli di n
   const { errors } = validateCustomFood({ ...PANE, name: '', protein: '120', satFatG: '5' });
   assert.ok(errors.name && errors.protein);
   assert.equal('satFatG' in errors, false);                                                                         // i macro non sono validi: il confronto con i saturi non si fa
+});
+
+// ---------- ricetta (Fase 3): nome, ingredienti, peso dopo la cottura (OBBLIGATORIO) e porzioni (facoltative) ----------
+const R_PASTA = { id: 'pasta-cruda', name: 'Pasta (cruda)', per100g: { kcal: 355, protein: 12, carbs: 72, fat: 1.5, fiberG: 3.2, satFatG: 0.3, saltG: 0.01, sugarsG: 3 } };
+const R_OLIO = { id: 'olio', name: 'Olio extravergine', per100g: { kcal: 884, protein: 0, carbs: 0, fat: 100, fiberG: 0, satFatG: 14, saltG: 0, sugarsG: 0 } };
+const R_PASSATA = { id: 'passata', name: 'Passata di pomodoro', per100g: { kcal: 34, protein: 1.5, carbs: 5.5, fat: 0.2 } };
+const recipeInput = (over = {}) => ({ name: 'Pasta al pomodoro', cookedWeightG: '220', servings: '', ingredients: [makeIngredient(R_PASTA, 80), makeIngredient(R_OLIO, 10)], ...over });
+
+test('ricetta valida: il per100g è quello calcolato sul peso dichiarato, gli ingredienti sono copie pulite, senza porzioni se non le dichiari', () => {
+  const { ok, errors, value } = validateRecipe(recipeInput());
+  assert.deepEqual([ok, errors], [true, {}]);
+  assert.equal(value.name, 'Pasta al pomodoro');
+  assert.deepEqual(value.per100g, computeRecipe(recipeInput().ingredients, 220).per100g);
+  assert.equal(value.per100g.kcal, 169.09);
+  assert.deepEqual(value.recipe, { cookedWeightG: 220, ingredients: recipeInput().ingredients });
+  assert.equal('portions' in value, false);
+  assert.equal('servings' in value.recipe, false);
+});
+
+test('ricetta: il peso accetta la virgola e un decimale; il nome si ripulisce come quello di un alimento tuo', () => {
+  const { value } = validateRecipe(recipeInput({ cookedWeightG: ' 220,54 ', name: '  Pasta   al  pomodoro ' }));
+  assert.equal(value.recipe.cookedWeightG, 220.5);
+  assert.equal(value.name, 'Pasta al pomodoro');
+});
+
+test('ricetta: il peso dopo la cottura è OBBLIGATORIO (vuoto, spazi, testo o mancante) e sta tra 10 e 10.000 g', () => {
+  for (const cookedWeightG of ['', '   ', 'abc', undefined, null]) {
+    const result = validateRecipe(recipeInput({ cookedWeightG }));
+    assert.equal(result.ok, false, `peso ${String(cookedWeightG)}`);
+    assert.equal(result.errors.cookedWeightG, 'Scrivi il peso totale dopo la cottura, in grammi.');
+    assert.equal(result.value, null);
+  }
+  for (const cookedWeightG of ['0', '-5', '9', '10001']) {
+    assert.equal(validateRecipe(recipeInput({ cookedWeightG })).errors.cookedWeightG, 'Il peso dopo la cottura va da 10 a 10000 g.', `peso ${cookedWeightG}`);
+  }
+  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10', ingredients: [makeIngredient(R_PASSATA, 10)] })).ok, true);       // i due estremi del peso sono validi
+  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10000' })).ok, true);
+});
+
+test('ricetta: un peso troppo basso per gli ingredienti (100 g di piatto con più di 100 g di nutrienti) è un errore sul peso, non un alimento impossibile', () => {
+  const low = validateRecipe(recipeInput({ cookedWeightG: '75' }));                          // 78,4 g di proteine, carboidrati e grassi + 2,6 g di fibre in 75 g di piatto
+  assert.equal(low.ok, false);
+  assert.match(low.errors.cookedWeightG, /troppo basso/);
+  assert.equal(low.value, null);
+  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '80' })).ok, false);              // 78,4 + 2,6 di fibre = 81 g di sostanza in 80 g di piatto: le fibre non sono nei carboidrati e contano, come per un alimento tuo
+  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '81' })).ok, true);               // 81 g su 81: al limite, ma possibile (olio e zucchero puri)
+});
+
+test('ricetta: il nome ha le regole degli alimenti tuoi (obbligatorio, massimo 40, niente doppioni, tetto di alimenti personali) e un messaggio suo se manca', () => {
+  assert.equal(validateRecipe(recipeInput({ name: '  ' })).errors.name, 'Dai un nome alla ricetta.');
+  assert.equal(validateRecipe(recipeInput({ name: 'x'.repeat(41) })).errors.name, 'Massimo 40 caratteri.');
+  assert.equal(validateRecipe(recipeInput(), ['pasta al POMODORO']).errors.name, 'Esiste già un alimento con questo nome.');
+  assert.equal(validateRecipe(recipeInput(), [], 50).errors.name, 'Massimo 50 alimenti personali.');
+});
+
+test('ricetta: servono ingredienti (da 1 a 20) e ognuno deve avere valori validi; un valore nuovo rovinato non passa in silenzio', () => {
+  for (const ingredients of [[], undefined, 'pasta']) {
+    assert.equal(validateRecipe(recipeInput({ ingredients })).errors.ingredients, 'Aggiungi almeno un ingrediente.');
+  }
+  const many = Array.from({ length: 21 }, () => makeIngredient(R_PASSATA, 10));
+  assert.equal(validateRecipe(recipeInput({ ingredients: many })).errors.ingredients, 'Massimo 20 ingredienti.');
+  assert.equal(validateRecipe(recipeInput({ ingredients: Array.from({ length: 20 }, () => makeIngredient(R_PASSATA, 10)) })).ok, true);
+  const bad = mutate => { const ingredients = recipeInput().ingredients; mutate(ingredients[1]); return validateRecipe(recipeInput({ ingredients })); };
+  for (const mutate of [i => { i.kcal = NaN; }, i => { i.grams = -3; }, i => { i.grams = 3000; }, i => { i.name = ''; }, i => { i.fiberG = -1; }, i => { i.saltG = 'molto'; }]) {
+    assert.equal(bad(mutate).errors.ingredients, 'Un ingrediente ha valori non validi.');
+  }
+});
+
+test('ricetta: le porzioni sono facoltative; con N porzioni nasce la porzione «1 porzione» = peso / N, altrimenti un errore sul campo', () => {
+  const { value } = validateRecipe(recipeInput({ servings: '4' }));
+  assert.equal(value.recipe.servings, 4);
+  assert.deepEqual(value.portions, [{ label: '1 porzione', grams: 55 }]);
+  for (const servings of [undefined, null, '', '  ']) assert.equal('servings' in validateRecipe(recipeInput({ servings })).value.recipe, false);
+  for (const servings of ['0', '2,5', '51', 'abc', '-1']) {
+    assert.equal(validateRecipe(recipeInput({ servings })).errors.servings, 'Le porzioni sono un numero intero da 1 a 50.', `porzioni ${servings}`);
+  }
+  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10', ingredients: [makeIngredient(R_PASSATA, 10)], servings: '50' })).errors.servings, 'Troppe porzioni per il peso del piatto.');   // 0,2 g a porzione
+});
+
+test('ricetta: una porzione non può pesare più di una voce del diario (2000 g): con meno porzioni di così è un errore sul campo, con parole sue (non «troppe»)', () => {
+  const big = (cookedWeightG, servings) => validateRecipe(recipeInput({ cookedWeightG, servings }));
+  assert.equal(big('4000', '2').ok, true);                                                          // 2000 g a porzione: al limite
+  assert.deepEqual(big('4000', '2').value.portions, [{ label: '1 porzione', grams: 2000 }]);
+  for (const [cookedWeightG, servings] of [['4002', '2'], ['2500', '1'], ['10000', '4']]) {
+    const result = big(cookedWeightG, servings);
+    assert.equal(result.ok, false, `${cookedWeightG} g in ${servings} porzioni`);
+    assert.equal(result.errors.servings, 'Una porzione non può superare i 2000 g: scrivi più porzioni.');
+    assert.equal(result.value, null);
+  }
+  assert.equal(big('10000', '').ok, true);                                                          // senza porzioni dichiarate, un piatto grande va bene
+});
+
+test('ricetta: i nuovi valori ci sono nel per100g solo se li conoscono TUTTI gli ingredienti (completo o sconosciuto); uno zero noto conta', () => {
+  const complete = validateRecipe(recipeInput()).value.per100g;
+  assert.deepEqual([complete.fiberG, complete.satFatG, complete.saltG, complete.sugarsG], [1.18, 0.73, 0.005, 1.09]);
+  const partial = validateRecipe(recipeInput({ ingredients: [makeIngredient(R_PASTA, 80), makeIngredient(R_PASSATA, 100)], cookedWeightG: '300' })).value.per100g;
+  for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) assert.equal(key in partial, false, key);
+});
+
+test('ricetta: un ingrediente con più di quanto sappiamo (chiavi in più) si ricopia senza quelle; il risultato non condivide nulla con l\'input', () => {
+  const ingredients = recipeInput().ingredients;
+  ingredients[0].potassiumMg = 300;
+  const { value } = validateRecipe(recipeInput({ ingredients }));
+  assert.equal('potassiumMg' in value.recipe.ingredients[0], false);
+  value.recipe.ingredients[0].name = 'cambiato';
+  assert.equal(ingredients[0].name, 'Pasta (cruda)');
+});
+
+test('ricetta: non modifica ciò che riceve e risponde sempre nella forma { ok, errors, value }', () => {
+  const frozen = recipeInput();
+  frozen.ingredients.forEach(Object.freeze); Object.freeze(frozen.ingredients); Object.freeze(frozen);
+  assert.doesNotThrow(() => validateRecipe(frozen));
+  for (const raw of [recipeInput(), recipeInput({ name: '' }), {}]) assert.deepEqual(Object.keys(validateRecipe(raw)).sort(), ['errors', 'ok', 'value']);
+  assert.equal(validateRecipe({}).ok, false);
+});
+
+// ---------- ricetta: il peso e le porzioni come si leggono dal modulo (li usa anche l'anteprima in diretta, senza ripetere le regole) ----------
+test('readCookedWeight: grammi con un decimale e la virgola; vuoto, spazi o testo = «scrivi il peso»; fuori da 10-10000 = errore di intervallo', () => {
+  assert.deepEqual(readCookedWeight('220'), { value: 220 });
+  assert.deepEqual(readCookedWeight(' 220,54 '), { value: 220.5 });
+  assert.deepEqual(readCookedWeight(220), { value: 220 });
+  assert.deepEqual(readCookedWeight('10'), { value: 10 });
+  assert.deepEqual(readCookedWeight('10000'), { value: 10000 });
+  for (const blank of ['', '   ', undefined, null, 'abc', NaN]) assert.deepEqual(readCookedWeight(blank), { error: 'Scrivi il peso totale dopo la cottura, in grammi.' }, String(blank));
+  for (const outside of ['0', '-5', '9', '9,9', '10001', 0]) assert.deepEqual(readCookedWeight(outside), { error: 'Il peso dopo la cottura va da 10 a 10000 g.' }, String(outside));
+});
+
+test('readServings: facoltative (vuote = nessun valore, senza errore); altrimenti un intero da 1 a 50', () => {
+  for (const blank of ['', '   ', undefined, null]) assert.deepEqual(readServings(blank), { value: undefined }, String(blank));
+  assert.deepEqual(readServings('4'), { value: 4 });
+  assert.deepEqual(readServings(' 1 '), { value: 1 });
+  assert.deepEqual(readServings(50), { value: 50 });
+  for (const bad of ['0', '-1', '2,5', '51', 'abc', '4x']) assert.deepEqual(readServings(bad), { error: 'Le porzioni sono un numero intero da 1 a 50.' }, bad);
 });

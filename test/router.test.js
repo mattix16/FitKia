@@ -74,3 +74,23 @@ test('foglio alimenti: premendo «indietro» più volte la scaletta è alimento 
   assert.deepEqual(press({ pickerOpen: false, view: 'add', searchText: '' }), ['close-panel']);
   assert.deepEqual(press({ pickerOpen: true, view: 'meal', searchText: 'yogurt' }), ['close-picker', 'show-add', 'clear-search', 'close-panel']);
 });
+
+// ---------- ricette (Fase 3): il foglio ha una terza vista, «Ricetta», e un modo «scelgo un ingrediente» della vista Aggiungi ----------
+test('indietro dalla vista Ricetta: si torna ad aggiungere (la bozza resta), anche se la ricerca nascosta ha del testo', () => {
+  assert.equal(foodSheetBack({ view: 'recipe' }), 'show-add');
+  assert.equal(foodSheetBack({ view: 'recipe', searchText: 'pasta' }), 'show-add');     // la ricerca è dell'altra vista: non si svuota di nascosto
+  assert.equal(foodSheetBack({ view: 'recipe', searchText: '' }), 'show-add');
+});
+
+test('indietro mentre si sceglie un ingrediente: alimento scelto, poi ricerca, poi si torna alla ricetta (mai si chiude il foglio)', () => {
+  assert.equal(foodSheetBack({ view: 'add', picking: true, pickerOpen: true, searchText: 'pasta' }), 'close-picker');
+  assert.equal(foodSheetBack({ view: 'add', picking: true, searchText: 'pasta' }), 'clear-search');
+  for (const searchText of ['', '   ', undefined, null]) assert.equal(foodSheetBack({ view: 'add', picking: true, searchText }), 'show-recipe', JSON.stringify(searchText));
+});
+
+test('indietro senza ingredienti da scegliere: invariato (picking assente o falso non cambia la scaletta di prima)', () => {
+  assert.equal(foodSheetBack({ view: 'add', picking: false, searchText: '' }), 'close-panel');
+  assert.equal(foodSheetBack({ view: 'add', picking: false, searchText: 'pasta' }), 'clear-search');
+  assert.equal(foodSheetBack({ view: 'meal', picking: false }), 'show-add');
+  assert.equal(foodSheetBack({}), 'close-panel');
+});
