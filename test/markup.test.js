@@ -2,7 +2,7 @@
 // id che spariscono mentre il JS li cerca ancora, <dialog> che restano sempre aperte, barra in basso senza l'id su cui lavora il CSS.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -85,4 +85,34 @@ test('Progressi ha la striscia «Stai modificando…» (con «Torna a oggi») pr
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'la striscia deve stare sopra le schede');
   assert.match(html, /<section id="diary-banner" role="status" class="hidden">/);          // nascosta finché si guarda oggi (come day-banner in Home)
   assert.match(html, /<button id="diary-banner-back" type="button"[^>]*>Torna a oggi<\/button>/);
+});
+
+test('foglio alimenti: l\'alimento scelto ha la sua ✕ per scartarlo con un tocco (vale per l\'aggiunta e per la modifica), al posto del vecchio «Annulla modifica»', () => {
+  assert.match(html, /<button id="food-picker-close" type="button" aria-label="Annulla la scelta"/);
+  const picker = html.slice(html.indexOf('id="food-picker"'));
+  const order = ['food-selected', 'food-picker-close', 'food-variants', 'food-grams', 'food-add'].map(id => picker.indexOf(`id="${id}"`));
+  assert.ok(order.every(position => position >= 0), 'id mancanti nel picker');
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'la ✕ sta nell\'intestazione dell\'alimento scelto, prima dei tipi, dei grammi e di «Aggiungi»');
+  assert.equal(html.includes('food-edit-cancel'), false, 'il vecchio «Annulla modifica» doveva sparire: la ✕ lo sostituisce');
+});
+
+test('foglio alimenti: Esc e «indietro» passano dalla scaletta (foodSheetBack) e dalla guardia di cronologia (createBackGuard), e la guardia è un modulo dell\'app', () => {
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  assert.match(panel, /import \{ foodSheetBack \} from '\.\.\/router\.js'/);
+  assert.match(panel, /import \{ createBackGuard \} from '\.\/backGuard\.js'/);
+  assert.match(panel, /foodSheetBack\(\{/);
+  assert.match(panel, /key !== 'Escape'/);                                                           // Esc: la scaletta decide, non il browser (che svuoterebbe la ricerca e chiuderebbe tutto insieme)
+  assert.ok(existsSync(join(ROOT, 'src', 'ui', 'backGuard.js')));
+});
+
+test('righe dell\'elenco: il «+» è un pulsante SEPARATO dalla riga (mai dentro): un tocco apre il dettaglio oppure aggiunge, mai tutti e due', () => {
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  for (const attribute of ['data-food-id', 'data-recent-id']) {                                         // i risultati e i Recenti
+    const start = panel.indexOf(`class="eating-button flex-1 min-w-0" ${attribute}=`);
+    assert.ok(start > 0, `non trovo la riga con ${attribute}`);
+    const rowEnd = panel.indexOf('</button>', start);                                                    // la riga (il pulsante che apre il dettaglio) finisce qui
+    const plus = panel.indexOf('quickAddButton(', start);
+    assert.ok(rowEnd > 0 && plus > rowEnd, `${attribute}: il «+» deve venire DOPO la chiusura del pulsante della riga, non dentro`);
+    assert.equal(panel.slice(start - 60, start).includes('quickAddButton'), false);
+  }
 });

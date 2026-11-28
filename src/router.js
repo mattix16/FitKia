@@ -22,3 +22,20 @@ export function backAction({ hasOpenDialog = false, view = 'home', viewedDay = n
   if (viewedDay !== null) return 'go-today';
   return 'exit';
 }
+
+/**
+ * Che cosa deve fare «indietro» (Esc, tasto Indietro di Android, gesto indietro) dentro il foglio alimenti? Una scaletta, dal più interno al più esterno:
+ *   'close-picker' = c'è un alimento scelto (o una voce in modifica): si scarta e si torna all'elenco, con la ricerca intatta
+ *   'show-add'     = si guarda la vista Pasto: si torna ad aggiungere
+ *   'clear-search' = la ricerca contiene testo: si svuota e torna l'elenco predefinito
+ *   'close-panel'  = non c'è niente da scartare: si chiude il foglio
+ * Riceve solo valori semplici (il DOM lo legge ui/foodPanel.js).
+ * @param {{ pickerOpen?: boolean, view?: 'add' | 'meal', searchText?: string | null }} [state]
+ * @returns {'close-picker' | 'show-add' | 'clear-search' | 'close-panel'}
+ */
+export function foodSheetBack({ pickerOpen = false, view = 'add', searchText = '' } = {}) {
+  if (pickerOpen) return 'close-picker';
+  if (view === 'meal') return 'show-add';
+  if (String(searchText ?? '').trim() !== '') return 'clear-search';
+  return 'close-panel';
+}

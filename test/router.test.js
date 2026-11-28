@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { viewFromHash, backAction } from '../src/router.js';
+import { viewFromHash, backAction, foodSheetBack } from '../src/router.js';
 
 test('hash noti -> vista corrispondente', () => {
   assert.equal(viewFromHash('#diary'), 'diary');
@@ -31,4 +31,46 @@ test('indietro: dalla Home di oggi, senza finestre, si esce dall\'app; senza dat
   assert.equal(backAction({ view: 'home', viewedDay: null }), 'exit');
   assert.equal(backAction({}), 'exit');
   assert.equal(backAction(), 'exit');
+});
+
+// ---------- «indietro» nel foglio alimenti (Esc, tasto Indietro di Android, gesto): una scaletta, dal più interno al più esterno ----------
+test('foglio alimenti: con un alimento scelto «indietro» lo scarta e torna all\'elenco, prima di qualunque altra cosa', () => {
+  assert.equal(foodSheetBack({ pickerOpen: true, view: 'add', searchText: 'pasta' }), 'close-picker');
+  assert.equal(foodSheetBack({ pickerOpen: true, view: 'add', searchText: '' }), 'close-picker');
+  assert.equal(foodSheetBack({ pickerOpen: true, view: 'meal', searchText: 'pasta' }), 'close-picker');    // anche una voce in modifica nella vista Pasto
+});
+
+test('foglio alimenti: nella vista Pasto, senza alimento scelto, si torna ad aggiungere (la ricerca nascosta non conta)', () => {
+  assert.equal(foodSheetBack({ view: 'meal', searchText: 'pasta' }), 'show-add');
+  assert.equal(foodSheetBack({ view: 'meal' }), 'show-add');
+});
+
+test('foglio alimenti: con del testo nella ricerca si svuota la ricerca; una ricerca vuota o di soli spazi non conta', () => {
+  assert.equal(foodSheetBack({ view: 'add', searchText: 'pasta' }), 'clear-search');
+  assert.equal(foodSheetBack({ searchText: '8000500415573' }), 'clear-search');                             // anche un codice a barre
+  for (const searchText of ['', '   ', '\n', undefined, null]) assert.equal(foodSheetBack({ view: 'add', searchText }), 'close-panel', JSON.stringify(searchText));
+});
+
+test('foglio alimenti: senza niente da scartare si chiude il foglio; senza dati vale lo stesso', () => {
+  assert.equal(foodSheetBack({ pickerOpen: false, view: 'add', searchText: '' }), 'close-panel');
+  assert.equal(foodSheetBack({}), 'close-panel');
+  assert.equal(foodSheetBack(), 'close-panel');
+});
+
+test('foglio alimenti: premendo «indietro» più volte la scaletta è alimento scelto, ricerca, foglio (e dalla modifica di una voce: voce, vista Pasto, foglio)', () => {
+  const press = start => {
+    let state = start;
+    const steps = [];
+    for (let i = 0; i < 6 && steps.at(-1) !== 'close-panel'; i++) {
+      const step = foodSheetBack(state);
+      steps.push(step);
+      if (step === 'close-picker') state = { ...state, pickerOpen: false };
+      if (step === 'clear-search') state = { ...state, searchText: '' };
+      if (step === 'show-add') state = { ...state, view: 'add' };
+    }
+    return steps;
+  };
+  assert.deepEqual(press({ pickerOpen: true, view: 'add', searchText: 'yogurt' }), ['close-picker', 'clear-search', 'close-panel']);
+  assert.deepEqual(press({ pickerOpen: false, view: 'add', searchText: '' }), ['close-panel']);
+  assert.deepEqual(press({ pickerOpen: true, view: 'meal', searchText: 'yogurt' }), ['close-picker', 'show-add', 'clear-search', 'close-panel']);
 });

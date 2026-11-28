@@ -444,9 +444,13 @@
       <svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
     </button>
     <div id="food-picker" class="hidden flex flex-col gap-2 shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div class="min-w-0">
-        <p id="food-selected" class="truncate font-bold"></p>
-        <p id="food-preview" class="text-xs text-muted"></p>
+      <div class="flex items-start gap-2">
+        <div class="min-w-0 flex-1">
+          <p id="food-selected" class="truncate font-bold"></p>
+          <p id="food-preview" class="text-xs text-muted"></p>
+        </div>
+        <!-- Scarta la scelta (o la modifica) e torna all'elenco con la ricerca intatta: lo stesso di Esc e del tasto Indietro (foodSheetBack in router.js) -->
+        <button id="food-picker-close" type="button" aria-label="Annulla la scelta" class="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
       </div>
       <!-- Tipi di un gruppo (Latte: intero, scremato...): radio veri dentro chip a pillola. Vuoto (alimento semplice o modifica) = nascosto.
            -m-1 p-1: lo spazio per l'anello del chip scelto e il contorno di tastiera, che lo scorrimento altrimenti taglierebbe. -->
@@ -460,8 +464,6 @@
         </div>
         <button id="food-add" type="button" class="btn-primary !w-auto px-7 disabled:opacity-40">Aggiungi</button>
       </div>
-      <!-- Solo mentre si modificano i grammi di una voce già aggiunta (il pulsante sopra diventa "Aggiorna") -->
-      <button id="food-edit-cancel" type="button" class="btn-soft hidden h-11 text-sm">Annulla modifica</button>
     </div>
   </dialog>
   <!-- Riepilogo dopo l'onboarding: i target appena calcolati (lo apre ui/onboarding.js) -->

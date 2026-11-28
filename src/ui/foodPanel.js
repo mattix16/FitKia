@@ -6,6 +6,8 @@ import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js'
 import { nameKey, parseQuery } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage } from '../data/barcode.js';
+import { foodSheetBack } from '../router.js';
+import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey } from '../log.js';
@@ -39,6 +41,8 @@ let barcodeNote = '';        // con un codice a barre senza prodotto da mostrare
 let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplice o un gruppo (Latte, Pasta...)
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
+let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (riga, recente, voce del pasto): scartando la scelta il focus torna lì, e da tastiera non si perde
+let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
 let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati) o 'meal' (gli alimenti già aggiunti, dietro la barra in fondo)
 let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal': tornando si riprende
@@ -439,7 +443,7 @@ function markPortions(grams) {
 /** Il pulsante principale dice "Aggiorna" in modifica; "Annulla modifica" compare solo allora. */
 function syncPicker() {
   $('food-add').textContent = editing ? 'Aggiorna' : 'Aggiungi';
-  $('food-edit-cancel').classList.toggle('hidden', !editing);
+  $('food-picker-close').setAttribute('aria-label', editing ? 'Annulla la modifica' : 'Annulla la scelta');   // la ✕ vale per l'aggiunta e per la modifica
 }
 
 function showPicker({ title, food, grams }) {
@@ -461,9 +465,27 @@ function closePicker() {
   selected = null;
   variantId = null;
   editing = null;
+  pickerOpener = null;
   $('food-picker').classList.add('hidden');
   syncPicker();
   renderMealBar();                                       // piede libero: torna la barra del pasto
+}
+
+/** Scarta la scelta (o la modifica in corso) e torna all'elenco, con la ricerca intatta: la ✕ del picker, Esc e «indietro» passano da qui.
+ *  Il focus torna al pulsante che aveva aperto il picker, se c'è ancora (l'elenco si ridisegna e può essere stato sostituito). */
+function discardPicker() {
+  const opener = pickerOpener;
+  closePicker();
+  renderEntries();                                       // toglie l'evidenziazione della voce che si stava modificando
+  if (opener) $('food-dialog').querySelector(opener)?.focus({ preventScroll: true });   // si cerca di nuovo: le liste si ridisegnano e l'elemento di prima non c'è più
+}
+
+/** Svuota la ricerca e riporta l'elenco predefinito (Recenti, preferiti, i tuoi alimenti). Scrivere di nuovo rimette anche la correzione dei refusi. */
+function clearSearch() {
+  $('food-search').value = '';
+  forceRaw = '';
+  showResults();
+  $('food-scroll').scrollTop = 0;
 }
 
 function showPreview() {
@@ -545,21 +567,38 @@ function setView(next) {
   (next === 'meal' ? $('food-meal-back') : bar.classList.contains('hidden') ? $('food-close') : bar).focus();
 }
 
-/** Tasto indietro di Android (main.js) ed Esc: nella vista Pasto tornano ad aggiungere invece di chiudere il foglio. true = l'ha gestito. */
+/** «Indietro» nel foglio: Esc, il tasto Indietro di Android (main.js) e quello del browser (la guardia di cronologia) passano tutti da qui. Una scaletta (foodSheetBack):
+ *  alimento scelto -> ricerca -> foglio, e dalla vista Pasto prima si torna ad aggiungere. true = ha scartato qualcosa e il foglio resta aperto;
+ *  false = non c'era niente da scartare (o il foglio non è aperto): chi chiama lo chiude. */
 export function foodPanelBack() {
-  if (!$('food-dialog').open || view !== 'meal') return false;
-  setView('add');
-  return true;
+  if (!$('food-dialog').open) return false;
+  const step = foodSheetBack({ pickerOpen: Boolean(selected || editing), view, searchText: $('food-search').value });
+  if (step === 'close-picker') discardPicker();
+  else if (step === 'show-add') setView('add');
+  else if (step === 'clear-search') clearSearch();
+  return step !== 'close-panel';
 }
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */
 export function mountFoodPanel() {
-  $('food-close').addEventListener('click', () => $('food-dialog').close());
+  // Chiude il foglio e toglie subito la voce di cronologia della guardia (senza aspettare l'evento `close`, che arriva dopo; l'evento copre gli altri modi di chiuderlo).
+  const closeSheet = () => { $('food-dialog').close(); backGuard.disarm(); };
+  $('food-close').addEventListener('click', closeSheet);
+  // Il tasto Indietro del browser (quando non lo gestisce già Android con il pulsante nativo): stessa scaletta di Esc; se non c'è nulla da scartare chiude il foglio.
+  backGuard = createBackGuard({
+    history: window.history,
+    listen: (type, listener) => window.addEventListener(type, listener),
+    onBack: () => {
+      if (foodPanelBack()) return true;
+      closeSheet();
+      return false;
+    },
+  });
   // Tocco FUORI dal foglio = chiudi. Conta solo se il tocco è iniziato e finito sullo sfondo (non chi trascina per selezionare testo).
   const dialog = $('food-dialog');
   let pressedBackdrop = false;
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
-  dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); });
+  dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
   $('food-search').addEventListener('input', showResults);
   // Dopo un «+» il testo cercato resta (si possono aggiungere più voci dalla stessa lista): toccando il campo si seleziona tutto, così scrivere lo sostituisce senza cancellare a mano.
   // Il primo mouseup dopo il focus non deve rimettere il cursore, che toglierebbe la selezione.
@@ -590,7 +629,15 @@ export function mountFoodPanel() {
   });
   $('food-meal-bar').addEventListener('click', () => setView('meal'));
   $('food-meal-back').addEventListener('click', () => setView('add'));
-  dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // Esc: dalla vista Pasto si torna ad aggiungere
+  // Esc: la scaletta decide (alimento scelto -> ricerca -> foglio). Si intercetta il tasto e non solo `cancel`: in un campo di ricerca il browser svuota il testo
+  // e chiude il foglio insieme, saltando un gradino.
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault();
+    if (!foodPanelBack()) closeSheet();
+  });
+  dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // il resto delle richieste di chiusura (il tasto Indietro di Chrome su Android, requestClose)
+  dialog.addEventListener('close', () => backGuard.disarm());                                      // chiuso in qualunque modo: la voce di cronologia se ne va con lui
 
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
@@ -615,6 +662,7 @@ export function mountFoodPanel() {
     variantId = hasVariants(selected) ? offer.food.id : null;   // il tipo proposto (offer.food è già il tipo appiattito)
     editing = null;                                       // scegliere un alimento chiude una modifica in corso
     showPicker({ title: selected.name, food: selected, grams: offer.grams });
+    pickerOpener = `[data-food-id="${CSS.escape(button.dataset.foodId)}"]`;
     renderEntries();
   });
 
@@ -648,6 +696,7 @@ export function mountFoodPanel() {
     variantId = null;
     editing = null;                                       // come scegliere un risultato: chiude una modifica in corso
     showPicker({ title: food.name, food, grams: Number(row.dataset.grams) });
+    pickerOpener = `[data-recent-id="${CSS.escape(row.dataset.recentId)}"]`;
     renderEntries();
   });
 
@@ -680,10 +729,7 @@ export function mountFoodPanel() {
     showResults();
   });
 
-  $('food-edit-cancel').addEventListener('click', () => {
-    closePicker();
-    renderEntries();
-  });
+  $('food-picker-close').addEventListener('click', discardPicker);                        // la ✕ dell'alimento scelto: un tocco e si torna all'elenco, la ricerca resta
 
   // Pasti preferiti: un tocco = tutti gli alimenti (snapshot salvati) nel pasto aperto, con "Annulla".
   $('food-favorites').addEventListener('click', event => {
@@ -715,7 +761,7 @@ export function mountFoodPanel() {
 
   $('food-entries').addEventListener('click', event => {
     const edit = event.target.closest('[data-edit-entry-id]');
-    if (edit) return startEdit(edit.dataset.editEntryId);
+    if (edit) { startEdit(edit.dataset.editEntryId); pickerOpener = `[data-edit-entry-id="${CSS.escape(edit.dataset.editEntryId)}"]`; return; }
     const button = event.target.closest('[data-entry-id]');
     if (!button) return;
     const meal = currentMeal;
@@ -780,5 +826,6 @@ export function openFoodPanel(mealId) {
   showResults();
   renderEntries();
   $('food-scroll').scrollTop = 0;                        // il centro riparte dall'alto (la finestra si riusa)
+  backGuard.arm();                                       // il tasto Indietro del browser chiude prima ciò che è aperto qui dentro (backGuard.js)
   $('food-dialog').showModal();                          // finestra modale nativa
 }
