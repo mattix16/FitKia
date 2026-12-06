@@ -112,3 +112,26 @@ test('le icone Android sono quelle di scripts/make-icons.mjs: quattro PNG per de
   }
   assert.equal(existsSync(join(RES, 'values', 'ic_launcher_background.xml')), false, 'il colore unico dello sfondo non serve più: toglilo');
 });
+
+test('versione per il Play Store: versionCode è un intero >= 1 e versionName è la "version" di package.json', { skip }, () => {
+  const gradle = read(ANDROID, 'app', 'build.gradle');
+  const versionCode = Number(gradle.match(/^\s*versionCode\s+(\d+)\s*$/m)?.[1]);
+  const versionName = gradle.match(/^\s*versionName\s+"([^"]+)"\s*$/m)?.[1];
+  const { version } = JSON.parse(read(ROOT, 'package.json'));
+  assert.ok(Number.isInteger(versionCode) && versionCode >= 1 && versionCode <= 2100000000, `versionCode non valido: ${versionCode}`);   // limite del Play Store
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(versionName, version, 'versionName in build.gradle diverso da "version" in package.json');
+});
+
+test('codice a barre: permesso CAMERA (fotocamera facoltativa) e plugin ML Kit registrato da "npx cap sync"', { skip }, () => {
+  const manifest = withoutComments(read(MAIN, 'AndroidManifest.xml'));
+  assert.match(manifest, /<uses-permission android:name="android\.permission\.CAMERA" \/>/);
+  // required="false": un telefono senza fotocamera installa l'app lo stesso (il codice si scrive nella ricerca)
+  assert.match(manifest, /<uses-feature android:name="android\.hardware\.camera" android:required="false" \/>/);
+  const pkg = JSON.parse(read(ROOT, 'package.json'));
+  assert.ok(pkg.dependencies['@capacitor-mlkit/barcode-scanning'], 'manca il plugin in package.json');
+  assert.ok(read(ANDROID, 'capacitor.settings.gradle').includes(':capacitor-mlkit-barcode-scanning'), 'lancia "npm run android:sync"');
+  assert.ok(read(ANDROID, 'app', 'capacitor.build.gradle').includes("implementation project(':capacitor-mlkit-barcode-scanning')"));
+  // Il modello che legge i codici è dentro l'app (startScan): niente scaricamento da Google Play al primo uso, quindi niente "barcode_ui"
+  assert.equal(manifest.includes('com.google.mlkit.vision.DEPENDENCIES'), false);
+});

@@ -2,7 +2,7 @@
 // Nel browser e nella PWA ogni funzione ha un ripiego o non fa nulla: lo stesso codice gira ovunque.
 //
 // L'app non usa un bundler, quindi i plugin Capacitor NON si importano: li inietta il ponte nativo in `window.Capacitor.Plugins`
-// (Filesystem, Share e App, installati con npm e registrati da "npx cap sync"). `Capacitor` si legge al momento della CHIAMATA,
+// (Filesystem, Share, App e BarcodeScanner, installati con npm e registrati da "npx cap sync"). `Capacitor` si legge al momento della CHIAMATA,
 // mai all'import: nel browser non esiste, e nei test lo si sostituisce con un finto.
 
 const capacitor = () => globalThis.Capacitor;
@@ -24,6 +24,17 @@ async function removeOldSharedFiles(Filesystem) {
     const { files } = await Filesystem.readdir({ path: '', directory: 'CACHE' });
     await Promise.all(files.filter(file => SHARED_FILE.test(file.name)).map(file => Filesystem.deleteFile({ path: file.name, directory: 'CACHE' })));
   } catch { /* niente da pulire */ }
+}
+
+/**
+ * Cancellazione totale ("Elimina tutti i dati"): toglie anche le copie dei backup e dei diari esportati rimaste nella cache dell'app Android.
+ * Nel browser e nella PWA non c'è nulla da togliere (il file scaricato è nella cartella Download dell'utente, fuori dall'app).
+ * Best effort e mai un errore: i dati in localStorage si cancellano comunque.
+ */
+export async function removeBackupCopies() {
+  const Filesystem = plugin('Filesystem');
+  if (!isNativeApp() || !Filesystem) return;
+  await removeOldSharedFiles(Filesystem);
 }
 
 /**
@@ -67,4 +78,137 @@ export function onHardwareBack(handler) {
     try { handled = handler(); } catch { /* un errore nel gestore non deve lasciare l'utente bloccato nell'app */ }
     if (!handled) App.exitApp();
   });
+}
+
+// ---------- Notifiche locali (promemoria pasti e acqua) ----------
+// Plugin LocalNotifications: tutto offline, le programma Android (AlarmManager) e sopravvivono al riavvio del telefono.
+// Nel browser e nella PWA le funzioni non fanno nulla: i promemoria ci sono solo nell'app Android.
+
+/** true se i promemoria si possono usare qui (app Android con il plugin installato). */
+export const remindersSupported = () => isNativeApp() && plugin('LocalNotifications') !== null;
+
+/**
+ * Lo stato del permesso di Android 13+ («Consenti notifiche»). Fino ad Android 12 è sempre 'granted'.
+ * @returns {Promise<'granted' | 'denied' | 'prompt' | 'unavailable'>}
+ */
+export async function notificationPermission() {
+  if (!remindersSupported()) return 'unavailable';
+  try {
+    const { display } = await plugin('LocalNotifications').checkPermissions();
+    return display === 'granted' ? 'granted' : display === 'denied' ? 'denied' : 'prompt';
+  } catch { return 'unavailable'; }
+}
+
+/** Chiede il permesso (mostra la finestra di Android solo se non l'ha già negato). Da chiamare dopo un tocco dell'utente. */
+export async function requestNotificationPermission() {
+  if (!remindersSupported()) return 'unavailable';
+  try {
+    const { display } = await plugin('LocalNotifications').requestPermissions();
+    return display === 'granted' ? 'granted' : 'denied';
+  } catch { return 'denied'; }
+}
+
+/**
+ * Sostituisce i promemoria programmati con quelli di `plan` (vedi planReminders): cancella i NOSTRI ancora in attesa (`isOurs(id)`) e programma i nuovi.
+ * Senza permesso non programma nulla (Android li scarterebbe comunque). Best effort: un errore non arriva mai all'utente.
+ * @returns {Promise<boolean>} true se il piano è stato programmato
+ */
+export async function replaceReminders(plan, isOurs) {
+  if (!remindersSupported()) return false;
+  const LocalNotifications = plugin('LocalNotifications');
+  try {
+    const { notifications: pending = [] } = await LocalNotifications.getPending();
+    const old = pending.filter(item => isOurs(Number(item.id))).map(item => ({ id: Number(item.id) }));
+    if (old.length > 0) await LocalNotifications.cancel({ notifications: old });
+    if (plan.length === 0) return true;
+    if (await notificationPermission() !== 'granted') return false;
+    await LocalNotifications.schedule({
+      notifications: plan.map(({ id, at, title, body, extra }) => ({ id, title, body, extra, autoCancel: true, schedule: { at, allowWhileIdle: true } })),
+    });
+    return true;
+  } catch { return false; }
+}
+
+/** Tocco su un promemoria: `handler(extra)` riceve i dati del promemoria (es. { kind: 'meal', meal: 'lunch' }). Nel browser non fa nulla. */
+export function onReminderTap(handler) {
+  if (!remindersSupported()) return;
+  plugin('LocalNotifications').addListener('localNotificationActionPerformed', action => {
+    try { handler(action?.notification?.extra ?? {}); } catch { /* un errore qui non deve bloccare l'apertura dell'app */ }
+  });
+}
+
+// ---------- Codice a barre con la fotocamera (plugin @capacitor-mlkit/barcode-scanning) ----------
+// Il modello di ML Kit è DENTRO l'app (com.google.mlkit:barcode-scanning): la lettura funziona senza rete e senza Google Play.
+// startScan disegna la fotocamera DIETRO la WebView: chi chiama deve rendere la pagina trasparente in `onStart` (vedi html.scanning in input.css).
+
+/** I formati dei prodotti in negozio: gli unici che data/barcode.js sa cercare. Limitarli rende la lettura più veloce e scarta i QR. */
+export const SCAN_FORMATS = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
+
+let activeScan = null;   // la lettura in corso: { finish }; null se la fotocamera è spenta
+
+/** true se si può leggere un codice con la fotocamera: solo nell'app Android con il plugin installato. Nel browser e nella PWA si scrive il codice nella ricerca. */
+export const canScanBarcodes = () => isNativeApp() && plugin('BarcodeScanner') !== null;
+
+/** true mentre la fotocamera è accesa (il tasto «indietro» deve spegnerla prima di fare altro). */
+export const isScanning = () => activeScan !== null;
+
+const allowed = camera => camera === 'granted' || camera === 'limited';
+
+/**
+ * Legge UN codice a barre con la fotocamera. Chiede il permesso la prima volta; la fotocamera si spegne da sola al primo codice letto.
+ * @param {{ onStart?: () => void }} [options] `onStart` si chiama appena prima di accendere la fotocamera (dopo il permesso): lì la pagina diventa trasparente.
+ * @returns {Promise<{ status: 'scanned', barcode: object } | { status: 'canceled' | 'denied' | 'unavailable' } | { status: 'failed', message: string }>}
+ *  'denied' = l'utente non ha dato il permesso; 'canceled' = cancelBarcodeScan (Annulla, indietro); 'unavailable' = fuori dall'app Android.
+ */
+export async function scanBarcode({ onStart = () => {} } = {}) {
+  const Scanner = plugin('BarcodeScanner');
+  if (!isNativeApp() || !Scanner) return { status: 'unavailable' };
+  if (activeScan) await cancelBarcodeScan();           // una sola lettura alla volta
+  try {
+    let { camera } = await Scanner.checkPermissions();
+    if (!allowed(camera)) ({ camera } = await Scanner.requestPermissions());
+    if (!allowed(camera)) return { status: 'denied' };
+  } catch (error) {
+    return { status: 'failed', message: String(error?.message ?? error) };
+  }
+
+  return new Promise(resolve => {
+    const handles = [];
+    const scan = {};
+    scan.finish = async result => {
+      if (activeScan !== scan) return;                 // già finita (un secondo codice nello stesso istante, Annulla durante la lettura)
+      activeScan = null;
+      await Promise.all(handles.map(handle => handle.remove().catch(() => {})));
+      try { await Scanner.stopScan(); } catch { /* già spenta */ }
+      resolve(result);
+    };
+    activeScan = scan;
+    const listen = async (event, listener) => {
+      const handle = await Scanner.addListener(event, listener);
+      if (activeScan === scan) handles.push(handle);
+      else handle.remove().catch(() => {});            // annullata mentre si registrava: non deve restare in ascolto
+    };
+    (async () => {
+      try {
+        await listen('barcodesScanned', event => {
+          const [barcode] = event?.barcodes ?? [];
+          if (barcode) scan.finish({ status: 'scanned', barcode });
+        });
+        await listen('scanError', event => scan.finish({ status: 'failed', message: String(event?.message ?? 'errore') }));
+        if (activeScan !== scan) return;               // annullata prima di accendere: la fotocamera non si accende
+        onStart();
+        await Scanner.startScan({ formats: SCAN_FORMATS });
+        if (activeScan !== scan) await Scanner.stopScan();   // annullata mentre la fotocamera si accendeva: si spegne di nuovo
+      } catch (error) {
+        scan.finish({ status: 'failed', message: String(error?.message ?? error) });
+      }
+    })();
+  });
+}
+
+/** Spegne la fotocamera se è accesa: la lettura in corso finisce con 'canceled'. true se c'era una lettura da annullare. */
+export async function cancelBarcodeScan() {
+  if (!activeScan) return false;
+  await activeScan.finish({ status: 'canceled' });
+  return true;
 }

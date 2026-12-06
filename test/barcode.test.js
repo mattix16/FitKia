@@ -1,9 +1,9 @@
 // data/barcode.js: il codice a barre scritto o incollato nella ricerca (Beta Testing Report, S7). Puro: niente DOM, niente storage.
-// (La fotocamera non c'è: serve un permesso nuovo nel manifest di Android, e quella scelta è dell'utente.)
+// Nell'app Android il codice arriva anche dalla fotocamera (native.js, scanBarcode): scannedBarcode lo porta nella stessa forma di uno scritto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { barcodeOf, isValidBarcode, codeVariants, findByBarcode, barcodeOutcome, barcodeMessage } from '../src/data/barcode.js';
+import { barcodeOf, isValidBarcode, codeVariants, findByBarcode, barcodeOutcome, barcodeMessage, expandUpcE, scannedBarcode } from '../src/data/barcode.js';
 
 // La cifra di controllo GS1 scritta in un altro modo (pesi contati da sinistra secondo la lunghezza), per non provare il codice con se stesso.
 const checkDigitFor = body => {
@@ -94,4 +94,42 @@ test('barcodeMessage: i testi della riga quando non c\'è un prodotto da mostrar
   assert.equal(barcodeMessage('missing'), 'Nessun prodotto con questo codice: puoi aggiungerlo come alimento tuo.');
   assert.match(barcodeMessage('unavailable'), /Non riesco a cercare questo codice/);
   assert.equal(barcodeMessage('found'), '');
+});
+
+test('expandUpcE: il codice corto (UPC-E) disteso nel suo UPC-A, con la cifra di controllo giusta', () => {
+  // Coppie note UPC-E -> UPC-A, una per ogni regola (ultima cifra 0-2, 3, 4, 5-9).
+  assert.equal(expandUpcE('04252614'), '042100005264');
+  assert.equal(expandUpcE('01234565'), '012345000065');
+  assert.equal(expandUpcE('01234531'), '012300000451');
+  assert.equal(expandUpcE('01234543'), '012340000053');
+  for (const code of ['04252614', '01234565', '01234531', '01234543']) {
+    const upcA = expandUpcE(code);
+    assert.ok(isValidBarcode(upcA), `${upcA}: la cifra di controllo non torna`);
+    assert.equal(upcA.at(-1), code.at(-1));                                        // UPC-E e UPC-A hanno la stessa cifra di controllo
+  }
+  assert.equal(expandUpcE('425261'), '042100005264');                              // le sole 6 cifre centrali: sistema 0, controllo calcolato
+});
+
+test('expandUpcE: null se non è un UPC-E (cifra di controllo sbagliata, sistema diverso da 0 e 1, lunghezza sbagliata)', () => {
+  for (const code of ['04252615', '24252614', '0425261', '12345', '', 'abcdefgh', null, undefined]) assert.equal(expandUpcE(code), null, String(code));
+});
+
+test('scannedBarcode: il codice letto dalla fotocamera nella forma della ricerca; null per ciò che non è un prodotto', () => {
+  assert.equal(scannedBarcode({ rawValue: '8000500415573', format: 'EAN_13' }), '8000500415573');
+  assert.equal(scannedBarcode({ rawValue: '80052760', format: 'EAN_8' }), '80052760');
+  assert.equal(scannedBarcode({ rawValue: '042100005264', format: 'UPC_A' }), '042100005264');   // l'UPC-A cerca poi anche lo 0 davanti (codeVariants)
+  assert.equal(scannedBarcode({ rawValue: '04252614', format: 'UPC_E' }), '042100005264');       // l'UPC-E si distende: il dizionario ha l'UPC-A
+  assert.equal(scannedBarcode({ rawValue: ' 8000500415573 ', format: 'EAN_13' }), '8000500415573');
+  assert.equal(scannedBarcode({ displayValue: '8000500415573', format: 'EAN_13' }), '8000500415573');   // senza rawValue si usa il testo mostrato
+  assert.equal(scannedBarcode({ rawValue: 'https://fitkia.it', format: 'QR_CODE' }), null);
+  assert.equal(scannedBarcode({ rawValue: '12345', format: 'CODE_128' }), null);
+  assert.equal(scannedBarcode(null), null);
+  assert.equal(scannedBarcode({}), null);
+});
+
+test('un codice letto dalla fotocamera trova il prodotto come uno scritto (scannedBarcode + findByBarcode)', async () => {
+  const products = new Map([['0042100005264', { id: 'off-0042100005264' }]]);      // Open Food Facts scrive l'UPC-A con lo 0 davanti
+  const find = async code => products.get(code) ?? null;
+  const code = scannedBarcode({ rawValue: '04252614', format: 'UPC_E' });
+  assert.equal((await findByBarcode(code, find)).id, 'off-0042100005264');
 });

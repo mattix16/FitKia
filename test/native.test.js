@@ -1,7 +1,7 @@
 // src/native.js: il ponte con l'app Android. Nei test `Capacitor` è un finto che registra le chiamate ai plugin (Filesystem, Share, App).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isNativeApp, shareTextFile, onHardwareBack } from '../src/native.js';
+import { isNativeApp, shareTextFile, onHardwareBack, removeBackupCopies } from '../src/native.js';
 import { exportBackup, backupDoneMessage, BACKUP_FAILED_MESSAGE } from '../src/ui/settings.js';
 import { getState, resetAll, saveProfile } from '../src/store.js';
 
@@ -60,6 +60,17 @@ test('shareTextFile: se la pulizia della cache fallisce il backup si fa lo stess
 
 test('shareTextFile: senza i plugin (browser) lancia un errore chiaro invece di fallire in silenzio', async () => {
   await assert.rejects(shareTextFile('b.json', '{}'), /non disponibile/);
+});
+
+test('removeBackupCopies («Elimina tutti i dati»): in Android toglie dalla cache solo i backup; nel browser non fa nulla; un errore non si propaga', async () => {
+  await removeBackupCopies();                                                           // niente Capacitor: nessun errore
+  await withCapacitor({ native: false }, async ({ calls }) => { await removeBackupCopies(); assert.deepEqual(calls, []); });
+  const files = [{ name: 'fitkia-backup-2026-11-12.json' }, { name: 'foto.jpg' }];
+  await withCapacitor({ files }, async ({ calls }) => {
+    await removeBackupCopies();
+    assert.deepEqual(calls.filter(([n]) => n === 'deleteFile').map(([, a]) => a), [{ path: 'fitkia-backup-2026-11-12.json', directory: 'CACHE' }]);
+  });
+  await withCapacitor({ readdirFails: true }, async () => { await removeBackupCopies(); });
 });
 
 test('onHardwareBack: nel browser non registra nulla; in Android ascolta "backButton" ed esce solo se il gestore non ha gestito', async () => {
@@ -121,4 +132,102 @@ test('exportBackup (Android): menu chiuso senza scegliere = nessun backup e la d
     assert.equal(getState().meta.lastBackupAt, null);
   });
   assert.ok(BACKUP_FAILED_MESSAGE.length > 0);
+});
+
+// ---------- Codice a barre con la fotocamera (plugin BarcodeScanner, finto) ----------
+import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, SCAN_FORMATS } from '../src/native.js';
+
+/** Un BarcodeScanner finto: `camera` = permesso attuale, `afterRequest` = la risposta alla richiesta. `emit(evento, dati)` simula la fotocamera. */
+async function withScanner(options, run) {
+  const { native = true, camera = 'granted', afterRequest = 'granted', startError = null } = options;
+  const calls = [];
+  const listeners = {};
+  const BarcodeScanner = {
+    checkPermissions: async () => { calls.push(['checkPermissions']); return { camera }; },
+    requestPermissions: async () => { calls.push(['requestPermissions']); return { camera: afterRequest }; },
+    addListener: async (name, listener) => {
+      calls.push(['addListener', name]);
+      listeners[name] = listener;
+      return { remove: async () => { calls.push(['remove', name]); delete listeners[name]; } };
+    },
+    startScan: async args => { calls.push(['startScan', args]); if (startError) throw startError; },
+    stopScan: async () => { calls.push(['stopScan']); },
+  };
+  globalThis.Capacitor = { isNativePlatform: () => native, Plugins: { BarcodeScanner } };
+  try { return await run({ calls, listeners, emit: (name, data) => listeners[name]?.(data) }); } finally { delete globalThis.Capacitor; }
+}
+const until = async check => { for (let i = 0; i < 50 && !check(); i++) await new Promise(resolve => setImmediate(resolve)); };
+
+test('canScanBarcodes: solo nell\'app Android con il plugin; nel browser no (il codice si scrive)', async () => {
+  assert.equal(canScanBarcodes(), false);
+  await withScanner({}, () => assert.equal(canScanBarcodes(), true));
+  await withScanner({ native: false }, () => assert.equal(canScanBarcodes(), false));
+  await withCapacitor({}, () => assert.equal(canScanBarcodes(), false));                // Android senza il plugin
+  assert.deepEqual(await scanBarcode(), { status: 'unavailable' });
+});
+
+test('scanBarcode: accende la fotocamera solo per i codici dei prodotti, rende il primo codice letto e la spegne', async () => {
+  await withScanner({}, async ({ calls, listeners, emit }) => {
+    let started = 0;
+    const scan = scanBarcode({ onStart: () => { started++; } });
+    await until(() => listeners.barcodesScanned && names(calls).includes('startScan'));
+    assert.equal(started, 1);
+    assert.equal(isScanning(), true);
+    assert.deepEqual(calls.find(([n]) => n === 'startScan')[1], { formats: SCAN_FORMATS });
+    assert.deepEqual(SCAN_FORMATS, ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E']);
+    const barcode = { rawValue: '8000500415573', format: 'EAN_13' };
+    emit('barcodesScanned', { barcodes: [barcode] });
+    emit('barcodesScanned', { barcodes: [{ rawValue: '80052760', format: 'EAN_8' }] });   // un secondo codice nello stesso istante non conta
+    assert.deepEqual(await scan, { status: 'scanned', barcode });
+    assert.equal(isScanning(), false);
+    assert.deepEqual(names(calls).filter(n => n === 'stopScan'), ['stopScan']);
+    assert.deepEqual(Object.keys(listeners), []);                                        // nessun ascoltatore resta acceso
+    assert.equal(names(calls).includes('requestPermissions'), false);                    // il permesso c'era già
+  });
+});
+
+test('scanBarcode: chiede il permesso la prima volta; se l\'utente dice no la fotocamera non si accende', async () => {
+  await withScanner({ camera: 'prompt', afterRequest: 'denied' }, async ({ calls }) => {
+    let started = false;
+    assert.deepEqual(await scanBarcode({ onStart: () => { started = true; } }), { status: 'denied' });
+    assert.deepEqual(names(calls), ['checkPermissions', 'requestPermissions']);
+    assert.equal(started, false);
+    assert.equal(isScanning(), false);
+  });
+  await withScanner({ camera: 'prompt', afterRequest: 'granted' }, async ({ calls, listeners, emit }) => {
+    const scan = scanBarcode();
+    await until(() => names(calls).includes('startScan'));
+    assert.deepEqual(names(calls).slice(0, 2), ['checkPermissions', 'requestPermissions']);
+    emit('barcodesScanned', { barcodes: [{ rawValue: '80052760', format: 'EAN_8' }] });
+    assert.equal((await scan).status, 'scanned');
+    assert.deepEqual(Object.keys(listeners), []);
+  });
+});
+
+test('cancelBarcodeScan: Annulla (o indietro) spegne la fotocamera e la lettura finisce con «canceled»', async () => {
+  assert.equal(await cancelBarcodeScan(), false);                                        // niente da annullare
+  await withScanner({}, async ({ calls, listeners }) => {
+    const scan = scanBarcode();
+    await until(() => names(calls).includes('startScan'));
+    assert.equal(await cancelBarcodeScan(), true);
+    assert.deepEqual(await scan, { status: 'canceled' });
+    assert.equal(isScanning(), false);
+    assert.ok(names(calls).includes('stopScan'));
+    assert.deepEqual(Object.keys(listeners), []);
+  });
+});
+
+test('scanBarcode: un errore della fotocamera (all\'avvio o durante) finisce con «failed» e la spegne', async () => {
+  await withScanner({ startError: new Error('Camera in uso') }, async ({ calls, listeners }) => {
+    assert.deepEqual(await scanBarcode(), { status: 'failed', message: 'Camera in uso' });
+    assert.ok(names(calls).includes('stopScan'));
+    assert.deepEqual(Object.keys(listeners), []);
+  });
+  await withScanner({}, async ({ calls, emit }) => {
+    const scan = scanBarcode();
+    await until(() => names(calls).includes('startScan'));
+    emit('scanError', { message: 'boom' });
+    assert.deepEqual(await scan, { status: 'failed', message: 'boom' });
+    assert.equal(isScanning(), false);
+  });
 });

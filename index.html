@@ -358,7 +358,36 @@
             <p id="export-status" role="status" class="min-h-5 text-sm font-semibold text-deep"></p>
           </form>
         </section>
-        <section id="data-card" aria-labelledby="data-title" class="reveal card" style="--i:5">
+        <!-- Promemoria: notifiche locali dell'app Android (pasti e acqua). Le righe dei pasti le disegna ui/reminders.js da MEALS; nel browser la card spiega
+             che servono l'app e i controlli restano spenti. -->
+        <section id="reminders-card" aria-labelledby="reminders-title" class="reveal card" style="--i:5">
+          <h2 id="reminders-title" class="text-[1.0625rem] font-semibold tracking-tight">Promemoria</h2>
+          <p id="reminders-intro" class="mt-1 text-sm text-muted">Notifiche sul telefono, anche senza rete. Il promemoria di un pasto salta se l'hai già segnato.</p>
+          <p id="reminders-unsupported" class="mt-2 hidden rounded-2xl bg-tint px-4 py-3 text-sm text-muted">I promemoria funzionano nell'app Android di Fitkia.</p>
+          <form id="reminders-form" novalidate class="mt-3 flex flex-col gap-3">
+            <fieldset class="flex min-w-0 flex-col gap-2">
+              <legend class="mb-1.5 text-sm font-medium">Pasti</legend>
+              <div id="reminders-meals" class="flex flex-col gap-2"></div>
+            </fieldset>
+            <fieldset class="flex min-w-0 flex-col gap-2">
+              <legend class="mb-1.5 text-sm font-medium">Acqua</legend>
+              <label class="flex min-h-11 items-center gap-3 rounded-2xl bg-tint px-4 py-2">
+                <input name="water-on" type="checkbox" class="h-5 w-5 accent-action">
+                <span class="flex-1 text-sm font-medium">Ricordami di bere</span>
+              </label>
+              <div id="reminders-water-details" class="grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1"><span class="text-xs text-muted">Dalle</span>
+                  <input name="water-from" type="time" step="900" class="field-input px-3"></label>
+                <label class="flex flex-col gap-1"><span class="text-xs text-muted">Alle</span>
+                  <input name="water-to" type="time" step="900" class="field-input px-3"></label>
+              </div>
+              <div id="reminders-water-every" aria-label="Ogni quante ore"></div>
+            </fieldset>
+            <p id="reminders-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
+            <p id="reminders-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
+          </form>
+        </section>
+        <section id="data-card" aria-labelledby="data-title" class="reveal card" style="--i:6">
           <h2 id="data-title" class="text-[1.0625rem] font-semibold tracking-tight">Backup e ripristino</h2>
           <p class="mt-1 text-sm text-muted">I dati restano solo su questo dispositivo. Salva un backup per non perderli o per passare a un altro telefono.</p>
           <p id="last-backup" class="mt-1 text-xs font-semibold text-deep"></p>
@@ -377,7 +406,12 @@
             <button id="delete-button" type="button" class="h-12 rounded-full border border-danger/40 font-semibold text-danger transition active:scale-[.97]">Elimina tutti i dati</button>
           </div>
         </section>
-        <section id="sources-card" aria-labelledby="sources-title" class="reveal card" style="--i:6">
+        <section id="privacy-card" aria-labelledby="privacy-title" class="reveal card" style="--i:7">
+          <h2 id="privacy-title" class="text-[1.0625rem] font-semibold tracking-tight">Privacy</h2>
+          <p class="mt-1 text-sm text-muted">Fitkia non ha account, pubblicità né statistiche d'uso e non invia nulla in rete: peso, pasti e abitudini restano su questo dispositivo.</p>
+          <button id="privacy-button" type="button" class="btn-soft mt-4 inline-flex h-12 w-full items-center justify-center">Leggi l'informativa sulla privacy</button>
+        </section>
+        <section id="sources-card" aria-labelledby="sources-title" class="reveal card" style="--i:8">
           <h2 id="sources-title" class="text-[1.0625rem] font-semibold tracking-tight">Fonti dei dati</h2>
           <p class="mt-1 text-sm text-muted">I valori degli alimenti sono indicativi: controlla sempre l'etichetta di ciò che mangi. I prodotti di marca vengono da Open Food Facts, un archivio aperto scritto da volontari (© contributori di Open Food Facts, licenza ODbL, openfoodfacts.org). I dati sono dentro l'app e funzionano anche senza rete.</p>
         </section>
@@ -418,7 +452,12 @@
         <button id="recipe-new" type="button" aria-label="Crea una nuova ricetta" class="btn-soft flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-xs"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span id="recipe-new-label">Ricetta</span></button>
         <button id="food-close" type="button" aria-label="Chiudi" class="flex h-9 w-9 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
       </div>
-      <input id="food-search" type="search" placeholder="Cerca un alimento..." autocomplete="off" aria-label="Cerca un alimento" class="field-input">
+      <!-- La ricerca e, solo nell'app Android, il pulsante che legge il codice a barre con la fotocamera (vedi startScan in ui/foodPanel.js): il codice letto finisce nella ricerca. -->
+      <div id="food-search-row" class="flex items-center gap-2">
+        <input id="food-search" type="search" placeholder="Cerca un alimento..." autocomplete="off" aria-label="Cerca un alimento" class="field-input min-w-0 flex-1">
+        <button id="food-scan" type="button" aria-label="Leggi il codice a barre con la fotocamera" class="hidden flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
+      </div>
+      <p id="food-scan-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
       <!-- Viste "Pasto" e "Ricetta" (al posto della ricerca): torna ad aggiungere alimenti. Il testo lo sceglie applyView (ui/foodPanel.js). -->
       <button id="food-meal-back" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-1.5 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg><span id="food-meal-back-label">Aggiungi altri alimenti</span></button>
     </div>
@@ -623,9 +662,31 @@
   <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
     <div class="flex flex-col gap-4 p-5">
       <h2 id="delete-title" class="text-[1.0625rem] font-semibold tracking-tight">Eliminare tutti i dati?</h2>
-      <p class="text-sm text-muted">Profilo, diario dei pasti, acqua, peso, integratori, alimenti personali e pasti preferiti verranno cancellati da questo dispositivo. L'operazione non si può annullare: se vuoi una copia, esporta prima i dati.</p>
+      <p class="text-sm text-muted">Profilo, diario dei pasti, acqua, peso, integratori, alimenti e ricette personali, pasti preferiti e le copie dei backup rimaste nell'app verranno cancellati da questo dispositivo. L'operazione non si può annullare: se vuoi una copia, esporta prima i dati.</p>
       <button id="delete-confirm" type="button" class="h-12 rounded-full bg-danger/15 font-semibold text-danger transition active:scale-[.97]">Sì, elimina tutto</button>
       <button id="delete-cancel" type="button" class="h-12 rounded-full bg-tint font-semibold text-deep">Annulla</button>
+    </div>
+  </dialog>
+
+  <dialog id="privacy-dialog" aria-labelledby="privacy-dialog-title" class="m-auto h-[calc(100%-2rem)] max-h-[48rem] w-[calc(100%-2rem)] max-w-xl rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+    <div class="flex h-full flex-col">
+      <div class="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+        <h2 id="privacy-dialog-title" class="text-[1.0625rem] font-semibold tracking-tight">Privacy</h2>
+        <button id="privacy-close" type="button" class="h-11 rounded-full bg-tint px-4 font-semibold text-deep">Chiudi</button>
+      </div>
+      <iframe id="privacy-frame" title="Informativa sulla privacy" class="min-h-0 w-full flex-1 border-0"></iframe>
+      </div>
+    </dialog>
+
+  <!-- Lettura del codice a barre (solo app Android): la fotocamera sta DIETRO la pagina, che diventa trasparente (html.scanning in input.css). Resta visibile solo
+       questa finestra: il riquadro dove inquadrare il codice e «Annulla». È una <dialog> modale perché sta sopra il foglio alimenti, che altrimenti renderebbe inerte il resto. -->
+  <dialog id="scan-dialog" aria-labelledby="scan-title" class="m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-white backdrop:bg-transparent open:flex open:flex-col">
+    <div class="flex flex-1 flex-col items-center justify-center gap-6 px-6 pt-[env(safe-area-inset-top)]">
+      <h2 id="scan-title" class="relative z-10 rounded-full bg-black/60 px-4 py-2 text-center text-[0.9375rem] font-semibold">Inquadra il codice a barre</h2>
+      <div class="scan-frame aspect-[3/2] w-full max-w-xs rounded-3xl border-[3px] border-white"></div>
+    </div>
+    <div class="flex justify-center px-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <button id="scan-cancel" type="button" class="h-12 w-full max-w-xs rounded-full bg-white font-semibold text-black transition active:scale-[.97]">Annulla</button>
     </div>
   </dialog>
 </body>

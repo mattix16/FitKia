@@ -1,7 +1,9 @@
 // Logica PURA dei promemoria del dispositivo (`meta`): ultimo backup e suggerimenti già chiusi. Niente DOM, niente storage.
 //   meta = { lastBackupAt: ISO | null, backupSnoozedUntil: ISO | null, installHintDismissed: boolean, weightRange: '30' | '90' | 'all',
-//            appearance: { theme: 'auto' | 'light' | 'dark', textSize: 'normal' | 'large' | 'xlarge', contrast: 'normal' | 'high' } }
+//            appearance: { theme: 'auto' | 'light' | 'dark', textSize: 'normal' | 'large' | 'xlarge', contrast: 'normal' | 'high' }, reminders }
+//   reminders = impostazioni dei promemoria (notifiche dell'app Android): forma e regole in reminders.js
 // `meta` NON entra nel file di backup: dice cosa è successo su QUESTO dispositivo (e le preferenze di vista), non cosa contengono i dati.
+import { defaultReminders, normalizeReminders, updateReminders } from './reminders.js';
 import { BACKUP_REMINDER_DAYS, BACKUP_SNOOZE_DAYS, BACKUP_MIN_DATA_DAYS, WEIGHT_RANGES, DEFAULT_WEIGHT_RANGE,
   THEME_OPTIONS, TEXT_SIZE_OPTIONS, CONTRAST_OPTIONS, DEFAULT_APPEARANCE } from './config.js';
 
@@ -20,7 +22,7 @@ export function normalizeAppearance(raw) {
 }
 
 export const emptyMeta = () => ({ lastBackupAt: null, backupSnoozedUntil: null, installHintDismissed: false, weightRange: DEFAULT_WEIGHT_RANGE,
-  appearance: { ...DEFAULT_APPEARANCE } });
+  appearance: { ...DEFAULT_APPEARANCE }, reminders: defaultReminders() });
 
 /** Dati letti dal disco (assenti, vecchi o rovinati) -> sempre una forma valida. */
 export function normalizeMeta(raw) {
@@ -31,6 +33,7 @@ export function normalizeMeta(raw) {
     installHintDismissed: raw.installHintDismissed === true,
     weightRange: isWeightRange(raw.weightRange) ? raw.weightRange : DEFAULT_WEIGHT_RANGE,   // chiave salvata prima del selettore -> 30 giorni
     appearance: normalizeAppearance(raw.appearance),                                       // chiave salvata prima di «Aspetto» -> automatico, normale
+    reminders: normalizeReminders(raw.reminders),                                           // meta salvata prima dei promemoria -> tutti spenti
   };
 }
 
@@ -43,6 +46,8 @@ export const dismissInstallHint = meta => ({ ...meta, installHintDismissed: true
 export const setWeightRange = (meta, id) => (isWeightRange(id) ? { ...meta, weightRange: id } : meta);
 /** Cambia UNA scelta dell'aspetto (es. 'theme', 'dark'). Campo o valore sconosciuti: non cambia nulla. */
 export const setAppearance = (meta, field, id) => (isChoice(field, id) ? { ...meta, appearance: { ...normalizeAppearance(meta.appearance), [field]: id } } : meta);
+/** Cambia i promemoria (vedi updateReminders: un valore non valido non passa). */
+export const setReminders = (meta, patch) => ({ ...meta, reminders: updateReminders(meta.reminders, patch) });
 
 /**
  * Serve un promemoria di backup? null = no.

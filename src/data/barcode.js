@@ -1,5 +1,5 @@
-// Il codice a barre scritto o incollato nella ricerca (Beta Testing Report, S7). Puro: niente DOM e niente storage; chi cerca davvero è bigDictionary.find.
-// La fotocamera non c'è (serve il permesso CAMERA nel manifest di Android: scelta dell'utente): qui si legge solo ciò che si scrive.
+// Il codice a barre scritto o incollato nella ricerca (Beta Testing Report, S7), o letto con la fotocamera nell'app Android (native.js, scanBarcode).
+// Puro: niente DOM e niente storage; chi cerca davvero è bigDictionary.find. Un codice letto dalla fotocamera passa da scannedBarcode e poi segue la stessa strada di uno scritto.
 
 const CODE = /^(?:\d{8}|\d{12,14})$/;                      // EAN-8, UPC-A (12), EAN-13, GTIN-14
 const SEPARATORS = /[\s‐-―-]/g;                   // spazi (anche quelli che non vanno a capo) e trattini (anche lunghi): i codici si leggono a gruppi
@@ -45,6 +45,31 @@ export function barcodeOutcome(code, found, dictionaryStatus) {
   if (found) return 'found';
   if (dictionaryStatus !== 'ready') return 'unavailable';
   return isValidBarcode(code) ? 'missing' : 'invalid';
+}
+
+/** Un UPC-E (il codice corto delle confezioni piccole americane) disteso nel suo UPC-A di 12 cifre, che è la forma sotto cui sta nel dizionario.
+ *  Accetta le 8 cifre complete (sistema 0 o 1, sei cifre, cifra di controllo) o le sole 6 centrali (sistema 0: la cifra di controllo si calcola). null se non è un UPC-E. */
+export function expandUpcE(code) {
+  let digits = String(code ?? '');
+  if (/^\d{6}$/.test(digits)) digits = `0${digits}`;
+  else if (/^[01]\d{7}$/.test(digits)) digits = digits.slice(0, 7);   // la cifra di controllo dell'UPC-E è quella dell'UPC-A: si ricalcola e si confronta
+  else return null;
+  const [system, d1, d2, d3, d4, d5, d6] = digits;
+  const body = d6 <= '2' ? `${system}${d1}${d2}${d6}0000${d3}${d4}${d5}`
+    : d6 === '3' ? `${system}${d1}${d2}${d3}00000${d4}${d5}`
+    : d6 === '4' ? `${system}${d1}${d2}${d3}${d4}00000${d5}`
+    : `${system}${d1}${d2}${d3}${d4}${d5}0000${d6}`;
+  const check = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(String).find(digit => isValidBarcode(body + digit));
+  if (code.length === 8 && code.at(-1) !== check) return null;            // cifra di controllo sbagliata: non è un UPC-E (o è letto male)
+  return body + check;
+}
+
+/** Il codice di un codice a barre letto dalla fotocamera ({ rawValue, format } come li dà il plugin ML Kit): un UPC-E si distende in UPC-A, gli altri passano da barcodeOf.
+ *  null se non è il codice di un prodotto (un QR, un codice interno di altra lunghezza…). */
+export function scannedBarcode(barcode) {
+  const raw = String(barcode?.rawValue ?? barcode?.displayValue ?? '').trim();
+  if (barcode?.format === 'UPC_E') return expandUpcE(raw) ?? barcodeOf(raw);
+  return barcodeOf(raw);
 }
 
 const MESSAGES = {
