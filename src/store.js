@@ -8,7 +8,8 @@ import { makeCustomFood, normalizeCustomFoods } from './data/foods.js';
 import { emptyHabits, normalizeHabits, addWater as addWaterTo, addWeight, removeWeight, weightOnOr,
   addSupplement, removeSupplement, toggleSupplement as toggleSupplementOn } from './habits.js';
 import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBackupReminder as snoozeBackupReminderOn,
-  dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn } from './meta.js';
+  dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn,
+  setReminders as setRemindersOn } from './meta.js';
 
 const listeners = new Set();
 // logs:   { '2026-11-12': { breakfast: [...], ... } }   habits: acqua, peso, integratori (vedi habits.js)
@@ -213,6 +214,7 @@ export const markBackupDone = () => setState({ meta: markBackupDoneOn(state.meta
 export const snoozeBackupReminder = () => setState({ meta: snoozeBackupReminderOn(state.meta) });
 export const dismissInstallHint = () => setState({ meta: dismissInstallHintOn(state.meta) });
 export const setWeightRange = id => setState({ meta: setWeightRangeOn(state.meta, id) });
+export const setReminders = patch => setState({ meta: setRemindersOn(state.meta, patch) });
 
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.

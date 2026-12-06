@@ -116,6 +116,18 @@ export const BACKUP_REMINDER_DAYS = 14;
 export const BACKUP_SNOOZE_DAYS = 3;
 export const BACKUP_MIN_DATA_DAYS = 3;
 
+// Promemoria (notifiche locali dell'app Android, vedi reminders.js). Tutti SPENTI di default: li accende l'utente in Impostazioni.
+// Le notifiche si programmano una per una per i prossimi `daysAhead` giorni e si riprogrammano a ogni apertura e a ogni modifica del diario:
+// così quella di oggi salta se il pasto è già segnato o l'acqua è già all'obiettivo. Gli id stanno tra idBase e idBase + 999 (si cancellano solo quelli).
+export const REMINDERS = {
+  daysAhead: 7,
+  idBase: 7000,
+  mealTimes: { breakfast: '08:00', lunch: '13:00', dinner: '20:00', snack: '16:30' },   // orari proposti; gli id sono quelli di MEALS
+  water: { from: '09:00', to: '21:00', everyHours: 2 },
+  waterEveryOptions: [1, 2, 3],                                                          // ogni quante ore (scelte nella UI)
+  maxWaterPerDay: 16,
+};
+
 // Backup (export/import). I limiti rifiutano file enormi o costruiti ad arte PRIMA che tocchino lo stato.
 export const BACKUP = {
   appId: 'fitkia',

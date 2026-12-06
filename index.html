@@ -311,7 +311,36 @@
             <button type="submit" class="btn-primary">Salva e ricalcola</button>
           </form>
         </section>
-        <section id="data-card" aria-labelledby="data-title" class="reveal card" style="--i:3">
+        <!-- Promemoria: notifiche locali dell'app Android (pasti e acqua). Le righe dei pasti le disegna ui/reminders.js da MEALS; nel browser la card spiega
+             che servono l'app e i controlli restano spenti. -->
+        <section id="reminders-card" aria-labelledby="reminders-title" class="reveal card" style="--i:3">
+          <h2 id="reminders-title" class="text-[17px] font-semibold tracking-tight">Promemoria</h2>
+          <p id="reminders-intro" class="mt-1 text-sm text-muted">Notifiche sul telefono, anche senza rete. Il promemoria di un pasto salta se l'hai già segnato.</p>
+          <p id="reminders-unsupported" class="mt-2 hidden rounded-2xl bg-tint px-4 py-3 text-sm text-muted">I promemoria funzionano nell'app Android di Fitkia.</p>
+          <form id="reminders-form" novalidate class="mt-3 flex flex-col gap-3">
+            <fieldset class="flex min-w-0 flex-col gap-2">
+              <legend class="mb-1.5 text-sm font-medium">Pasti</legend>
+              <div id="reminders-meals" class="flex flex-col gap-2"></div>
+            </fieldset>
+            <fieldset class="flex min-w-0 flex-col gap-2">
+              <legend class="mb-1.5 text-sm font-medium">Acqua</legend>
+              <label class="flex min-h-11 items-center gap-3 rounded-2xl bg-tint px-4 py-2">
+                <input name="water-on" type="checkbox" class="h-5 w-5 accent-action">
+                <span class="flex-1 text-sm font-medium">Ricordami di bere</span>
+              </label>
+              <div id="reminders-water-details" class="grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1"><span class="text-xs text-muted">Dalle</span>
+                  <input name="water-from" type="time" step="900" class="field-input px-3"></label>
+                <label class="flex flex-col gap-1"><span class="text-xs text-muted">Alle</span>
+                  <input name="water-to" type="time" step="900" class="field-input px-3"></label>
+              </div>
+              <div id="reminders-water-every" aria-label="Ogni quante ore"></div>
+            </fieldset>
+            <p id="reminders-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
+            <p id="reminders-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
+          </form>
+        </section>
+        <section id="data-card" aria-labelledby="data-title" class="reveal card" style="--i:4">
           <h2 id="data-title" class="text-[17px] font-semibold tracking-tight">Backup e ripristino</h2>
           <p class="mt-1 text-sm text-muted">I dati restano solo su questo dispositivo. Salva un backup per non perderli o per passare a un altro telefono.</p>
           <p id="last-backup" class="mt-1 text-xs font-semibold text-deep"></p>
@@ -330,7 +359,7 @@
             <button id="delete-button" type="button" class="h-12 rounded-full border border-danger/40 font-semibold text-danger transition active:scale-[.97]">Elimina tutti i dati</button>
           </div>
         </section>
-        <section id="sources-card" aria-labelledby="sources-title" class="reveal card" style="--i:4">
+        <section id="sources-card" aria-labelledby="sources-title" class="reveal card" style="--i:5">
           <h2 id="sources-title" class="text-[17px] font-semibold tracking-tight">Fonti dei dati</h2>
           <p class="mt-1 text-sm text-muted">I valori degli alimenti sono indicativi: controlla sempre l'etichetta di ciò che mangi. I prodotti di marca vengono da Open Food Facts, un archivio aperto scritto da volontari (© contributori di Open Food Facts, licenza ODbL, openfoodfacts.org). I dati sono dentro l'app e funzionano anche senza rete.</p>
         </section>

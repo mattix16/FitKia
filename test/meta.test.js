@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyMeta, normalizeMeta, markBackupDone, snoozeBackupReminder, dismissInstallHint, setWeightRange, backupReminder,
   isIosSafariTab, shouldShowInstallHint } from '../src/meta.js';
+import { defaultReminders } from '../src/reminders.js';
 
 const NOW = new Date('2026-11-19T10:00:00.000Z');
 const daysAgo = n => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -11,7 +12,7 @@ test('normalizeMeta: dati assenti o rovinati -> valori vuoti; date non valide sc
   for (const raw of [null, undefined, 'x', 5, []]) assert.deepEqual(normalizeMeta(raw), emptyMeta(), String(raw));
   assert.deepEqual(normalizeMeta({ lastBackupAt: 'ieri', backupSnoozedUntil: 5, installHintDismissed: 'sì' }), emptyMeta());
   const good = { lastBackupAt: daysAgo(3), backupSnoozedUntil: daysAhead(1), installHintDismissed: true, weightRange: '90' };
-  assert.deepEqual(normalizeMeta({ ...good, extra: 1 }), good);        // i campi sconosciuti non passano
+  assert.deepEqual(normalizeMeta({ ...good, extra: 1 }), { ...good, reminders: defaultReminders() });   // i campi sconosciuti non passano; promemoria assenti -> spenti
 });
 
 test('periodo del grafico peso: 30 giorni di default, solo gli id noti si accettano', () => {
@@ -93,4 +94,13 @@ test('shouldShowInstallHint: solo su iOS Safari e solo se non è già stato chiu
   assert.equal(shouldShowInstallHint(emptyMeta(), env), true);
   assert.equal(shouldShowInstallHint(dismissInstallHint(emptyMeta()), env), false);
   assert.equal(shouldShowInstallHint(emptyMeta(), { userAgent: ANDROID_CHROME }), false);
+});
+
+test('setReminders: meta nuovo con i promemoria cambiati; quello di partenza resta com\'era', async () => {
+  const { setReminders } = await import('../src/meta.js');
+  const meta = emptyMeta();
+  const next = setReminders(meta, { meals: { dinner: { on: true, time: '19:30' } } });
+  assert.deepEqual(next.reminders.meals.dinner, { on: true, time: '19:30' });
+  assert.equal(meta.reminders.meals.dinner.on, false);
+  assert.equal(next.lastBackupAt, meta.lastBackupAt);
 });

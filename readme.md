@@ -318,7 +318,7 @@ Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositi
 | **M2 Diario** | Dizionario cibi, ricerca, grammatura, aggiunta al pasto | ✅ |
 | **M3 Salute quotidiana** | Acqua, peso, impostazioni, to-do integratori | ✅ |
 | **M4 PWA vera** | Tailwind compilato, font di sistema (niente da scaricare), SW completo, icone nuove nella palette | ✅ |
-| **M5 Android** | Capacitor ✅ (progetto `android/`, backup con "Condividi", tasto indietro, icone); restano la prova su un telefono e le notifiche locali | 🚧 |
+| **M5 Android** | Capacitor ✅ (progetto `android/`, backup con "Condividi", tasto indietro, icone); promemoria pasti e acqua con notifiche locali; resta la prova su un telefono | 🚧 |
 
 <Todo assignee="Mattia">
   Per ogni milestone scrivi un "criterio di fatto" (es. M1: "ricarico la pagina e ritrovo i miei dati").

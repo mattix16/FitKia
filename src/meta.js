@@ -1,13 +1,16 @@
 // Logica PURA dei promemoria del dispositivo (`meta`): ultimo backup e suggerimenti già chiusi. Niente DOM, niente storage.
-//   meta = { lastBackupAt: ISO | null, backupSnoozedUntil: ISO | null, installHintDismissed: boolean, weightRange: '30' | '90' | 'all' }
+//   meta = { lastBackupAt: ISO | null, backupSnoozedUntil: ISO | null, installHintDismissed: boolean, weightRange: '30' | '90' | 'all', reminders }
+//   reminders = impostazioni dei promemoria (notifiche dell'app Android): forma e regole in reminders.js
 // `meta` NON entra nel file di backup: dice cosa è successo su QUESTO dispositivo (e le preferenze di vista), non cosa contengono i dati.
+import { defaultReminders, normalizeReminders, updateReminders } from './reminders.js';
 import { BACKUP_REMINDER_DAYS, BACKUP_SNOOZE_DAYS, BACKUP_MIN_DATA_DAYS, WEIGHT_RANGES, DEFAULT_WEIGHT_RANGE } from './config.js';
 
 const MS_PER_DAY = 86_400_000;
 const isIsoDate = v => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 const isWeightRange = id => WEIGHT_RANGES.some(range => range.id === id);
 
-export const emptyMeta = () => ({ lastBackupAt: null, backupSnoozedUntil: null, installHintDismissed: false, weightRange: DEFAULT_WEIGHT_RANGE });
+export const emptyMeta = () => ({ lastBackupAt: null, backupSnoozedUntil: null, installHintDismissed: false, weightRange: DEFAULT_WEIGHT_RANGE,
+  reminders: defaultReminders() });
 
 /** Dati letti dal disco (assenti, vecchi o rovinati) -> sempre una forma valida. */
 export function normalizeMeta(raw) {
@@ -17,6 +20,7 @@ export function normalizeMeta(raw) {
     backupSnoozedUntil: isIsoDate(raw.backupSnoozedUntil) ? raw.backupSnoozedUntil : null,
     installHintDismissed: raw.installHintDismissed === true,
     weightRange: isWeightRange(raw.weightRange) ? raw.weightRange : DEFAULT_WEIGHT_RANGE,   // chiave salvata prima del selettore -> 30 giorni
+    reminders: normalizeReminders(raw.reminders),                                           // meta salvata prima dei promemoria -> tutti spenti
   };
 }
 
@@ -27,6 +31,8 @@ export const snoozeBackupReminder = (meta, now = new Date(), days = BACKUP_SNOOZ
 export const dismissInstallHint = meta => ({ ...meta, installHintDismissed: true });
 /** Il periodo del grafico peso. Un id sconosciuto non cambia nulla. */
 export const setWeightRange = (meta, id) => (isWeightRange(id) ? { ...meta, weightRange: id } : meta);
+/** Cambia i promemoria (vedi updateReminders: un valore non valido non passa). */
+export const setReminders = (meta, patch) => ({ ...meta, reminders: updateReminders(meta.reminders, patch) });
 
 /**
  * Serve un promemoria di backup? null = no.

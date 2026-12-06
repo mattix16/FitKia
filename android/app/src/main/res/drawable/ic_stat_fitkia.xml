@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icona della barra di stato per i promemoria (notifiche locali): l'anello delle calorie e la goccia dell'icona dell'app (scripts/make-icons.mjs),
+     tutto bianco su trasparente come vuole Android (il colore lo mette il sistema, o "iconColor" in capacitor.config.json). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <group android:translateX="-312" android:translateY="-312">
+        <path
+            android:pathData="M512 362A150 150 0 1 1 362 512"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="58"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <group android:pivotX="512" android:pivotY="512" android:scaleX="1.3" android:scaleY="1.3">
+            <path
+                android:pathData="M512 452C546 488 556 526 538 552C526 570 498 570 486 552C468 526 478 488 512 452Z"
+                android:fillColor="#FFFFFFFF" />
+        </group>
+    </group>
+</vector>
