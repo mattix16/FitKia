@@ -41,4 +41,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Fotocamera: solo per leggere il codice a barre di un prodotto nel foglio alimenti (plugin @capacitor-mlkit/barcode-scanning).
+         Il modello di ML Kit è dentro l'app: la lettura funziona senza rete e nessuna immagine esce dal telefono. Android chiede il permesso
+         la prima volta che si tocca il pulsante; senza fotocamera (required="false") l'app si installa lo stesso e il codice si scrive a mano. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
