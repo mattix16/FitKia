@@ -4,6 +4,7 @@ import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay } from '../store.js';
 import { renderMeals } from './meals.js';
+import { renderJournal } from './journal.js';
 import { showUndo } from './toast.js';
 import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal } from './format.js';
 import { toneIcon } from './icons.js';
@@ -92,6 +93,7 @@ export function renderDashboard(state) {
   $('macros').innerHTML = macroBarsMarkup(totals, calculateMacroTargets(goal, profile.weightKg));
   $('nutrient-details-list').innerHTML = extendedDetailsMarkup(dayExtendedTotals(day));   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
   renderMeals($('meal-list'), day, yesterday, { isToday });
+  renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
 
   // --- Oggi in breve
   const waterMl = waterOn(habits, today);
@@ -137,7 +139,7 @@ export function macroBarsMarkup(totals, targets) {
       <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}"${over ? ` aria-valuetext="${eaten} g su ${targets[key]} g: oltre l'obiettivo"` : ''} class="h-1.5 overflow-hidden rounded-full bg-track">
         <div class="bar-fill h-1.5 rounded-full ${over ? 'bg-danger' : colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
       </div>
-      <span class="text-xs text-muted tabular-nums"><b class="text-[15px] font-semibold ${over ? 'text-danger' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
+      <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold ${over ? 'text-danger' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
     </div>`;
   }).join('');
 }

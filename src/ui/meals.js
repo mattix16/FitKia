@@ -20,7 +20,7 @@ export function renderMeals(container, day, yesterday = {}, { isToday = true } =
     return `<li class="flex flex-col gap-1.5">
       <button type="button" class="eating-button" data-meal-id="${meal.id}">
         ${toneIcon(meal.id)}
-        <span class="flex-1 min-w-0"><span class="block text-[15px] font-semibold">${meal.label}</span>
+        <span class="flex-1 min-w-0"><span class="block text-[0.9375rem] font-semibold">${meal.label}</span>
           <span class="mt-0.5 line-clamp-2 text-xs text-muted" data-summary-for="${meal.id}"></span>
           <span class="mt-0.5 block text-xs font-semibold tabular-nums">${fmt.format(mealTotals(day, meal.id).kcal)} <span class="font-medium text-muted">kcal</span></span></span>
         <span aria-hidden="true" class="pill-add">

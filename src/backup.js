@@ -2,7 +2,7 @@
 // (validation.js); scaricare e leggere il file (Blob, FileReader) è compito della UI.
 import { SCHEMA_VERSION, BACKUP } from './config.js';
 
-/** Fotografia di tutti i dati persistiti (non la vista corrente): profilo, diario, acqua/peso/integratori, alimenti, preferiti. */
+/** Fotografia di tutti i dati persistiti (non la vista corrente): profilo, diario, acqua/peso/integratori, alimenti, preferiti, note del giorno. */
 export function buildBackup(state, now = new Date()) {
   return {
     app: BACKUP.appId,
@@ -13,6 +13,7 @@ export function buildBackup(state, now = new Date()) {
     habits: state.habits,
     customFoods: state.customFoods,
     favorites: state.favorites ?? [],
+    journal: state.journal ?? {},
   };
 }
 
@@ -22,13 +23,15 @@ export const backupFileName = (now = new Date()) => `fitkia-backup-${now.toLocal
 /** "1 peso" / "3 pesi" (anche "0 pesi"). */
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** Riassunto da mostrare prima di sovrascrivere i dati: "Mattia · 12 giorni di diario · 1 peso · ..." */
-export function describeBackup({ profile, logs, habits, customFoods, favorites = [] }) {
+/** Riassunto da mostrare prima di sovrascrivere i dati: "Mattia · 12 giorni di diario · 1 peso · ... · 4 giorni con note" */
+export function describeBackup({ profile, logs, habits, customFoods, favorites = [], journal = {} }) {
   return [
     profile.name,
     count(Object.keys(logs).length, 'giorno di diario', 'giorni di diario'),
     count(habits.weight.length, 'peso', 'pesi'),
     count(customFoods.length, 'alimento personale', 'alimenti personali'),
     count(favorites.length, 'pasto preferito', 'pasti preferiti'),
+    // Le note si nominano solo se ci sono: un backup di prima delle note non deve dire «0 giorni con note».
+    ...(Object.keys(journal).length > 0 ? [count(Object.keys(journal).length, 'giorno con note', 'giorni con note')] : []),
   ].join(' · ');
 }

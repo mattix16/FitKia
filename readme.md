@@ -58,6 +58,9 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Progressi (ex "Diario", la rotta resta `#diary`): ultimi 7 giorni con medie e giorni in target, registrazione e correzione dei giorni passati, grafico del peso con periodo 30g / 90g / Tutto
 - ✅ Peso obiettivo e ritmo settimanale (0,25 / 0,5 / 0,75 kg) che determina le calorie, con linea nel grafico e data stimata di arrivo
 - ✅ Pacchetto Android (Capacitor): progetto pronto in `android/`, backup con il menu "Condividi", tasto indietro e icone; resta da provarlo su un telefono
+- ✅ Note del giorno: in Home, sotto i pasti, l'umore (5 faccine, dal «Pessimo» all'«Ottimo») e una nota libera per il giorno mostrato, salvate da sole mentre scrivi. Finiscono nel backup (chiave `journal`; un backup di prima si importa con le note vuote)
+- ✅ Esporta il diario per il nutrizionista (Impostazioni): periodo 7 / 30 / 90 giorni o tutto, in **PDF** (riepilogo giorno per giorno con la media, poi pasti, alimenti, acqua, peso, umore e note) o **CSV** per Excel (`;`, virgola decimale, una riga per alimento e una per il totale del giorno). Tutto generato sul telefono, senza rete: il PDF lo scrive `src/pdf.js`, senza librerie. Nel browser si scarica, nell'app Android si condivide
+- ✅ Aspetto e accessibilità (Impostazioni › Aspetto): tema Automatico / Chiaro / Scuro, testo Normale / Grande / Molto grande (le misure del testo sono in rem) e contrasto Normale / Alto (≥ 7:1, bordi visibili). Sono preferenze del dispositivo (`meta.appearance`), fuori dal backup; `test/appearance.test.js` calcola i contrasti WCAG dai colori di `input.css`
 
 <Todo assignee="Mattia">
   Riordina le voci in base alle tue priorità e sposta in "Dopo l'MVP" ciò che non serve alla prima versione. Un MVP è la versione più piccola che sia *davvero utile a te*.
@@ -115,12 +118,15 @@ fitkia/
 │   ├── log.js           # logica pura: diario dei pasti
 │   ├── recipes.js       # logica pura: ricette (somma degli ingredienti, valori per 100 g sul peso dopo la cottura, porzioni)
 │   ├── backup.js        # logica pura: export/import JSON
-│   ├── meta.js          # logica pura: promemoria del dispositivo (ultimo backup, suggerimenti, periodo del grafico)
+│   ├── meta.js          # logica pura: promemoria del dispositivo (ultimo backup, suggerimenti, periodo del grafico, aspetto)
+│   ├── journal.js       # logica pura: note e umore del giorno
+│   ├── export.js        # logica pura: diario per il nutrizionista in CSV e PDF
+│   ├── pdf.js           # logica pura: piccolo generatore di PDF (testo e tabelle, font Helvetica, nessuna libreria)
 │   ├── keyboard.js      # logica pura: riconosce la tastiera del telefono aperta (la barra in basso si ritira)
 │   ├── styles/input.css # sorgente degli stili: Tailwind lo compila in app.css
 │   ├── validation.js    # logica pura: form grezzo -> dati tipizzati
 │   ├── storage.js       # unico file che tocca localStorage
-│   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione del backup, tasto indietro, lettura del codice a barre
+│   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione di backup e diario esportato, tasto indietro, lettura del codice a barre, notifiche locali
 │   ├── store.js         # stato + pub/sub
 │   ├── main.js          # bootstrap
 │   ├── data/            # i dizionari: foods.js (curato, 563 voci), foods-it.tsv (circa 75.500 prodotti di Open Food Facts, GENERATO e poi ripulito a mano), la loro ricerca e il Worker

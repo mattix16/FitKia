@@ -39,7 +39,7 @@ export function renderHistory(state) {
         <span class="absolute inset-x-0 border-t border-dashed border-muted/40" style="bottom:${goalLine}%"></span>
         <span class="block w-3.5 rounded-full ${day.kcal === 0 ? 'bg-track' : over ? 'bg-danger' : 'bg-brand'}" style="height:${height}%"></span>
       </span>
-      <span aria-hidden="true" class="text-[11px] font-semibold ${day.date === today ? 'text-deep' : 'text-muted'}">${formatWeekdayShort(day.date)}</span>
+      <span aria-hidden="true" class="text-[0.6875rem] font-semibold ${day.date === today ? 'text-deep' : 'text-muted'}">${formatWeekdayShort(day.date)}</span>
     </button>`;
   }).join('');
 
