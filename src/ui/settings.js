@@ -7,6 +7,8 @@ import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBa
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate } from './format.js';
 import { isNativeApp, shareTextFile } from '../native.js';
+import { mountAppearance, renderAppearance } from './appearance.js';
+import { mountExport, renderExport } from './export.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
@@ -75,6 +77,8 @@ function showRateField() {
 }
 
 export function mountSettings() {
+  mountAppearance();
+  mountExport();
   // --- obiettivo, attività, peso obiettivo e ritmo: schede (radio veri) disegnate qui una volta sola; renderSettings sceglie quella salvata
   const goalForm = $('goal-form');
   fillChoices($('settings-goal'), 'goal', GOAL_OPTIONS, undefined);
@@ -179,4 +183,6 @@ export function renderSettings(state) {
   $('goal-current').textContent = describeTargets(profile);
   $('goal-preview').textContent = '';
   PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = profile[field]; });
+  renderAppearance(state);
+  renderExport(state);
 }

@@ -11,6 +11,8 @@ import { mountMeals } from './ui/meals.js';
 import { mountFoodPanel, openFoodPanel, foodPanelBack } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountJournal } from './ui/journal.js';
+import { applyAppearance } from './ui/appearance.js';
 import { requestPersistence } from './storage.js';
 import { onHardwareBack } from './native.js';
 
@@ -22,6 +24,7 @@ let shownView = null;        // la vista (home, diary, settings) mostrata all'ul
 
 function render(state) {
   shownDay = todayKey();
+  applyAppearance(state.meta.appearance);                // tema, testo e contrasto scelti (anche nell'onboarding: valgono per il dispositivo)
   const hasProfile = Boolean(state.profile);
   renderNotices(state);                                  // avvisi: salvataggio non riuscito, suggerimento Home, promemoria backup
   $('onboarding-section').classList.toggle('hidden', hasProfile);
@@ -68,8 +71,10 @@ function syncView(animate = true) {
 
 function init() {
   hydrate();                                                                  // 1. leggi i dati salvati
+  applyAppearance(getState().meta.appearance);                                // subito: niente lampo del tema sbagliato
   mountOnboarding($('onboarding-form'), createProfile);  // 2. collega gli eventi (una volta): l'onboarding salva anche il peso come prima pesata
   mountMeals($('meal-list'), openFoodPanel);
+  mountJournal();
   mountDashboard(openFoodPanel);
   mountFoodPanel();
   mountSettings();

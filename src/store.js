@@ -8,13 +8,15 @@ import { makeCustomFood, normalizeCustomFoods } from './data/foods.js';
 import { emptyHabits, normalizeHabits, addWater as addWaterTo, addWeight, removeWeight, weightOnOr,
   addSupplement, removeSupplement, toggleSupplement as toggleSupplementOn } from './habits.js';
 import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBackupReminder as snoozeBackupReminderOn,
-  dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn } from './meta.js';
+  dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn, setAppearance as setAppearanceOn } from './meta.js';
+import { normalizeJournal, setNote, setMood } from './journal.js';
 
 const listeners = new Set();
 // logs:   { '2026-11-12': { breakfast: [...], ... } }   habits: acqua, peso, integratori (vedi habits.js)
 // meta:   promemoria del dispositivo (vedi meta.js)   saveFailed: l'ultimo salvataggio su disco non è riuscito (NON si salva)
+// journal: note e umore per giorno (vedi journal.js)
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
 let state = initialState();
 
 export const getState = () => state;
@@ -49,10 +51,11 @@ export function hydrate() {
     customFoods: normalizeCustomFoods(load(STORAGE_KEYS.customFoods, [])),
     favorites: normalizeFavorites(load(STORAGE_KEYS.favorites, [])),   // chiave assente (utenti v3) -> []
     meta: normalizeMeta(load(STORAGE_KEYS.meta)),                      // chiave assente (utenti precedenti) -> valori vuoti
+    journal: normalizeJournal(load(STORAGE_KEYS.journal, {})),         // chiave assente (prima delle note) -> {}
   };
 }
 
-const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta']; // le chiavi dello stato che finiscono su disco (non `view`)
+const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
@@ -208,17 +211,23 @@ export function logWeight(kg, date = getViewedDay()) {
   setState(isLatest ? { habits, profile: normalizeProfile({ ...state.profile, weightKg: kg }) } : { habits });
 }
 
+// ---------- note e umore del giorno (journal.js) ----------
+export const saveDayNote = (text, date = getViewedDay()) => setState({ journal: setNote(state.journal, date, text) });
+export const saveDayMood = (mood, date = getViewedDay()) => setState({ journal: setMood(state.journal, date, mood) });
+
 // ---------- promemoria del dispositivo (meta.js) ----------
 export const markBackupDone = () => setState({ meta: markBackupDoneOn(state.meta) });
 export const snoozeBackupReminder = () => setState({ meta: snoozeBackupReminderOn(state.meta) });
 export const dismissInstallHint = () => setState({ meta: dismissInstallHintOn(state.meta) });
 export const setWeightRange = id => setState({ meta: setWeightRangeOn(state.meta, id) });
+export const setAppearance = (field, id) => setState({ meta: setAppearanceOn(state.meta, field, id) });
 
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.
  *  Un solo setState: un solo render e un solo salvataggio per chiave. I normalize sono una seconda rete di sicurezza. */
-export function restoreAll({ profile, logs, habits, customFoods, favorites = [] }) {
+export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {} }) {
   setState({
+    journal: normalizeJournal(journal),
     profile: normalizeProfile(profile),
     logs: normalizeLogs(logs),
     habits: normalizeHabits(habits),

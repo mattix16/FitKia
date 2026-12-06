@@ -72,6 +72,6 @@ export function renderNotices(state) {
   const view = NOTICES[notice.kind](notice);
   box.innerHTML = `<div class="hairline flex items-center gap-3 rounded-2xl bg-surface p-3">
     ${toneIcon(view.icon, { size: 18, box: 'h-9 w-9 rounded-lg' })}
-    <div class="min-w-0 flex-1"><p class="text-[13px] font-bold">${view.title}</p><p class="text-xs text-muted">${view.text}</p></div>
+    <div class="min-w-0 flex-1"><p class="text-[0.8125rem] font-bold">${view.title}</p><p class="text-xs text-muted">${view.text}</p></div>
     <div class="flex shrink-0 flex-col items-stretch gap-1">${view.actions}</div></div>`;
 }
