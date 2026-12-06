@@ -158,7 +158,31 @@ export function saveFavorite(name, mealId, date = getViewedDay()) {
   return favorite;
 }
 
-export const deleteFavorite = id => setState({ favorites: state.favorites.filter(f => f.id !== id) });
+/** Toglie un pasto salvato. Restituisce { favorite, index } (per «Annulla»: restoreFavorite), o null se l'id non c'è. Il diario non cambia: le voci sono copie. */
+export function deleteFavorite(id) {
+  const index = state.favorites.findIndex(f => f.id === id);
+  if (index === -1) return null;
+  const favorite = state.favorites[index];
+  setState({ favorites: state.favorites.filter(f => f.id !== id) });
+  return { favorite, index };
+}
+
+/** Rimette un pasto salvato tolto, nella sua posizione (annulla di deleteFavorite). Se c'è già (stesso id) non fa nulla. */
+export function restoreFavorite(favorite, index) {
+  if (state.favorites.some(f => f.id === favorite.id)) return;
+  const favorites = [...state.favorites];
+  favorites.splice(Math.min(index, favorites.length), 0, favorite);
+  setState({ favorites });
+}
+
+/** Corregge un pasto salvato: `value` = { name, items } come lo dà validateFavorite. Tiene id, pasto e posizione. Restituisce il pasto salvato nuovo, o null se l'id non c'è. */
+export function updateFavorite(id, { name, items }) {
+  const current = state.favorites.find(f => f.id === id);
+  if (!current) return null;
+  const favorite = { id, name, mealId: current.mealId, items: items.map(item => ({ ...item })) };
+  setState({ favorites: state.favorites.map(f => (f.id === id ? favorite : f)) });
+  return favorite;
+}
 
 /** Mette nel giorno gli alimenti del preferito. Restituisce le voci create (per l'annulla). */
 export function addFavoriteToMeal(mealId, favoriteId, date = getViewedDay()) {
@@ -186,7 +210,22 @@ export function updateCustomFood(id, value) {
   setState({ customFoods: state.customFoods.map(current => (current.id === id ? food : current)) });
   return food;
 }
-export const deleteCustomFood = id => setState({ customFoods: state.customFoods.filter(food => food.id !== id) });
+/** Toglie un alimento tuo. Restituisce { food, index } (per «Annulla»: restoreCustomFood), o null se l'id non c'è. Il diario non cambia: le sue voci sono fotografie. */
+export function deleteCustomFood(id) {
+  const index = state.customFoods.findIndex(food => food.id === id);
+  if (index === -1) return null;
+  const food = state.customFoods[index];
+  setState({ customFoods: state.customFoods.filter(current => current.id !== id) });
+  return { food, index };
+}
+
+/** Rimette un alimento tuo tolto, nella sua posizione (annulla di deleteCustomFood). Se c'è già (stesso id) non fa nulla. */
+export function restoreCustomFood(food, index) {
+  if (state.customFoods.some(current => current.id === food.id)) return;
+  const customFoods = [...state.customFoods];
+  customFoods.splice(Math.min(index, customFoods.length), 0, food);
+  setState({ customFoods });
+}
 
 // ---------- abitudini (acqua, peso, integratori): la logica è in habits.js, qui si applica allo stato ----------
 // Come il diario, acqua, spunte e peso lavorano su `date` (ultimo parametro, di default il giorno aperto): con ieri aperto in Progressi,

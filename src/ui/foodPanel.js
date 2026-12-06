@@ -1,7 +1,7 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca (con il filtro per marca), grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
-import { FOODS, searchFoods, listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
+import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
 import { nameKey, parseQuery } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
@@ -9,15 +9,18 @@ import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage } from '../dat
 import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
-import { parseNumber, validateCustomFood, validateFavoriteName } from '../validation.js';
-import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey } from '../log.js';
-import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, EXTENDED_KEYS } from '../config.js';
+import { parseNumber, validateFavoriteName } from '../validation.js';
+import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites } from '../log.js';
+import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
+import { findCustomByBarcode } from '../customFood.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, describeExtended, describeMacros } from './format.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
-import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, updateCustomFood, deleteCustomFood, getState, getDayLog, getViewedDay,
-  subscribe, previousDayCount, saveFavorite, deleteFavorite, addFavoriteToMeal } from '../store.js';
+import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
+import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
+import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, updateCustomFood, deleteCustomFood, restoreCustomFood, getState, getDayLog, getViewedDay,
+  subscribe, previousDayCount, saveFavorite, deleteFavorite, restoreFavorite, updateFavorite, addFavoriteToMeal } from '../store.js';
 
 const $ = id => document.getElementById(id);
 
@@ -45,7 +48,9 @@ let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stann
 let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (riga, recente, voce del pasto): scartando la scelta il focus torna lì, e da tastiera non si perde
 let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
-let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo) o 'recipe' (la ricetta in corso, dietro il pulsante in alto)
+let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo), 'recipe' (la ricetta in corso, dietro il pulsante in alto),
+                        // 'custom' (un alimento tuo da creare, modificare o copiare) o 'favorite' (un pasto salvato da correggere)
+const EDITOR_VIEWS = ['recipe', 'custom', 'favorite'];   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
 let picking = false;    // la vista 'add' è aperta per scegliere un INGREDIENTE della ricetta: stessa ricerca, ma ogni «aggiungi» va nella ricetta e non nel pasto (vedi startPicking)
 let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal' o 'recipe': tornando si riprende
 
@@ -166,27 +171,44 @@ function addWithUndo(food, grams) {
   return true;
 }
 
-// ---------- Modulo "alimento tuo": si vede solo cercando ----------
-let customMode = 'off';  // come si presenta: 'off' (ricerca vuota: nascosto), 'link' (ci sono risultati: chiuso, una riga), 'form' (nessun risultato: aperto)
-let proposedName = '';   // l'ultimo nome proposto nel campo Nome: si aggiorna mentre si cerca, finché chi scrive non lo cambia
+// ---------- «Crea un alimento tuo»: si vede solo cercando, e apre la vista «Alimento tuo» ----------
 
+/** La riga sotto i risultati: nascosta a ricerca vuota, una riga discreta se ci sono risultati (anche mentre si sceglie un ingrediente: l'alimento creato va nella ricetta),
+ *  una scheda in evidenza se non c'è nulla. Con un codice a barre il nome non si propone (le cifre non sono un nome): il codice va nel suo campo. */
 function renderCustomFoodOffer(text, searching, count, isCode = false) {
-  const details = $('custom-food-details');
-  const nameInput = $('custom-food-form').elements.name;
+  const offer = $('custom-food-offer');
   const mode = !searching ? 'off' : count > 0 ? 'link' : 'form';
-  details.classList.toggle('hidden', mode === 'off');
-  if (mode !== customMode) details.open = mode === 'form';   // si apre o si chiude solo quando cambia il caso: non si richiude mentre si compila
-  customMode = mode;
-  // Un codice a barre non è un nome: non si propone come nome dell'alimento (le cifre) e il titolo non lo ripete.
-  if (mode !== 'off') {
-    $('custom-food-summary').textContent = isCode ? (mode === 'link' ? 'Non è questo? Crea un alimento tuo' : 'Crea un alimento tuo')
-      : mode === 'link' ? `Non lo trovi? Crea «${text.trim()}»` : `Crea «${text.trim()}» come alimento tuo`;
-  }
-  const wanted = mode === 'off' || isCode ? '' : customFoodNameFor(text);
-  if (nameInput.value === '' || nameInput.value === proposedName) {   // un nome scritto a mano non si sovrascrive
-    nameInput.value = wanted;
-    proposedName = wanted;
-  }
+  offer.classList.toggle('hidden', mode === 'off');
+  offer.classList.toggle('hairline', mode === 'form');
+  offer.classList.toggle('!bg-tint', mode === 'form');
+  if (mode === 'off') return;
+  $('custom-food-summary').textContent = isCode ? (mode === 'link' ? 'Non è questo? Crea un alimento tuo con questo codice' : 'Crea un alimento tuo con questo codice')
+    : mode === 'link' ? `Non lo trovi? Crea «${text.trim()}»` : `Crea «${text.trim()}» come alimento tuo`;
+}
+
+/** Il tocco sulla riga: la vista «Alimento tuo» con il nome (o il codice a barre) di ciò che si cercava. */
+function openNewCustomFood() {
+  const typed = $('food-search').value;
+  const code = barcodeOf(typed);
+  openCustomFoodEditor(code ? { barcode: code } : { name: customFoodNameFor(typed).slice(0, LIMITS.customFood.nameMax) });
+  setView('custom');
+}
+
+/** «Modifica» (un alimento tuo) o «Copia e correggi» (uno del dizionario) nell'alimento scelto. */
+function editSelectedFood() {
+  const food = chosenFood();
+  if (!food || food.recipe) return;
+  const opened = food.custom ? openCustomFoodEditor({ foodId: food.id }) : openCustomFoodEditor({ from: food });
+  if (opened) setView('custom');
+}
+
+/** Elimina un alimento tuo, con «Annulla» (torna nella stessa posizione). Il diario non cambia: le sue voci sono fotografie. */
+function deleteCustomWithUndo(id) {
+  const removed = deleteCustomFood(id);
+  if (!removed) return;
+  if (selected?.id === id) closePicker();
+  showResults();
+  showUndo($('food-undo'), `«${removed.food.name}» eliminato dai tuoi alimenti`, () => { restoreCustomFood(removed.food, removed.index); showResults(); });
 }
 
 /** Cerca: i tuoi alimenti e quelli del dizionario curato subito, poi i prodotti di marca (dizionario grande, in un Worker). L'ultima ricerca vince:
@@ -247,6 +269,13 @@ async function showBarcode(token, code) {
   bigBrands = [];
   suggestion = null;
   bigState = 'loading';
+  const mine = findCustomByBarcode(code, customFoods());  // un alimento tuo con questo codice vince sul dizionario: l'hai scritto tu, apposta
+  if (mine) {
+    results = [mine];
+    bigState = 'ready';
+    renderResults();
+    return;
+  }
   renderResults();                                       // «Cerco…» subito
   const found = await findByBarcode(code, bigDictionary.find);
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
@@ -383,8 +412,27 @@ function renderResults() {
   renderSuggestion();
   renderBrandChips();
   renderBigFooter();
-  renderCustomFoodOffer(text, searching, shown.length + (bigState === 'loading' ? 1 : 0), barcodeCode !== null);   // mentre cerca, non si offre di creare l'alimento
+  renderCustomFoodOffer(text, searching, shown.length + (bigState === 'loading' ? 1 : 0), barcodeCode !== null);   // mentre cerca, la riga resta discreta
   renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
+}
+
+const PENCIL_ICON = '<svg aria-hidden="true" class="mx-auto" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5l2 2L5 11H3V9z"/></svg>';
+
+/** Una riga di pasto salvato: il tocco li aggiunge tutti al pasto aperto, la matita apre la vista per correggerlo. Nomi scelti dall'utente: SEMPRE escapeHtml (anche negli aria-label). */
+const favoriteRowMarkup = f => `<li class="flex items-center gap-2">
+      <button type="button" data-favorite-id="${esc(f.id)}" aria-label="Aggiungi il pasto salvato ${esc(f.name)}: ${formatFoodCount(f.items.length)}, ${favoriteKcal(f)} kcal"
+        class="flex min-h-11 flex-1 items-center gap-3 hairline rounded-xl bg-tint/60 px-4 text-left transition active:scale-[.98]">
+        <span aria-hidden="true" class="text-fat">★</span>
+        <span class="min-w-0 flex-1 truncate text-sm font-semibold">${esc(f.name)}</span>
+        <span class="text-xs text-muted">${f.items.length} · ${favoriteKcal(f)} kcal</span></button>
+      <button type="button" data-edit-favorite-id="${esc(f.id)}" aria-label="Modifica il pasto salvato ${esc(f.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${PENCIL_ICON}</button></li>`;
+
+/** I pasti salvati che corrispondono alla ricerca (solo il nome, vedi matchFavorites): in cima ai risultati. Non mentre si sceglie un ingrediente, né con un codice a barre. */
+function renderFavoriteMatches() {
+  const text = $('food-search').value;
+  const matches = picking || barcodeOf(text) ? [] : matchFavorites(text, sortedFavorites());
+  $('food-favorite-matches').innerHTML = matches.map(favoriteRowMarkup).join('');
+  $('food-favorite-matches-block').classList.toggle('hidden', matches.length === 0);
 }
 
 /** Preferiti del pasto aperto per primi, poi gli altri (una colazione salvata si può usare anche come snack). */
@@ -411,13 +459,8 @@ function renderQuick() {
 
   const favorites = picking ? [] : sortedFavorites();
   // Nomi scelti dall'utente: SEMPRE escapeHtml prima di innerHTML (anche negli aria-label).
-  $('food-favorites').innerHTML = favorites.map(f => `<li class="flex items-center gap-2">
-      <button type="button" data-favorite-id="${esc(f.id)}" aria-label="Aggiungi il preferito ${esc(f.name)}: ${formatFoodCount(f.items.length)}, ${favoriteKcal(f)} kcal"
-        class="flex min-h-11 flex-1 items-center gap-3 hairline rounded-xl bg-tint/60 px-4 text-left transition active:scale-[.98]">
-        <span aria-hidden="true" class="text-fat">★</span>
-        <span class="min-w-0 flex-1 truncate text-sm font-semibold">${esc(f.name)}</span>
-        <span class="text-xs text-muted">${f.items.length} · ${favoriteKcal(f)} kcal</span></button>
-      <button type="button" data-delete-favorite-id="${esc(f.id)}" aria-label="Elimina il preferito ${esc(f.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('');
+  $('food-favorites').innerHTML = favorites.map(favoriteRowMarkup).join('');
+  renderFavoriteMatches();
 
   const count = picking ? 0 : previousDayCount(currentMeal, currentDay);
   $('food-repeat').classList.toggle('hidden', count === 0);
@@ -474,6 +517,16 @@ function showRecipeActions(food) {
   $('food-recipe-note').textContent = recipe ? `${formatIngredientCount(recipe.ingredients.length)} · ${formatGrams(recipe.cookedWeightG)} g dopo la cottura` : '';
 }
 
+/** Un alimento scelto che non è una ricetta: se è tuo, «Modifica»; se è del dizionario (curato o di marca), «Copia e correggi». Con `null` si nasconde. */
+function showCustomActions(food) {
+  const show = Boolean(food) && !food.recipe;
+  $('food-custom-actions').classList.toggle('hidden', !show);
+  if (!show) return;
+  $('food-custom-note').textContent = food.custom ? 'Alimento tuo' : 'Valori sbagliati?';
+  $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
+  $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
+}
+
 function showPicker({ title, food, grams }) {
   $('food-selected').textContent = title;
   $('food-grams').value = grams;
@@ -481,6 +534,7 @@ function showPicker({ title, food, grams }) {
   renderPortions(variantFood(food, variantId));          // per un gruppo: le porzioni del tipo scelto
   syncPicker();
   showRecipeActions(editing || picking ? null : food);   // non si corregge una ricetta mentre si cambiano i grammi di una voce del diario, o mentre se ne sceglie un'altra come ingrediente
+  showCustomActions(editing || picking || hasVariants(food) ? null : food);   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
   $('food-picker').classList.remove('hidden');
   renderMealBar();                                       // il picker occupa il piede: la barra del pasto si ritira
   revealChosenVariant();
@@ -498,6 +552,7 @@ function closePicker() {
   $('food-picker').classList.add('hidden');
   syncPicker();
   showRecipeActions(null);
+  showCustomActions(null);
   renderMealBar();                                       // piede libero: tornano le barre (del pasto, o della ricetta)
 }
 
@@ -582,12 +637,15 @@ function renderRecipeBars() {
   $('recipe-picking-count').textContent = text;
   $('recipe-picking-bar').setAttribute('aria-label', `Torna alla ricetta: ${text.toLowerCase()}`);
   $('food-recipe-bar').classList.toggle('hidden', view !== 'recipe');
+  $('food-custom-bar').classList.toggle('hidden', view !== 'custom');
+  $('food-favorite-bar').classList.toggle('hidden', view !== 'favorite');
 }
 
 /** Il titolo del foglio: il pasto (e il giorno, se non è oggi); mentre si sceglie un ingrediente o si scrive la ricetta, dice quello. */
 function syncTitle() {
   const label = MEALS.find(meal => meal.id === currentMeal).label;
-  $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : picking ? 'Scegli un ingrediente'
+  $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : view === 'custom' ? customFoodTitle() : view === 'favorite' ? favoriteTitle()
+    : picking ? 'Scegli un ingrediente'
     : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
 }
 
@@ -603,14 +661,15 @@ function syncRecipeEntry() {
 /** Mostra la vista: nel centro "Aggiungi", "Pasto" o "Ricetta"; nell'intestazione la ricerca o "indietro". */
 function applyView(next) {
   view = next;
-  const meal = view === 'meal';
-  const recipe = view === 'recipe';
-  $('food-add-view').classList.toggle('hidden', meal || recipe);
-  $('food-meal-view').classList.toggle('hidden', !meal);
-  $('food-recipe-view').classList.toggle('hidden', !recipe);
-  $('food-search').classList.toggle('hidden', meal || recipe);
-  $('food-meal-back').classList.toggle('hidden', !(meal || recipe));
-  $('food-meal-back-label').textContent = recipe ? 'Torna agli alimenti' : 'Aggiungi altri alimenti';
+  const add = view === 'add';
+  $('food-add-view').classList.toggle('hidden', !add);
+  $('food-meal-view').classList.toggle('hidden', view !== 'meal');
+  $('food-recipe-view').classList.toggle('hidden', view !== 'recipe');
+  $('food-custom-view').classList.toggle('hidden', view !== 'custom');
+  $('food-favorite-view').classList.toggle('hidden', view !== 'favorite');
+  $('food-search').classList.toggle('hidden', !add);
+  $('food-meal-back').classList.toggle('hidden', add);
+  $('food-meal-back-label').textContent = view === 'meal' ? 'Aggiungi altri alimenti' : 'Torna agli alimenti';
   syncTitle();
   syncRecipeEntry();
   renderMealBar();
@@ -621,7 +680,7 @@ function applyView(next) {
 function setView(next) {
   if (next === view) return;
   if (view === 'add') addScroll = $('food-scroll').scrollTop;
-  if ((next !== 'meal' && editing) || (next === 'recipe' && selected)) {
+  if ((next !== 'meal' && editing) || (EDITOR_VIEWS.includes(next) && selected)) {
     closePicker();
     renderEntries();                                     // toglie l'evidenziazione della riga che si stava modificando
   }
@@ -635,6 +694,8 @@ function setView(next) {
  *  (la ricetta salvata non è stata toccata); una ricetta NUOVA resta come bozza. */
 function showAddView() {
   if (view === 'recipe') leaveRecipeEditor();
+  if (view === 'custom') leaveCustomFoodEditor();       // non salvato: l'alimento (se si modificava) resta com'era
+  if (view === 'favorite') leaveFavoriteEditor();       // idem per il pasto salvato
   setView('add');
 }
 
@@ -687,6 +748,16 @@ function editSelectedRecipe() {
 /** La ricetta è stata salvata (nuova, o corretta): si torna all'elenco con la ricetta scelta, pronta da aggiungere al pasto, e un messaggio con «Annulla» dice cosa è successo.
  *  Come per un alimento tuo appena creato. `previous` = com'era la ricetta, se si stava modificando. */
 function recipeSaved(food, { previous }) {
+  foodSaved(food, previous, previous ? `«${food.name}» aggiornata` : `«${food.name}» salvata tra i tuoi alimenti`);
+}
+
+/** Un alimento tuo salvato (nuovo, copiato o corretto): come una ricetta, si torna all'elenco con l'alimento scelto, pronto da aggiungere, e «Annulla». */
+function customSaved(food, { previous }) {
+  foodSaved(food, previous, previous ? `«${food.name}» aggiornato` : `«${food.name}» creato tra i tuoi alimenti`);
+}
+
+/** Quello che fanno recipeSaved e customSaved: `previous` = com'era, se si modificava (l'«Annulla» lo rimette), altrimenti l'«Annulla» toglie l'alimento nuovo. */
+function foodSaved(food, previous, message) {
   setView('add');
   $('food-search').value = food.name;                    // la mostra tra i risultati
   forceRaw = '';
@@ -696,7 +767,7 @@ function recipeSaved(food, { previous }) {
   editing = null;
   showPicker({ title: food.name, food, grams: defaultServing(food).grams });
   renderEntries();
-  showUndo($('food-undo'), previous ? `«${food.name}» aggiornata` : `«${food.name}» salvata tra i tuoi alimenti`, () => {
+  showUndo($('food-undo'), message, () => {
     if (previous) updateCustomFood(previous.id, previous);   // com'era: il diario non cambia mai, le sue voci sono fotografie
     else deleteCustomFood(food.id);
     if (selected?.id === food.id) closePicker();
@@ -715,6 +786,12 @@ export function foodPanelBack() {
   else if (step === 'clear-search') clearSearch();
   else if (step === 'show-recipe') finishPicking();
   return step !== 'close-panel';
+}
+
+/** Elimina un pasto salvato, con «Annulla» (torna nella stessa posizione). Il diario non cambia: le voci sono copie. */
+function deleteFavoriteWithUndo(id) {
+  const removed = deleteFavorite(id);
+  if (removed) showUndo($('food-undo'), `★ «${removed.favorite.name}» eliminato`, () => restoreFavorite(removed.favorite, removed.index));
 }
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */
@@ -769,6 +846,22 @@ export function mountFoodPanel() {
   $('food-meal-back').addEventListener('click', showAddView);
   // Ricette (Fase 3): la vista, gli eventi del suo modulo e i tre modi di entrarci o uscirne (il pulsante in alto, «Modifica ricetta», la barra «Torna alla ricetta»).
   mountRecipePanel({ startPicking, onSaved: recipeSaved });
+  // Alimento tuo e pasto salvato (2026-12-06): le loro viste, e i modi di entrarci (la riga «Crea…», «Modifica» o «Copia e correggi», la matita di un pasto salvato).
+  mountCustomFoodPanel({
+    onSaved: customSaved,
+    onDeleted: id => { setView('add'); deleteCustomWithUndo(id); },
+  });
+  mountFavoritePanel({
+    mealEntries: () => dayLog()[currentMeal] ?? [],
+    mealLabel: () => MEALS.find(meal => meal.id === currentMeal).label.toLowerCase(),
+    onSaved: (favorite, previous) => {
+      setView('add');
+      showUndo($('food-undo'), `★ «${favorite.name}» aggiornato`, () => updateFavorite(previous.id, previous));
+    },
+    onDeleted: id => { setView('add'); deleteFavoriteWithUndo(id); },
+  });
+  $('custom-food-offer').addEventListener('click', openNewCustomFood);
+  $('custom-edit').addEventListener('click', editSelectedFood);
   $('recipe-new').addEventListener('click', openNewRecipe);
   $('recipe-edit').addEventListener('click', editSelectedRecipe);
   $('recipe-picking-bar').addEventListener('click', finishPicking);
@@ -784,11 +877,7 @@ export function mountFoodPanel() {
 
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
-    if (del) {                                            // le voci già nel diario restano: sono "fotografie" dei valori
-      deleteCustomFood(del.dataset.deleteFoodId);
-      if (selected?.id === del.dataset.deleteFoodId) closePicker();
-      return showResults();
-    }
+    if (del) return deleteCustomWithUndo(del.dataset.deleteFoodId);   // le voci già nel diario restano: sono "fotografie" dei valori
     const quick = event.target.closest('[data-quick-add-id]');
     if (quick) {                                          // "+": la porzione scritta nella riga, subito, con "Annulla"
       const food = findResult(quick.dataset.quickAddId);
@@ -875,9 +964,12 @@ export function mountFoodPanel() {
   $('food-picker-close').addEventListener('click', discardPicker);                        // la ✕ dell'alimento scelto: un tocco e si torna all'elenco, la ricerca resta
 
   // Pasti preferiti: un tocco = tutti gli alimenti (snapshot salvati) nel pasto aperto, con "Annulla".
-  $('food-favorites').addEventListener('click', event => {
-    const del = event.target.closest('[data-delete-favorite-id]');
-    if (del) return deleteFavorite(del.dataset.deleteFavoriteId);   // il diario non cambia: le voci sono copie
+  const onFavoriteClick = event => {
+    const edit = event.target.closest('[data-edit-favorite-id]');
+    if (edit) {
+      if (openFavoriteEditor(edit.dataset.editFavoriteId)) setView('favorite');
+      return;
+    }
     const button = event.target.closest('[data-favorite-id]');
     if (!button) return;
     const meal = currentMeal;
@@ -885,7 +977,9 @@ export function mountFoodPanel() {
     const favorite = getState().favorites.find(f => f.id === button.dataset.favoriteId);
     const copies = addFavoriteToMeal(meal, button.dataset.favoriteId, day);
     showUndo($('food-undo'), `${favorite.name}: aggiunti ${formatFoodCount(copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
-  });
+  };
+  $('food-favorites').addEventListener('click', onFavoriteClick);
+  $('food-favorite-matches').addEventListener('click', onFavoriteClick);
 
   const favoriteForm = $('favorite-form');
   favoriteForm.elements.name.maxLength = LIMITS.favoriteName.max;
@@ -913,35 +1007,6 @@ export function mountFoodPanel() {
     if (removed) showUndo($('food-undo'), `${removed.name} rimosso`, () => restoreEntry(meal, removed, day));
   });
 
-  // Alimento personale
-  const form = $('custom-food-form');
-  watchFieldErrors(form, raw => validateCustomFood(raw, [...customFoods(), ...FOODS].map(food => food.name), customFoods().length));   // i nomi che esistono già: dizionario + tuoi
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const names = (await searchFoods('', customFoods())).map(food => food.name);   // dizionario + tuoi
-    const { ok, errors, value } = validateCustomFood(Object.fromEntries(new FormData(form)), names, customFoods().length);
-    showFieldErrors(form, errors);
-    if (EXTENDED_KEYS.some(key => errors[key])) $('custom-food-extra').open = true;   // l'errore è in «Altri valori»: si apre da sola, sennò non si vedrebbe
-    if (!ok) return;
-    const food = addCustomFood(value);
-    form.reset();
-    $('custom-food-extra').open = false;
-    $('custom-food-details').open = false;
-    $('food-search').value = food.name;                   // lo mostra tra i risultati
-    showResults();
-    // E lo apre pronto da aggiungere al pasto (prima il modulo si chiudeva in silenzio e l'alimento non entrava nel pasto): un messaggio dice cosa è successo, con «Annulla».
-    selected = food;
-    variantId = null;
-    editing = null;
-    showPicker({ title: food.name, food, grams: defaultServing(food).grams });
-    renderEntries();
-    showUndo($('food-undo'), `«${food.name}» creato tra i tuoi alimenti`, () => {
-      deleteCustomFood(food.id);
-      if (selected?.id === food.id) closePicker();
-      showResults();
-    });
-  });
-
   // Se lo stato cambia mentre la finestra è aperta (aggiungi, annulla...), aggiorna le liste.
   subscribe(() => {
     if (!$('food-dialog').open) return;
@@ -958,6 +1023,8 @@ export function openFoodPanel(mealId) {
   currentDay = getViewedDay();                           // fissato ORA: da qui in poi la finestra non cambia giorno
   picking = false;                                       // si apre sempre per aggiungere al pasto, non per scegliere un ingrediente
   leaveRecipeEditor();                                   // una modifica di ricetta lasciata a metà si butta; una ricetta nuova resta come bozza (il pulsante «Ricetta» dirà «Riprendi»)
+  leaveCustomFoodEditor();                               // un alimento tuo o un pasto salvato lasciati a metà: si riparte da capo
+  leaveFavoriteEditor();
   syncSearchLabels();
   closePicker();
   addScroll = 0;

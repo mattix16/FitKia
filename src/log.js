@@ -2,6 +2,7 @@
 import { MEALS, EXTENDED_NUTRIENTS } from './config.js';
 import { nutrientsFor, pickExtended, isKnownAmount, roundTo } from './nutrition.js';
 import { newId } from './id.js';
+import { foldText } from './data/searchText.js';
 
 /** Chiave del giorno YYYY-MM-DD in ora LOCALE (toISOString userebbe l'UTC e di notte sbaglierebbe giorno). */
 export const todayKey = () => new Date().toLocaleDateString('sv-SE');
@@ -140,6 +141,14 @@ export const makeFavorite = (name, mealId, entries) => ({ id: newId(), name, mea
 export function applyFavorite(day, mealId, favorite) {
   const entries = favorite.items.map(item => ({ id: newId(), ...snapshot(item) }));
   return { ...day, [mealId]: [...(day[mealId] ?? []), ...entries] };
+}
+
+/** I pasti salvati il cui nome contiene TUTTE le parole cercate (senza accenti né maiuscole, come la ricerca degli alimenti), nell'ordine in cui sono salvati.
+ *  Ricerca vuota = nessuno (a ricerca vuota i preferiti hanno già il loro blocco). Solo un filtro sul nome: non usa né cambia la ricerca degli alimenti. */
+export function matchFavorites(query, favorites = []) {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return favorites.filter(favorite => { const name = foldText(favorite.name); return words.every(word => name.includes(word)); });
 }
 
 /** Totale kcal di un preferito (per l'etichetta "Colazione tipo · 420 kcal"). */

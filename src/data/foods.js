@@ -830,15 +830,19 @@ const copyRecipe = recipe => ({ ...recipe, ingredients: recipe.ingredients.map(i
  * Una RICETTA (vedi validateRecipe) è lo stesso alimento con in più `recipe` (gli ingredienti e il peso dopo la cottura, per poterla modificare) e, se dichiarate, le `portions`:
  * per100g è il suo valore calcolato, quello che usano la ricerca, il tasto + e i Recenti senza sapere cosa sia una ricetta. `id` si dà solo per rifare un alimento esistente (modifica).
  */
-export const makeCustomFood = ({ name, per100g, portions, recipe }, id = `custom-${newId()}`) => {
+export const makeCustomFood = ({ name, per100g, portions, recipe, barcode }, id = `custom-${newId()}`) => {
   const kept = validPortions(portions);
   return {
     id, name, custom: true,
     per100g: { kcal: per100g.kcal, protein: per100g.protein, carbs: per100g.carbs, fat: per100g.fat, ...validExtended(per100g) },
     ...(kept.length > 0 ? { portions: kept } : {}),
     ...(recipe ? { recipe: copyRecipe(recipe) } : {}),
+    ...(isStoredBarcode(barcode) ? { barcode } : {}),
   };
 };
+
+/** Il codice a barre di un alimento tuo (facoltativo, 2026-12-06): solo cifre, 8 o da 12 a 14. Uno rovinato si scarta (l'alimento resta). */
+const isStoredBarcode = code => typeof code === 'string' && /^(?:\d{8}|\d{12,14})$/.test(code);
 
 /** Il nome che il modulo "alimento tuo" propone per ciò che hai cercato: "torta  della nonna" -> "Torta della nonna". */
 export function customFoodNameFor(query) {
@@ -866,6 +870,7 @@ export function normalizeCustomFoods(raw) {
     .map(f => {
       const portions = validPortions(f.portions);
       const recipe = normalizeRecipe(f.recipe);
-      return { id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true, ...(portions.length > 0 ? { portions } : {}), ...(recipe ? { recipe } : {}) };
+      return { id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true, ...(portions.length > 0 ? { portions } : {}), ...(recipe ? { recipe } : {}),
+        ...(isStoredBarcode(f.barcode) ? { barcode: f.barcode } : {}) };
     });
 }

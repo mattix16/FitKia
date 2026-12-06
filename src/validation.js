@@ -3,6 +3,12 @@ import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS,
   DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS } from './config.js';
 import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
+import { barcodeOf } from './data/barcode.js';
+import { scaleEntry } from './log.js';
+import { sameBarcode } from './customFood.js';
+
+/** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
+const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -118,7 +124,7 @@ function checkFoodName(rawName, existingNames, customCount, emptyMessage) {
  * Fibre, grassi saturi, sale e zuccheri (`fiberG`, `satFatG`, `saltG`, `sugarsG`) sono FACOLTATIVI: vuoto o assente = sconosciuto (la chiave non c'è nel risultato,
  * mai uno zero inventato); «0» è un dato. Con la virgola decimale va bene; si arrotondano come in config.js (1 decimale, il sale 2).
  */
-export function validateCustomFood(raw, existingNames = [], customCount = 0) {
+export function validateCustomFood(raw, existingNames = [], customCount = 0, takenBarcodes = []) {
   const { kcalMax, macroMax } = LIMITS.customFood;
   const errors = {};
   const { name, error: nameError } = checkFoodName(raw.name, existingNames, customCount, "Scrivi il nome dell'alimento.");
@@ -148,8 +154,43 @@ export function validateCustomFood(raw, existingNames = [], customCount = 0) {
     // I nuovi valori tornano con i macro? Ognuno col suo errore sul suo campo: se i macro non sono validi il confronto non si fa (l'errore giusto è già il loro).
     for (const key of extendedMismatches({ protein, carbs, fat, ...extended })) errors[key] = EXTENDED_MISMATCH_MESSAGE[key];
   }
+  const portion = readPortion(raw);
+  if (portion.errors) Object.assign(errors, portion.errors);
+  const code = readBarcode(raw.barcode, takenBarcodes);
+  if (code.error) errors.barcode = code.error;
+
   const ok = Object.keys(errors).length === 0;
-  return { ok, errors, value: ok ? { name, per100g: { kcal, protein, carbs, fat, ...extended } } : null };
+  if (!ok) return { ok, errors, value: null };
+  return {
+    ok,
+    errors,
+    value: { name, per100g: { kcal, protein, carbs, fat, ...extended }, ...(portion.value ? { portions: [portion.value] } : {}), ...(code.value ? { barcode: code.value } : {}) },
+  };
+}
+
+/** La porzione propria di un alimento tuo (facoltativa): nome («1 barretta») e grammi, tutti e due o nessuno. { value } (o value assente se i due campi sono vuoti) oppure { errors }. */
+function readPortion(raw) {
+  const label = String(raw.portionLabel ?? '').trim().replace(/\s+/g, ' ');
+  const typed = String(raw.portionGrams ?? '').trim();
+  if (label === '' && typed === '') return {};
+  const errors = {};
+  const grams = roundTo(parseNumber(typed), 1);
+  if (label === '') errors.portionLabel = 'Dai un nome alla porzione (es. «1 barretta»), o svuota i grammi.';
+  else if (label.length > LIMITS.customFood.portionLabelMax) errors.portionLabel = `Massimo ${LIMITS.customFood.portionLabelMax} caratteri.`;
+  if (typed === '') errors.portionGrams = 'Scrivi quanti grammi pesa la porzione.';
+  else if (!inRange(grams, LIMITS.grams)) errors.portionGrams = `La porzione va da ${LIMITS.grams.min} a ${LIMITS.grams.max} grammi.`;
+  return Object.keys(errors).length > 0 ? { errors } : { value: { label, grams } };
+}
+
+/** Il codice a barre di un alimento tuo (facoltativo), letto come nella ricerca (barcodeOf: spazi e trattini via). `taken` = i codici degli ALTRI alimenti tuoi:
+ *  lo stesso prodotto (anche in un'altra forma, vedi sameBarcode) non può averne due. { value } (assente se vuoto) oppure { error }. */
+function readBarcode(rawCode, taken = []) {
+  const typed = String(rawCode ?? '').trim();
+  if (typed === '') return {};
+  const code = barcodeOf(typed);
+  if (!code) return { error: 'Il codice a barre ha 8, 12, 13 o 14 cifre.' };
+  if (taken.some(other => sameBarcode(other, code))) return { error: 'Un altro alimento tuo ha già questo codice a barre.' };
+  return { value: code };
 }
 
 /** I valori per 100 g di una ricetta sono fisicamente possibili? Contano solo le MASSE (100 g di piatto non contengono più di 100 g di nutrienti) e il tetto delle kcal:
@@ -248,6 +289,28 @@ export function validateFavoriteName(raw, existingNames = [], itemCount = 0) {
   else if (existingNames.length >= MAX_FAVORITES) error = `Massimo ${MAX_FAVORITES} pasti preferiti.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un preferito con questo nome.';
   return { ok: !error, errors: error ? { name: error } : {}, value: error ? null : { name } };
+}
+
+/**
+ * Un pasto salvato corretto nella sua vista (2026-12-06): `raw` = { name, items: [{ item, grams }] } con `item` = lo snapshot salvato e `grams` = ciò che è scritto
+ * nel suo campo; `existingNames` = i nomi degli ALTRI pasti salvati. Il nome segue validateFavoriteName; ogni riga riscala il suo snapshot (scaleEntry: i valori si
+ * ricalcolano in proporzione, gli sconosciuti restano sconosciuti) e, se i grammi non cambiano, resta identica. Errori: `name`, `items`; `itemErrors` = gli indici
+ * delle righe con grammi non validi (la vista li segna). `value` = { name, items } senza id, pronto per updateFavorite. Pura: non tocca `raw`.
+ */
+export function validateFavorite(raw, existingNames = []) {
+  const rows = Array.isArray(raw.items) ? raw.items : [];
+  const named = validateFavoriteName({ name: raw.name }, existingNames, rows.length);
+  const errors = { ...named.errors };
+  const itemErrors = [];
+  const items = rows.map(({ item, grams: typed }, index) => {
+    const grams = roundTo(parseNumber(typed), 1);
+    if (String(typed ?? '').trim() === '' || !inRange(grams, LIMITS.grams)) { itemErrors.push(index); return null; }
+    const { id, ...snapshot } = grams === item.grams ? item : scaleEntry(item, grams);
+    return snapshot;
+  });
+  if (itemErrors.length > 0) errors.items = `I grammi vanno da ${LIMITS.grams.min} a ${LIMITS.grams.max}.`;
+  const ok = Object.keys(errors).length === 0;
+  return { ok, errors, itemErrors, value: ok ? { name: named.value.name, items } : null };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -379,6 +442,11 @@ function cleanCustomFoods(raw = []) {
     const extended = cleanExtended(f.per100g, macroMax);
     if (extended === null) return null;
     const clean = { id: f.id, name: f.name, per100g: { ...Object.fromEntries(NUTRIENTS.map(k => [k, f.per100g[k]])), ...extended }, custom: true };
+    // Il codice a barre (2026-12-06) è facoltativo: assente o null = nessuno; presente ma rovinato = file da rifiutare.
+    if (f.barcode != null) {
+      if (!isBarcodeText(f.barcode)) return null;
+      clean.barcode = f.barcode;
+    }
     // Porzioni e ricetta (Fase 3) sono facoltative: assenti o null = l'alimento non le ha; presenti ma rovinate = file da rifiutare, come ogni altro valore.
     if (f.portions != null) {
       const portions = cleanPortions(f.portions);

@@ -94,3 +94,10 @@ test('indietro senza ingredienti da scegliere: invariato (picking assente o fals
   assert.equal(foodSheetBack({ view: 'meal', picking: false }), 'show-add');
   assert.equal(foodSheetBack({}), 'close-panel');
 });
+
+test('foodSheetBack: dalle viste «Alimento tuo» e «Pasto salvato» si torna ad aggiungere (prima di svuotare la ricerca)', () => {
+  for (const view of ['custom', 'favorite']) {
+    assert.equal(foodSheetBack({ view, searchText: 'barretta' }), 'show-add');
+    assert.equal(foodSheetBack({ view, pickerOpen: true }), 'close-picker');
+  }
+});

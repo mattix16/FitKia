@@ -39,9 +39,13 @@ test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione 
   // ricerca, il pulsante «Ricetta» accanto alla ✕, e le barre (del pasto, «Torna alla ricetta», «Salva ricetta») nel piede sopra il picker. Nel picker i tipi di un gruppo
   // (Latte -> Intero, Scremato...) stanno sopra le porzioni, e le azioni di una ricetta scelta sotto le porzioni e sopra i grammi.
   // L'avviso dei refusi («Forse cercavi…») e le marche (chip per filtrare un elenco lungo) stanno tra i Recenti e l'elenco dei risultati: si leggono prima delle righe.
-  const order = ['food-dialog-title', 'recipe-new', 'food-close', 'food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-suggest', 'food-brands', 'food-results', 'food-more', 'food-big-note',
-    'custom-food-details', 'food-meal-view', 'food-entries', 'favorite-form', 'food-recipe-view', 'recipe-form', 'recipe-ingredients', 'recipe-add-ingredient', 'recipe-summary', 'food-undo', 'food-meal-bar',
-    'recipe-picking-bar', 'food-recipe-bar', 'recipe-save', 'food-picker', 'food-variants', 'food-portions', 'food-recipe-actions', 'recipe-edit', 'food-grams', 'food-add'];
+  // Dal 2026-12-06 anche le viste «Alimento tuo» e «Pasto salvato» (con «Salva» nel piede), i pasti salvati trovati cercando sopra i risultati, e nel picker le azioni
+  // di un alimento tuo o del dizionario («Modifica», «Copia e correggi») accanto a quelle di una ricetta.
+  const order = ['food-dialog-title', 'recipe-new', 'food-close', 'food-search', 'food-meal-back', 'food-scroll', 'food-add-view', 'food-favorite-matches', 'food-suggest', 'food-brands', 'food-results', 'food-more', 'food-big-note',
+    'custom-food-offer', 'food-meal-view', 'food-entries', 'favorite-form', 'food-recipe-view', 'recipe-form', 'recipe-ingredients', 'recipe-add-ingredient', 'recipe-summary',
+    'food-custom-view', 'custom-food-form', 'food-favorite-view', 'favorite-edit-form', 'favorite-edit-items', 'food-undo', 'food-meal-bar',
+    'recipe-picking-bar', 'food-custom-bar', 'custom-food-save', 'food-favorite-bar', 'favorite-edit-save', 'food-recipe-bar', 'recipe-save', 'food-picker', 'food-variants', 'food-portions',
+    'food-custom-actions', 'custom-edit', 'food-recipe-actions', 'recipe-edit', 'food-grams', 'food-add'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti nel foglio');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'le fasce non sono nell\'ordine intestazione, centro, piede');
@@ -137,8 +141,10 @@ test('Home: sotto i macro c\'è UNA riga «Dettagli» (un <details> chiuso) con 
 test('alimento tuo: dopo i grassi, in un <details id="custom-food-extra"> chiuso, i quattro valori facoltativi (fibre, saturi, sale, zuccheri), ognuno col suo errore e nessuno obbligatorio', () => {
   const start = html.indexOf('id="custom-food-form"');
   const form = html.slice(start, html.indexOf('</form>', start));
-  const fat = form.indexOf('name="fat"'), extra = form.indexOf('id="custom-food-extra"'), submit = form.indexOf('type="submit"');
-  assert.ok(fat > 0 && extra > fat && submit > extra, 'ordine: grassi, altri valori, Salva');
+  // «Salva» sta nel piede del foglio (form="custom-food-form"); dopo gli altri valori vengono porzione e codice a barre.
+  const fat = form.indexOf('name="fat"'), extra = form.indexOf('id="custom-food-extra"'), submit = form.indexOf('name="portionLabel"');
+  assert.ok(fat > 0 && extra > fat && submit > extra, 'ordine: grassi, altri valori, porzione');
+  assert.match(html, /<button id="custom-food-save" type="submit" form="custom-food-form"/);
   for (const name of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) {
     const at = form.indexOf(`name="${name}"`);
     assert.ok(at > extra && at < submit, `${name} sta nei valori facoltativi`);
@@ -147,7 +153,7 @@ test('alimento tuo: dopo i grassi, in un <details id="custom-food-extra"> chiuso
   }
   assert.equal(/<details id="custom-food-extra"[^>]*\bopen\b/.test(form), false);
   assert.match(form, /name="saltG"[^>]*step="0\.01"/);                                                          // il sale ha due decimali
-  const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
+  const panel = readFileSync(join(ROOT, 'src', 'ui', 'customFoodPanel.js'), 'utf8');
   assert.match(panel, /custom-food-extra'\)\.open = true/);                                                    // un errore là dentro lo apre (sennò non si vede)
   assert.match(panel, /custom-food-extra'\)\.open = false/);                                                   // salvato: si richiude
 });

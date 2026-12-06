@@ -57,3 +57,35 @@ test('nextStep: un solo suggerimento, nell\'ordine di priorità', () => {
   assert.deepEqual(nextStep({ ...base, hour: 20, day: fed, waterMl: 1800 }), { kind: 'supplements', count: 2 });
   assert.equal(nextStep({ ...base, hour: 20, day: fed, waterMl: 1800, supplementsLeft: 0 }), null);
 });
+
+// ---------- Pasti salvati più completi (2026-12-06): si trovano cercando, si correggono ----------
+import { matchFavorites } from '../src/log.js';
+import { validateFavorite } from '../src/validation.js';
+
+test('matchFavorites: tutte le parole cercate nel nome, senza accenti né maiuscole; ricerca vuota = nessuno', () => {
+  const favorites = [{ id: 'a', name: 'Colazione tipo', items: [] }, { id: 'b', name: 'Pranzo veloce', items: [] }, { id: 'c', name: 'Caffè e brioche', items: [] }];
+  assert.deepEqual(matchFavorites('colaz', favorites).map(f => f.id), ['a']);
+  assert.deepEqual(matchFavorites('  CAFFE ', favorites).map(f => f.id), ['c']);
+  assert.deepEqual(matchFavorites('pranzo tipo', favorites), []);
+  assert.deepEqual(matchFavorites('', favorites), []);
+  assert.deepEqual(matchFavorites('o', favorites).map(f => f.id), ['a', 'b', 'c']);
+});
+
+test('validateFavorite: nome come validateFavoriteName, grammi di ogni alimento riscalati (valori ricalcolati dallo snapshot), almeno un alimento', () => {
+  const favorite = makeFavorite('Colazione tipo', 'breakfast', breakfast.breakfast);
+  const [bananaItem, oatsItem] = favorite.items;
+  const { ok, value } = validateFavorite({ name: ' Colazione  grande ', items: [{ item: bananaItem, grams: '240' }, { item: oatsItem, grams: '50' }] }, ['Pranzo']);
+  assert.equal(ok, true);
+  assert.equal(value.name, 'Colazione grande');
+  assert.equal(value.items[0].grams, 240);
+  assert.equal(value.items[0].kcal, bananaItem.kcal * 2);
+  assert.deepEqual(value.items[1], oatsItem);                       // grammi uguali: lo snapshot resta identico
+  assert.equal('id' in value.items[0], false);
+
+  const bad = validateFavorite({ name: 'X', items: [{ item: bananaItem, grams: '0' }, { item: oatsItem, grams: 'tanti' }] }, []);
+  assert.equal(bad.ok, false);
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['items']);
+  assert.deepEqual(bad.itemErrors, [0, 1]);                         // quali righe sono sbagliate
+  assert.match(validateFavorite({ name: 'X', items: [] }, []).errors.name, /almeno un alimento/);
+  assert.match(validateFavorite({ name: 'pranzo', items: [{ item: bananaItem, grams: '10' }] }, ['Pranzo']).errors.name, /Esiste già/);
+});
