@@ -213,3 +213,14 @@ test('ricette: foodPanelBack dà alla scaletta anche «sto scegliendo un ingredi
   assert.match(panel, /import \{[^}]*mountRecipePanel[^}]*\} from '\.\/recipePanel\.js'/);
   assert.ok(existsSync(join(ROOT, 'src', 'ui', 'recipePanel.js')));
 });
+
+test('codice a barre: il pulsante della fotocamera accanto alla ricerca e la finestra di lettura, l\'unica visibile mentre la pagina è trasparente', () => {
+  assert.match(html, /<button id="food-scan" type="button" aria-label="[^"]+" class="hidden /);   // nascosto finché foodPanel.js non vede il plugin (solo app Android)
+  assert.ok(html.indexOf('id="food-search"') < html.indexOf('id="food-scan"'));
+  assert.ok(html.indexOf('id="food-scan"') < html.indexOf('id="food-scroll"'));
+  assert.match(html, /<dialog id="scan-dialog"[^>]*class="[^"]*bg-transparent/);
+  assert.match(html, /<button id="scan-cancel"/);
+  assert.match(css, /html\.scanning body, html\.scanning dialog:modal\s*\{\s*visibility: hidden;/);   // una modale non eredita la visibilità dal body
+  assert.match(css, /html\.scanning #scan-dialog\s*\{\s*visibility: visible;/);
+  assert.match(css, /html\.scanning dialog::backdrop\s*\{[^}]*background: transparent/);   // la velatura del foglio non eredita la visibilità: coprirebbe la fotocamera
+});

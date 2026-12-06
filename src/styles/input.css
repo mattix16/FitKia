@@ -99,6 +99,14 @@ html:has(dialog[open]) { overflow: hidden; }
 /* Numeri sempre a larghezza fissa (kcal, grammi, macro, acqua, peso): nessun "salto" quando cambiano */
 body { font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
 
+/* Lettura del codice a barre (app Android): la fotocamera è DIETRO la WebView. Mentre è accesa la pagina sparisce (anche lo sfondo e la velatura delle finestre aperte,
+   che non eredita la visibilità) e resta solo #scan-dialog; fuori dal riquadro la scena si scurisce un po', così si capisce dove inquadrare. */
+html.scanning, html.scanning body { background: transparent !important; }
+html.scanning body, html.scanning dialog:modal { visibility: hidden; }   /* una finestra modale non eredita: Chrome le dà visibility: visible */
+html.scanning dialog::backdrop { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.scanning #scan-dialog { visibility: visible; }
+.scan-frame { box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); }
+
 /* Il pannello alimenti è un "foglio" che sale dal basso; le altre finestre "sbocciano" al centro */
 .sheet { max-height: 90vh; max-height: 90dvh; }
 dialog[open].sheet { animation: sheet-up 280ms cubic-bezier(.2,.8,.2,1); }

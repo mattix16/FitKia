@@ -121,3 +121,16 @@ test('versione per il Play Store: versionCode è un intero >= 1 e versionName è
   assert.match(version, /^\d+\.\d+\.\d+$/);
   assert.equal(versionName, version, 'versionName in build.gradle diverso da "version" in package.json');
 });
+
+test('codice a barre: permesso CAMERA (fotocamera facoltativa) e plugin ML Kit registrato da "npx cap sync"', { skip }, () => {
+  const manifest = withoutComments(read(MAIN, 'AndroidManifest.xml'));
+  assert.match(manifest, /<uses-permission android:name="android\.permission\.CAMERA" \/>/);
+  // required="false": un telefono senza fotocamera installa l'app lo stesso (il codice si scrive nella ricerca)
+  assert.match(manifest, /<uses-feature android:name="android\.hardware\.camera" android:required="false" \/>/);
+  const pkg = JSON.parse(read(ROOT, 'package.json'));
+  assert.ok(pkg.dependencies['@capacitor-mlkit/barcode-scanning'], 'manca il plugin in package.json');
+  assert.ok(read(ANDROID, 'capacitor.settings.gradle').includes(':capacitor-mlkit-barcode-scanning'), 'lancia "npm run android:sync"');
+  assert.ok(read(ANDROID, 'app', 'capacitor.build.gradle').includes("implementation project(':capacitor-mlkit-barcode-scanning')"));
+  // Il modello che legge i codici è dentro l'app (startScan): niente scaricamento da Google Play al primo uso, quindi niente "barcode_ui"
+  assert.equal(manifest.includes('com.google.mlkit.vision.DEPENDENCIES'), false);
+});
