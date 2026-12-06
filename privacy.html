@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Informativa sulla privacy · Fitkia</title>
+  <!-- Pagina autonoma: la stessa che si apre dentro l'app (Impostazioni → Privacy, senza rete) e quella pubblicata online per la
+       scheda del Play Store. Niente app.css né script: così si legge anche da sola, servita da GitHub Pages o da qualunque host. -->
+  <style>
+    :root { --bg: #F2F2F7; --card: #FFFFFF; --ink: #1C1C1E; --muted: #5B5B62; --line: #D9D9DE; --accent: #0A7A55; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #000000; --card: #1C1C1E; --ink: #F2F2F7; --muted: #A1A1A8; --line: #38383C; --accent: #4CD3A0; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
+    main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 .25rem; letter-spacing: -.01em; }
+    h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+    p, li { color: var(--ink); }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem 1.1rem; margin-top: 1rem; }
+    ul { padding-left: 1.2rem; }
+    li { margin: .3rem 0; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Informativa sulla privacy</h1>
+  <p class="muted">Fitkia · diario alimentare e conteggio delle calorie<br>Ultimo aggiornamento: 6 dicembre 2026</p>
+
+  <div class="card">
+    <p><strong>In breve:</strong> Fitkia non raccoglie i tuoi dati. Tutto ciò che scrivi resta sul tuo dispositivo: non ci sono account,
+      server, pubblicità né strumenti di analisi, e l'app non invia nulla in rete.</p>
+  </div>
+
+  <h2>Quali dati inserisci</h2>
+  <p>Per calcolare il fabbisogno e tenere il diario, l'app ti chiede o ti permette di registrare:</p>
+  <ul>
+    <li>profilo: nome, età, sesso, peso, altezza, livello di attività, obiettivo e peso obiettivo;</li>
+    <li>diario dei pasti: alimenti, grammi, calorie e valori nutrizionali;</li>
+    <li>acqua bevuta, pesate e integratori;</li>
+    <li>alimenti, ricette e pasti preferiti che crei tu;</li>
+    <li>alcune preferenze dell'app (per esempio la data dell'ultimo backup).</li>
+  </ul>
+  <p>Peso, alimentazione e abitudini sono dati relativi alla salute: per questo l'app è progettata in modo che non escano dal dispositivo.</p>
+
+  <h2>Dove restano</h2>
+  <p>I dati sono salvati solo nella memoria dell'app sul tuo dispositivo. Lo sviluppatore non li riceve, non li vede e non li conserva
+    da nessuna parte. Nessuna terza parte vi ha accesso tramite l'app.</p>
+  <ul>
+    <li>Non ci sono account né accesso con Google o altri servizi.</li>
+    <li>Non ci sono pubblicità, analisi d'uso, segnalazioni automatiche di errori o altri SDK di terze parti che raccolgono dati.</li>
+    <li>L'elenco degli alimenti (compreso l'estratto di Open Food Facts) è già dentro l'app: la ricerca avviene sul dispositivo e non
+      richiede la rete.</li>
+    <li>Nell'app Android il backup automatico di Google è disattivato: i dati di Fitkia non vengono copiati nel tuo account Google.</li>
+  </ul>
+
+  <h2>Backup che scegli tu</h2>
+  <p>Da <em>Impostazioni → Backup e ripristino</em> puoi creare un file con i tuoi dati. Nell'app Android si apre il menu
+    «Condividi» e decidi tu dove salvarlo o a chi inviarlo (per esempio Google Drive o un'e-mail): da quel momento il file segue le
+    regole del servizio che hai scelto. L'app conserva solo una copia temporanea dell'ultimo backup nella sua memoria interna e la
+    elimina al backup successivo o quando cancelli tutti i dati.</p>
+
+  <h2>Come cancellare i dati</h2>
+  <ul>
+    <li><strong>Dall'app:</strong> <em>Impostazioni → Backup e ripristino → Elimina tutti i dati</em>. Dopo la conferma vengono
+      cancellati profilo, diario, acqua, peso, integratori, alimenti, ricette, preferiti e le copie temporanee dei backup.
+      L'operazione non si può annullare.</li>
+    <li><strong>Disinstallando l'app</strong> (o con <em>Impostazioni di Android → App → Fitkia → Spazio di archiviazione →
+      Cancella dati</em>): Android elimina tutto ciò che l'app aveva salvato.</li>
+  </ul>
+  <p>Poiché lo sviluppatore non possiede copie dei tuoi dati, non c'è nulla da chiedergli di cancellare: i file di backup che hai
+    salvato altrove restano sotto il tuo controllo e li elimini tu.</p>
+
+  <h2>Permessi</h2>
+  <p>L'app non chiede l'accesso a posizione, contatti, fotocamera, microfono o altri dati del dispositivo. Il permesso di rete è
+    presente perché incluso di serie nel modello delle app Capacitor, ma Fitkia non lo usa per inviare dati.</p>
+
+  <h2>Minori</h2>
+  <p>Fitkia non è pensata per bambini sotto i 13 anni. Le stime di calorie e macronutrienti sono indicative e non sono un consiglio
+    medico: in caso di dubbi, in gravidanza o con disturbi dell'alimentazione, rivolgiti a un medico o a un nutrizionista.</p>
+
+  <h2>Le tue tutele (GDPR)</h2>
+  <p>Fitkia non tratta dati personali per conto dello sviluppatore: i dati restano sotto il tuo esclusivo controllo e puoi
+    consultarli, esportarli (backup), correggerli e cancellarli in ogni momento dall'app. Se ritieni che i tuoi diritti non siano
+    rispettati puoi rivolgerti al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it" target="_blank" rel="noopener">garanteprivacy.it</a>).</p>
+
+  <h2>Modifiche</h2>
+  <p>Se una versione futura dovesse cambiare il modo in cui i dati vengono trattati, questa pagina sarà aggiornata prima del rilascio
+    e la data in alto cambierà.</p>
+
+  <h2>Contatti</h2>
+  <p>Per domande su questa informativa: <a href="https://github.com/mattix16/FitKia/issues" target="_blank" rel="noopener">github.com/mattix16/FitKia/issues</a>.</p>
+</main>
+</body>
+</html>

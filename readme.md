@@ -292,8 +292,15 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 
 ### Per pubblicare
 
-- Alza `versionCode` (intero, +1 a ogni rilascio) e `versionName` in `android/app/build.gradle`.
-- *Build → Generate Signed App Bundle / APK*. Conserva con cura la chiave di firma (keystore) e la sua password: senza, non si può più aggiornare l'app.
+- **Versione**: `versionCode` (intero, +1 a ogni rilascio, non torna mai indietro) e `versionName` in `android/app/build.gradle`; `versionName` deve essere uguale a `"version"` di `package.json` (un test lo controlla). Il primo rilascio è `versionCode 1`, `1.0.0`. Per la PWA alza anche `VERSION` in `sw.js`.
+- *Build → Generate Signed App Bundle* (il Play Store vuole l'`.aab`). Conserva con cura la chiave di firma (keystore) e la sua password: senza, non si può più aggiornare l'app.
+- **Target API**: il progetto compila e punta ad API 36 (`android/variables.gradle`), quella richiesta dal Play Store dal 31 agosto 2026.
+- **Informativa sulla privacy**: è `privacy.html` (vedi [Privacy](#privacy)). Il Play Store vuole un indirizzo web pubblico: con GitHub Pages attivo sul ramo `main` è `https://mattix16.github.io/FitKia/privacy.html`.
+- **Play Console, schede da compilare**:
+  - *Sicurezza dei dati* (Data safety): nessun dato raccolto né condiviso (i dati trattati solo sul dispositivo non contano come "raccolti").
+  - *Dichiarazione delle app per la salute* (Health apps): categoria alimentazione e controllo del peso; l'app non usa Health Connect.
+  - *Eliminazione dei dati*: non ci sono account, quindi non serve un link per chiedere la cancellazione; i dati si cancellano da *Impostazioni → Elimina tutti i dati* o disinstallando l'app.
+  - *Classificazione dei contenuti* e *Pubblico di destinazione*: maggiori di 13 anni, come scritto nell'informativa.
 
 ### Icone
 
@@ -305,9 +312,9 @@ Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositi
 
 **Fonti dei dati nutrizionali.** I valori per 100 g sono indicativi (medie arrotondate da tabelle italiane e internazionali): controllali sull'etichetta di ciò che compri. Quelli dei prodotti di marca vengono da [Open Food Facts](https://openfoodfacts.org) (dati © contributori di Open Food Facts, licenza ODbL): alcune voci curate sono state verificate lì, e un estratto di 100.000 prodotti venduti in Italia sta dentro l'app (`src/data/foods-it.tsv`, con la licenza in `src/data/LICENSE-OFF.md`). Sono scritti da volontari e possono contenere errori. La citazione è sotto i risultati e in Impostazioni; l'app non fa richieste di rete.
 
-<Todo assignee="Mattia">
-  Aggiungi export/cancellazione dei dati alla roadmap e decidi come mostrare l'avviso all'utente.
-</Todo>
+**Informativa e cancellazione.** L'informativa completa è `privacy.html`: una pagina autonoma (niente script né risorse esterne) che l'app apre in una finestra da *Impostazioni → Privacy* (anche senza rete: è in `www/` e nel precache del service worker) e che, pubblicata online, è l'indirizzo da dare al Play Store. Se cambia ciò che l'app fa con i dati, aggiorna la pagina e la sua data **prima** del rilascio.
+
+*Impostazioni → Elimina tutti i dati* cancella tutte le chiavi di `localStorage` (`STORAGE_KEYS`, `resetAll` in `store.js`) e, nell'app Android, anche le copie dei backup rimaste nella cache (`removeBackupCopies` in `native.js`); poi l'app riparte dall'onboarding. Il dizionario degli alimenti nella cache del service worker non contiene dati personali e resta.
 
 ## Roadmap
 

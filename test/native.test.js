@@ -1,7 +1,7 @@
 // src/native.js: il ponte con l'app Android. Nei test `Capacitor` è un finto che registra le chiamate ai plugin (Filesystem, Share, App).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isNativeApp, shareTextFile, onHardwareBack } from '../src/native.js';
+import { isNativeApp, shareTextFile, onHardwareBack, removeBackupCopies } from '../src/native.js';
 import { exportBackup, backupDoneMessage, BACKUP_FAILED_MESSAGE } from '../src/ui/settings.js';
 import { getState, resetAll, saveProfile } from '../src/store.js';
 
@@ -60,6 +60,17 @@ test('shareTextFile: se la pulizia della cache fallisce il backup si fa lo stess
 
 test('shareTextFile: senza i plugin (browser) lancia un errore chiaro invece di fallire in silenzio', async () => {
   await assert.rejects(shareTextFile('b.json', '{}'), /non disponibile/);
+});
+
+test('removeBackupCopies («Elimina tutti i dati»): in Android toglie dalla cache solo i backup; nel browser non fa nulla; un errore non si propaga', async () => {
+  await removeBackupCopies();                                                           // niente Capacitor: nessun errore
+  await withCapacitor({ native: false }, async ({ calls }) => { await removeBackupCopies(); assert.deepEqual(calls, []); });
+  const files = [{ name: 'fitkia-backup-2026-11-12.json' }, { name: 'foto.jpg' }];
+  await withCapacitor({ files }, async ({ calls }) => {
+    await removeBackupCopies();
+    assert.deepEqual(calls.filter(([n]) => n === 'deleteFile').map(([, a]) => a), [{ path: 'fitkia-backup-2026-11-12.json', directory: 'CACHE' }]);
+  });
+  await withCapacitor({ readdirFails: true }, async () => { await removeBackupCopies(); });
 });
 
 test('onHardwareBack: nel browser non registra nulla; in Android ascolta "backButton" ed esce solo se il gestore non ha gestito', async () => {
