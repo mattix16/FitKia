@@ -75,7 +75,10 @@
   <h2>Permessi</h2>
   <p>La fotocamera serve solo per leggere il codice a barre di un prodotto, quando tocchi il pulsante apposito: l'immagine è
     analizzata sul telefono, non viene salvata né inviata, e senza fotocamera l'app funziona lo stesso (il codice si può scrivere
-    a mano). L'app non chiede l'accesso a posizione, contatti, microfono o altri dati del dispositivo. Il permesso di rete è
+    a mano). I promemoria dei pasti e dell'acqua, se li attivi, sono notifiche locali programmate da Android sul dispositivo,
+    senza alcun server: per questo l'app chiede i permessi di mostrare notifiche (POST_NOTIFICATIONS), di programmarle all'ora
+    esatta (SCHEDULE_EXACT_ALARM), di riprogrammarle dopo il riavvio del telefono (RECEIVE_BOOT_COMPLETED) e di tenere sveglio il
+    telefono il tempo di mostrarle (WAKE_LOCK). L'app non chiede l'accesso a posizione, contatti, microfono o altri dati del dispositivo. Il permesso di rete è
     presente perché incluso di serie nel modello delle app Capacitor, ma Fitkia non lo usa per inviare dati.</p>
 
   <h2>Minori</h2>
