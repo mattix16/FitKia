@@ -112,6 +112,16 @@ test('le icone Android sono quelle di scripts/make-icons.mjs: quattro PNG per de
   assert.equal(existsSync(join(RES, 'values', 'ic_launcher_background.xml')), false, 'il colore unico dello sfondo non serve più: toglilo');
 });
 
+test('versione per il Play Store: versionCode è un intero >= 1 e versionName è la "version" di package.json', { skip }, () => {
+  const gradle = read(ANDROID, 'app', 'build.gradle');
+  const versionCode = Number(gradle.match(/^\s*versionCode\s+(\d+)\s*$/m)?.[1]);
+  const versionName = gradle.match(/^\s*versionName\s+"([^"]+)"\s*$/m)?.[1];
+  const { version } = JSON.parse(read(ROOT, 'package.json'));
+  assert.ok(Number.isInteger(versionCode) && versionCode >= 1 && versionCode <= 2100000000, `versionCode non valido: ${versionCode}`);   // limite del Play Store
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(versionName, version, 'versionName in build.gradle diverso da "version" in package.json');
+});
+
 test('codice a barre: permesso CAMERA (fotocamera facoltativa) e plugin ML Kit registrato da "npx cap sync"', { skip }, () => {
   const manifest = withoutComments(read(MAIN, 'AndroidManifest.xml'));
   assert.match(manifest, /<uses-permission android:name="android\.permission\.CAMERA" \/>/);

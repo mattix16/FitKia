@@ -26,6 +26,17 @@ async function removeOldBackups(Filesystem) {
 }
 
 /**
+ * Cancellazione totale ("Elimina tutti i dati"): toglie anche le copie dei backup rimaste nella cache dell'app Android.
+ * Nel browser e nella PWA non c'è nulla da togliere (il file scaricato è nella cartella Download dell'utente, fuori dall'app).
+ * Best effort e mai un errore: i dati in localStorage si cancellano comunque.
+ */
+export async function removeBackupCopies() {
+  const Filesystem = plugin('Filesystem');
+  if (!isNativeApp() || !Filesystem) return;
+  await removeOldBackups(Filesystem);
+}
+
+/**
  * Salva `text` in un file e apre il menu "Condividi" di Android (Drive, e-mail, Telegram...): da lì l'utente lo salva dove vuole.
  * Serve perché il download con Blob + link, che nel browser funziona, nella WebView di Android non scarica nulla.
  * @param {string} filename es. "fitkia-backup-2026-11-19.json"
