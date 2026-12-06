@@ -1,6 +1,6 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH } from './config.js';
 import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
@@ -475,12 +475,29 @@ function cleanFavorites(raw = []) {
   return { value: favorites };
 }
 
+/** Note e umore per giorno (assenti nei backup di prima: {}). Un giorno vuoto (né nota né umore) si salta; una voce rovinata fa fallire la sezione. */
+function cleanJournal(raw = {}) {
+  if (!isPlainObject(raw)) return { error: 'Le note del giorno hanno un formato sconosciuto.' };
+  const days = Object.entries(raw);
+  if (days.length > BACKUP.maxDays) return { error: `Le note contengono troppi giorni (massimo ${BACKUP.maxDays}).` };
+  const journal = {};
+  for (const [date, day] of days) {
+    const note = isPlainObject(day) ? (day.note ?? '') : null;
+    const mood = isPlainObject(day) ? (day.mood ?? null) : undefined;
+    if (!isDateKey(date) || typeof note !== 'string' || note.length > NOTE_MAX_LENGTH || (mood !== null && !MOODS.some(m => m.id === mood))) {
+      return { error: `Note del giorno non valide (${date.slice(0, 20)}).` };
+    }
+    if (note.trim() !== '' || mood !== null) journal[date] = { note, mood };
+  }
+  return { value: journal };
+}
+
 /**
  * Valida un backup di Fitkia (testo JSON o oggetto già letto). Funzione PURA: niente DOM, niente storage.
  * Sezioni mancanti (backup di versioni precedenti) -> vuote; sezioni presenti ma sbagliate -> fallisce tutto.
  * @param {unknown} raw contenuto del file: stringa JSON oppure oggetto
  * @returns {{ ok: boolean, errors: Record<string, string>, value: null | { profile: object, logs: object,
- *   habits: object, customFoods: object[], favorites: object[], exportedAt: string | null } }}
+ *   habits: object, customFoods: object[], favorites: object[], journal: object, exportedAt: string | null } }}
  */
 export function validateBackup(raw) {
   const fail = message => ({ ok: false, errors: { file: message }, value: null });
@@ -499,6 +516,7 @@ export function validateBackup(raw) {
     habits: cleanHabits(data.habits),
     customFoods: cleanCustomFoods(data.customFoods),
     favorites: cleanFavorites(data.favorites),
+    journal: cleanJournal(data.journal),
   };
   const errors = Object.fromEntries(Object.entries(sections).filter(([, s]) => s.error).map(([key, s]) => [key, s.error]));
   if (Object.keys(errors).length > 0) return { ok: false, errors, value: null };

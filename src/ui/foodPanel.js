@@ -5,7 +5,8 @@ import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pick
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
 import { nameKey, parseQuery } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
-import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage } from '../data/barcode.js';
+import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
+import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning } from '../native.js';
 import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
@@ -403,7 +404,7 @@ function renderResults() {
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
-          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[11px] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
+          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
@@ -668,6 +669,8 @@ function applyView(next) {
   $('food-custom-view').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-view').classList.toggle('hidden', view !== 'favorite');
   $('food-search').classList.toggle('hidden', !add);
+  $('food-search-row').classList.toggle('hidden', !add);
+  $('food-scan').classList.toggle('hidden', !canScanBarcodes());   // la fotocamera c'è solo nell'app Android: nel browser il codice si scrive
   $('food-meal-back').classList.toggle('hidden', add);
   $('food-meal-back-label').textContent = view === 'meal' ? 'Aggiungi altri alimenti' : 'Torna agli alimenti';
   syncTitle();
@@ -780,6 +783,10 @@ function foodSaved(food, previous, message) {
  *  resta aperto; false = non c'era niente da scartare (o il foglio non è aperto): chi chiama lo chiude. */
 export function foodPanelBack() {
   if (!$('food-dialog').open) return false;
+  if (isScanning()) {                                    // fotocamera accesa: «indietro» la spegne e basta
+    cancelBarcodeScan();
+    return true;
+  }
   const step = foodSheetBack({ pickerOpen: Boolean(selected || editing), view, searchText: $('food-search').value, picking });
   if (step === 'close-picker') discardPicker();
   else if (step === 'show-add') showAddView();
@@ -792,6 +799,44 @@ export function foodPanelBack() {
 function deleteFavoriteWithUndo(id) {
   const removed = deleteFavorite(id);
   if (removed) showUndo($('food-undo'), `★ «${removed.favorite.name}» eliminato`, () => restoreFavorite(removed.favorite, removed.index));
+}
+
+// ---------- Codice a barre con la fotocamera (solo app Android, vedi scanBarcode in native.js) ----------
+
+/** Cosa dire quando la lettura non porta un codice (nulla se l'utente ha annullato). */
+const SCAN_MESSAGES = {
+  denied: 'Per leggere il codice serve la fotocamera: puoi permetterla nelle impostazioni di Android, o scrivere il codice nella ricerca.',
+  failed: 'La fotocamera non si è aperta: scrivi il codice nella ricerca.',
+  unknown: 'Questo non è il codice a barre di un prodotto: scrivi il codice nella ricerca.',
+};
+
+/** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
+ *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla». */
+async function startScan() {
+  if (isScanning()) return;
+  const status = $('food-scan-status');
+  status.textContent = '';
+  const scanDialog = $('scan-dialog');
+  const result = await scanBarcode({
+    onStart: () => {
+      document.documentElement.classList.add('scanning');
+      if (!scanDialog.open) scanDialog.showModal();
+    },
+  });
+  document.documentElement.classList.remove('scanning');
+  if (scanDialog.open) scanDialog.close();
+  if (!$('food-dialog').open) return;                    // il foglio si è chiuso nel frattempo
+  if (result.status === 'scanned') {
+    const code = scannedBarcode(result.barcode);
+    if (!code) { status.textContent = SCAN_MESSAGES.unknown; return; }
+    if (view !== 'add') applyView('add');
+    $('food-search').value = code;
+    forceRaw = '';
+    showResults();
+    $('food-scan').focus();                              // non sulla ricerca: si aprirebbe la tastiera sopra il prodotto trovato
+    return;
+  }
+  status.textContent = SCAN_MESSAGES[result.status] ?? '';   // 'canceled': niente da dire
 }
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */
@@ -814,7 +859,10 @@ export function mountFoodPanel() {
   let pressedBackdrop = false;
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
-  $('food-search').addEventListener('input', showResults);
+  $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
+  $('food-scan').addEventListener('click', startScan);
+  $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
+  $('scan-dialog').addEventListener('cancel', event => { event.preventDefault(); cancelBarcodeScan(); });   // Esc: come «Annulla» (la finestra la chiude startScan)
   // Dopo un «+» il testo cercato resta (si possono aggiungere più voci dalla stessa lista): toccando il campo si seleziona tutto, così scrivere lo sostituisce senza cancellare a mano.
   // Il primo mouseup dopo il focus non deve rimettere il cursore, che toglierebbe la selezione.
   const search = $('food-search');
@@ -873,7 +921,7 @@ export function mountFoodPanel() {
     if (!foodPanelBack()) closeSheet();
   });
   dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // il resto delle richieste di chiusura (il tasto Indietro di Chrome su Android, requestClose)
-  dialog.addEventListener('close', () => backGuard.disarm());                                      // chiuso in qualunque modo: la voce di cronologia se ne va con lui
+  dialog.addEventListener('close', () => { backGuard.disarm(); cancelBarcodeScan(); });                                      // chiuso in qualunque modo: la voce di cronologia se ne va con lui
 
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
@@ -1032,6 +1080,7 @@ export function openFoodPanel(mealId) {
   $('food-search').value = '';
   forceRaw = '';                                         // ogni apertura riparte con la correzione attiva
   $('food-undo').textContent = '';
+  $('food-scan-status').textContent = '';
   $('favorite-error').textContent = '';
   $('favorite-form').reset();
   // Il dizionario grande si carica ora, in un Worker: quando si scrive è già pronto. Se non riesce (o quando riesce) il suggerimento a ricerca vuota si aggiorna.

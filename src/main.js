@@ -11,8 +11,12 @@ import { mountMeals } from './ui/meals.js';
 import { mountFoodPanel, openFoodPanel, foodPanelBack } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountJournal } from './ui/journal.js';
+import { applyAppearance } from './ui/appearance.js';
 import { requestPersistence } from './storage.js';
-import { onHardwareBack } from './native.js';
+import { onHardwareBack, onReminderTap } from './native.js';
+import { MEALS } from './config.js';
+import { mountReminders, renderReminders, syncReminders } from './ui/reminders.js';
 
 const $ = id => document.getElementById(id);
 
@@ -22,6 +26,7 @@ let shownView = null;        // la vista (home, diary, settings) mostrata all'ul
 
 function render(state) {
   shownDay = todayKey();
+  applyAppearance(state.meta.appearance);                // tema, testo e contrasto scelti (anche nell'onboarding: valgono per il dispositivo)
   const hasProfile = Boolean(state.profile);
   renderNotices(state);                                  // avvisi: salvataggio non riuscito, suggerimento Home, promemoria backup
   $('onboarding-section').classList.toggle('hidden', hasProfile);
@@ -39,7 +44,7 @@ function render(state) {
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
   if (state.view === 'diary') renderDiary(state);
-  if (state.view === 'settings') renderSettings(state);
+  if (state.view === 'settings') { renderSettings(state); renderReminders(state); }
 }
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -68,11 +73,14 @@ function syncView(animate = true) {
 
 function init() {
   hydrate();                                                                  // 1. leggi i dati salvati
+  applyAppearance(getState().meta.appearance);                                // subito: niente lampo del tema sbagliato
   mountOnboarding($('onboarding-form'), createProfile);  // 2. collega gli eventi (una volta): l'onboarding salva anche il peso come prima pesata
   mountMeals($('meal-list'), openFoodPanel);
+  mountJournal();
   mountDashboard(openFoodPanel);
   mountFoodPanel();
   mountSettings();
+  mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
   mountDiary();
   mountNotices();
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
@@ -96,9 +104,18 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && todayKey() !== shownDay) render(getState());
   });
+  // Tocco su un promemoria: quello di un pasto apre il foglio alimenti su quel pasto di OGGI; quello dell'acqua porta alla Home.
+  onReminderTap(extra => {
+    if (!getState().profile) return;
+    setViewedDay(null);
+    location.hash = '#home';
+    if (extra.kind === 'meal' && MEALS.some(meal => meal.id === extra.meal)) openFoodPanel(extra.meal);
+  });
   syncView(false);                                                            // vista iniziale dall'indirizzo (senza animazione)
   subscribe(render);                                                          // 3. ogni cambio di stato -> render
+  subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
   render(getState());                                                         // 4. primo render
+  syncReminders();
   registerServiceWorker();
   // Chiede al browser di non cancellare i dati quando serve spazio. In background, solo con dati da proteggere (un profilo);
   // si riprova a ogni avvio finché non è concesso (Chrome decide da solo, Firefox può chiedere un permesso).

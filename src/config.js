@@ -15,9 +15,46 @@ export const EXTENDED_NUTRIENTS = [
 ];
 export const EXTENDED_KEYS = EXTENDED_NUTRIENTS.map(nutrient => nutrient.key);   // derivato: non si può disallineare
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
-  meta: 'fitkia:v1:meta' };
+  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
 // `meta` = promemoria del dispositivo (ultimo backup, suggerimenti già chiusi): non fa parte del backup (vedi meta.js).
+// `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
+
+// Umore del giorno (journal.js): l'id si salva (1..5), emoji ed etichetta servono solo alla UI e all'esportazione (nel PDF l'emoji non c'è: si scrive l'etichetta).
+export const MOODS = [
+  { id: 1, emoji: '😣', label: 'Pessimo' },
+  { id: 2, emoji: '🙁', label: 'Così così' },
+  { id: 3, emoji: '😐', label: 'Normale' },
+  { id: 4, emoji: '🙂', label: 'Bene' },
+  { id: 5, emoji: '😄', label: 'Ottimo' },
+];
+export const NOTE_MAX_LENGTH = 1000;   // caratteri della nota di un giorno
+
+// Aspetto (meta.appearance): preferenze di QUESTO dispositivo, fuori dal backup. Gli id si salvano e finiscono negli attributi data-* di <html> letti dal CSS.
+export const THEME_OPTIONS = [
+  { id: 'auto',  label: 'Automatico' },
+  { id: 'light', label: 'Chiaro' },
+  { id: 'dark',  label: 'Scuro' },
+];
+export const TEXT_SIZE_OPTIONS = [
+  { id: 'normal', label: 'Normale' },
+  { id: 'large',  label: 'Grande' },
+  { id: 'xlarge', label: 'Molto grande' },
+];
+export const CONTRAST_OPTIONS = [
+  { id: 'normal', label: 'Normale' },
+  { id: 'high',   label: 'Alto' },
+];
+export const DEFAULT_APPEARANCE = { theme: 'auto', textSize: 'normal', contrast: 'normal' };
+
+// Esportazione per il nutrizionista (export.js): periodi in giorni di CALENDARIO fino a oggi compreso (null = tutto il diario).
+export const EXPORT_RANGES = [
+  { id: '7',   label: '7 giorni',  days: 7 },
+  { id: '30',  label: '30 giorni', days: 30 },
+  { id: '90',  label: '90 giorni', days: 90 },
+  { id: 'all', label: 'Tutto',     days: null },
+];
+export const DEFAULT_EXPORT_RANGE = '30';
 
 export const SEX_OFFSET = { male: 5, female: -161 };                       // Mifflin-St Jeor
 // Come GOAL_OPTIONS: gli id si salvano e sono le chiavi di SEX_OFFSET (un test lo controlla); l'etichetta serve solo alla UI.
@@ -115,6 +152,18 @@ export const MEALS = [
 export const BACKUP_REMINDER_DAYS = 14;
 export const BACKUP_SNOOZE_DAYS = 3;
 export const BACKUP_MIN_DATA_DAYS = 3;
+
+// Promemoria (notifiche locali dell'app Android, vedi reminders.js). Tutti SPENTI di default: li accende l'utente in Impostazioni.
+// Le notifiche si programmano una per una per i prossimi `daysAhead` giorni e si riprogrammano a ogni apertura e a ogni modifica del diario:
+// così quella di oggi salta se il pasto è già segnato o l'acqua è già all'obiettivo. Gli id stanno tra idBase e idBase + 999 (si cancellano solo quelli).
+export const REMINDERS = {
+  daysAhead: 7,
+  idBase: 7000,
+  mealTimes: { breakfast: '08:00', lunch: '13:00', dinner: '20:00', snack: '16:30' },   // orari proposti; gli id sono quelli di MEALS
+  water: { from: '09:00', to: '21:00', everyHours: 2 },
+  waterEveryOptions: [1, 2, 3],                                                          // ogni quante ore (scelte nella UI)
+  maxWaterPerDay: 16,
+};
 
 // Backup (export/import). I limiti rifiutano file enormi o costruiti ad arte PRIMA che tocchino lo stato.
 export const BACKUP = {

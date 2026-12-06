@@ -5,30 +5,72 @@
 @tailwind utilities;
 
 /* THEME-START — palette "wellness": colori pastello e contrasti morbidi, grigi neutri senza sottotoni verdi.
-   Il tema scuro segue il telefono (prefers-color-scheme).
+   Il tema segue il telefono (prefers-color-scheme), a meno che in Impostazioni › Aspetto non si scelga Chiaro o Scuro:
+   allora ui/appearance.js mette data-theme="light" | "dark" su <html>. Allo stesso modo data-contrast="high" (contrasto alto)
+   e data-text="large" | "xlarge" (testo più grande). Senza attributi vale questo CSS da solo: funziona anche prima che parta il JS.
    canvas = sfondo; surface = card; track = riempimenti secondari e binari delle barre; line = bordo "capello" delle card.
    ink / muted / faint = testo primario / secondario / terziario. ink non è più nero/bianco puro (meno stacco), ma
-   ink e muted restano >= 4,5:1 sulle card (WCAG AA); faint solo per dettagli NON essenziali.
+   ink e muted restano >= 4,5:1 su card, sfondo e campi (WCAG AA; contrasto alto: >= 7:1, AAA). faint solo per dettagli NON essenziali.
    brand = accento grafico pastello (anello, punti, icone); deep = accento come TESTO (abbastanza scuro/chiaro per l'AA);
-   action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe). */
+   action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe).
+   glass-* / lens-bg / wash = vetro della barra in basso e velature dello sfondo (diversi alla luce e al buio).
+   I valori del tema scuro compaiono DUE volte (tema automatico al buio e tema scuro scelto): test/contrast.test.js controlla che coincidano. */
 :root {
   color-scheme: light;
-  --canvas: 244 244 247; --surface: 255 255 255; --ink: 36 36 40; --muted: 110 110 118; --faint: 158 158 166;
+  --canvas: 244 244 247; --surface: 255 255 255; --ink: 36 36 40; --muted: 102 102 110; --faint: 132 132 140;
   --track: 234 234 239; --line: 0 0 0; --line-alpha: .05; --tint: 240 240 245;
-  --brand: 122 162 247; --brand-hover: 108 148 235; --deep: 58 102 200; --action: 166 194 250; --on-action: 22 34 66;
+  --brand: 122 162 247; --brand-hover: 108 148 235; --deep: 52 94 190; --action: 166 194 250; --on-action: 22 34 66;
   --danger: 168 60 60;
   --accent: 167 160 240; --water: 125 200 240; --protein: 167 160 240; --carbs: 247 178 120; --fat: 238 206 104;
+  --glass-bg: 255 255 255 / .55; --glass-border: 255 255 255 / .7; --glass-shine: 255 255 255 / .45; --lens-bg: 36 36 40 / .06; --wash: .14;
+  --glass-shadow: 0 8px 24px -10px rgb(30 30 60 / .25), 0 1px 3px rgb(30 30 60 / .08), inset 0 1px 1px rgb(255 255 255 / .9);
+}
+/* Contrasto alto, tema chiaro: testo quasi nero, secondario >= 7:1, bordi di card e campi visibili. */
+:root[data-contrast="high"] {
+  --ink: 16 16 20; --muted: 62 62 70; --faint: 92 92 100; --deep: 26 62 150; --danger: 140 28 28; --line-alpha: .28;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    /* DARK-START */
     color-scheme: dark;
-    --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 152 152 160; --faint: 104 104 112;
+    --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 118 118 126;
     --track: 44 44 48; --line: 255 255 255; --line-alpha: .07; --tint: 40 40 45;
     --brand: 143 176 245; --brand-hover: 160 190 250; --deep: 165 192 250; --action: 143 176 245; --on-action: 14 22 44;
     --danger: 240 140 140;
     --accent: 176 168 245; --water: 140 205 240; --protein: 176 168 245; --carbs: 245 182 132; --fat: 238 212 128;
+    --glass-bg: 40 40 46 / .55; --glass-border: 255 255 255 / .12; --glass-shine: 255 255 255 / .10; --lens-bg: 255 255 255 / .10; --wash: 0;
+    --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+    /* DARK-END */
+  }
+  :root[data-contrast="high"]:not([data-theme="light"]) {
+    /* DARK-HIGH-START */
+    --ink: 250 250 252; --muted: 206 206 214; --faint: 160 160 168; --deep: 196 214 255; --danger: 255 176 176; --line-alpha: .30;
+    /* DARK-HIGH-END */
   }
 }
+/* Tema scuro scelto a mano: gli stessi valori di sopra (DARK-START…END e DARK-HIGH-START…END), anche se il telefono è in chiaro. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 118 118 126;
+  --track: 44 44 48; --line: 255 255 255; --line-alpha: .07; --tint: 40 40 45;
+  --brand: 143 176 245; --brand-hover: 160 190 250; --deep: 165 192 250; --action: 143 176 245; --on-action: 14 22 44;
+  --danger: 240 140 140;
+  --accent: 176 168 245; --water: 140 205 240; --protein: 176 168 245; --carbs: 245 182 132; --fat: 238 212 128;
+  --glass-bg: 40 40 46 / .55; --glass-border: 255 255 255 / .12; --glass-shine: 255 255 255 / .10; --lens-bg: 255 255 255 / .10; --wash: 0;
+  --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+}
+:root[data-theme="dark"][data-contrast="high"] {
+  --ink: 250 250 252; --muted: 206 206 214; --faint: 160 160 168; --deep: 196 214 255; --danger: 255 176 176; --line-alpha: .30;
+}
+/* Dimensione del testo: tutte le misure del testo sono in rem (anche quelle scritte a mano, text-[1.0625rem]), quindi crescono insieme. */
+html[data-text="large"] { font-size: 115%; }
+html[data-text="xlarge"] { font-size: 130%; }
+/* Contrasto alto: campi e schede non scelte hanno un bordo, il segnaposto si legge. */
+[data-contrast="high"] .field-input { box-shadow: inset 0 0 0 1px rgb(var(--muted) / .7); }
+[data-contrast="high"] .field-input:focus { box-shadow: inset 0 0 0 2px rgb(var(--deep)); }
+[data-contrast="high"] .choice:not(:has(input:checked)), [data-contrast="high"] .chip:not(:has(input:checked)) { box-shadow: inset 0 0 0 1px rgb(var(--muted) / .55); }
+[data-contrast="high"] .segmented { box-shadow: inset 0 0 0 1px rgb(var(--muted) / .55); }
+[data-contrast="high"] .segmented .choice:not(:has(input:checked)) { box-shadow: none; }
 /* THEME-END */
 @layer components {
   /* Bordo "capello" stile iOS: 1px quasi invisibile (bianco 8% al buio, nero 6% alla luce) */
@@ -67,6 +109,9 @@
   /* Pillola "Aggiungi" (sostituisce il vecchio cerchio con il "+" testuale) */
   .pill-add { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep transition-colors; }
   .card { @apply hairline rounded-3xl bg-surface p-5; }
+  /* Umore del giorno (ui/journal.js): 5 pulsanti con emoji ed etichetta. Scelto (aria-pressed) = sfondo e anello del brand, come le schede di scelta. */
+  .mood { @apply flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-spring active:scale-95; }
+  .mood[aria-pressed="true"] { @apply bg-brand/15 text-ink ring-2 ring-brand; }
   /* Riga che si apre con un tocco (un <details>: «Dettagli» in Home, «Altri valori» nell'alimento tuo): niente triangolino di sistema, al suo posto una freccia che
      ruota da sola quando la riga è aperta (stato nativo [open]: nessun JS). Alta almeno 48 px, così si prende col pollice. */
   .disclosure-summary { @apply flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl text-sm font-semibold text-deep; }
@@ -85,11 +130,9 @@
   .tone-icon { @apply flex shrink-0 items-center justify-center;
     background-color: rgb(var(--tone) / .22); color: color-mix(in srgb, rgb(var(--tone)) 62%, rgb(var(--ink))); }
 }
-/* Sfondo "wellness": due velature pastello appena percettibili, solo alla luce (al buio resta quasi nero) */
-@media (prefers-color-scheme: light) {
-  body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / .14), transparent 70%),
-                           radial-gradient(80% 45% at 100% 8%, rgb(var(--water) / .14), transparent 70%); background-attachment: fixed; }
-}
+/* Sfondo "wellness": due velature pastello appena percettibili, solo alla luce (--wash è 0 al buio: resta quasi nero) */
+body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / var(--wash)), transparent 70%),
+                         radial-gradient(80% 45% at 100% 8%, rgb(var(--water) / var(--wash)), transparent 70%); background-attachment: fixed; }
 /* Elenco alimenti: senza testo mostra tutto il dizionario (centinaia di righe). Il browser disegna solo quelle in vista (altezza di riserva 60 px):
    misurato, la lista passa da ~28 ms a ~8 ms a ogni ricerca. */
 #food-results > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
@@ -98,6 +141,14 @@
 html:has(dialog[open]) { overflow: hidden; }
 /* Numeri sempre a larghezza fissa (kcal, grammi, macro, acqua, peso): nessun "salto" quando cambiano */
 body { font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+
+/* Lettura del codice a barre (app Android): la fotocamera è DIETRO la WebView. Mentre è accesa la pagina sparisce (anche lo sfondo e la velatura delle finestre aperte,
+   che non eredita la visibilità) e resta solo #scan-dialog; fuori dal riquadro la scena si scurisce un po', così si capisce dove inquadrare. */
+html.scanning, html.scanning body { background: transparent !important; }
+html.scanning body, html.scanning dialog:modal { visibility: hidden; }   /* una finestra modale non eredita: Chrome le dà visibility: visible */
+html.scanning dialog::backdrop { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.scanning #scan-dialog { visibility: visible; }
+.scan-frame { box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); }
 
 /* Il pannello alimenti è un "foglio" che sale dal basso; le altre finestre "sbocciano" al centro */
 .sheet { max-height: 90vh; max-height: 90dvh; }
@@ -131,23 +182,15 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
    il contenuto che scorre sotto resta visibile e "colora" la barra. */
 .liquid-glass {
   position: relative; isolation: isolate;
-  background: rgb(255 255 255 / .55);
+  background: rgb(var(--glass-bg));
   -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
           backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-  border: 1px solid rgb(255 255 255 / .7);
-  box-shadow: 0 8px 24px -10px rgb(30 30 60 / .25), 0 1px 3px rgb(30 30 60 / .08), inset 0 1px 1px rgb(255 255 255 / .9);
+  border: 1px solid rgb(var(--glass-border));
+  box-shadow: var(--glass-shadow);
 }
 .liquid-glass::before {           /* riflesso: una "goccia" di luce che scivola sul bordo superiore */
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(180deg, rgb(255 255 255 / .45), transparent 45%);
-}
-@media (prefers-color-scheme: dark) {
-  .liquid-glass {
-    background: rgb(40 40 46 / .55);
-    border-color: rgb(255 255 255 / .12);
-    box-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
-  }
-  .liquid-glass::before { background: linear-gradient(180deg, rgb(255 255 255 / .10), transparent 45%); }
+  background: linear-gradient(180deg, rgb(var(--glass-shine)), transparent 45%);
 }
 /* Browser senza backdrop-filter: vetro più opaco, così il testo resta leggibile */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -159,13 +202,10 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
   position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 9999px; z-index: 0;
   transform: translateX(calc(var(--nav-index, 0) * 100%));
   transition: transform 520ms cubic-bezier(.34, 1.56, .64, 1);
-  background: rgb(var(--ink) / .06);
+  background: rgb(var(--lens-bg));
 }
 .nav-lens.is-moving { animation: lens-stretch 480ms cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes lens-stretch { 35% { scale: 1.08 .96; } }
-@media (prefers-color-scheme: dark) {
-  .nav-lens { background: rgb(255 255 255 / .10); }
-}
 .nav-link svg { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
 .nav-link:active svg { transform: scale(.86); }
 .nav-link[aria-current="page"] svg .fill-when-active { fill: currentColor; fill-opacity: .2; }

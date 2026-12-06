@@ -49,6 +49,6 @@ Richiesta del proprietario: rendere davvero usabili (1) i **pasti salvati** (com
 
 ## Verifica
 
-- `node --test`: 563 test verdi (13 nuovi: `test/customFood.test.js`, pasti salvati in `test/favorites.test.js`, store e router).
+- `node --test`: 637 test verdi dopo l'allineamento a main (13 nuovi: `test/customFood.test.js`, pasti salvati in `test/favorites.test.js`, store e router).
 - Prova in Chromium (Playwright, 390×844): crea un alimento con porzione e codice, lo modifica (anche fibre), lo ritrova scrivendo il codice, «Copia e correggi» su Banana propone «Banana (mio)», salva un pasto, lo ritrova cercando, ne cambia i grammi e il nome, lo elimina e lo rimette con «Annulla»; nessun errore in console.
-- `sw.js`: `VERSION` v23 e i tre moduli nuovi nel precache (le PR aperte alzano anche loro la versione: chi entra per secondo la porta avanti).
+- `sw.js`: `VERSION` v29 (dopo le PR 1-5, che arrivavano a v28) e i tre moduli nuovi nel precache.

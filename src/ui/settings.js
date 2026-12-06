@@ -6,7 +6,9 @@ import { buildBackup, backupFileName, describeBackup } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate } from './format.js';
-import { isNativeApp, shareTextFile } from '../native.js';
+import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
+import { mountAppearance, renderAppearance } from './appearance.js';
+import { mountExport, renderExport } from './export.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
@@ -75,6 +77,8 @@ function showRateField() {
 }
 
 export function mountSettings() {
+  mountAppearance();
+  mountExport();
   // --- obiettivo, attività, peso obiettivo e ritmo: schede (radio veri) disegnate qui una volta sola; renderSettings sceglie quella salvata
   const goalForm = $('goal-form');
   fillChoices($('settings-goal'), 'goal', GOAL_OPTIONS, undefined);
@@ -157,9 +161,18 @@ export function mountSettings() {
     }
   });
   $('delete-button').addEventListener('click', () => $('delete-dialog').showModal());
+
+  // --- informativa sulla privacy: privacy.html (la stessa pagina pubblicata per il Play Store) in una finestra, così «indietro» la chiude
+  $('privacy-button').addEventListener('click', () => {
+    const frame = $('privacy-frame');
+    if (!frame.getAttribute('src')) frame.setAttribute('src', 'privacy.html');   // caricata solo la prima volta che serve
+    $('privacy-dialog').showModal();
+  });
+  $('privacy-close').addEventListener('click', () => $('privacy-dialog').close());
   $('delete-cancel').addEventListener('click', () => $('delete-dialog').close());
   $('delete-confirm').addEventListener('click', () => {
     resetAll();
+    removeBackupCopies();                                  // in Android anche le copie dei backup rimaste nella cache (best effort, in background)
     $('delete-dialog').close();
     location.hash = '';                                    // torna alla home (e quindi all'onboarding)
   });
@@ -179,4 +192,6 @@ export function renderSettings(state) {
   $('goal-current').textContent = describeTargets(profile);
   $('goal-preview').textContent = '';
   PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = profile[field]; });
+  renderAppearance(state);
+  renderExport(state);
 }
