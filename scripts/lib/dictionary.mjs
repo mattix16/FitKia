@@ -83,12 +83,34 @@ const withoutPictographs = text => text.replace(/[\u0000-\u001f\u007f‍️]+/g,
 /** Spazi doppi tolti e, se tutto il testo è tra virgolette ("Nutella"), via le virgolette esterne; quelle a metà testo si lasciano a `balanced`. */
 const tidy = text => { const flat = text.replace(/\s+/g, ' ').trim(); return WRAPPED_IN_QUOTES.test(flat) ? flat.slice(1, -1).trim() : flat; };
 
+// Peso, volume e moltiplicatori in mezzo al nome («Riso Basmati g 500, Scatola», «62 g. x 2», «GR250», «10x»): WEIGHT_TAIL li toglie solo in coda.
+// Un numero con l'unità resta se dice un nutriente («20g High Protein», «80 g di proteine», «0 g grassi»): è un'informazione, non la confezione.
+const UNIT = String.raw`(?:kg|gr|g|ml|cl|dl|lt|l)`;
+const AMOUNT = String.raw`\d+(?:[.,]\d+)?`;
+const NUTRIENT_AFTER = String.raw`(?!\s*(?:di\s+)?(?:high\s+)?(?:prote|grass|zucch|fibr|sale\b|carbo))`;
+const TIMES = String.raw`(?:\s*[x×]\s*\d+(?:\s*\+\s*\d+)?)?`;     // «x 2», «X2+1»
+const PACKAGING = new RegExp(String.raw`(?<![\p{L}\d])(?:(?:\d+\s*[x×]\s*)?${AMOUNT}\s*${UNIT}\.?(?!\s*\d)${TIMES}|${UNIT}\.?\s*${AMOUNT}${TIMES}|\d+\s*[x×]\s*\d+|\d+\s*[x×]|[x×]\s*\d+`
+  + String.raw`|\(?${AMOUNT}\s*oz\)?|\d+\s*(?:pcs|pz))(?![\p{L}\d])${NUTRIENT_AFTER}`, 'giu');
+const PROTEIN_BEFORE = /prote\w*\s*$/i;                           // «High protein 20g caramello»: i grammi dopo «protein» sono le proteine
+const PACKAGE_TAIL = /\s*,?\s*(?:,\s*(?:sacchetto|scatola|astuccio|vaschetta|busta|confezione)|\d+\s+paquets?)\s*$/i;
+
+/** Il nome senza peso, volume, moltiplicatori e confezione (in qualunque punto), con i separatori rimasti soli tolti. Se non resterebbe un nome (meno di 2 lettere), il nome resta com'era. */
+export function stripPackaging(name) {
+  const text = String(name);
+  const stripped = text.replace(PACKAGING, (match, offset, whole) => (PROTEIN_BEFORE.test(whole.slice(0, offset)) ? match : ' ')).replace(PACKAGE_TAIL, '')
+    .replace(/\s+([,;])/g, '$1').replace(/([-–,;])(?:\s*[-–,;])+/g, '$1')   // «AOP -  - Fattoria» -> «AOP - Fattoria»; «N 5 , Sacchetto» -> «N 5, Sacchetto»
+    .replace(/\s+/g, ' ').trim();
+  const clean = stripEdges(stripped.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim());
+  return letters(clean) >= 2 ? clean : text;
+}
+
 /** Il nome da mostrare: senza spazi doppi, emoji, virgolette spaiate, peso in coda e TUTTO MAIUSCOLO; con la prima lettera maiuscola; al massimo 60 caratteri.
  *  Stringa vuota se è spazzatura (indirizzi web, "test", solo numeri, descrizioni lunghe) o è scritto in un alfabeto non latino. */
 export function cleanProductName(raw) {
   let name = tidy(withoutPictographs(decode(String(raw ?? ''))));
   if (/https?:|www\.|@/i.test(name) || name.length > MAX_RAW_NAME) return '';
   for (let i = 0; i < 3 && WEIGHT_TAIL.test(name); i++) name = name.replace(WEIGHT_TAIL, '').trim();
+  name = stripPackaging(name);
   if (letters(name) < 2 || JUNK.test(name) || !mostlyLatin(name)) return '';
   name = capitalize(stripEdges(balanced(shorten(name, MAX_NAME))));                 // prima il taglio e la pulizia dei bordi: le maiuscole si giudicano su ciò che resta ("iBOONI" -> "IBOONI" -> "Ibooni")
   name = isAllCaps(name) ? titleCase(name) : calmShouting(name);
@@ -234,13 +256,55 @@ export function formatOf(rows) {
 
 // ---------- Pulizia: ridondanza vera (doppioni, nomi in altre lingue, marche finte) ----------
 
+/** La chiave di una marca: accenti, maiuscole, spazi, apostrofi e simboli non contano («Pam & Panorama» = «PAM Panorama», «FiorFiore Coop» = «Fior Fiore COOP»). */
+export const brandKey = brand => fold(brand).replace(/ /g, '');
+
+// Filiali e ragioni sociali di marche grandi che la pulizia della marca non riconosce (chiave -> marca). Lista corta ed esplicita: «Conserve Italia» e «Fratelli Beretta» sono marche vere.
+const BRAND_ALIASES = new Map([['barillagerfratelli', 'Barilla'], ['barillanorge', 'Barilla'], ['ferrerotechnical', 'Ferrero'], ['cocacolaservicessanv', 'Coca-Cola'],
+  ['nestlenorgeas', 'Nestlé'], ['mondelezinternational', 'Mondelez'], ['mondelezitalia', 'Mondelez'], ['lidlitalia', 'Lidl'], ['mulinobiancobarilla', 'Mulino Bianco']]);
+
+/** La marca senza la parentesi in coda («Milbona (Lidl)» -> «Milbona») e con l'alias, se è una filiale di una marca grande. */
+function brandBase(brand) {
+  const bare = brand.replace(/\s*\([^()]*\)\s*$/, '').trim();
+  const base = letters(bare) >= 2 ? bare : brand;
+  return BRAND_ALIASES.get(brandKey(base)) ?? base;
+}
+
+/**
+ * Ogni marca scritta in un modo solo: per ogni chiave (brandKey) vince la grafia più frequente; a parità quella del prodotto più rilevante (le righe sono in ordine di rilevanza).
+ * Prima toglie la parentesi in coda e applica gli alias (BRAND_ALIASES). Restituisce righe nuove e quante hanno cambiato marca; le originali non cambiano.
+ * @returns {{ rows: object[], changed: number }}
+ */
+export function unifyBrands(rows) {
+  const bases = rows.map(row => (row.brand ? brandBase(row.brand) : ''));
+  const spellings = new Map();                                      // chiave -> Map(grafia -> quante volte), in ordine di prima comparsa
+  for (const base of bases) {
+    if (!base) continue;
+    const key = brandKey(base);
+    if (!spellings.has(key)) spellings.set(key, new Map());
+    const counts = spellings.get(key);
+    counts.set(base, (counts.get(base) ?? 0) + 1);
+  }
+  const winner = new Map([...spellings].map(([key, counts]) => [key, [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0]]));
+  let changed = 0;
+  const out = rows.map((row, i) => {
+    const brand = bases[i] ? winner.get(brandKey(bases[i])) : row.brand;
+    if (brand !== row.brand) changed++;
+    return { ...row, brand };
+  });
+  return { rows: out, changed };
+}
+
 /** Parole che nei dati compaiono come "marca" ma sono un tipo di prodotto o un'etichetta ("Yogurt" x112, "Bio" x78...), come le legge `fold`: la marca si azzera.
  *  Lista esplicita e corta: una parola ambigua ("Pan", "Panna", che è anche un'acqua) resta com'è. */
 export const NOT_A_BRAND = new Set(['yogurt', 'bio', 'burro', 'latte', 'miele', 'contorno']);
 
 // Solo parole francesi e tedesche che in italiano non esistono. Niente lettere con la dieresi o l'accento circonflesso: "würstel", "crêpes" e "müsli" si usano in Italia.
-const FOREIGN_WORDS = new RegExp(String.raw`\b(?:aux?|avec|sans|pour|des|du|goût|saveur|yaourt|fromage|jambon|poulet|beurre|lait|sucre|fraise|pâtes?|mit|und|ohne|für|käse|joghurt|zucker`
-  + String.raw`|schokolade|brot|milch|sahne|hähnchen|nach|von|aus|der|die|das|ein|eine|boisson|céréales|chèvre|bûche|glace|galettes?)\b`, 'i');
+const FOREIGN_WORDS = new RegExp(String.raw`(?<![\p{L}\d])(?:aux?|avec|sans|pour|des|du|goût|saveur|yaourt|fromage|jambon|poulet|beurre|lait|sucre|fraise|pâtes?|mit|und|ohne|für|käse|joghurt|zucker`
+  + String.raw`|schokolade|brot|milch|sahne|hähnchen|nach|von|aus|der|die|das|ein|eine|boisson|céréales|chèvre|bûche|glace|galettes?`
+  // spagnolo, danese, norvegese e altre parole tedesche (2026-12-06): «Queso rallado», «Tomates Pelées», «geschnitten», «Vegansk», «Melkefri»
+  + String.raw`|queso|arroz|bebida|sabor|hueso|huevo|lonchas|macarrones|galletas|tomates|pelées|entières|concentré|tomaten|gepelde|geschnitten|leicht|vegansk|flaske|vanilje|melkefri`
+  + String.raw`|glutenfri|smag|fersken)(?![\p{L}\d])`, 'iu');
 /** Il nome è in francese o in tedesco (con almeno una parola inequivocabile)? Per l'app italiana sono voci che nessuno cerca. */
 export const isForeignName = name => FOREIGN_WORDS.test(name);
 
@@ -256,9 +320,43 @@ const DRY_WORDS = new Set(['polvere', 'solubile', 'solubili', 'istantaneo', 'ist
 // «The», «Thè» e «Thé» si confondono con l'articolo inglese («The Protein Deal», «The Black liquorice»): sono un tè in polvere solo con una parola da tè e le kcal di una polvere.
 const TEA_MARKERS = new Set(['limone', 'pesca', 'verde', 'nero', 'bianco', 'solubile', 'solubili', 'istantaneo', 'istantanea', 'cialde', 'cialda', 'capsule', 'capsula', 'fruttosio', 'zuccherato', 'matcha', 'ginseng', 'curcuma']);
 
+// Legumi e cereali (2026-12-06): sotto lo stesso nome Open Food Facts mette i secchi e i lessati («Ceci» 339 e 126 kcal per 100 g), il riso crudo e quello cotto (349 e 67).
+// La forma si legge dalle kcal, solo per i nomi che cominciano con la famiglia e non dicono già la forma o un altro prodotto; nel mezzo non si indovina.
+// Piselli e fave hanno solo la forma secca: freschi o surgelati stanno già sotto le 100 kcal, e «lessati» sarebbe falso.
+const STAPLES = new Map([
+  ['ceci', { dry: 'secchi', cooked: 'lessati' }], ['fagioli', { dry: 'secchi', cooked: 'lessati' }], ['lenticchie', { dry: 'secche', cooked: 'lessate' }],
+  ['cicerchie', { dry: 'secche', cooked: 'lessate' }], ['piselli', { dry: 'secchi' }], ['fave', { dry: 'secche' }],
+  ['riso', { dry: 'crudo', cooked: 'cotto', cereal: true }], ['farro', { dry: 'crudo', cooked: 'cotto', cereal: true }], ['quinoa', { dry: 'crudo', cooked: 'cotto', cereal: true }],
+  ['couscous', { dry: 'crudo', cooked: 'cotto', cereal: true }],
+]);
+const LEGUME_KCAL = { dry: 250, cooked: 160 };                    // secchi da 250 kcal per 100 g, lessati sotto 160
+const CEREAL_KCAL = { dry: 300, cooked: 180 };                    // crudi da 300, cotti sotto 180
+// Parole che dicono già la forma, o che fanno del nome un altro prodotto (farina, zuppa, bevanda, gallette...): niente etichetta.
+const STAPLE_STOP = new Set(['secchi', 'secche', 'secco', 'secca', 'lessati', 'lessate', 'lessato', 'lessata', 'cotti', 'cotte', 'cotto', 'cotta', 'crudo', 'cruda', 'crudi', 'crude', 'vapore',
+  'pronti', 'pronto', 'pronte', 'pronta', 'scatola', 'precotti', 'precotto', 'precotta', 'bolliti', 'bollito', 'naturale', 'surgelati', 'surgelato', 'surgelate', 'decorticati', 'decorticate',
+  'farina', 'zuppa', 'minestra', 'crema', 'pasta', 'bevanda', 'drink', 'latte', 'soffiato', 'soffiati', 'gallette', 'galletta', 'hummus', 'insalata', 'solubile', 'gelato', 'burger', 'polpette',
+  'fiocchi', 'chips', 'snack', 'crackers', 'cracker', 'sfoglie', 'germogli', 'fagiolini', 'piatto', 'ricetta', 'sugo', 'vellutata', 'risotto', 'torta', 'dolce', 'budino', 'barretta', 'merenda',
+  'pane', 'biscotti', 'cialde', 'tortine', 'mix', 'misto', 'mista', 'contorno', 'condimento', 'condito', 'conditi', 'cucinati', 'cucinato', 'busta', 'microonde', 'minuti', 'patatine',
+  'soffiata', 'soffiate', 'tostati', 'tostate', 'tostato', 'croccanti', 'croccantezza', 'fritti', 'fritte', 'cacao', 'nocciola', 'mandorla', 'cocco', 'konjac', 'cavolfiore', 'torty', 'fruit',
+  'malt', 'freddo', 'dessert', 'fusilli', 'protein', 'flakes', 'ready', 'su', 'gallette', 'biscotto', 'wafer', 'barrette',
+  'con', 'e', 'al', 'alla', 'alle', 'ai', 'allo']);                // «Riso venere con verdure», «Riso e lenticchie», «Lenticchie al pomodoro»: piatti o miscele, non si indovina
+
+/** La forma di un legume o di un cereale secondo le kcal ('secchi', 'lessate', 'crudo', 'cotto'...), null se è della famiglia ma la forma non si dice, undefined se non è della famiglia. */
+function stapleForm(words, kcal) {
+  const staple = STAPLES.get(words[0] === 'cous' && words[1] === 'cous' ? 'couscous' : words[0]);
+  if (!staple) return undefined;
+  if (words.some(word => STAPLE_STOP.has(word))) return null;
+  const limits = staple.cereal ? CEREAL_KCAL : LEGUME_KCAL;
+  if (kcal >= limits.dry) return staple.dry;
+  if (kcal < limits.cooked && staple.cooked) return staple.cooked;
+  return null;
+}
+
 /** La forma di un prodotto che ne ha due ('preparato' o 'in polvere'), o null: non è di una famiglia con due forme, le kcal non dicono nulla, o il nome dice già che è pronto o che è secco senza le kcal di una polvere. */
 export function formLabel(name, kcal) {
   const words = fold(name).split(' ');
+  const staple = stapleForm(words, kcal);
+  if (staple !== undefined) return staple;
   if (words.some(word => READY_WORDS.has(word))) return null;
   const powder = kcal >= POWDER_KCAL[0] && kcal <= POWDER_KCAL[1];
   if (words[0] === 'the') return powder && words.some(word => TEA_MARKERS.has(word)) ? 'in polvere' : null;
@@ -286,17 +384,21 @@ const POWDER_LABEL = /\(in polvere\)$/;                           // una polvere
  * aggiunge al nome la forma «(preparato)» se ne ha due (formLabel, solo se il nome resta entro MAX_NAME);
  * la scarta se una riga già tenuta ha lo stesso nome, la stessa marca e kcal entro il 10% (più 5): è lo stesso prodotto con un altro codice. Si confronta solo con le righe tenute.
  * L'ordine delle righe tenute non cambia. Restituisce righe nuove: le originali non cambiano.
- * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number }, brandsCleared: number, labelled: number }}
+ * Prima di tutto unifica le marche (unifyBrands) e toglie dal nome peso e confezione (stripPackaging); le forme sono anche quelle di legumi e cereali (formLabel).
+ * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number }, brandsCleared: number, labelled: number, namesTrimmed: number, brandsUnified: number }}
  */
 export function tidyRows(rows) {
   const keptKcal = new Map();                                       // "nome|marca" -> kcal delle righe tenute con quel nome e quella marca
   const kept = [];
   const removed = { duplicates: 0, foreign: 0, powders: 0, odd: 0 };
-  let brandsCleared = 0, labelled = 0;
-  for (const original of rows) {
+  let brandsCleared = 0, labelled = 0, namesTrimmed = 0;
+  const unified = unifyBrands(rows);
+  for (const original of unified.rows) {
     const clear = NOT_A_BRAND.has(fold(original.brand));
     if (clear) brandsCleared++;
     const row = clear ? { ...original, brand: '' } : { ...original };
+    const trimmed = stripPackaging(row.name);
+    if (trimmed !== row.name) { namesTrimmed++; row.name = trimmed; }
     if (isForeignName(row.name)) { removed.foreign++; continue; }
     const form = formLabel(row.name, row.kcal);
     if (form === 'in polvere' || POWDER_LABEL.test(row.name)) { removed.powders++; continue; }
@@ -310,7 +412,7 @@ export function tidyRows(rows) {
     if (labelledName) labelled++;
     kept.push(row);
   }
-  return { rows: kept, removed, brandsCleared, labelled };
+  return { rows: kept, removed, brandsCleared, labelled, namesTrimmed, brandsUnified: unified.changed };
 }
 
 /** Il testo di un dizionario già generato (foods-it.tsv, v1 o v2) -> le sue righe, con i numeri come numeri. Un nuovo valore vuoto non ha chiave (sconosciuto, non 0).
@@ -385,7 +487,7 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
       const valid = candidates.length, unique = valid - duplicates;
       const byCount = [...rejected].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
       return { text: formatDictionary(rows), format: formatOf(rows),
-        report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared, labelled: tidy.labelled,
+        report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared, labelled: tidy.labelled, brandsUnified: tidy.brandsUnified, namesTrimmed: tidy.namesTrimmed,
           cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - rows.length, written: rows.length } };
     },
   };
