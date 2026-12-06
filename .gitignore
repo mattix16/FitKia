@@ -15,3 +15,9 @@ android/app/release/
 
 # Cartella locale di Claude (worktree e impostazioni personali)
 .claude/
+
+# Build Android e credenziali di firma ovunque nel repository
+*.apk
+*.aab
+*.p12
+key.properties
