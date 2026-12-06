@@ -64,7 +64,8 @@ async function retidy(input, out) {
   meta.counts.tidied = (meta.counts.tidied ?? 0) + taken + curated;
   meta.tidy = { duplicates: (meta.tidy?.duplicates ?? 0) + tidy.removed.duplicates, foreign: (meta.tidy?.foreign ?? 0) + tidy.removed.foreign,
     powders: (meta.tidy?.powders ?? 0) + tidy.removed.powders, odd: (meta.tidy?.odd ?? 0) + tidy.removed.odd, curated: (meta.tidy?.curated ?? 0) + curated,
-    brandsCleared: (meta.tidy?.brandsCleared ?? 0) + tidy.brandsCleared, labelled: (meta.tidy?.labelled ?? 0) + tidy.labelled };
+    brandsCleared: (meta.tidy?.brandsCleared ?? 0) + tidy.brandsCleared, labelled: (meta.tidy?.labelled ?? 0) + tidy.labelled,
+    brandsUnified: (meta.tidy?.brandsUnified ?? 0) + tidy.brandsUnified, namesTrimmed: (meta.tidy?.namesTrimmed ?? 0) + tidy.namesTrimmed };
   const format = formatOf(tidy.rows);                                                // v2 solo se qualche riga ha fibre, saturi, sale o zuccheri noti
   meta.format = format.header.slice(1);
   meta.columns = format.columns;
@@ -73,7 +74,7 @@ async function retidy(input, out) {
   await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
   const n = value => value.toLocaleString('it-IT');
   console.log(`RIPASSATO ${input}: ${n(rows.length)} righe lette, ${n(tidy.rows.length)} scritte.`);
-  console.log(`  doppioni quasi identici tolti: ${n(tidy.removed.duplicates)} | nomi in francese o tedesco tolti: ${n(tidy.removed.foreign)} | polveri tolte: ${n(tidy.removed.powders)} | nomi da caffè dai valori impossibili tolti: ${n(tidy.removed.odd)} | marche azzerate: ${n(tidy.brandsCleared)} | forme aggiunte ai nomi: ${n(tidy.labelled)}`);
+  console.log(`  doppioni quasi identici tolti: ${n(tidy.removed.duplicates)} | nomi in francese o tedesco tolti: ${n(tidy.removed.foreign)} | polveri tolte: ${n(tidy.removed.powders)} | nomi da caffè dai valori impossibili tolti: ${n(tidy.removed.odd)} | marche azzerate: ${n(tidy.brandsCleared)} | marche unificate: ${n(tidy.brandsUnified)} | nomi senza peso o confezione: ${n(tidy.namesTrimmed)} | forme aggiunte ai nomi: ${n(tidy.labelled)}`);
   if (curated > 0) console.log(`  righe tolte a mano dall'ultima volta (curate): ${n(curated)}`);
 }
 
@@ -116,7 +117,8 @@ async function main() {
     counts: { exportRows: report.lines, italian: report.italian, valid: report.valid, duplicates: report.duplicates, unique: report.unique,
       tidied: report.tidied.duplicates + report.tidied.foreign + report.tidied.powders + report.tidied.odd, cut: report.cut, written: report.written },
     rejected: report.rejected,
-    tidy: { duplicates: report.tidied.duplicates, foreign: report.tidied.foreign, powders: report.tidied.powders, odd: report.tidied.odd, curated: 0, brandsCleared: report.brandsCleared, labelled: report.labelled },
+    tidy: { duplicates: report.tidied.duplicates, foreign: report.tidied.foreign, powders: report.tidied.powders, odd: report.tidied.odd, curated: 0, brandsCleared: report.brandsCleared, labelled: report.labelled,
+      brandsUnified: report.brandsUnified, namesTrimmed: report.namesTrimmed },
   };
   await mkdir(out, { recursive: true });
   await writeFile(join(out, 'foods-it.tsv'), text);                                  // UTF-8 senza BOM, righe con LF
@@ -128,7 +130,7 @@ async function main() {
   for (const [reason, count] of Object.entries(report.rejected)) console.log(`    scartati, ${reason}: ${n(count)}`);
   console.log(`  validi:                       ${n(report.valid)}`);
   console.log(`  doppioni tolti:               ${n(report.duplicates)}`);
-  console.log(`  ripulitura: doppioni quasi identici ${n(report.tidied.duplicates)}, nomi in francese o tedesco ${n(report.tidied.foreign)}, polveri ${n(report.tidied.powders)}, nomi da caffè dai valori impossibili ${n(report.tidied.odd)}, marche azzerate ${n(report.brandsCleared)}, forme aggiunte ai nomi ${n(report.labelled)}`);
+  console.log(`  ripulitura: doppioni quasi identici ${n(report.tidied.duplicates)}, nomi in francese o tedesco ${n(report.tidied.foreign)}, polveri ${n(report.tidied.powders)}, nomi da caffè dai valori impossibili ${n(report.tidied.odd)}, marche azzerate ${n(report.brandsCleared)}, marche unificate ${n(report.brandsUnified)}, nomi senza peso o confezione ${n(report.namesTrimmed)}, forme aggiunte ai nomi ${n(report.labelled)}`);
   console.log(`  tagliati dal tetto (${n(max)}):  ${n(report.cut)}`);
   console.log(`  SCRITTI in foods-it.tsv:      ${n(report.written)} (${(text.length / 1048576).toFixed(1)} MB)`);
 }

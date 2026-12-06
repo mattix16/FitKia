@@ -1,10 +1,10 @@
 // Service Worker di Fitkia. Cambia VERSION a ogni release: è ciò che fa arrivare gli aggiornamenti agli utenti.
-const VERSION = 'v23';
+const VERSION = 'v27';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
 const PRECACHE = [
-  './', './index.html', './manifest.webmanifest', './app.css',
+  './', './index.html', './manifest.webmanifest', './app.css', './privacy.html',
   './src/main.js', './src/config.js', './src/nutrition.js', './src/validation.js',
   './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/recipes.js', './src/backup.js','./src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/history.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js', './src/data/searchText.js', './src/data/spelling.js', './src/data/portions.js', './src/data/barcode.js','./src/data/foodIndex.js', './src/data/bigDictionary.js', './src/data/foodsWorker.js',
   './src/ui/onboarding.js', './src/ui/dashboard.js', './src/ui/meals.js', './src/ui/foodPanel.js', './src/ui/recipePanel.js', './src/ui/backGuard.js','./src/meta.js', './src/ui/notices.js', './src/native.js', './src/keyboard.js', './src/ui/keyboard.js', './src/reminders.js', './src/ui/reminders.js',

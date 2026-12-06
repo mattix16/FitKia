@@ -7,8 +7,10 @@ android {
         applicationId "it.fitkia.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // Ad ogni rilascio sul Play Store: versionCode +1 (intero, non torna mai indietro) e versionName uguale a "version" di package.json.
+        // Un test (test/android.test.js) controlla che i due combacino.
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

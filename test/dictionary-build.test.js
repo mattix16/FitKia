@@ -288,7 +288,7 @@ test('createDictionaryBuilder: tiene i prodotti italiani buoni, in ordine di pop
   assert.deepEqual(lines.slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8000500310427', '8013355501520']);   // vince il Pavesini con più scansioni
   assert.equal(text.endsWith('\n'), true);
   assert.deepEqual(report, { lines: 6, italian: 5, rejected: { 'codice non valido': 1, 'kcal non coerenti con i macro': 1 }, valid: 3, duplicates: 1, unique: 2,
-    tidied: { duplicates: 0, foreign: 0, powders: 0, odd: 0 }, brandsCleared: 0, labelled: 0, cut: 0, written: 2 });
+    tidied: { duplicates: 0, foreign: 0, powders: 0, odd: 0 }, brandsCleared: 0, labelled: 0, brandsUnified: 0, namesTrimmed: 0, cut: 0, written: 2 });
 });
 
 test('createDictionaryBuilder: al preparato dà la forma, la polvere la toglie, e il rapporto conta tutto', () => {

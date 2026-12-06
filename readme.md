@@ -39,7 +39,8 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Foglio alimenti senza vicoli ciechi: «indietro» (Esc, tasto Indietro di Android e del browser) scarta prima l'alimento scelto, poi svuota la ricerca, poi chiude il foglio, e l'alimento scelto ha una ✕; il «+» di una riga aggiunge subito la porzione proposta (con «Annulla»), toccare la riga apre il dettaglio: sono due pulsanti separati
 - ✅ Foglio alimenti rifinito: Invio nei grammi aggiunge l'alimento; toccando la ricerca dopo un «+» il testo si seleziona (scrivere lo sostituisce); un alimento tuo appena creato si apre pronto da aggiungere, con un messaggio e «Annulla»; righe più basse (più risultati per schermata); decimali sempre con la virgola e «Prot. / Carb. / Gras.» al posto delle sigle P, C e G
 - ✅ Giorni passati senza sorprese: con un giorno passato aperto, acqua, integratori e peso della scheda Progressi scrivono su quel giorno (prima finivano su oggi), con la striscia «Stai modificando…» e «Torna a oggi» anche lì e il giorno nei titoli delle schede; il peso del profilo segue sempre la pesata più recente, quindi correggere un giorno vecchio non sposta i tuoi obiettivi. Le barre dei macro diventano rosse oltre l'obiettivo (come l'anello), la striscia dei sette giorni dice «Lu Ma Me Gi Ve Sa Do» e il riepilogo del backup non scrive più «1 pesi»
-- ✅ Codice a barre scritto o incollato nella ricerca (anche a gruppi, «8000 5003 10427», o un UPC-A di 12 cifre): si trova il prodotto nel dizionario grande e si aggiunge con il «+»; se non c'è, la riga lo dice (cifra di controllo sbagliata = «Il codice non è valido», altrimenti «Nessun prodotto con questo codice») e sotto resta l'alimento tuo da creare. La scansione con la fotocamera non c'è: servirebbe il permesso CAMERA nel manifest di Android (`data/barcode.js` è già pronto a riceverne il codice)
+- ✅ Codice a barre scritto o incollato nella ricerca (anche a gruppi, «8000 5003 10427», o un UPC-A di 12 cifre): si trova il prodotto nel dizionario grande e si aggiunge con il «+»; se non c'è, la riga lo dice (cifra di controllo sbagliata = «Il codice non è valido», altrimenti «Nessun prodotto con questo codice») e sotto resta l'alimento tuo da creare
+- ✅ Codice a barre con la fotocamera (solo app Android): il pulsante accanto alla ricerca accende la fotocamera, il codice letto finisce nella ricerca e segue la stessa strada di uno scritto. Funziona senza rete (il modello di ML Kit è dentro l'app); EAN-13, EAN-8, UPC-A e UPC-E (disteso nel suo UPC-A). Nel browser e nella PWA il pulsante non c'è
 - ✅ Primo avvio più curato: dopo «Inizia» la Home si apre in cima (e ogni scheda si apre dall'alto), il peso scritto nell'onboarding diventa la prima pesata (grafico e scheda «Peso» non restano vuoti), e l'errore di un campo sparisce appena il campo è giusto («Scegli il sesso» invece di «Seleziona un sesso valido»)
 - ✅ Porzione tipica: i prodotti di marca senza porzione scritta sulla confezione (l'83% del dizionario grande) non propongono più 100 g. Per le famiglie che si riconoscono dal nome e dalle kcal (pasta e riso 80 g, biscotti e fette biscottate 30 g, yogurt 125 g, latte 200 g, formaggi 50 g, olio 10 g...) il «+» aggiunge la porzione tipica, scritta come tale («Porzione tipica · 80 g»); una porzione dichiarata assurda («200 g» di pasta secca, il vasetto di pesto) si sostituisce. Per il resto resta 100 g. Le regole sono in `src/data/portions.js`
 - ✅ Elenco snello: una ricerca larga («yogurt») mostra 12 prodotti veri, non un muro di righe uguali, e le marche in fila come chip, ognuno con il suo numero di prodotti: un tocco e vedi solo quella marca, un altro tocco e torni a tutte. Il dizionario è ripulito dai doppioni quasi identici, dai nomi in francese o tedesco e dalle marche finte («Yogurt», «Bio»)
@@ -119,7 +120,7 @@ fitkia/
 │   ├── styles/input.css # sorgente degli stili: Tailwind lo compila in app.css
 │   ├── validation.js    # logica pura: form grezzo -> dati tipizzati
 │   ├── storage.js       # unico file che tocca localStorage
-│   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione del backup, tasto indietro
+│   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione del backup, tasto indietro, lettura del codice a barre
 │   ├── store.js         # stato + pub/sub
 │   ├── main.js          # bootstrap
 │   ├── data/            # i dizionari: foods.js (curato, 563 voci), foods-it.tsv (circa 75.500 prodotti di Open Food Facts, GENERATO e poi ripulito a mano), la loro ricerca e il Worker
@@ -275,8 +276,9 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 
 - `npm run build:www` copia nella cartella `www/` **solo** i file dell'app (`index.html`, `app.css`, `manifest.webmanifest`, `src/`, `icons/`): niente test, docs né service worker. Un file nuovo fuori da quelle voci non arriva nell'app: va aggiunto in `scripts/build-www.mjs`.
 - L'app gira da `https://localhost` dentro la WebView. Il service worker non serve (i file sono già nel pacchetto) e `main.js` non lo registra su `localhost`.
-- `src/native.js` è l'unico punto di contatto con Android. Non c'è un bundler: i plugin (`Share`, `Filesystem`, `App`) non si importano, li inietta il ponte di Capacitor in `window.Capacitor.Plugins`.
+- `src/native.js` è l'unico punto di contatto con Android. Non c'è un bundler: i plugin (`Share`, `Filesystem`, `App`, `BarcodeScanner`) non si importano, li inietta il ponte di Capacitor in `window.Capacitor.Plugins`.
   - **Backup**: la WebView non scarica file, quindi nell'app il backup si scrive nella cache e si apre il menu **Condividi** di Android (Drive, e-mail, Telegram...). Se l'utente chiude il menu senza scegliere, la data dell'ultimo backup non cambia.
+  - **Codice a barre** (`@capacitor-mlkit/barcode-scanning`, `scanBarcode` in `native.js`): `startScan` usa il modello di ML Kit incluso nell'APK (qualche MB in più), quindi legge senza rete e senza Google Play; non si usa `scan()`, che scarica un modulo da Google Play. La fotocamera è disegnata DIETRO la WebView: mentre è accesa `html.scanning` (in `input.css`) rende trasparente la pagina e lascia visibile solo `#scan-dialog` (riquadro e «Annulla»). Una `<dialog>` modale non eredita la visibilità dal `body` (Chrome le dà `visibility: visible`): per questo la regola nomina anche `dialog:modal`. Il permesso `CAMERA` si chiede al primo tocco; «indietro» o «Annulla» spengono la fotocamera.
   - **Tasto indietro**: chiude la finestra aperta; poi torna a oggi o alla Home; dalla Home di oggi esce dall'app (logica pura in `router.js`, `backAction`). Nel foglio alimenti «indietro» (Esc, il tasto di Android, quello del browser) è una scaletta (`foodSheetBack`): scarta l'alimento scelto (si torna all'elenco, la ricerca resta), poi svuota la ricerca, poi chiude il foglio; nel browser il tasto Indietro passa da una voce di cronologia messa all'apertura (`ui/backGuard.js`, `history.pushState` + `popstate`). L'alimento scelto ha una ✕ per scartarlo con un tocco.
 - **Dati**: la WebView ha la *sua* `localStorage`, separata da quella del sito o della PWA. Per portare i dati dal browser all'app: *Impostazioni → Scarica backup* nel browser, poi *Ripristina da un backup* nell'app.
 - Barre di sistema e tastiera: a tutto schermo con il plugin `SystemBars` di Capacitor 8 (configurato in `capacitor.config.json`); sfondo e schermata di avvio seguono il tema chiaro/scuro (`android/app/src/main/res/values*/colors.xml`, gli stessi colori di `--canvas` in `input.css`).
@@ -292,8 +294,15 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 
 ### Per pubblicare
 
-- Alza `versionCode` (intero, +1 a ogni rilascio) e `versionName` in `android/app/build.gradle`.
-- *Build → Generate Signed App Bundle / APK*. Conserva con cura la chiave di firma (keystore) e la sua password: senza, non si può più aggiornare l'app.
+- **Versione**: `versionCode` (intero, +1 a ogni rilascio, non torna mai indietro) e `versionName` in `android/app/build.gradle`; `versionName` deve essere uguale a `"version"` di `package.json` (un test lo controlla). Il primo rilascio è `versionCode 1`, `1.0.0`. Per la PWA alza anche `VERSION` in `sw.js`.
+- *Build → Generate Signed App Bundle* (il Play Store vuole l'`.aab`). Conserva con cura la chiave di firma (keystore) e la sua password: senza, non si può più aggiornare l'app.
+- **Target API**: il progetto compila e punta ad API 36 (`android/variables.gradle`), quella richiesta dal Play Store dal 31 agosto 2026.
+- **Informativa sulla privacy**: è `privacy.html` (vedi [Privacy](#privacy)). Il Play Store vuole un indirizzo web pubblico: con GitHub Pages attivo sul ramo `main` è `https://mattix16.github.io/FitKia/privacy.html`.
+- **Play Console, schede da compilare**:
+  - *Sicurezza dei dati* (Data safety): nessun dato raccolto né condiviso (i dati trattati solo sul dispositivo non contano come "raccolti").
+  - *Dichiarazione delle app per la salute* (Health apps): categoria alimentazione e controllo del peso; l'app non usa Health Connect.
+  - *Eliminazione dei dati*: non ci sono account, quindi non serve un link per chiedere la cancellazione; i dati si cancellano da *Impostazioni → Elimina tutti i dati* o disinstallando l'app.
+  - *Classificazione dei contenuti* e *Pubblico di destinazione*: maggiori di 13 anni, come scritto nell'informativa.
 
 ### Icone
 
@@ -301,13 +310,13 @@ Le icone (PWA e Android) si generano da un solo disegno in vetro: `scripts/make-
 
 ## Privacy
 
-Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositivo**, nessun account, nessun invio a server. Le stime caloriche non sono consigli medici. Nell'app Android il backup automatico di Google è disattivato: i dati lasciano il telefono solo per un backup che scegli tu.
+Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositivo**, nessun account, nessun invio a server. Le stime caloriche non sono consigli medici. Nell'app Android il backup automatico di Google è disattivato: i dati lasciano il telefono solo per un backup che scegli tu. La fotocamera (solo per leggere il codice a barre) lavora sul telefono: nessuna immagine viene salvata o inviata.
 
 **Fonti dei dati nutrizionali.** I valori per 100 g sono indicativi (medie arrotondate da tabelle italiane e internazionali): controllali sull'etichetta di ciò che compri. Quelli dei prodotti di marca vengono da [Open Food Facts](https://openfoodfacts.org) (dati © contributori di Open Food Facts, licenza ODbL): alcune voci curate sono state verificate lì, e un estratto di 100.000 prodotti venduti in Italia sta dentro l'app (`src/data/foods-it.tsv`, con la licenza in `src/data/LICENSE-OFF.md`). Sono scritti da volontari e possono contenere errori. La citazione è sotto i risultati e in Impostazioni; l'app non fa richieste di rete.
 
-<Todo assignee="Mattia">
-  Aggiungi export/cancellazione dei dati alla roadmap e decidi come mostrare l'avviso all'utente.
-</Todo>
+**Informativa e cancellazione.** L'informativa completa è `privacy.html`: una pagina autonoma (niente script né risorse esterne) che l'app apre in una finestra da *Impostazioni → Privacy* (anche senza rete: è in `www/` e nel precache del service worker) e che, pubblicata online, è l'indirizzo da dare al Play Store. Se cambia ciò che l'app fa con i dati, aggiorna la pagina e la sua data **prima** del rilascio.
+
+*Impostazioni → Elimina tutti i dati* cancella tutte le chiavi di `localStorage` (`STORAGE_KEYS`, `resetAll` in `store.js`) e, nell'app Android, anche le copie dei backup rimaste nella cache (`removeBackupCopies` in `native.js`); poi l'app riparte dall'onboarding. Il dizionario degli alimenti nella cache del service worker non contiene dati personali e resta.
 
 ## Roadmap
 
@@ -318,7 +327,7 @@ Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositi
 | **M2 Diario** | Dizionario cibi, ricerca, grammatura, aggiunta al pasto | ✅ |
 | **M3 Salute quotidiana** | Acqua, peso, impostazioni, to-do integratori | ✅ |
 | **M4 PWA vera** | Tailwind compilato, font di sistema (niente da scaricare), SW completo, icone nuove nella palette | ✅ |
-| **M5 Android** | Capacitor ✅ (progetto `android/`, backup con "Condividi", tasto indietro, icone); promemoria pasti e acqua con notifiche locali; resta la prova su un telefono | 🚧 |
+| **M5 Android** | Capacitor ✅ (progetto `android/`, backup con "Condividi", tasto indietro, icone); codice a barre con la fotocamera ✅; promemoria pasti e acqua con notifiche locali ✅; resta la prova su un telefono | 🚧 |
 
 <Todo assignee="Mattia">
   Per ogni milestone scrivi un "criterio di fatto" (es. M1: "ricarico la pagina e ritrovo i miei dati").
