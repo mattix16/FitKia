@@ -6,7 +6,9 @@ import { LIMITS, EXTENDED_KEYS } from '../config.js';
 import { validateCustomFood } from '../validation.js';
 import { customFoodFields } from '../customFood.js';
 import { showFieldErrors, watchFieldErrors } from './forms.js';
-import { getState, addCustomFood, updateCustomFood } from '../store.js';
+import { getState, addCustomFood, updateCustomFood, setFoodLabelPhoto } from '../store.js';
+import { checkLabelPhoto } from '../labelPhoto.js';
+import { shrinkLabelPhoto } from './labelPhoto.js';
 
 const $ = id => document.getElementById(id);
 
@@ -14,6 +16,8 @@ const FIELDS = ['name', 'kcal', 'protein', 'carbs', 'fat', ...EXTENDED_KEYS, 'po
 let mode = 'new';        // 'new' (alimento nuovo), 'edit' (un alimento tuo: si riscrive lo stesso), 'copy' (un alimento del dizionario: ne nasce uno tuo)
 let editingId = null;    // l'id dell'alimento tuo che si modifica (solo in 'edit')
 let hooks = { onSaved: () => {}, onDeleted: () => {} };
+let photo = null;        // la foto dell'etichetta mostrata (data URL) o null; si salva solo con «Salva»
+let photoChanged = false;
 
 const customFoods = () => getState().customFoods;
 const others = () => customFoods().filter(food => food.id !== editingId);   // in modifica l'alimento stesso non conta: né il suo nome, né il suo codice, né il tetto
@@ -23,6 +27,33 @@ const validate = raw => validateCustomFood(raw, namesInUse(), others().length, b
 
 const form = () => $('custom-food-form');
 const writeFields = (fields = {}) => FIELDS.forEach(field => { form().elements[field].value = fields[field] ?? ''; });
+
+/** Mostra la foto (o nessuna) e i pulsanti giusti. */
+function showPhoto(next, changed = false) {
+  photo = next;
+  photoChanged = changed;
+  const img = $('custom-food-photo');
+  if (next) img.src = next; else img.removeAttribute('src');
+  img.classList.toggle('hidden', !next);
+  $('custom-food-photo-remove').classList.toggle('hidden', !next);
+  $('custom-food-photo-take').textContent = next ? 'Scatta di nuovo' : 'Scatta una foto';
+  $('custom-food-photo-error').textContent = '';
+}
+
+/** Un file scelto: si riduce, si controlla che ci stia e si mostra (non si salva ancora). */
+async function pickPhoto(input) {
+  const [file] = input.files ?? [];
+  input.value = '';                                                     // la stessa foto si può riscegliere
+  if (!file) return;
+  try {
+    const next = await shrinkLabelPhoto(file);
+    const check = checkLabelPhoto(getState().labelPhotos, editingId ?? '', next);
+    if (!check.ok) { $('custom-food-photo-error').textContent = check.error; return; }
+    showPhoto(next, true);
+  } catch {
+    $('custom-food-photo-error').textContent = 'Non riesco a leggere questa immagine: prova con un\'altra foto.';
+  }
+}
 
 /** Il titolo del foglio mentre la vista è aperta. */
 export const customFoodTitle = () => (mode === 'edit' ? 'Modifica alimento' : mode === 'copy' ? 'Copia e correggi' : 'Nuovo alimento tuo');
@@ -46,6 +77,7 @@ export function openCustomFoodEditor({ foodId = null, from = null, name = '', ba
     mode = 'edit';
     editingId = food.id;
     writeFields(customFoodFields(food));
+    showPhoto(getState().labelPhotos[food.id] ?? null);
   } else if (from) {
     mode = 'copy';
     editingId = null;
@@ -57,6 +89,7 @@ export function openCustomFoodEditor({ foodId = null, from = null, name = '', ba
     editingId = null;
     writeFields({ name, barcode });
   }
+  if (mode !== 'edit') showPhoto(null);                                // «Copia e correggi» non porta foto: quella è dell'etichetta che hai tu
   showFieldErrors(form(), {});
   $('custom-food-extra').open = EXTENDED_KEYS.some(key => form().elements[key].value !== '');   // valori già scritti si vedono subito
   $('custom-food-save').textContent = mode === 'edit' ? 'Salva le modifiche' : 'Salva alimento';
@@ -69,6 +102,7 @@ export function leaveCustomFoodEditor() {
   mode = 'new';
   editingId = null;
   form().reset();
+  showPhoto(null);
   showFieldErrors(form(), {});
   $('custom-food-extra').open = false;
 }
@@ -88,10 +122,14 @@ export function mountCustomFoodPanel(callbacks) {
     if (!ok) return;
     const previous = mode === 'edit' ? customFoods().find(food => food.id === editingId) ?? null : null;
     const food = (previous && updateCustomFood(previous.id, value)) || addCustomFood(value);   // eliminato nel frattempo: ne nasce uno nuovo
+    if (photoChanged || food.id !== previous?.id) setFoodLabelPhoto(food.id, photo);   // già controllata alla scelta: qui non può fallire
     leaveCustomFoodEditor();
     $('custom-food-extra').open = false;
     hooks.onSaved(food, { previous: previous && food.id === previous.id ? previous : null });
   });
+
+  ['custom-food-photo-camera', 'custom-food-photo-file'].forEach(id => $(id).addEventListener('change', event => pickPhoto(event.target)));
+  $('custom-food-photo-remove').addEventListener('click', () => showPhoto(null, true));
 
   $('custom-food-delete').addEventListener('click', () => {
     const id = editingId;

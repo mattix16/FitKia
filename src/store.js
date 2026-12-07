@@ -11,13 +11,14 @@ import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBac
   dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn, setAppearance as setAppearanceOn,
   setReminders as setRemindersOn, setStatsPeriod as setStatsPeriodOn } from './meta.js';
 import { normalizeJournal, setNote, setMood } from './journal.js';
+import { normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto } from './labelPhoto.js';
 
 const listeners = new Set();
 // logs:   { '2026-11-12': { breakfast: [...], ... } }   habits: acqua, peso, integratori (vedi habits.js)
 // meta:   promemoria del dispositivo (vedi meta.js)   saveFailed: l'ultimo salvataggio su disco non è riuscito (NON si salva)
-// journal: note e umore per giorno (vedi journal.js)
+// journal: note e umore per giorno (vedi journal.js)   labelPhotos: foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js)
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
 let state = initialState();
 
 export const getState = () => state;
@@ -54,9 +55,11 @@ export function hydrate() {
     meta: normalizeMeta(load(STORAGE_KEYS.meta)),                      // chiave assente (utenti precedenti) -> valori vuoti
     journal: normalizeJournal(load(STORAGE_KEYS.journal, {})),         // chiave assente (prima delle note) -> {}
   };
+  // Le foto di alimenti eliminati (dopo il tempo dell'«Annulla») si lasciano qui: restano fuori dallo stato e alla prossima scrittura spariscono dal disco.
+  state.labelPhotos = normalizeLabelPhotos(load(STORAGE_KEYS.labelPhotos, {}), state.customFoods);
 }
 
-const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal']; // le chiavi dello stato che finiscono su disco (non `view`)
+const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
@@ -223,6 +226,17 @@ export function deleteCustomFood(id) {
   return { food, index };
 }
 
+/** Mette (o toglie, con `photo` = null) la foto dell'etichetta di un alimento tuo. { ok: false, error } se la foto non è valida o lo spazio è pieno: allora non cambia nulla.
+ *  La foto di un alimento eliminato resta finché l'app è aperta, così «Annulla» la ritrova. */
+export function setFoodLabelPhoto(id, photo) {
+  if (photo) {
+    const check = checkLabelPhoto(state.labelPhotos, id, photo);
+    if (!check.ok) return check;
+  } else if (!(id in state.labelPhotos)) return { ok: true };
+  setState({ labelPhotos: setLabelPhoto(state.labelPhotos, id, photo) });
+  return { ok: true };
+}
+
 /** Rimette un alimento tuo tolto, nella sua posizione (annulla di deleteCustomFood). Se c'è già (stesso id) non fa nulla. */
 export function restoreCustomFood(food, index) {
   if (state.customFoods.some(current => current.id === food.id)) return;
@@ -267,8 +281,9 @@ export const setStatsPeriod = id => setState({ meta: setStatsPeriodOn(state.meta
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.
  *  Un solo setState: un solo render e un solo salvataggio per chiave. I normalize sono una seconda rete di sicurezza. */
-export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {} }) {
+export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {} }) {
   setState({
+    labelPhotos: normalizeLabelPhotos(labelPhotos, customFoods),
     journal: normalizeJournal(journal),
     profile: normalizeProfile(profile),
     logs: normalizeLogs(logs),

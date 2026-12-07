@@ -1,7 +1,7 @@
 # Fitkia
 
 > Diario alimentare e monitoraggio delle calorie, **mobile-first** e **offline-first**.
-> Stato del progetto: 🚧 in sviluppo (pre-alpha)
+> Versione **1.0.0** (7 dicembre 2026) · novità in [CHANGELOG.md](CHANGELOG.md)
 
 Un'app gratuita che si differenzia dalle altre tenendo **tutti i dati in locale**, sul dispositivo.
 
@@ -60,6 +60,9 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Pacchetto Android (Capacitor): progetto pronto in `android/`, backup con il menu "Condividi", tasto indietro e icone; resta da provarlo su un telefono
 - ✅ Note del giorno: in Home, sotto i pasti, l'umore (5 faccine, dal «Pessimo» all'«Ottimo») e una nota libera per il giorno mostrato, salvate da sole mentre scrivi. Finiscono nel backup (chiave `journal`; un backup di prima si importa con le note vuote)
 - ✅ Esporta il diario per il nutrizionista (Impostazioni): periodo 7 / 30 / 90 giorni o tutto, in **PDF** (riepilogo giorno per giorno con la media, poi pasti, alimenti, acqua, peso, umore e note) o **CSV** per Excel (`;`, virgola decimale, una riga per alimento e una per il totale del giorno). Tutto generato sul telefono, senza rete: il PDF lo scrive `src/pdf.js`, senza librerie. Nel browser si scarica, nell'app Android si condivide
+- ✅ Pasti salvati e alimenti tuoi più completi: un pasto preferito si rinomina, si correggono i grammi, si tolgono alimenti o si sostituisce con il pasto di adesso; i preferiti si trovano anche cercando per nome. Un alimento tuo si modifica, si elimina con «Annulla», ha una porzione propria e un codice a barre facoltativo; da un prodotto del dizionario «Copia e correggi» ne crea uno tuo. Fino a 200 alimenti tuoi
+- ✅ Foto dell'etichetta negli alimenti tuoi: «Scatta una foto» (fotocamera) o «Scegli dalla galleria» nel modulo; la foto si riduce a un JPEG leggero (lato massimo 1000 px), resta sul telefono in una chiave a parte (`fitkia:v1:labels`, al massimo 30 foto e 2,5 MB) e si rivede con «Modifica». Entra nel backup
+- ✅ Statistiche della settimana e del mese (Progressi): medie di kcal e macro dei giorni completi, giorni in target e peso, con il confronto con il periodo prima e le frecce per tornare indietro. Obiettivi dei nutrienti attivi di default con valori di riferimento (fibre ≥ 25 g, sale ≤ 5 g, grassi saturi < 10% e zuccheri < 15% delle kcal), modificabili o spenti in Impostazioni; la Home dice quando un limite è vicino
 - ✅ Aspetto e accessibilità (Impostazioni › Aspetto): tema Automatico / Chiaro / Scuro, testo Normale / Grande / Molto grande (le misure del testo sono in rem) e contrasto Normale / Alto (≥ 7:1, bordi visibili). Sono preferenze del dispositivo (`meta.appearance`), fuori dal backup; `test/appearance.test.js` calcola i contrasti WCAG dai colori di `input.css`
 
 <Todo assignee="Mattia">
@@ -205,7 +208,7 @@ Una ricetta è un **alimento tuo** (`custom: true`) con due campi facoltativi in
 - **Fotografie, non riferimenti**: se l'alimento da cui viene un ingrediente cambia o sparisce, la ricetta resta com'era. Aggiungere una ricetta a un pasto crea una voce normale del diario (`makeEntry`), senza traccia della ricetta: modificarla dopo non cambia i giorni passati.
 - **Nuovi valori solo se completi**: fibre, grassi saturi, sale e zuccheri della ricetta si salvano solo se li conoscono tutti gli ingredienti (una somma parziale riportata a 100 g sembrerebbe intera); il riepilogo dice cosa non si salva.
 - **Coerenza** (`validateRecipe`, `validation.js`, Result Pattern con errori per campo): contano le sole masse: kcal ≤ 900 per 100 g, proteine + carboidrati + grassi (+ fibre) ≤ 100,5 g, ogni nuovo valore ≤ 100. Un peso troppo basso le rompe, e l'errore compare sul campo del peso.
-- **Limiti**: `LIMITS.recipe` in `config.js` (20 ingredienti, 10-10.000 g, 1-50 porzioni, e una porzione non supera i 2000 g di una voce del diario); le ricette contano nel tetto comune di 50 alimenti tuoi. Il backup accetta al massimo `BACKUP.maxPortions` (10) porzioni per alimento.
+- **Limiti**: `LIMITS.recipe` in `config.js` (20 ingredienti, 10-10.000 g, 1-50 porzioni, e una porzione non supera i 2000 g di una voce del diario); le ricette contano nel tetto comune di 200 alimenti tuoi. Il backup accetta al massimo `BACKUP.maxPortions` (10) porzioni per alimento.
 - **Backup**: `cleanRecipe` e `cleanPortions` (`validation.js`) copiano solo i campi noti; una ricetta rovinata fa rifiutare tutto il file, come ogni altro valore; un alimento tuo senza ricetta si legge com'era. Dal disco (`normalizeRecipe`) una ricetta rovinata si perde ma l'alimento resta usabile col suo `per100g`.
 - **La schermata** (`ui/recipePanel.js`): è la terza vista del foglio alimenti (Aggiungi, Pasto, Ricetta), non un secondo dialog; per scegliere un ingrediente il foglio torna alla ricerca di sempre con una barra «Torna alla ricetta». La ricetta nuova a metà resta in memoria (non su disco) finché non si salva o non si svuota; la modifica di una ricetta salvata si butta uscendo dalla vista. I due moduli della UI si parlano con callback (`recipePanel.js` non importa `foodPanel.js`).
 
@@ -217,6 +220,7 @@ Serve [Node.js](https://nodejs.org) LTS (consigliato installarlo con `fnm`). La 
 npm install          # scarica Tailwind nella cartella node_modules/ (non si committa)
 npm run dev          # genera app.css e serve la cartella su http://localhost:3000 (i moduli ES non funzionano da file://)
 npm test             # esegue i test della logica pura
+npm run e2e          # prova end-to-end nel browser (Playwright, Chromium): onboarding, diario, foto, note, statistiche, esportazioni, backup
 npm run build:css    # rigenera app.css (vedi sotto)
 npm run watch:css    # come build:css, ma resta in ascolto e rigenera a ogni modifica
 ```

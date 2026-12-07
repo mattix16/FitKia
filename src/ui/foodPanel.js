@@ -523,7 +523,7 @@ function showCustomActions(food) {
   const show = Boolean(food) && !food.recipe;
   $('food-custom-actions').classList.toggle('hidden', !show);
   if (!show) return;
-  $('food-custom-note').textContent = food.custom ? 'Alimento tuo' : 'Valori sbagliati?';
+  $('food-custom-note').textContent = !food.custom ? 'Valori sbagliati?' : getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo';
   $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
   $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
 }

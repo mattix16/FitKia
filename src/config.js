@@ -30,10 +30,15 @@ export const DEFAULT_NUTRIENT_GOAL = 'auto';
 // Un limite massimo è «quasi raggiunto» dal 90% in su: la Home lo dice prima che si superi.
 export const NUTRIENT_NEAR_SHARE = 0.9;
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
-  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal' };
+  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
 // `meta` = promemoria del dispositivo (ultimo backup, suggerimenti già chiusi): non fa parte del backup (vedi meta.js).
 // `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
+// `labelPhotos` = foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js): opzionale, entra nel backup.
+
+// Foto dell'etichetta (labelPhoto.js): JPEG ridotto a `maxSide` px, al massimo `maxLength` caratteri l'una, `maxPhotos` in tutto e `budget` caratteri insieme
+// (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).
+export const LABEL_PHOTO = { maxSide: 1000, quality: 0.6, maxLength: 200_000, maxPhotos: 30, budget: 2_500_000 };
 
 // Umore del giorno (journal.js): l'id si salva (1..5), emoji ed etichetta servono solo alla UI e all'esportazione (nel PDF l'emoji non c'è: si scrive l'etichetta).
 export const MOODS = [
@@ -190,7 +195,7 @@ export const REMINDERS = {
 // Backup (export/import). I limiti rifiutano file enormi o costruiti ad arte PRIMA che tocchino lo stato.
 export const BACKUP = {
   appId: 'fitkia',
-  maxBytes: 5 * 1024 * 1024, // 5 MB: anni di diario stanno in poche centinaia di KB
+  maxBytes: 8 * 1024 * 1024, // 8 MB: anni di diario stanno in poche centinaia di KB, le foto delle etichette al massimo in 2,5 MB
   maxDays: 3650,             // giorni di diario accettati (10 anni)
   maxEntriesPerMeal: 100,
   maxPortions: 10,           // porzioni di un alimento personale (una ricetta ne ha al massimo una; il tetto serve a rifiutare gli elenchi costruiti ad arte)

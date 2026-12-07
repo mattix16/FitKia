@@ -634,6 +634,20 @@
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Codice a barre <span class="font-medium text-muted">(facoltativo)</span></span>
               <input name="barcode" type="text" inputmode="numeric" autocomplete="off" placeholder="es. 8001234567890" enterkeyhint="done" class="field-input">
               <p data-error-for="barcode" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <!-- Foto dell'etichetta (facoltativa, vedi labelPhoto.js): resta sul telefono, ridotta, e si rivede qui quando si modifica l'alimento.
+                 Due pulsanti: «Scatta» apre direttamente la fotocamera (capture), «Scegli» la galleria. Si salva con «Salva», non prima. -->
+            <div class="flex flex-col gap-2 pt-2">
+              <p class="text-sm font-medium">Foto dell'etichetta <span class="font-medium text-muted">(facoltativa)</span></p>
+              <img id="custom-food-photo" alt="Foto dell'etichetta" class="hidden max-h-80 w-full rounded-xl bg-tint object-contain">
+              <div class="flex flex-wrap gap-2">
+                <label class="chip cursor-pointer !min-h-11 !px-4 !text-sm focus-within:ring-2 focus-within:ring-brand"><span id="custom-food-photo-take">Scatta una foto</span>
+                  <input id="custom-food-photo-camera" type="file" accept="image/*" capture="environment" class="sr-only"></label>
+                <label class="chip cursor-pointer !min-h-11 !px-4 !text-sm focus-within:ring-2 focus-within:ring-brand"><span>Scegli dalla galleria</span>
+                  <input id="custom-food-photo-file" type="file" accept="image/*" class="sr-only"></label>
+                <button id="custom-food-photo-remove" type="button" class="hidden chip !min-h-11 !px-4 !text-sm">Togli la foto</button>
+              </div>
+              <p id="custom-food-photo-error" role="alert" class="min-h-5 text-sm text-danger"></p>
+            </div>
             <button id="custom-food-delete" type="button" class="hidden min-h-11 self-start rounded-full px-3 text-sm font-semibold text-danger underline underline-offset-4">Elimina alimento</button>
           </form>
       </div>
