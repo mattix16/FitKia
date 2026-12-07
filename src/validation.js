@@ -1,6 +1,6 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO } from './config.js';
 import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
@@ -10,6 +10,7 @@ import { sameBarcode } from './customFood.js';
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
 import { cleanNutrientGoals } from './nutrientGoals.js';
+import { normalizeLabelPhotos } from './labelPhoto.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -519,12 +520,21 @@ function cleanJournal(raw = {}) {
   return { value: journal };
 }
 
+/** Foto delle etichette (assenti nei backup di prima: {}). Solo per alimenti tuoi presenti nel file; una foto rovinata fa fallire la sezione. */
+function cleanLabelPhotos(raw = {}, customFoods = []) {
+  const error = { error: 'Le foto delle etichette non sono valide.' };
+  if (!isPlainObject(raw)) return error;
+  const clean = normalizeLabelPhotos(raw);
+  if (Object.keys(clean).length !== Object.keys(raw).length || Object.keys(clean).length > LABEL_PHOTO.maxPhotos) return error;
+  return { value: normalizeLabelPhotos(clean, customFoods) };
+}
+
 /**
  * Valida un backup di Fitkia (testo JSON o oggetto già letto). Funzione PURA: niente DOM, niente storage.
  * Sezioni mancanti (backup di versioni precedenti) -> vuote; sezioni presenti ma sbagliate -> fallisce tutto.
  * @param {unknown} raw contenuto del file: stringa JSON oppure oggetto
  * @returns {{ ok: boolean, errors: Record<string, string>, value: null | { profile: object, logs: object,
- *   habits: object, customFoods: object[], favorites: object[], journal: object, exportedAt: string | null } }}
+ *   habits: object, customFoods: object[], favorites: object[], journal: object, labelPhotos: object, exportedAt: string | null } }}
  */
 export function validateBackup(raw) {
   const fail = message => ({ ok: false, errors: { file: message }, value: null });
@@ -545,6 +555,7 @@ export function validateBackup(raw) {
     favorites: cleanFavorites(data.favorites),
     journal: cleanJournal(data.journal),
   };
+  sections.labelPhotos = cleanLabelPhotos(data.labelPhotos, sections.customFoods.value ?? []);
   const errors = Object.fromEntries(Object.entries(sections).filter(([, s]) => s.error).map(([key, s]) => [key, s.error]));
   if (Object.keys(errors).length > 0) return { ok: false, errors, value: null };
 

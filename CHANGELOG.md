@@ -1,0 +1,27 @@
+# Changelog
+
+Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json` e `versionName` in `android/app/build.gradle` (devono coincidere: un test lo controlla); la PWA si aggiorna quando cambia `VERSION` in `sw.js`.
+
+## 1.0.0 · 7 dicembre 2026
+
+Prima versione stabile: fine della beta.
+
+### Novità
+- **Foto dell'etichetta** negli alimenti tuoi: si scatta o si sceglie dalla galleria nel modulo «Alimento tuo», resta sul telefono (ridotta) e si rivede con «Modifica». Entra nel backup.
+- **Statistiche della settimana e del mese** in Progressi, con il confronto con il periodo prima.
+- **Obiettivi dei nutrienti** attivi di default (fibre ≥ 25 g, sale ≤ 5 g, grassi saturi < 10% e zuccheri < 15% delle kcal), modificabili o spenti in Impostazioni.
+- **Pasti salvati e alimenti tuoi più completi**: preferiti da rinominare e correggere, alimenti tuoi modificabili con porzione e codice a barre, «Copia e correggi» dai prodotti del dizionario, fino a 200 alimenti tuoi.
+- **Note e umore del giorno** in Home; **esportazione del diario** in PDF e CSV per il nutrizionista.
+- **Aspetto e accessibilità**: tema automatico, chiaro o scuro; testo normale, grande o molto grande; contrasto alto.
+- **Promemoria** di pasti e acqua con notifiche locali (app Android).
+- **Codice a barre** con la fotocamera (app Android, senza rete) o scritto nella ricerca.
+- Dizionario grande ripulito: marche unificate, nomi senza peso, forme di legumi e cereali.
+- Pronta per il Play Store: informativa sulla privacy (`privacy.html`), «Elimina tutti i dati» che cancella anche le copie dei backup.
+
+### Sotto il cofano
+- La prova end-to-end nel browser (`npm run e2e`) è riscritta sull'interfaccia attuale e non ha più bisogno di un server: 41 controlli, dall'onboarding al ripristino del backup.
+- Service worker `v31`: chi usa la PWA riceve tutto al prossimo avvio.
+
+### Da sapere
+- L'APK non è ancora stato provato su un telefono vero: la lista delle prove è nella cartella del progetto (`test-telefono/prova-apk.md`).
+- Non è pubblicata sul Play Store.

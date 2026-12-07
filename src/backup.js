@@ -1,8 +1,10 @@
 // Logica PURA del backup: cosa finisce nel file e come si riassume. Il CONTROLLO del file importato è validateBackup
 // (validation.js); scaricare e leggere il file (Blob, FileReader) è compito della UI.
 import { SCHEMA_VERSION, BACKUP } from './config.js';
+import { normalizeLabelPhotos } from './labelPhoto.js';
 
-/** Fotografia di tutti i dati persistiti (non la vista corrente): profilo, diario, acqua/peso/integratori, alimenti, preferiti, note del giorno. */
+/** Fotografia di tutti i dati persistiti (non la vista corrente): profilo, diario, acqua/peso/integratori, alimenti, preferiti, note del giorno,
+ *  foto delle etichette (solo quelle di alimenti tuoi che ci sono ancora). */
 export function buildBackup(state, now = new Date()) {
   return {
     app: BACKUP.appId,
@@ -14,6 +16,7 @@ export function buildBackup(state, now = new Date()) {
     customFoods: state.customFoods,
     favorites: state.favorites ?? [],
     journal: state.journal ?? {},
+    labelPhotos: normalizeLabelPhotos(state.labelPhotos ?? {}, state.customFoods),
   };
 }
 
@@ -24,7 +27,7 @@ export const backupFileName = (now = new Date()) => `fitkia-backup-${now.toLocal
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Riassunto da mostrare prima di sovrascrivere i dati: "Mattia · 12 giorni di diario · 1 peso · ... · 4 giorni con note" */
-export function describeBackup({ profile, logs, habits, customFoods, favorites = [], journal = {} }) {
+export function describeBackup({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {} }) {
   return [
     profile.name,
     count(Object.keys(logs).length, 'giorno di diario', 'giorni di diario'),
@@ -33,5 +36,6 @@ export function describeBackup({ profile, logs, habits, customFoods, favorites =
     count(favorites.length, 'pasto preferito', 'pasti preferiti'),
     // Le note si nominano solo se ci sono: un backup di prima delle note non deve dire «0 giorni con note».
     ...(Object.keys(journal).length > 0 ? [count(Object.keys(journal).length, 'giorno con note', 'giorni con note')] : []),
+    ...(Object.keys(labelPhotos).length > 0 ? [count(Object.keys(labelPhotos).length, 'foto di etichetta', 'foto di etichette')] : []),
   ].join(' · ');
 }
