@@ -400,3 +400,39 @@ test('ricetta e backup: esporto, convalido e ripristino con restoreAll; la ricet
   assert.deepEqual(getState().customFoods, [recipe]);
   assert.equal(getDayLog().lunch[0].foodId, recipe.id);
 });
+
+// ---------- Pasti salvati e alimenti tuoi (2026-12-06): correggere, e «Annulla» dopo un'eliminazione ----------
+import { saveFavorite, deleteFavorite, updateFavorite, restoreFavorite, restoreCustomFood } from '../src/store.js';
+
+test('deleteCustomFood restituisce cosa ha tolto e dove; restoreCustomFood lo rimette nello stesso posto (anche su disco)', () => {
+  const stub = freshStore();
+  const [a, b, c] = ['A', 'B', 'C'].map(name => addCustomFood({ name, per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 } }));
+  const removed = deleteCustomFood(b.id);
+  assert.deepEqual(removed, { food: b, index: 1 });
+  assert.deepEqual(getState().customFoods.map(f => f.name), ['A', 'C']);
+  restoreCustomFood(removed.food, removed.index);
+  assert.deepEqual(getState().customFoods.map(f => f.id), [a.id, b.id, c.id]);
+  assert.equal(JSON.parse(stub.items.get(STORAGE_KEYS.customFoods)).data.length, 3);
+  assert.equal(deleteCustomFood('nessuno'), null);
+  restoreCustomFood(b, 0);                                           // già presente: non si raddoppia
+  assert.equal(getState().customFoods.length, 3);
+});
+
+test('updateFavorite cambia nome e alimenti tenendo id, pasto e posizione; deleteFavorite + restoreFavorite = com\'era', () => {
+  freshStore();
+  saveProfile(PROFILE);
+  const day = getViewedDay();
+  addFood('breakfast', { id: 'banana', name: 'Banana', per100g: { kcal: 89, protein: 1.1, carbs: 23, fat: 0.3 } }, 120, day);
+  const first = saveFavorite('Uno', 'breakfast', day);
+  const second = saveFavorite('Due', 'breakfast', day);
+  const item = { ...first.items[0], grams: 240, kcal: 214 };
+  const updated = updateFavorite(first.id, { name: 'Uno grande', items: [item] });
+  assert.deepEqual(updated, { id: first.id, name: 'Uno grande', mealId: 'breakfast', items: [item] });
+  assert.deepEqual(getState().favorites.map(f => f.id), [first.id, second.id]);
+  assert.equal(updateFavorite('nessuno', { name: 'X', items: [item] }), null);
+
+  const removed = deleteFavorite(first.id);
+  assert.deepEqual(removed, { favorite: updated, index: 0 });
+  restoreFavorite(removed.favorite, removed.index);
+  assert.deepEqual(getState().favorites.map(f => f.name), ['Uno grande', 'Due']);
+});

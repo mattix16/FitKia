@@ -95,7 +95,7 @@ test('alimento personale: nome doppio, macro oltre 100 g, kcal che non tornano',
   assert.ok(validateCustomFood({ ...base, protein: '120' }).errors.protein);
   assert.ok(validateCustomFood({ ...base, kcal: '800' }).errors.kcal);      // 800 kcal con quei macro: impossibile
   assert.ok(validateCustomFood({ ...base, kcal: '' }).errors.kcal);
-  assert.ok(validateCustomFood(base, [], 50).errors.name);                  // troppi alimenti personali
+  assert.ok(validateCustomFood(base, [], 200).errors.name);                  // troppi alimenti personali
 });
 
 // ---------- alimento personale: nutrienti estesi facoltativi (schema 3): fibre, grassi saturi, sale, zuccheri ----------
@@ -188,7 +188,7 @@ test('ricetta: il nome ha le regole degli alimenti tuoi (obbligatorio, massimo 4
   assert.equal(validateRecipe(recipeInput({ name: '  ' })).errors.name, 'Dai un nome alla ricetta.');
   assert.equal(validateRecipe(recipeInput({ name: 'x'.repeat(41) })).errors.name, 'Massimo 40 caratteri.');
   assert.equal(validateRecipe(recipeInput(), ['pasta al POMODORO']).errors.name, 'Esiste già un alimento con questo nome.');
-  assert.equal(validateRecipe(recipeInput(), [], 50).errors.name, 'Massimo 50 alimenti personali.');
+  assert.equal(validateRecipe(recipeInput(), [], 200).errors.name, 'Massimo 200 alimenti personali.');
 });
 
 test('ricetta: servono ingredienti (da 1 a 20) e ognuno deve avere valori validi; un valore nuovo rovinato non passa in silenzio', () => {

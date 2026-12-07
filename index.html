@@ -478,6 +478,12 @@
           </div>
         </div>
 
+        <!-- Pasti salvati che corrispondono alla ricerca (vedi matchFavorites in log.js): in cima, un tocco li aggiunge tutti. Nascosto se nessuno corrisponde. -->
+        <div id="food-favorite-matches-block" class="hidden flex flex-col gap-2">
+          <h3 id="food-favorite-matches-title" class="text-sm font-semibold text-muted">Pasti salvati</h3>
+          <ul id="food-favorite-matches" aria-labelledby="food-favorite-matches-title" class="flex flex-col gap-2"></ul>
+        </div>
+
         <!-- Refusi (vedi renderSuggestion in ui/foodPanel.js): se ciò che hai scritto non trova nulla e una parola vicina sì, l'elenco è quello della parola corretta e qui lo dice,
              con un tasto per cercare invece ciò che hai scritto. Nascosto quando non c'è nessuna correzione. -->
         <div id="food-suggest" aria-live="polite" class="hidden flex items-center gap-3 rounded-2xl bg-tint/60 px-4 py-2.5"></div>
@@ -495,52 +501,8 @@
           <p id="food-big-note" aria-live="polite" class="hidden text-xs text-muted"></p>
         </div>
 
-        <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): chiuso in una riga se ci sono risultati, aperto se non c'è nulla. -->
-        <details id="custom-food-details" class="hidden rounded-2xl bg-canvas px-4 py-3">
-          <summary id="custom-food-summary" class="cursor-pointer text-sm font-semibold text-deep">Crea un alimento tuo</summary>
-          <form id="custom-food-form" novalidate class="mt-3 flex flex-col gap-2">
-            <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
-            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
-              <input name="name" type="text" autocomplete="off" class="field-input">
-              <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
-              <input name="kcal" type="number" inputmode="decimal" class="field-input">
-              <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Proteine (g)</span>
-              <input name="protein" type="number" step="0.1" inputmode="decimal" class="field-input">
-              <p data-error-for="protein" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Carboidrati (g)</span>
-              <input name="carbs" type="number" step="0.1" inputmode="decimal" class="field-input">
-              <p data-error-for="carbs" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
-              <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
-              <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-            <!-- Facoltativi: se sull'etichetta non ci sono si lasciano vuoti («non lo so» non è «0»: un campo vuoto resta sconosciuto, non diventa 0).
-                 Un errore qui dentro apre la sezione da solo (vedi il submit in ui/foodPanel.js), sennò non si vedrebbe. -->
-            <details id="custom-food-extra" class="rounded-xl bg-tint px-3">
-              <summary class="disclosure-summary !min-h-11 !rounded-xl">
-                <span>Altri valori <span class="font-medium text-muted">(facoltativi)</span></span>
-                <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
-              </summary>
-              <div class="flex flex-col gap-2 pb-2">
-                <p class="text-xs text-muted">Se sull'etichetta non ci sono, lasciali vuoti: «non lo so» non è «0».</p>
-                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Fibre (g)</span>
-                  <input name="fiberG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
-                  <p data-error-for="fiberG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi saturi (g)</span>
-                  <input name="satFatG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
-                  <p data-error-for="satFatG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Sale (g)</span>
-                  <input name="saltG" type="number" step="0.01" inputmode="decimal" class="field-input !bg-surface">
-                  <p data-error-for="saltG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Zuccheri (g)</span>
-                  <input name="sugarsG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
-                  <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-              </div>
-            </details>
-            <button type="submit" class="btn-primary">Salva alimento</button>
-          </form>
-        </details>
+        <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): una riga se ci sono risultati, una scheda se non c'è nulla. Apre la vista «Alimento tuo». -->
+        <button id="custom-food-offer" type="button" class="hidden min-h-11 rounded-2xl bg-canvas px-4 py-3 text-left text-sm font-semibold text-deep"><span id="custom-food-summary">Crea un alimento tuo</span></button>
       </div>
 
       <!-- Vista "Pasto": la lista del pasto (modifica e rimozione) e il salvataggio come preferito. Ci si arriva dalla barra in fondo, si torna con "indietro". -->
@@ -583,6 +545,86 @@
           <button id="recipe-reset" type="button" class="hidden min-h-11 self-start rounded-full px-3 text-sm font-semibold text-muted underline underline-offset-4">Svuota la ricetta</button>
         </form>
       </div>
+
+      <!-- Vista «Alimento tuo» (vedi ui/customFoodPanel.js): crea, modifica o copia e corregge un alimento (valori per 100 g, nutrienti facoltativi, porzione, codice a barre).
+           Ci si arriva dalla riga «Crea…» sotto i risultati, da «Modifica» o «Copia e correggi» nell'alimento scelto; si torna con «indietro». «Salva» sta nel piede (#food-custom-bar). -->
+      <div id="food-custom-view" class="hidden">
+          <form id="custom-food-form" novalidate class="flex flex-col gap-2">
+            <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
+              <input name="name" type="text" autocomplete="off" class="field-input">
+              <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
+              <input name="kcal" type="number" inputmode="decimal" class="field-input">
+              <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Proteine (g)</span>
+              <input name="protein" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <p data-error-for="protein" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Carboidrati (g)</span>
+              <input name="carbs" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <p data-error-for="carbs" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
+              <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <!-- Facoltativi: se sull'etichetta non ci sono si lasciano vuoti («non lo so» non è «0»: un campo vuoto resta sconosciuto, non diventa 0).
+                 Un errore qui dentro apre la sezione da solo (vedi il submit in ui/foodPanel.js), sennò non si vedrebbe. -->
+            <details id="custom-food-extra" class="rounded-xl bg-tint px-3">
+              <summary class="disclosure-summary !min-h-11 !rounded-xl">
+                <span>Altri valori <span class="font-medium text-muted">(facoltativi)</span></span>
+                <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
+              </summary>
+              <div class="flex flex-col gap-2 pb-2">
+                <p class="text-xs text-muted">Se sull'etichetta non ci sono, lasciali vuoti: «non lo so» non è «0».</p>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Fibre (g)</span>
+                  <input name="fiberG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="fiberG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi saturi (g)</span>
+                  <input name="satFatG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="satFatG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Sale (g)</span>
+                  <input name="saltG" type="number" step="0.01" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="saltG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex flex-col gap-1"><span class="text-sm font-medium">Zuccheri (g)</span>
+                  <input name="sugarsG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+              </div>
+            </details>
+            <!-- Porzione propria (facoltativa): «1 barretta» = 35 g diventa un chip nel pannello, come le porzioni del dizionario. Nome e grammi, tutti e due o nessuno. -->
+            <fieldset class="flex flex-col gap-2 pt-2">
+              <legend class="text-sm font-semibold">Porzione <span class="font-medium text-muted">(facoltativa)</span></legend>
+              <div class="flex items-start gap-2">
+                <label class="flex min-w-0 flex-1 flex-col gap-1"><span class="text-xs text-muted">Nome</span>
+                  <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" class="field-input">
+                  <p data-error-for="portionLabel" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+                <label class="flex w-28 shrink-0 flex-col gap-1"><span class="text-xs text-muted">Grammi</span>
+                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" class="field-input">
+                  <p data-error-for="portionGrams" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+              </div>
+            </fieldset>
+            <!-- Codice a barre (facoltativo): cercandolo (o scansionandolo) si trova questo alimento prima del dizionario. -->
+            <label class="flex flex-col gap-1"><span class="text-sm font-medium">Codice a barre <span class="font-medium text-muted">(facoltativo)</span></span>
+              <input name="barcode" type="text" inputmode="numeric" autocomplete="off" placeholder="es. 8001234567890" enterkeyhint="done" class="field-input">
+              <p data-error-for="barcode" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <button id="custom-food-delete" type="button" class="hidden min-h-11 self-start rounded-full px-3 text-sm font-semibold text-danger underline underline-offset-4">Elimina alimento</button>
+          </form>
+      </div>
+
+      <!-- Vista «Pasto salvato» (vedi ui/favoritePanel.js): nome, alimenti con i grammi, togli, aggiorna con il pasto di adesso, elimina. Ci si arriva dalla matita di un pasto salvato. -->
+      <div id="food-favorite-view" class="hidden">
+        <form id="favorite-edit-form" novalidate class="flex flex-col gap-4">
+          <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
+            <input name="name" type="text" autocomplete="off" class="field-input">
+            <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+          <section aria-labelledby="favorite-edit-items-title" class="flex flex-col gap-2">
+            <h3 id="favorite-edit-items-title" class="text-sm font-semibold text-muted">Alimenti</h3>
+            <ul id="favorite-edit-items" class="flex flex-col gap-2"></ul>
+            <p data-error-for="items" role="alert" class="min-h-5 text-sm text-danger"></p>
+            <p id="favorite-edit-total" class="text-sm font-semibold"></p>
+          </section>
+          <button id="favorite-edit-replace" type="button" class="btn-soft hidden h-11 text-sm"></button>
+          <button id="favorite-edit-delete" type="button" class="min-h-11 self-start rounded-full px-3 text-sm font-semibold text-danger underline underline-offset-4">Elimina pasto salvato</button>
+        </form>
+      </div>
     </div>
 
     <!-- Piede fisso: conferma dell'ultima azione (con "Annulla"), barra del pasto e alimento scelto con grammi e "Aggiungi", sempre sopra la tastiera -->
@@ -601,6 +643,12 @@
       <span class="min-w-0 flex-1 truncate font-semibold">Torna alla ricetta</span>
       <span id="recipe-picking-count" class="shrink-0 text-muted"></span>
     </button>
+    <div id="food-custom-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <button id="custom-food-save" type="submit" form="custom-food-form" class="btn-primary">Salva alimento</button>
+    </div>
+    <div id="food-favorite-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <button id="favorite-edit-save" type="submit" form="favorite-edit-form" class="btn-primary">Salva le modifiche</button>
+    </div>
     <div id="food-recipe-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <button id="recipe-save" type="submit" form="recipe-form" class="btn-primary">Salva ricetta</button>
     </div>
@@ -621,6 +669,11 @@
       <!-- Porzioni a pezzi (1 uovo, 1 fetta...): il tocco imposta i grammi. Vuoto = nascosto. -->
       <div id="food-portions" role="group" aria-label="Porzioni" class="flex gap-2 overflow-x-auto empty:hidden"></div>
       <!-- Una ricetta scelta: com'è fatta e il modo di correggerla (apre la vista Ricetta). Nascosto per ogni altro alimento e mentre si sceglie un ingrediente. -->
+      <!-- Un alimento tuo semplice: «Modifica»; uno del dizionario (curato o di marca): «Copia e correggi», che ne fa un alimento tuo con i valori giusti. Apre la vista «Alimento tuo». -->
+      <div id="food-custom-actions" class="hidden flex items-center gap-2">
+        <p id="food-custom-note" class="min-w-0 flex-1 truncate text-xs text-muted"></p>
+        <button id="custom-edit" type="button" class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">Modifica</button>
+      </div>
       <div id="food-recipe-actions" class="hidden flex items-center gap-2">
         <p id="food-recipe-note" class="min-w-0 flex-1 truncate text-xs text-muted"></p>
         <button id="recipe-edit" type="button" class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">Modifica ricetta</button>

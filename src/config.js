@@ -96,7 +96,7 @@ export const LIMITS = {                                                    // al
   heightCm: { min: 100, max: 250 },
   grams: { min: 1, max: 2000 },
   supplementName: { min: 1, max: 30 },
-  customFood: { nameMax: 40, kcalMax: 900, macroMax: 100 },
+  customFood: { nameMax: 40, kcalMax: 900, macroMax: 100, portionLabelMax: 30 },   // portionLabelMax: «1 barretta», la porzione propria di un alimento tuo
   favoriteName: { min: 1, max: 30 },
   // Ricette (Fase 3): una ricetta è un alimento tuo (conta nel tetto di MAX_CUSTOM_FOODS) con gli ingredienti dentro. I grammi di un ingrediente sono quelli di LIMITS.grams;
   // il peso dopo la cottura è quello di tutto il piatto (una pentola grande può superare i 2 kg di una singola voce del diario); le porzioni sono un intero.
@@ -121,7 +121,7 @@ export const TARGET_SCALE_GAP_KG = 6;        // il peso obiettivo entra nella sc
 export const MOVING_AVERAGE_DAYS = 7;   // finestra (giorni di CALENDARIO) della media mobile del peso
 export const WEIGHT_CHART = { width: 320, height: 150, padding: 30 }; // area SVG del grafico (viewBox); il margine sinistro ospita le etichette in kg
 export const MAX_SUPPLEMENTS = 10;
-export const MAX_CUSTOM_FOODS = 50;
+export const MAX_CUSTOM_FOODS = 200;   // alimenti tuoi (ricette comprese): con i codici a barre 50 finivano presto (2026-12-06)
 export const MAX_FAVORITES = 20;        // pasti preferiti salvati
 export const MAX_FAVORITE_ITEMS = 30;   // alimenti in un pasto preferito
 export const RECENT_FOODS_SHOWN = 8;  // chip "Recenti" nel pannello
