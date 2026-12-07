@@ -1,6 +1,6 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS } from './config.js';
 import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
@@ -9,6 +9,7 @@ import { sameBarcode } from './customFood.js';
 
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
+import { cleanNutrientGoals } from './nutrientGoals.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -76,6 +77,28 @@ export function validateGoalSettings(raw, { weightKg = null } = {}) {
 
   const ok = Object.keys(errors).length === 0;
   return { ok, errors, value: ok ? { goal, activity, targetWeightKg, weeklyRateKg } : null };
+}
+
+/**
+ * Obiettivi dei nutrienti (Impostazioni). Per ogni nutriente il modulo manda `<chiave>On` (la casella «Segui», 'on' se spuntata) e `<chiave>` (i grammi, testo).
+ *   - casella non spuntata -> 'off' (i grammi non si guardano: chi spegne un obiettivo non deve correggere un numero che non usa)
+ *   - spuntata e grammi vuoti -> 'auto' (il valore di riferimento)
+ *   - spuntata e grammi scritti -> quel numero (1 decimale), nei limiti di NUTRIENT_GOALS, o un errore sul campo
+ * @returns {{ ok: boolean, errors: Record<string, string>, value: null | Record<string, 'auto' | 'off' | number> }}
+ */
+export function validateNutrientGoals(raw) {
+  const errors = {};
+  const value = {};
+  for (const { key, limits } of NUTRIENT_GOALS) {
+    if (raw[`${key}On`] !== 'on') { value[key] = 'off'; continue; }
+    const text = String(raw[key] ?? '').trim();
+    if (text === '') { value[key] = 'auto'; continue; }
+    const grams = Math.round(parseNumber(text) * 10) / 10;
+    if (inRange(grams, limits)) value[key] = grams;
+    else errors[key] = `Tra ${limits.min} e ${limits.max} g, oppure vuoto per il valore consigliato.`;
+  }
+  const ok = Object.keys(errors).length === 0;
+  return { ok, errors, value: ok ? value : null };
 }
 
 /** Peso del diario: stessi limiti del profilo, arrotondato a 1 decimale. */
@@ -364,7 +387,11 @@ function cleanProfile(raw) {
     goal: GOALS.includes(raw.goal) ? raw.goal : DEFAULT_SETTINGS.goal,
     activity: Object.hasOwn(ACTIVITY, raw.activity) ? raw.activity : DEFAULT_SETTINGS.activity,
   });
-  return result.ok ? { value: result.value } : { error: `Profilo non valido: ${Object.values(result.errors)[0]}` };
+  if (!result.ok) return { error: `Profilo non valido: ${Object.values(result.errors)[0]}` };
+  // Obiettivi dei nutrienti: facoltativi (i backup di prima non li hanno); se ci sono devono essere tutti validi, come il resto del file.
+  if (raw.nutrientGoals === undefined) return { value: result.value };
+  const nutrientGoals = cleanNutrientGoals(raw.nutrientGoals);
+  return nutrientGoals ? { value: { ...result.value, nutrientGoals } } : { error: 'Gli obiettivi dei nutrienti nel profilo non sono validi.' };
 }
 
 function cleanLogs(raw = {}) {

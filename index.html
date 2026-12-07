@@ -137,15 +137,17 @@
       <section id="macros" aria-label="Macronutrienti" class="reveal card flex gap-5" style="--i:2"></section>
 
       <!-- «Dettagli»: UNA riga chiusa sotto i macro (fibre, grassi saturi, sale, zuccheri del giorno). La lista la scrive dashboard.js (extendedDetailsMarkup) e
-           il <details> non si riscrive mai, così resta aperto o chiuso come l'ha lasciato chi guarda. Il «—» vuol dire «nessun alimento riporta il dato», non «zero». -->
+           il <details> non si riscrive mai, così resta aperto o chiuso come l'ha lasciato chi guarda. Il «—» vuol dire «nessun alimento riporta il dato», non «zero».
+           Con gli obiettivi dei nutrienti ogni riga ha la sua barra; un limite superato si legge anche a dettagli chiusi, al posto del testo grigio nella riga (#nutrient-details-hint). -->
       <details id="nutrient-details" class="reveal hairline -mt-2 rounded-2xl bg-surface px-4" style="--i:3">
         <summary class="disclosure-summary">
           <span>Dettagli</span>
-          <span class="text-xs font-medium text-muted">fibre, saturi, sale, zuccheri</span>
+          <span id="nutrient-details-hint" class="min-w-0 truncate text-xs font-medium text-muted">fibre, saturi, sale, zuccheri</span>
           <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
         </summary>
         <dl id="nutrient-details-list" class="flex flex-col gap-2 pb-1 text-sm"></dl>
-        <p class="pb-3 pt-1 text-xs text-muted">Conta solo gli alimenti che riportano il dato; «—» se nessuno lo riporta.</p>
+        <p class="pb-3 pt-1 text-xs text-muted">Conta solo gli alimenti che riportano il dato; «—» se nessuno lo riporta. Gli obiettivi sono valori di riferimento per un adulto
+          (OMS, EFSA, LARN), non consigli medici: li cambi o li spegni in Impostazioni.</p>
       </details>
 
       <!-- Oggi in breve: acqua, integratori e peso a portata di pollice (i dettagli sono in Progressi) -->
@@ -208,6 +210,21 @@
           <div id="history-list" class="mt-3 grid grid-cols-7 gap-1"></div>
           <p id="history-summary" class="mt-3 text-sm font-semibold"></p>
           <p class="mt-0.5 text-xs text-muted">Medie sui giorni completi: oggi è escluso.</p>
+        </section>
+        <!-- Statistiche: settimana (lun-dom) o mese, con «‹ ›» per i periodi passati e il confronto col periodo prima (ui/stats.js, conti in stats.js) -->
+        <section id="stats-card" aria-labelledby="stats-title" class="reveal card flex flex-col gap-3" style="--i:2">
+          <h2 id="stats-title" class="text-[1.0625rem] font-semibold tracking-tight">Statistiche</h2>
+          <div id="stats-period" role="group" aria-label="Periodo delle statistiche" class="flex gap-1 rounded-full bg-tint p-1"></div>
+          <div class="flex items-center gap-2">
+            <button id="stats-prev" type="button" aria-label="Periodo precedente" class="btn-soft h-11 w-11 shrink-0 text-lg disabled:opacity-40">‹</button>
+            <div class="min-w-0 flex-1 text-center" aria-live="polite">
+              <p id="stats-title-period" class="text-sm font-semibold"></p>
+              <p id="stats-dates" class="text-xs text-muted"></p>
+            </div>
+            <button id="stats-next" type="button" aria-label="Periodo successivo" class="btn-soft h-11 w-11 shrink-0 text-lg disabled:opacity-40">›</button>
+          </div>
+          <div id="stats-body" class="flex flex-col gap-3"></div>
+          <p class="text-xs text-muted">Medie sui giorni completi; il peso si confronta sulla media delle pesate di ciascun periodo.</p>
         </section>
         <section id="water-card" aria-labelledby="water-title" class="reveal card" style="--i:2">
           <h2 id="water-title" class="text-[1.0625rem] font-semibold tracking-tight">Acqua</h2>
@@ -299,6 +316,18 @@
             <p id="goal-preview" class="px-1 text-sm text-muted empty:hidden"></p>
             <p id="goal-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
             <p id="goal-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
+            <button type="submit" class="btn-primary mt-1">Salva</button>
+          </form>
+        </section>
+        <!-- Obiettivi giornalieri per fibre, grassi saturi, sale e zuccheri: le righe le genera ui/settings.js da NUTRIENT_GOALS (config.js). Vuoto = valore consigliato. -->
+        <section id="nutrient-goals-card" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
+          <h2 id="nutrient-goals-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivi dei nutrienti</h2>
+          <p class="mt-1 text-sm text-muted">In Home, sotto i macro, ogni nutriente seguito ha la sua barra; un limite superato si vede anche a «Dettagli» chiuso.
+            Lascia vuoto per il valore consigliato; togli la spunta per non seguirlo.</p>
+          <form id="nutrient-goals-form" novalidate class="mt-3 flex flex-col gap-3">
+            <div id="nutrient-goals-fields" class="flex flex-col gap-3"></div>
+            <p class="px-1 text-xs text-muted">Valori di riferimento per un adulto (OMS, EFSA, LARN), non consigli medici. Saturi e zuccheri si ricalcolano con il tuo obiettivo di kcal.</p>
+            <p id="nutrient-goals-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
             <button type="submit" class="btn-primary mt-1">Salva</button>
           </form>
         </section>

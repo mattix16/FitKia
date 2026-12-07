@@ -9,7 +9,7 @@ import { emptyHabits, normalizeHabits, addWater as addWaterTo, addWeight, remove
   addSupplement, removeSupplement, toggleSupplement as toggleSupplementOn } from './habits.js';
 import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBackupReminder as snoozeBackupReminderOn,
   dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn, setAppearance as setAppearanceOn,
-  setReminders as setRemindersOn } from './meta.js';
+  setReminders as setRemindersOn, setStatsPeriod as setStatsPeriodOn } from './meta.js';
 import { normalizeJournal, setNote, setMood } from './journal.js';
 
 const listeners = new Set();
@@ -262,6 +262,7 @@ export const dismissInstallHint = () => setState({ meta: dismissInstallHintOn(st
 export const setWeightRange = id => setState({ meta: setWeightRangeOn(state.meta, id) });
 export const setAppearance = (field, id) => setState({ meta: setAppearanceOn(state.meta, field, id) });
 export const setReminders = patch => setState({ meta: setRemindersOn(state.meta, patch) });
+export const setStatsPeriod = id => setState({ meta: setStatsPeriodOn(state.meta, id) });
 
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.

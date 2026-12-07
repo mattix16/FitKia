@@ -1,11 +1,12 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE } from '../config.js';
-import { dailyEnergyDelta, effectiveWeeklyRateKg } from '../nutrition.js';
-import { validateGoalSettings, validateProfile, validateBackup } from '../validation.js';
+import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS } from '../config.js';
+import { dailyEnergyDelta, effectiveWeeklyRateKg, calculateTargets } from '../nutrition.js';
+import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
+import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
 import { buildBackup, backupFileName, describeBackup } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
-import { describeTargets, formatInt, formatRate } from './format.js';
+import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
@@ -76,9 +77,68 @@ function showRateField() {
     ? `${chosen.hint}: circa ${goal === 'lose' ? '−' : '+'}${formatInt(dailyEnergyDelta(rate))} kcal al giorno rispetto al tuo fabbisogno.` : '';
 }
 
+const labelOf = key => EXTENDED_NUTRIENTS.find(nutrient => nutrient.key === key).label;
+
+/** Le righe del modulo «Obiettivi dei nutrienti» (testo HTML: si prova senza DOM). Una casella «Segui» e un campo dei grammi per nutriente; il segnaposto del campo è il valore
+ *  consigliato, che renderSettings aggiorna (saturi e zuccheri dipendono dall'obiettivo di kcal). Solo testi nostri. */
+export function nutrientGoalFieldsMarkup() {
+  return NUTRIENT_GOALS.map(({ key, reference, limits }) => {
+    const label = labelOf(key);
+    return `<div class="flex flex-col gap-1">
+      <div class="flex items-center gap-3">
+        <label class="flex min-h-11 flex-1 items-center gap-3">
+          <input type="checkbox" name="${key}On" class="h-5 w-5 shrink-0 accent-action">
+          <span class="text-sm font-medium">${label}</span>
+        </label>
+        <input name="${key}" type="number" step="0.1" min="${limits.min}" max="${limits.max}" inputmode="decimal" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
+          class="field-input !w-24 text-right tabular-nums">
+        <span aria-hidden="true" class="w-3 text-sm text-muted">g</span>
+      </div>
+      <p id="${key}-reference" class="text-xs text-muted">Consigliato: ${reference}<span data-reference-for="${key}"></span>.</p>
+      <p data-error-for="${key}" role="alert" class="text-sm text-danger empty:hidden"></p>
+    </div>`;
+  }).join('');
+}
+
+/** Riallinea il modulo dei nutrienti al profilo: caselle, grammi scritti e valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
+function renderNutrientGoals(profile) {
+  const form = $('nutrient-goals-form');
+  const choices = normalizeNutrientGoals(profile.nutrientGoals);
+  const kcalGoal = calculateTargets(profile)[profile.goal];
+  for (const spec of NUTRIENT_GOALS) {
+    const choice = choices[spec.key];
+    const grams = referenceGrams(spec, kcalGoal);
+    form.elements[`${spec.key}On`].checked = choice !== 'off';
+    form.elements[spec.key].value = typeof choice === 'number' ? String(choice) : '';   // type=number vuole il punto (la virgola lo svuoterebbe)
+    form.elements[spec.key].placeholder = formatNutrientGrams(grams);
+    form.elements[spec.key].disabled = choice === 'off';
+    form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? `, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal` : '';
+  }
+  showFieldErrors(form, {});
+}
+
 export function mountSettings() {
   mountAppearance();
   mountExport();
+  // --- obiettivi dei nutrienti: righe disegnate una volta; la casella «Segui» accende o spegne il campo dei grammi
+  const nutrientForm = $('nutrient-goals-form');
+  $('nutrient-goals-fields').innerHTML = nutrientGoalFieldsMarkup();
+  nutrientForm.addEventListener('change', event => {
+    const name = event.target.name ?? '';
+    if (!name.endsWith('On')) return;
+    const field = nutrientForm.elements[name.slice(0, -2)];
+    field.disabled = !event.target.checked;
+    if (event.target.checked) field.focus();
+  });
+  nutrientForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const { ok, errors, value } = validateNutrientGoals(Object.fromEntries(new FormData(nutrientForm)));
+    showFieldErrors(nutrientForm, errors);
+    if (!ok) return;
+    updateProfile({ nutrientGoals: value });
+    flashStatus($('nutrient-goals-status'), 'Salvato ✓');
+  });
+
   // --- obiettivo, attività, peso obiettivo e ritmo: schede (radio veri) disegnate qui una volta sola; renderSettings sceglie quella salvata
   const goalForm = $('goal-form');
   fillChoices($('settings-goal'), 'goal', GOAL_OPTIONS, undefined);
@@ -194,4 +254,5 @@ export function renderSettings(state) {
   PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = profile[field]; });
   renderAppearance(state);
   renderExport(state);
+  renderNutrientGoals(profile);
 }

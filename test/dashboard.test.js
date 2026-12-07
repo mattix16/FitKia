@@ -2,7 +2,8 @@
 // macroBarsMarkup è pura: restituisce il markup come testo, quindi si prova senza DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { macroBarsMarkup, extendedDetailsMarkup } from '../src/ui/dashboard.js';
+import { macroBarsMarkup, extendedDetailsMarkup, warningsText } from '../src/ui/dashboard.js';
+import { resolveNutrientGoals } from '../src/nutrientGoals.js';
 
 const TARGETS = { protein: 120, carbs: 187, fat: 50 };
 const bars = markup => markup.split('<div class="flex-1').slice(1);   // una voce per barra: Proteine, Carboidrati, Grassi
@@ -70,11 +71,46 @@ test('extendedDetailsMarkup: senza dati (giorno vuoto, o i vecchi dati) è «—
   assert.equal(plainText(known[0]), 'Fibre 0 g');
 });
 
-test('extendedDetailsMarkup: nessun avviso rosso, nessuna barra e nessun obiettivo (sugli zuccheri non se ne forza uno), anche con valori enormi', () => {
+test('extendedDetailsMarkup senza obiettivi (tutti spenti): nessun avviso rosso, nessuna barra, anche con valori enormi', () => {
   const huge = { value: 999, knownCount: 3, totalCount: 3 };
   for (const totals of [DETAILS, { fiberG: huge, satFatG: huge, saltG: huge, sugarsG: huge }]) {
     const markup = extendedDetailsMarkup(totals);
     assert.equal(/danger|progressbar|aria-valuemax|aria-valuetext|bg-fat|bg-protein|bg-carbs/.test(markup), false);
     assert.equal(rowsOf(markup).some(row => /\bsu \d+ g\b|\/ \d+ g\b|obiettivo|oltre/i.test(plainText(row))), false);   // «6 alimenti su 9» sì, «14 g su 25 g» no
   }
+});
+
+// ---------- Obiettivi dei nutrienti (2026-12-06): barra e riga dell'obiettivo; rosso solo per un limite superato ----------
+const GOALS = resolveNutrientGoals(undefined, 2000);   // fibre ≥ 25, saturi ≤ 22, sale ≤ 5, zuccheri ≤ 75
+const blocks = markup => markup.split('<div class="flex flex-col gap-1">').slice(1);
+
+test('extendedDetailsMarkup con obiettivi: una barra per nutriente; il sale oltre il limite è rosso e lo dice a parole', () => {
+  const totals = { fiberG: { value: 14, knownCount: 6, totalCount: 9 }, satFatG: NONE, saltG: { value: 6.2, knownCount: 9, totalCount: 9 }, sugarsG: { value: 70, knownCount: 9, totalCount: 9 } };
+  const [fiber, satFat, salt, sugars] = blocks(extendedDetailsMarkup(totals, GOALS));
+  assert.match(fiber, /role="progressbar"/);
+  assert.match(plainText(fiber), /Obiettivo: almeno 25 g · finora, con i dati che ci sono/);
+  assert.match(fiber, /aria-valuenow="56"/);
+  assert.equal(/danger/.test(fiber), false);
+  assert.match(plainText(satFat), /Limite: 22 g/);                                           // senza dati: «—» e la sola riga dell'obiettivo
+  assert.match(satFat, /aria-valuetext="nessun dato; limite: 22 g"/);
+  assert.match(salt, /bg-danger/);
+  assert.match(plainText(salt), /Oltre il limite di 5 g/);
+  assert.match(salt, /aria-valuetext="6,2 g su 5 g: oltre il limite di 5 g"/);
+  assert.match(salt, /style="width:100%"/);
+  assert.match(plainText(sugars), /Vicino al limite di 75 g/);
+  assert.equal(/danger/.test(sugars), false);
+});
+
+test('extendedDetailsMarkup: le fibre raggiunte dicono ✓; un obiettivo spento torna la riga semplice', () => {
+  const totals = { fiberG: { value: 27, knownCount: 3, totalCount: 3 }, satFatG: NONE, saltG: NONE, sugarsG: NONE };
+  assert.match(plainText(blocks(extendedDetailsMarkup(totals, GOALS))[0]), /Obiettivo di almeno 25 g raggiunto ✓/);
+  const markup = extendedDetailsMarkup(totals, resolveNutrientGoals({ fiberG: 'off', satFatG: 'off', saltG: 'off', sugarsG: 'off' }, 2000));
+  assert.equal(/progressbar/.test(markup), false);
+});
+
+test('warningsText: l\'avviso a «Dettagli» chiuso elenca i limiti superati', () => {
+  assert.equal(warningsText([]), '');
+  assert.equal(warningsText(['saltG']), 'Sale oltre il limite');
+  assert.equal(warningsText(['saltG', 'sugarsG']), 'Sale e zuccheri oltre il limite');
+  assert.equal(warningsText(['satFatG', 'saltG', 'sugarsG']), 'Saturi, sale e zuccheri oltre il limite');
 });

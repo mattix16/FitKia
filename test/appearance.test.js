@@ -43,7 +43,7 @@ test('attributi su <html>: nessuno per i valori di default (vale il CSS che segu
 });
 
 test('le dimensioni del testo sono in rem (non px): così «Testo grande» ingrandisce davvero tutto', () => {
-  const sources = [html, ...['ui/dashboard.js', 'ui/meals.js', 'ui/forms.js', 'ui/foodPanel.js', 'ui/journal.js'].map(f => readFileSync(join(ROOT, 'src', f), 'utf8'))];
+  const sources = [html, ...['ui/dashboard.js', 'ui/meals.js', 'ui/forms.js', 'ui/foodPanel.js', 'ui/journal.js', 'ui/stats.js', 'ui/settings.js'].map(f => readFileSync(join(ROOT, 'src', f), 'utf8'))];
   for (const source of sources) assert.deepEqual(source.match(/text-\[\d+(?:\.\d+)?px\]/g) ?? [], []);
 });
 
