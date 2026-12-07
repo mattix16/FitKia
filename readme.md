@@ -134,8 +134,9 @@ fitkia/
 │   ├── main.js          # bootstrap
 │   ├── data/            # i dizionari: foods.js (curato, 563 voci), foods-it.tsv (circa 75.500 prodotti di Open Food Facts, GENERATO e poi ripulito a mano), la loro ricerca e il Worker
 │   └── ui/              # DOM: onboarding, dashboard, diario, impostazioni, nav, ...
-├── scripts/             # build-www.mjs (cartella www/ per Capacitor), make-icons.mjs (icone PWA e Android), build-dictionary.mjs (rigenera data/foods-it.tsv)
-├── icons/               # icone della PWA (generate da make-icons.mjs)
+├── scripts/             # build-www.mjs (cartella www/ per Capacitor), make-icons.mjs (icone launcher Android), build-dictionary.mjs (rigenera data/foods-it.tsv)
+├── assets/              # icone della PWA (icon-192, icon-512 "any maskable", apple-touch-icon, favicon)
+├── design/              # icon-1024.png: l'icona alla massima risoluzione, da cui make-icons.mjs ricava quelle Android
 ├── android/             # progetto Android (si apre con Android Studio), creato da Capacitor
 ├── www/                 # GENERATA (npm run build:www): i file dell'app per Capacitor. Ignorata da git
 └── test/
@@ -284,7 +285,7 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 
 ### Come funziona
 
-- `npm run build:www` copia nella cartella `www/` **solo** i file dell'app (`index.html`, `app.css`, `manifest.webmanifest`, `src/`, `icons/`): niente test, docs né service worker. Un file nuovo fuori da quelle voci non arriva nell'app: va aggiunto in `scripts/build-www.mjs`.
+- `npm run build:www` copia nella cartella `www/` **solo** i file dell'app (`index.html`, `app.css`, `manifest.webmanifest`, `src/`, `assets/`): niente test, docs né service worker. Un file nuovo fuori da quelle voci non arriva nell'app: va aggiunto in `scripts/build-www.mjs`.
 - L'app gira da `https://localhost` dentro la WebView. Il service worker non serve (i file sono già nel pacchetto) e `main.js` non lo registra su `localhost`.
 - `src/native.js` è l'unico punto di contatto con Android. Non c'è un bundler: i plugin (`Share`, `Filesystem`, `App`, `BarcodeScanner`) non si importano, li inietta il ponte di Capacitor in `window.Capacitor.Plugins`.
   - **Backup**: la WebView non scarica file, quindi nell'app il backup si scrive nella cache e si apre il menu **Condividi** di Android (Drive, e-mail, Telegram...). Se l'utente chiude il menu senza scegliere, la data dell'ultimo backup non cambia.
@@ -316,7 +317,7 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 
 ### Icone
 
-Le icone (PWA e Android) si generano da un solo disegno in vetro: `scripts/make-icons.mjs`. Una lastra di vetro smerigliato con l'anello delle calorie e una goccia, su una sfumatura con i colori `accent`, `brand` e `water` dell'app. Lo stesso SVG produce tre livelli: sfondo, primo piano (l'icona adattiva di Android 8+ li compone da sé, con la maschera del telefono) e icona completa (PWA e Android vecchi). Per cambiare colori o forma si modifica quel file, poi `npm run icons` e `npm run android:sync`. Il primo piano deve restare nella zona sicura (cerchio di 72 dp su 108) e senza ombre fuori dalla lastra: un test lo controlla.
+Le icone della PWA sono i PNG in `assets/` (192 e 512 con `purpose: "any maskable"`, più `apple-touch-icon.png` e `favicon-32x32.png`): il disegno (anello e stella) sta dentro la zona sicura delle icone maskable, quindi la stessa immagine va bene sia intera sia ritagliata dal telefono. Le icone launcher di Android si ricavano da `design/icon-1024.png` con `scripts/make-icons.mjs`: lo sfondo chiaro e il disegno vengono separati nei due livelli dell'icona adattiva (Android 8+), più l'icona classica e quella tonda per i telefoni vecchi. Per cambiare icona si sostituiscono quei PNG, poi `npm run icons` e `npm run android:sync`. Un test controlla misure, trasparenze e che il disegno resti nella zona sicura (cerchio di 72 dp su 108).
 
 ## Privacy
 

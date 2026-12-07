@@ -10,7 +10,7 @@ export const ROOT = join(here, '..');
 
 /** I file e le cartelle dell'app che finiscono in www/. Un file nuovo fuori da queste voci NON arriva nell'app: aggiungilo qui. */
 export const WEB_FILES = ['index.html', 'app.css', 'manifest.webmanifest', 'privacy.html'];
-export const WEB_DIRS = ['src', 'icons'];
+export const WEB_DIRS = ['src', 'assets'];
 
 /**
  * Ricrea `outDir` da zero con i file dell'app. Da zero, così un file cancellato dal progetto sparisce anche dall'app.

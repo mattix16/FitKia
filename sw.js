@@ -1,5 +1,5 @@
 // Service Worker di Fitkia. Cambia VERSION a ogni release: è ciò che fa arrivare gli aggiornamenti agli utenti.
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
@@ -10,7 +10,7 @@ const PRECACHE = [
   './src/ui/onboarding.js', './src/ui/dashboard.js', './src/ui/meals.js', './src/ui/foodPanel.js', './src/ui/recipePanel.js', './src/ui/customFoodPanel.js', './src/ui/favoritePanel.js', './src/ui/backGuard.js','./src/meta.js', './src/ui/notices.js', './src/native.js', './src/keyboard.js', './src/ui/keyboard.js', './src/reminders.js', './src/ui/reminders.js',
   './src/journal.js', './src/export.js', './src/pdf.js', './src/ui/journal.js', './src/ui/export.js', './src/ui/appearance.js', './src/labelPhoto.js', './src/ui/labelPhoto.js',
   './src/nutrientGoals.js', './src/stats.js', './src/ui/stats.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
+  './assets/icon-192.png', './assets/icon-512.png', './assets/apple-touch-icon.png', './assets/favicon-32x32.png',
 ];
 
 // Il dizionario grande (circa 6 MB): si prova a scaricarlo subito, ma se la rete cade l'app si installa lo stesso e lo salva la prima volta che serve
