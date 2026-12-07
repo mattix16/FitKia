@@ -2,6 +2,11 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json` e `versionName` in `android/app/build.gradle` (devono coincidere: un test lo controlla); la PWA si aggiorna quando cambia `VERSION` in `sw.js`.
 
+## Non ancora rilasciato
+
+### Modifiche
+- **Nuova icona dell'app** (anello e stella su fondo chiaro): icone della PWA in `assets/` con `purpose: "any maskable"`, favicon e icona per iPhone; icone launcher di Android rigenerate dalla stessa immagine.
+
 ## 1.0.0 · 7 dicembre 2026
 
 Prima versione stabile: fine della beta.

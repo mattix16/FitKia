@@ -37,7 +37,7 @@ test('ogni file che index.html carica esiste in www, e nessuno è esterno (nient
 test('le icone del manifest esistono in www', () => inTemp(out => {
   buildWww(out);
   const manifest = JSON.parse(readFileSync(join(out, 'manifest.webmanifest'), 'utf8'));
-  assert.ok(manifest.icons.length >= 3);
+  assert.ok(manifest.icons.length >= 2);
   for (const icon of manifest.icons) assert.ok(existsSync(join(out, icon.src)), icon.src);
 }));
 
