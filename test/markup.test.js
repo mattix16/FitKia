@@ -134,7 +134,9 @@ test('Home: sotto i macro c\'è UNA riga «Dettagli» (un <details> chiuso) con 
   assert.match(block, /<summary[^>]*>[\s\S]*Dettagli/);
   assert.match(block, /<dl id="nutrient-details-list"/);
   const dashboard = readFileSync(join(ROOT, 'src', 'ui', 'dashboard.js'), 'utf8');
-  assert.match(dashboard, /\$\('nutrient-details-list'\)\.innerHTML = extendedDetailsMarkup\(dayExtendedTotals\(/);
+  assert.match(dashboard, /const extended = dayExtendedTotals\(day\);/);
+  assert.match(dashboard, /\$\('nutrient-details-list'\)\.innerHTML = extendedDetailsMarkup\(extended, nutrientGoals\)/);
+  assert.match(block, /<span id="nutrient-details-hint"/);                                                    // l'avviso si vede anche a «Dettagli» chiuso
   assert.equal(/\$\('nutrient-details'\)\.innerHTML/.test(dashboard), false);                                  // il <details> non si riscrive: si richiuderebbe a ogni aggiornamento
 });
 
@@ -229,4 +231,27 @@ test('codice a barre: il pulsante della fotocamera accanto alla ricerca e la fin
   assert.match(css, /html\.scanning body, html\.scanning dialog:modal\s*\{\s*visibility: hidden;/);   // una modale non eredita la visibilità dal body
   assert.match(css, /html\.scanning #scan-dialog\s*\{\s*visibility: visible;/);
   assert.match(css, /html\.scanning dialog::backdrop\s*\{[^}]*background: transparent/);   // la velatura del foglio non eredita la visibilità: coprirebbe la fotocamera
+});
+
+// ---------- Statistiche (Progressi) e obiettivi dei nutrienti (Impostazioni) ----------
+test('Progressi: la card «Statistiche» sta subito dopo «Ultimi 7 giorni», con Settimana/Mese, «‹ ›» con un nome e il corpo che scrive ui/stats.js', () => {
+  const history = html.indexOf('id="history-card"'), stats = html.indexOf('id="stats-card"'), water = html.indexOf('id="water-card"');
+  assert.ok(history > 0 && stats > history && water > stats);
+  const card = html.slice(stats, water);
+  for (const id of ['stats-period', 'stats-prev', 'stats-next', 'stats-title-period', 'stats-dates', 'stats-body']) assert.match(card, new RegExp(`id="${id}"`));
+  assert.match(card, /id="stats-prev"[^>]*aria-label="Periodo precedente"/);
+  assert.match(card, /id="stats-next"[^>]*aria-label="Periodo successivo"/);
+});
+
+test('Impostazioni: la card «Obiettivi dei nutrienti» tra «Obiettivo e attività» e «Dati personali»; le righe le genera settings.js', async () => {
+  const goal = html.indexOf('id="goal-card"'), nutrients = html.indexOf('id="nutrient-goals-card"'), personal = html.indexOf('id="personal-card"');
+  assert.ok(goal > 0 && nutrients > goal && personal > nutrients);
+  assert.match(html.slice(nutrients, personal), /<form id="nutrient-goals-form" novalidate/);
+  const { nutrientGoalFieldsMarkup } = await import('../src/ui/settings.js');
+  const markup = nutrientGoalFieldsMarkup();
+  for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) {
+    assert.match(markup, new RegExp(`name="${key}On"`));
+    assert.match(markup, new RegExp(`name="${key}" type="number"`));
+    assert.match(markup, new RegExp(`data-error-for="${key}"`));
+  }
 });

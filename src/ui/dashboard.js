@@ -2,11 +2,12 @@ import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
 import { calculateTargets, calculateMacroTargets, ringDashArray, toPercent } from '../nutrition.js';
 import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
+import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay } from '../store.js';
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
 import { showUndo } from './toast.js';
-import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal } from './format.js';
+import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -91,7 +92,14 @@ export function renderDashboard(state) {
   swapClass($('kcal-remaining-label'), over, 'text-danger', 'text-muted');
 
   $('macros').innerHTML = macroBarsMarkup(totals, calculateMacroTargets(goal, profile.weightKg));
-  $('nutrient-details-list').innerHTML = extendedDetailsMarkup(dayExtendedTotals(day));   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
+  const extended = dayExtendedTotals(day);
+  const nutrientGoals = resolveNutrientGoals(profile.nutrientGoals, goal);
+  $('nutrient-details-list').innerHTML = extendedDetailsMarkup(extended, nutrientGoals);   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
+  // L'avviso si vede anche a «Dettagli» chiuso: il testo grigio della riga diventa «Sale oltre il limite» (rosso). Solo etichette nostre.
+  const warnings = nutrientWarnings(extended, nutrientGoals);
+  const hint = $('nutrient-details-hint');
+  hint.textContent = warningsText(warnings) || 'fibre, saturi, sale, zuccheri';
+  swapClass(hint, warnings.length > 0, 'text-danger', 'text-muted');
   renderMeals($('meal-list'), day, yesterday, { isToday });
   renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
 
@@ -144,19 +152,60 @@ export function macroBarsMarkup(totals, targets) {
   }).join('');
 }
 
+/** «Sale oltre il limite» / «Sale e zuccheri oltre il limite» / «Saturi, sale e zuccheri oltre il limite»: l'avviso nella riga chiusa di «Dettagli». '' se non c'è nulla. */
+export function warningsText(keys) {
+  if (keys.length === 0) return '';
+  const names = keys.map((key, i) => {
+    const label = SHORT_LABELS[key];
+    return i === 0 ? label : label.toLowerCase();
+  });
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
+  return `${list} oltre il limite`;
+}
+const SHORT_LABELS = { fiberG: 'Fibre', satFatG: 'Saturi', saltG: 'Sale', sugarsG: 'Zuccheri' };
+
+/** La riga sotto la barra di un nutriente con obiettivo: cosa vale l'obiettivo e dove si è (testo nostro). */
+function goalLine(kind, grams, status, decimals) {
+  const target = `${formatNutrientGrams(grams, decimals)} g`;
+  if (kind === 'min') return status === 'reached' ? `Obiettivo di almeno ${target} raggiunto ✓` : `Obiettivo: almeno ${target}`;
+  if (status === 'over') return `Oltre il limite di ${target}`;
+  if (status === 'near') return `Vicino al limite di ${target}`;
+  return `Limite: ${target}`;
+}
+
 /** Le righe di «Dettagli»: fibre, grassi saturi, sale e zuccheri del giorno (testo HTML: si prova senza DOM). Ogni riga è il totale dei soli alimenti che riportano il dato,
  *  e quando sono meno di tutti dice quanti ("Fibre 14 g · 6 alimenti su 9"): una somma parziale non si spaccia per completa. Se nessuno lo riporta c'è «—» (a chi ascolta
  *  «nessun dato»), mai «0 g»: «non lo so» non è «0». Niente rosso, niente barre, niente obiettivi: per questi valori non ne imponiamo (sugli zuccheri meno che mai).
  *  `totals` è il risultato di dayExtendedTotals. Solo numeri e testi nostri: innerHTML è sicuro. */
-export function extendedDetailsMarkup(totals) {
+export function extendedDetailsMarkup(totals, goals = {}) {
   return EXTENDED_NUTRIENTS.map(({ key, label, decimals }) => {
     const { amount, coverage } = describeExtendedTotal(totals[key], decimals);
+    const goal = goals[key] ?? null;
+    const check = goal ? nutrientGoalStatus(totals[key], goal, decimals) : null;
+    const over = check?.status === 'over';
     const value = amount === null
       ? '<span aria-hidden="true">—</span><span class="sr-only">nessun dato</span>'
-      : `<span class="whitespace-nowrap">${amount}</span>${coverage ? ` <span class="whitespace-nowrap text-xs font-medium text-muted">· ${coverage}</span>` : ''}`;   // a capo solo tra il totale e la copertura
-    return `<div class="flex items-baseline justify-between gap-3">
+      : `<span class="whitespace-nowrap${over ? ' text-danger' : ''}">${amount}</span>${coverage ? ` <span class="whitespace-nowrap text-xs font-medium text-muted">· ${coverage}</span>` : ''}`;   // a capo solo tra il totale e la copertura
+    const row = `<div class="flex items-baseline justify-between gap-3">
       <dt class="text-muted">${label}</dt>
       <dd class="text-right font-semibold tabular-nums">${value}</dd>
     </div>`;
+    if (!goal) return row;
+    return `<div class="flex flex-col gap-1">${row}${goalBarMarkup(label, amount, goal, check, decimals)}</div>`;
   }).join('');
+}
+
+/** Barra e riga dell'obiettivo di un nutriente. La barra è piena al 100% anche oltre il limite (come i macro); il valore vero lo dice aria-valuetext, a parole.
+ *  Senza dati (status 'none') la barra resta vuota e la riga dice solo l'obiettivo: «non lo so» non si colora. */
+function goalBarMarkup(label, amount, goal, check, decimals) {
+  const { status, percent, partial } = check;
+  const line = goalLine(goal.kind, goal.grams, status, decimals);
+  const fill = status === 'over' ? 'bg-danger' : status === 'reached' ? 'bg-brand' : status === 'near' ? 'bg-carbs' : 'bg-brand';
+  const target = `${formatNutrientGrams(goal.grams, decimals)} g`;
+  const valueText = status === 'none' ? `nessun dato; ${line.toLowerCase()}`
+    : `${amount}${partial ? ' (solo gli alimenti che lo riportano)' : ''} su ${target}: ${line.charAt(0).toLowerCase()}${line.slice(1).replace(' ✓', '')}`;
+  return `<div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${valueText}" class="h-1.5 overflow-hidden rounded-full bg-track">
+        <div class="bar-fill h-1.5 rounded-full ${fill}" style="width:${percent}%"></div>
+      </div>
+      <p aria-hidden="true" class="text-xs ${status === 'over' ? 'font-semibold text-danger' : 'text-muted'}">${line}${partial && status === 'under' ? ' · finora, con i dati che ci sono' : ''}</p>`;
 }

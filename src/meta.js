@@ -1,15 +1,16 @@
 // Logica PURA dei promemoria del dispositivo (`meta`): ultimo backup e suggerimenti già chiusi. Niente DOM, niente storage.
-//   meta = { lastBackupAt: ISO | null, backupSnoozedUntil: ISO | null, installHintDismissed: boolean, weightRange: '30' | '90' | 'all',
+//   meta = { lastBackupAt: ISO | null, backupSnoozedUntil: ISO | null, installHintDismissed: boolean, weightRange: '30' | '90' | 'all', statsPeriod: 'week' | 'month',
 //            appearance: { theme: 'auto' | 'light' | 'dark', textSize: 'normal' | 'large' | 'xlarge', contrast: 'normal' | 'high' }, reminders }
 //   reminders = impostazioni dei promemoria (notifiche dell'app Android): forma e regole in reminders.js
 // `meta` NON entra nel file di backup: dice cosa è successo su QUESTO dispositivo (e le preferenze di vista), non cosa contengono i dati.
 import { defaultReminders, normalizeReminders, updateReminders } from './reminders.js';
 import { BACKUP_REMINDER_DAYS, BACKUP_SNOOZE_DAYS, BACKUP_MIN_DATA_DAYS, WEIGHT_RANGES, DEFAULT_WEIGHT_RANGE,
-  THEME_OPTIONS, TEXT_SIZE_OPTIONS, CONTRAST_OPTIONS, DEFAULT_APPEARANCE } from './config.js';
+  THEME_OPTIONS, TEXT_SIZE_OPTIONS, CONTRAST_OPTIONS, DEFAULT_APPEARANCE, STATS_PERIODS, DEFAULT_STATS_PERIOD } from './config.js';
 
 const MS_PER_DAY = 86_400_000;
 const isIsoDate = v => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 const isWeightRange = id => WEIGHT_RANGES.some(range => range.id === id);
+const isStatsPeriod = id => STATS_PERIODS.some(period => period.id === id);
 
 // Aspetto: per ogni campo, le scelte possibili. Un valore sconosciuto (o assente: utenti di prima) torna al default.
 const APPEARANCE_CHOICES = { theme: THEME_OPTIONS, textSize: TEXT_SIZE_OPTIONS, contrast: CONTRAST_OPTIONS };
@@ -21,7 +22,7 @@ export function normalizeAppearance(raw) {
   return Object.fromEntries(Object.keys(DEFAULT_APPEARANCE).map(field => [field, isChoice(field, source[field]) ? source[field] : DEFAULT_APPEARANCE[field]]));
 }
 
-export const emptyMeta = () => ({ lastBackupAt: null, backupSnoozedUntil: null, installHintDismissed: false, weightRange: DEFAULT_WEIGHT_RANGE,
+export const emptyMeta = () => ({ lastBackupAt: null, backupSnoozedUntil: null, installHintDismissed: false, weightRange: DEFAULT_WEIGHT_RANGE, statsPeriod: DEFAULT_STATS_PERIOD,
   appearance: { ...DEFAULT_APPEARANCE }, reminders: defaultReminders() });
 
 /** Dati letti dal disco (assenti, vecchi o rovinati) -> sempre una forma valida. */
@@ -34,6 +35,7 @@ export function normalizeMeta(raw) {
     weightRange: isWeightRange(raw.weightRange) ? raw.weightRange : DEFAULT_WEIGHT_RANGE,   // chiave salvata prima del selettore -> 30 giorni
     appearance: normalizeAppearance(raw.appearance),                                       // chiave salvata prima di «Aspetto» -> automatico, normale
     reminders: normalizeReminders(raw.reminders),                                           // meta salvata prima dei promemoria -> tutti spenti
+    statsPeriod: isStatsPeriod(raw.statsPeriod) ? raw.statsPeriod : DEFAULT_STATS_PERIOD,  // chiave salvata prima delle statistiche -> settimana
   };
 }
 
@@ -48,6 +50,8 @@ export const setWeightRange = (meta, id) => (isWeightRange(id) ? { ...meta, weig
 export const setAppearance = (meta, field, id) => (isChoice(field, id) ? { ...meta, appearance: { ...normalizeAppearance(meta.appearance), [field]: id } } : meta);
 /** Cambia i promemoria (vedi updateReminders: un valore non valido non passa). */
 export const setReminders = (meta, patch) => ({ ...meta, reminders: updateReminders(meta.reminders, patch) });
+/** Il periodo delle statistiche (settimana o mese). Un id sconosciuto non cambia nulla. */
+export const setStatsPeriod = (meta, id) => (isStatsPeriod(id) ? { ...meta, statsPeriod: id } : meta);
 
 /**
  * Serve un promemoria di backup? null = no.

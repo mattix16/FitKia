@@ -3,6 +3,7 @@ import { mountWater, renderWater } from './water.js';
 import { mountWeight, renderWeight } from './weight.js';
 import { mountSupplements, renderSupplements } from './supplements.js';
 import { mountHistory, renderHistory } from './history.js';
+import { mountStats, renderStats } from './stats.js';
 import { setViewedDay } from '../store.js';
 import { todayKey } from '../log.js';
 import { formatEditingDay } from './format.js';
@@ -11,6 +12,7 @@ const $ = id => document.getElementById(id);
 
 export function mountDiary() {
   mountHistory();
+  mountStats();
   mountWater();
   mountWeight();
   mountSupplements();
@@ -24,6 +26,7 @@ export function renderDiary(state) {
   $('diary-banner').classList.toggle('hidden', isToday);
   if (!isToday) $('diary-banner-text').textContent = formatEditingDay(viewed);
   renderHistory(state);
+  renderStats(state);
   renderWater(state);
   renderWeight(state);
   renderSupplements(state);

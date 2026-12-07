@@ -14,6 +14,21 @@ export const EXTENDED_NUTRIENTS = [
   { key: 'sugarsG', label: 'Zuccheri',      decimals: 1 },
 ];
 export const EXTENDED_KEYS = EXTENDED_NUTRIENTS.map(nutrient => nutrient.key);   // derivato: non si può disallineare
+
+// Obiettivi giornalieri per i nutrienti estesi (statistiche e obiettivi, 2026-12-06). Valori di RIFERIMENTO per un adulto, non prescrizioni mediche:
+//   fibre almeno 25 g (EFSA, LARN); sale al massimo 5 g (OMS); grassi saturi sotto il 10% delle kcal (OMS, LARN); zuccheri totali sotto il 15% delle kcal (LARN).
+// `kind` 'min' = da raggiungere (le fibre), 'max' = da non superare. Con `kcalShare` il valore si ricava dall'obiettivo di kcal (grammi = kcal × quota ÷ kcal per grammo).
+// `limits` = cosa si può scrivere in Impostazioni (grammi). Una chiave per ogni nutriente esteso (un test lo controlla).
+export const NUTRIENT_GOALS = [
+  { key: 'fiberG',  kind: 'min', grams: 25, limits: { min: 5, max: 100 }, reference: 'almeno 25 g' },
+  { key: 'satFatG', kind: 'max', kcalShare: 0.10, kcalPerGram: 9, limits: { min: 5, max: 100 }, reference: 'meno del 10% delle kcal' },
+  { key: 'saltG',   kind: 'max', grams: 5, limits: { min: 1, max: 20 }, reference: 'al massimo 5 g' },
+  { key: 'sugarsG', kind: 'max', kcalShare: 0.15, kcalPerGram: 4, limits: { min: 5, max: 300 }, reference: 'meno del 15% delle kcal' },
+];
+// Cosa vale un nutriente di cui l'utente non ha scelto nulla: 'auto' = il valore di riferimento qui sopra, 'off' = nessun obiettivo.
+export const DEFAULT_NUTRIENT_GOAL = 'auto';
+// Un limite massimo è «quasi raggiunto» dal 90% in su: la Home lo dice prima che si superi.
+export const NUTRIENT_NEAR_SHARE = 0.9;
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
   meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
@@ -114,6 +129,13 @@ export const WEIGHT_RANGES = [
   { id: 'all', label: 'Tutto', days: null },
 ];
 export const DEFAULT_WEIGHT_RANGE = '30';
+// Statistiche settimanali e mensili (pagina Progressi). Settimane da lunedì a domenica, mesi di calendario. L'id si salva in meta.statsPeriod.
+export const STATS_PERIODS = [
+  { id: 'week',  label: 'Settimana' },
+  { id: 'month', label: 'Mese' },
+];
+export const DEFAULT_STATS_PERIOD = 'week';
+export const MAX_STATS_BACK = 24;            // quanti periodi indietro si può andare con «‹» (sei mesi di settimane, due anni di mesi)
 export const WEIGHT_TREND_DAYS = 28;         // finestra con cui si misura il ritmo reale (kg a settimana)
 export const MIN_TREND_KG_PER_WEEK = 0.05;   // sotto questa velocità il trend è "fermo": non si stima una data
 export const MAX_ETA_WEEKS = 104;            // oltre 2 anni non si stima una data
