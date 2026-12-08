@@ -128,7 +128,7 @@ test('matchFoods: i termini che prima non trovavano nulla ora trovano qualcosa',
   for (const query of ['uova', 'caffè', 'spaghetti', 'pizza', 'prosciutto', 'prosciutto crudo', 'prosciutto cotto', 'zucchero', 'birra', 'vino']) {
     assert.ok(matchFoods(query, FOODS).length > 0, query);
   }
-  assert.deepEqual(names('prosciutto cotto'), ['Prosciutto cotto']);
+  assert.equal(names('prosciutto cotto')[0], 'Prosciutto cotto');   // poi i piatti che lo contengono (Pizza prosciutto cotto)
 });
 
 test('matchFoods: parola intera prima delle sottostringhe ("mela" non porta Melanzane in cima)', () => {
@@ -632,7 +632,8 @@ test('una ricetta è un alimento tuo come gli altri: si cerca per nome, si trova
 
 test('ricerca: la stessa radice non basta, serve la stessa parola (singolare o plurale): «pizza» non trova il Tartufo di pizzo, «parmigiano» non trova la parmigiana', () => {
   assert.ok(!names('pizza').some(name => name.startsWith('Tartufo')), names('pizza').join(' | '));
-  assert.deepEqual(names('parmigiano'), ['Parmigiano reggiano']);
+  assert.equal(names('parmigiano')[0], 'Parmigiano reggiano');
+  assert.ok(!names('parmigiano').includes('Parmigiana di melanzane'), names('parmigiano').join(' | '));   // i piatti col parmigiano sì, la parmigiana no
   assert.ok(names('mele').includes('Mela') && names('uova').includes('Uovo intero'));   // plurali e irregolari restano
   const foods = ['Pizzoccheri', 'Pizza', 'Tartufo di pizzo'].map(mk);
   assert.deepEqual(names('pizza', foods), ['Pizza']);

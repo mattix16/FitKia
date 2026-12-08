@@ -3,7 +3,7 @@
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
-import { nameKey, parseQuery } from '../data/searchText.js';
+import { nameKey, parseQuery, wordsOf } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
 import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
@@ -92,15 +92,16 @@ function usage() {
   return { ids: recent.map(item => item.foodId), grams: new Map(recent.map(item => [item.foodId, item.grams])) };
 }
 
-let typedQuantity = { grams: null, count: null };   // la quantità scritta nella ricerca ("100g di pasta", "2 uova"), se c'è
+let typedQuantity = { grams: null, count: null, serving: null };   // la quantità scritta nella ricerca ("100g di pasta", "2 uova"), se c'è
 
 /** I grammi che la ricerca ha scritto per questo alimento: "100g di pasta" = 100 g; "2 uova" = 2 volte la porzione di un uovo (se l'alimento ha una porzione a pezzi).
  *  null se non si è scritta nessuna quantità o non si applica. */
 function typedServing(food) {
-  const { grams, count } = typedQuantity;
+  const { grams, count, serving } = typedQuantity;
   if (grams) return { grams, label: null };
   if (count && food.portions?.length) {
-    const [first] = food.portions;
+    // «2 fette di pizza»: la porzione che si chiama come il contenitore scritto (la fetta, non la pizza intera); se non c'è, la prima.
+    const first = (serving && food.portions.find(portion => wordsOf(portion.label).some(word => word.startsWith(serving)))) || food.portions[0];
     const unit = first.grams / (Number(/^\d+/.exec(first.label)?.[0]) || 1);          // "2 fette · 29 g" = 14,5 g a fetta
     const total = Math.round(count * unit * 10) / 10;
     if (total >= LIMITS.grams.min && total <= LIMITS.grams.max) return { grams: total, label: null };
@@ -222,7 +223,7 @@ async function showResults() {
   barcodeNote = '';
   if (barcodeCode) return showBarcode(token, barcodeCode);   // un codice a barre scritto o incollato: niente ricerca per nome
   const parsed = parseQuery(text);                       // "una mela" -> mela; "100g di pasta" -> pasta e 100 g; "2 uova" -> uova e 2 pezzi
-  typedQuantity = { grams: parsed.grams, count: parsed.count };
+  typedQuantity = { grams: parsed.grams, count: parsed.count, serving: parsed.serving ?? null };
   let query = parsed.text;                               // ciò che si cerca davvero: il testo ripulito, o il suo refuso corretto
   const used = new Set(usage().ids);                     // gli alimenti registrati di recente: a parità vengono prima
   let curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
@@ -261,7 +262,7 @@ async function showResults() {
  *  trovato = una riga come le altre (con il «+»); non trovato = una riga che dice perché (cifra sbagliata, prodotto che non c'è, dizionario non disponibile) e, sotto,
  *  l'alimento tuo da creare. Il «null» di bigDictionary.find vale «non c'è» solo se il dizionario è pronto: barcodeOutcome guarda lo stato. */
 async function showBarcode(token, code) {
-  typedQuantity = { grams: null, count: null };
+  typedQuantity = { grams: null, count: null, serving: null };
   results = [];
   bigResults = [];
   bigTotal = 0;
@@ -537,7 +538,9 @@ function showCustomActions(food) {
   const show = Boolean(food) && !food.recipe;
   $('food-custom-actions').classList.toggle('hidden', !show);
   if (!show) return;
-  $('food-custom-note').textContent = !food.custom ? 'Valori sbagliati?' : getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo';
+  // Un piatto comune dice da dove vengono i suoi valori (dishes.js): misurati dal CREA o stimati da una ricetta tipica. «Copia e correggi» resta accanto.
+  $('food-custom-note').textContent = food.custom ? (getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo')
+    : food.source?.startsWith('CREA') ? 'Valori misurati (tabelle CREA)' : food.source === 'ricetta' ? 'Stima da una ricetta tipica' : 'Valori sbagliati?';
   $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
   $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
 }

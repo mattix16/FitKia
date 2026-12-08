@@ -25,6 +25,7 @@ import { isPer100Amount, isPortion } from '../nutrition.js';
 import { normalizeRecipe } from '../recipes.js';
 import { foldText, stemWord, wordsOf, queryWords, wordForms } from './searchText.js';
 import { createSpeller, correctQuery } from './spelling.js';
+import { CREA_DISHES, RECIPE_DISHES } from './dishes.js';
 
 export const FOODS = [
   // Latticini e uova
@@ -81,7 +82,6 @@ export const FOODS = [
   { id: 'panna-fresca', name: 'Panna fresca', per100g: { kcal: 337, protein: 2, carbs: 3, fat: 35 }, portions: [{ label: '1 cucchiaio', grams: 15 }] },
   { id: 'panna-cucina', name: 'Panna da cucina', per100g: { kcal: 205, protein: 2.5, carbs: 3.5, fat: 20 }, portions: [{ label: '1 brick piccolo', grams: 125 }] },
   { id: 'uovo-sodo', name: 'Uovo sodo', per100g: { kcal: 155, protein: 12.6, carbs: 1.1, fat: 10.6 }, portions: [{ label: '1 uovo', grams: 50 }] },
-  { id: 'frittata', name: 'Frittata', per100g: { kcal: 190, protein: 11, carbs: 1, fat: 15.5 }, portions: [{ label: '1 frittata di 2 uova', grams: 130 }] },
   { id: 'tuorlo', name: "Tuorlo d'uovo", per100g: { kcal: 322, protein: 16, carbs: 3.6, fat: 27 }, portions: [{ label: '1 tuorlo', grams: 18 }], aliases: ['tuorlo di uovo', 'rosso d\'uovo'] },
   { id: 'brie', name: 'Brie', per100g: { kcal: 334, protein: 21, carbs: 0.5, fat: 28 }, aliases: ['camembert'] },
   // Cereali, pane e colazione
@@ -133,8 +133,6 @@ export const FOODS = [
   { id: 'patate-dolci',    name: 'Patate dolci',               per100g: { kcal: 86,  protein: 1.6,  carbs: 20,  fat: 0.1 } },
   { id: 'gnocchi',         name: 'Gnocchi di patate',          per100g: { kcal: 150, protein: 3.5,  carbs: 33,  fat: 0.5 }, portions: [{ label: '1 porzione', grams: 150 }] },
   { id: 'piadina',         name: 'Piadina',                    per100g: { kcal: 300, protein: 8,    carbs: 49,  fat: 8 }, portions: [{ label: '1 piadina', grams: 100 }] },
-  { id: 'pizza-margherita', name: 'Pizza margherita',          per100g: { kcal: 270, protein: 11,   carbs: 33,  fat: 10 }, portions: [{ label: '1 pizza', grams: 350 }],
-    aliases: ['margherita'] },
   { id: 'cornetto',        name: 'Cornetto',                   per100g: { kcal: 400, protein: 8,    carbs: 45,  fat: 20 }, portions: [{ label: '1 cornetto', grams: 50 }],
     aliases: ['brioche', 'croissant'] },
   { id: 'crackers',        name: 'Crackers',                   per100g: { kcal: 430, protein: 10,   carbs: 70,  fat: 12 }, portions: [{ label: '1 confezione', grams: 25 }] },
@@ -201,7 +199,6 @@ export const FOODS = [
   { id: 'gamberi',         name: 'Gamberi',                    per100g: { kcal: 85,  protein: 18,   carbs: 0.2, fat: 1 } },
   { id: 'calamari',        name: 'Calamari',                   per100g: { kcal: 82,  protein: 15,   carbs: 1.5, fat: 1.3 } },
   { id: 'cotoletta-pollo', name: 'Cotoletta di pollo impanata', per100g: { kcal: 250, protein: 18, carbs: 12, fat: 14 }, portions: [{ label: '1 cotoletta', grams: 100 }] },
-  { id: 'nuggets-pollo', name: 'Nuggets di pollo', per100g: { kcal: 270, protein: 15, carbs: 17, fat: 16 }, portions: [{ label: '6 nuggets', grams: 108 }, { label: '1 nugget', grams: 18 }] },
   { id: 'fesa-tacchino', name: 'Fesa di tacchino (affettato)', per100g: { kcal: 110, protein: 20, carbs: 1.5, fat: 2.5 }, portions: [{ label: '1 fetta', grams: 15 }], aliases: ['tacchino arrosto'] },
   { id: 'macinato-tacchino', name: 'Macinato di tacchino', per100g: { kcal: 150, protein: 19, carbs: 0, fat: 8 } },
   { id: 'coniglio', name: 'Coniglio', per100g: { kcal: 135, protein: 21, carbs: 0, fat: 5.5 } },
@@ -244,7 +241,6 @@ export const FOODS = [
   { id: 'fagioli',         name: 'Fagioli borlotti (cotti)',   per100g: { kcal: 127, protein: 9,    carbs: 23,  fat: 0.5 } },
   { id: 'piselli',         name: 'Piselli (cotti)',            per100g: { kcal: 84,  protein: 5.4,  carbs: 15.6, fat: 0.2 } },
   { id: 'tofu',            name: 'Tofu',                       per100g: { kcal: 76,  protein: 8,    carbs: 1.9, fat: 4.8 } },
-  { id: 'hummus',          name: 'Hummus',                     per100g: { kcal: 170, protein: 8,    carbs: 14,  fat: 10 }, portions: [{ label: '1 cucchiaio', grams: 15 }] },
   { id: 'fagioli-cannellini', name: 'Fagioli cannellini (cotti)', per100g: { kcal: 125, protein: 9, carbs: 20, fat: 0.6 } },
   { id: 'fagioli-neri', name: 'Fagioli neri (cotti)', per100g: { kcal: 132, protein: 8.9, carbs: 23.7, fat: 0.5 } },
   { id: 'fave', name: 'Fave (cotte)', per100g: { kcal: 110, protein: 7.6, carbs: 19.7, fat: 0.4 } },
@@ -305,7 +301,6 @@ export const FOODS = [
   { id: 'patate-lesse', name: 'Patate (lesse)', per100g: { kcal: 87, protein: 1.9, carbs: 20, fat: 0.1 } },
   { id: 'patate-forno', name: 'Patate al forno', per100g: { kcal: 125, protein: 2.5, carbs: 19, fat: 4.5 } },
   { id: 'pure-patate', name: 'Purè di patate', per100g: { kcal: 95, protein: 2, carbs: 15, fat: 3 } },
-  { id: 'patatine-fritte', name: 'Patatine fritte', per100g: { kcal: 312, protein: 3.4, carbs: 41, fat: 15 }, portions: [{ label: '1 porzione', grams: 120 }], aliases: ['french fries', 'patate fritte'] },
   // Frutta
   { id: 'banana',          name: 'Banana',                     per100g: { kcal: 89,  protein: 1.1,  carbs: 23,  fat: 0.3 }, portions: [{ label: '1 media', grams: 120 }] },
   { id: 'mela',            name: 'Mela',                       per100g: { kcal: 52,  protein: 0.3,  carbs: 14,  fat: 0.2 }, portions: [{ label: '1 media', grams: 150 }] },
@@ -385,9 +380,7 @@ export const FOODS = [
   { id: 'ketchup', name: 'Ketchup', per100g: { kcal: 105, protein: 1.2, carbs: 25, fat: 0.1 }, portions: [{ label: '1 cucchiaio', grams: 15 }] },
   { id: 'senape', name: 'Senape', per100g: { kcal: 66, protein: 4, carbs: 6, fat: 3.5 }, portions: [{ label: '1 cucchiaino', grams: 5 }] },
   { id: 'pesto', name: 'Pesto alla genovese', per100g: { kcal: 480, protein: 5, carbs: 4, fat: 49 }, portions: [{ label: '1 cucchiaio', grams: 15 }] },
-  { id: 'ragu', name: 'Ragù di carne', per100g: { kcal: 135, protein: 8, carbs: 5, fat: 9 }, portions: [{ label: '1 porzione', grams: 80 }] },
   { id: 'sugo-pomodoro', name: 'Sugo al pomodoro (pronto)', per100g: { kcal: 55, protein: 1.4, carbs: 7, fat: 2.2 }, portions: [{ label: '1 porzione', grams: 100 }] },
-  { id: 'besciamella', name: 'Besciamella', per100g: { kcal: 120, protein: 3.5, carbs: 9, fat: 7.5 } },
   { id: 'concentrato-pomodoro', name: 'Concentrato di pomodoro', per100g: { kcal: 82, protein: 4.3, carbs: 18.9, fat: 0.5 }, portions: [{ label: '1 cucchiaio', grams: 15 }] },
   { id: 'zucchero-canna', name: 'Zucchero di canna', per100g: { kcal: 390, protein: 0, carbs: 99.5, fat: 0 }, portions: [{ label: '1 cucchiaino', grams: 5 }] },
   { id: 'sciroppo-acero', name: "Sciroppo d'acero", per100g: { kcal: 260, protein: 0, carbs: 67, fat: 0.1 }, portions: [{ label: '1 cucchiaio', grams: 20 }], aliases: ['sciroppo di acero'] },
@@ -399,7 +392,6 @@ export const FOODS = [
   { id: 'ciambellone', name: 'Ciambellone', per100g: { kcal: 360, protein: 6, carbs: 52, fat: 14 }, portions: [{ label: '1 fetta', grams: 70 }] },
   { id: 'muffin', name: 'Muffin', per100g: { kcal: 380, protein: 5, carbs: 52, fat: 17 }, portions: [{ label: '1 muffin', grams: 80 }] },
   { id: 'donut', name: 'Ciambella (donut)', per100g: { kcal: 420, protein: 5, carbs: 50, fat: 22 }, portions: [{ label: '1 donut', grams: 60 }] },
-  { id: 'cannolo', name: 'Cannolo siciliano', per100g: { kcal: 360, protein: 7, carbs: 40, fat: 19 }, portions: [{ label: '1 cannolo', grams: 80 }] },
   { id: 'baba', name: 'Babà', per100g: { kcal: 290, protein: 5, carbs: 48, fat: 8.5 }, portions: [{ label: '1 babà', grams: 80 }] },
   { id: 'sfogliatella', name: 'Sfogliatella riccia', per100g: { kcal: 370, protein: 7, carbs: 50, fat: 16 }, portions: [{ label: '1 sfogliatella', grams: 100 }] },
   { id: 'panettone', name: 'Panettone', per100g: { kcal: 365, protein: 7, carbs: 56, fat: 12.5 }, portions: [{ label: '1 fetta', grams: 80 }] },
@@ -416,30 +408,19 @@ export const FOODS = [
   { id: 'ghiacciolo', name: 'Ghiacciolo', per100g: { kcal: 70, protein: 0, carbs: 18, fat: 0 }, portions: [{ label: '1 ghiacciolo', grams: 60 }] },
   { id: 'biscotti-ripieni', name: 'Biscotti ripieni alla crema', per100g: { kcal: 480, protein: 4.5, carbs: 70, fat: 20 }, portions: [{ label: '1 biscotto', grams: 11 }] },
   { id: 'cioccolato-bianco', name: 'Cioccolato bianco', per100g: { kcal: 560, protein: 6, carbs: 58, fat: 33 }, portions: [{ label: '1 quadretto', grams: 10 }] },
+  // Piatti comuni con i valori misurati dal CREA (dishes.js: lì le fonti); quelli calcolati da una ricetta tipica si aggiungono in fondo (vedi dishFromRecipe).
+  ...CREA_DISHES,
   // Piatti pronti e ricette (valori medi per 100 g di piatto cotto: cambiano molto da ricetta a ricetta, soprattutto fuori casa)
-  { id: 'pasta-pomodoro', name: 'Pasta al pomodoro', per100g: { kcal: 150, protein: 5, carbs: 28, fat: 2.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-ragu', name: 'Pasta al ragù', per100g: { kcal: 170, protein: 8, carbs: 24, fat: 5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-carbonara', name: 'Pasta alla carbonara', per100g: { kcal: 220, protein: 9, carbs: 22, fat: 11 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-amatriciana', name: "Pasta all'amatriciana", per100g: { kcal: 190, protein: 8, carbs: 24, fat: 7 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-cacio-pepe', name: 'Pasta cacio e pepe', per100g: { kcal: 210, protein: 9, carbs: 25, fat: 8.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-aglio-olio', name: 'Pasta aglio olio e peperoncino', per100g: { kcal: 190, protein: 5, carbs: 27, fat: 6.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-pesto', name: 'Pasta al pesto', per100g: { kcal: 210, protein: 6, carbs: 26, fat: 9 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'pasta-forno', name: 'Pasta al forno', per100g: { kcal: 200, protein: 9, carbs: 19, fat: 9.5 }, portions: [{ label: '1 porzione', grams: 300 }] },
-  { id: 'lasagne', name: 'Lasagne alla bolognese', per100g: { kcal: 165, protein: 8, carbs: 16, fat: 7.5 }, portions: [{ label: '1 porzione', grams: 250 }] },
   { id: 'cannelloni', name: 'Cannelloni ricotta e spinaci', per100g: { kcal: 150, protein: 7, carbs: 14, fat: 7.5 }, portions: [{ label: '1 porzione', grams: 250 }] },
   { id: 'tortellini-brodo', name: 'Tortellini in brodo', per100g: { kcal: 75, protein: 4.5, carbs: 9, fat: 2.2 }, portions: [{ label: '1 piatto', grams: 350 }] },
-  { id: 'gnocchi-pomodoro', name: 'Gnocchi al pomodoro', per100g: { kcal: 130, protein: 3, carbs: 26, fat: 1.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'risotto-milanese', name: 'Risotto alla milanese', per100g: { kcal: 150, protein: 3.5, carbs: 26, fat: 3.5 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['risotto allo zafferano'] },
   { id: 'risotto-funghi', name: 'Risotto ai funghi', per100g: { kcal: 140, protein: 3.5, carbs: 24, fat: 3.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'insalata-riso', name: 'Insalata di riso', per100g: { kcal: 150, protein: 4, carbs: 22, fat: 5.5 }, portions: [{ label: '1 piatto', grams: 250 }] },
   { id: 'minestrone', name: 'Minestrone di verdure', per100g: { kcal: 38, protein: 1.8, carbs: 5.5, fat: 0.8 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['minestrone'] },
-  { id: 'pasta-fagioli', name: 'Pasta e fagioli', per100g: { kcal: 105, protein: 5, carbs: 15, fat: 2.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'zuppa-legumi', name: 'Zuppa di legumi', per100g: { kcal: 85, protein: 5, carbs: 12, fat: 1.5 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['zuppa di lenticchie', 'zuppa di ceci'] },
-  { id: 'parmigiana-melanzane', name: 'Parmigiana di melanzane', per100g: { kcal: 150, protein: 7, carbs: 6, fat: 11 }, portions: [{ label: '1 porzione', grams: 250 }], aliases: ['parmigiana'] },
   { id: 'polpette', name: 'Polpette di carne', per100g: { kcal: 230, protein: 15, carbs: 8, fat: 15 }, portions: [{ label: '1 polpetta', grams: 40 }] },
-  { id: 'spezzatino', name: 'Spezzatino di manzo', per100g: { kcal: 150, protein: 17, carbs: 4, fat: 7 }, portions: [{ label: '1 porzione', grams: 200 }] },
   { id: 'caprese', name: 'Insalata caprese', per100g: { kcal: 185, protein: 10, carbs: 2.5, fat: 15 }, portions: [{ label: '1 piatto', grams: 200 }], aliases: ['caprese'] },
-  { id: 'falafel', name: 'Falafel', per100g: { kcal: 333, protein: 13, carbs: 32, fat: 18 }, portions: [{ label: '1 falafel', grams: 20 }] },
   { id: 'pizza-marinara', name: 'Pizza marinara', per100g: { kcal: 230, protein: 6, carbs: 38, fat: 6 }, portions: [{ label: '1 pizza', grams: 300 }] },
   { id: 'pizza-4-formaggi', name: 'Pizza quattro formaggi', per100g: { kcal: 285, protein: 13, carbs: 30, fat: 12.5 }, portions: [{ label: '1 pizza', grams: 400 }], aliases: ['4 formaggi'] },
   { id: 'pizza-diavola', name: 'Pizza diavola', per100g: { kcal: 275, protein: 11, carbs: 30, fat: 11.5 }, portions: [{ label: '1 pizza', grams: 380 }] },
@@ -447,8 +428,6 @@ export const FOODS = [
   { id: 'pizza-bianca', name: 'Pizza bianca', per100g: { kcal: 270, protein: 7, carbs: 48, fat: 5.5 }, portions: [{ label: '1 pezzo', grams: 100 }], aliases: ['focaccia romana'] },
   { id: 'panino-prosciutto', name: 'Panino prosciutto e formaggio', per100g: { kcal: 260, protein: 13, carbs: 28, fat: 10 }, portions: [{ label: '1 panino', grams: 150 }] },
   { id: 'tramezzino', name: 'Tramezzino', per100g: { kcal: 250, protein: 8, carbs: 24, fat: 13 }, portions: [{ label: '1 triangolo', grams: 60 }] },
-  { id: 'hamburger-panino', name: 'Hamburger (panino)', per100g: { kcal: 250, protein: 13, carbs: 27, fat: 10 }, portions: [{ label: '1 panino', grams: 120 }] },
-  { id: 'cheeseburger', name: 'Cheeseburger', per100g: { kcal: 265, protein: 14, carbs: 26, fat: 12.5 }, portions: [{ label: '1 panino', grams: 130 }] },
   // Big Mac: valori per 100 g (229 kcal; 524 kcal il panino intero, 229 g) dalla pagina ufficiale di McDonald's Belgio, letta il 27/11/2026 (la pagina italiana non era raggiungibile): è lo stesso panino.
   { id: 'big-mac', name: 'Big Mac', per100g: { kcal: 229, protein: 12, carbs: 19, fat: 12 }, portions: [{ label: '1 panino', grams: 229 }], aliases: ["McDonald's", 'McDonalds'] },
   { id: 'hot-dog', name: 'Hot dog (con panino)', per100g: { kcal: 270, protein: 10, carbs: 26, fat: 14 }, portions: [{ label: '1 hot dog', grams: 120 }] },
@@ -460,8 +439,6 @@ export const FOODS = [
   { id: 'pasta-tonno', name: 'Pasta al tonno', per100g: { kcal: 175, protein: 8, carbs: 24, fat: 5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'insalata-pasta', name: 'Insalata di pasta', per100g: { kcal: 160, protein: 5, carbs: 22, fat: 6 }, portions: [{ label: '1 piatto', grams: 250 }], aliases: ['pasta fredda'] },
   { id: 'bruschetta', name: 'Bruschetta al pomodoro', per100g: { kcal: 200, protein: 5, carbs: 28, fat: 7.5 }, portions: [{ label: '1 fetta', grams: 60 }] },
-  { id: 'riso-cantonese', name: 'Riso alla cantonese', per100g: { kcal: 170, protein: 5, carbs: 26, fat: 5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'involtini-primavera', name: 'Involtini primavera', per100g: { kcal: 230, protein: 4, carbs: 28, fat: 11 }, portions: [{ label: '1 involtino', grams: 80 }] },
   // Bevande (per 100 g ≈ 100 ml)
   { id: 'caffe',           name: 'Caffè (espresso)',           per100g: { kcal: 2,   protein: 0.1,  carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazzina', grams: 30 }],
     aliases: ['espresso'] },
@@ -508,7 +485,6 @@ export const FOODS = [
   { id: 'pizzoccheri-valtellinesi', name: 'Pizzoccheri alla valtellinese', per100g: { kcal: 175, protein: 6.5, carbs: 20, fat: 7.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'orecchiette-cime-di-rapa', name: 'Orecchiette alle cime di rapa', per100g: { kcal: 150, protein: 5, carbs: 24, fat: 3.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'pasta-alla-norma', name: 'Pasta alla norma', per100g: { kcal: 165, protein: 5.5, carbs: 24, fat: 5.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
-  { id: 'pasta-alle-vongole', name: 'Pasta alle vongole', per100g: { kcal: 150, protein: 7, carbs: 22, fat: 3.5 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['spaghetti alle vongole'] },
   { id: 'pasta-allo-scoglio', name: 'Pasta allo scoglio', per100g: { kcal: 140, protein: 8, carbs: 20, fat: 3.5 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['spaghetti allo scoglio'] },
   { id: 'pasta-alla-gricia', name: 'Pasta alla gricia', per100g: { kcal: 210, protein: 8, carbs: 24, fat: 9 }, portions: [{ label: '1 piatto', grams: 300 }], aliases: ['gricia'] },
   { id: 'pasta-e-patate', name: 'Pasta e patate', per100g: { kcal: 110, protein: 3.5, carbs: 18, fat: 2.5 }, portions: [{ label: '1 piatto', grams: 300 }] },
@@ -527,7 +503,6 @@ export const FOODS = [
   { id: 'focaccia-di-recco', name: 'Focaccia di Recco', per100g: { kcal: 320, protein: 12, carbs: 30, fat: 17 }, portions: [{ label: '1 trancio', grams: 100 }], aliases: ['focaccia al formaggio'] },
   { id: 'gnocco-fritto', name: 'Gnocco fritto', per100g: { kcal: 360, protein: 8, carbs: 40, fat: 19 }, portions: [{ label: '1 porzione', grams: 100 }], aliases: ['crescentina fritta', 'torta fritta'] },
   { id: 'saltimbocca-alla-romana', name: 'Saltimbocca alla romana', per100g: { kcal: 190, protein: 22, carbs: 1, fat: 11 }, portions: [{ label: '1 porzione', grams: 150 }] },
-  { id: 'scaloppine-al-limone', name: 'Scaloppine al limone', per100g: { kcal: 150, protein: 20, carbs: 4, fat: 6 }, portions: [{ label: '1 porzione', grams: 150 }], aliases: ['scaloppina'] },
   { id: 'ossobuco-alla-milanese', name: 'Ossobuco alla milanese', per100g: { kcal: 175, protein: 21, carbs: 3, fat: 8.5 }, portions: [{ label: '1 porzione', grams: 200 }], aliases: ['osso buco'] },
   { id: 'arrosto-di-vitello', name: 'Arrosto di vitello', per100g: { kcal: 150, protein: 22, carbs: 0.5, fat: 6.5 }, portions: [{ label: '1 porzione', grams: 120 }] },
   { id: 'trippa-alla-fiorentina', name: 'Trippa alla fiorentina', per100g: { kcal: 110, protein: 12, carbs: 3, fat: 5.5 }, portions: [{ label: '1 porzione', grams: 200 }] },
@@ -543,7 +518,6 @@ export const FOODS = [
   { id: 'culatello-di-zibello', name: 'Culatello di Zibello', per100g: { kcal: 290, protein: 25, carbs: 0, fat: 21 }, portions: [{ label: '1 porzione', grams: 50 }] },
   { id: 'nduja', name: 'Nduja calabrese', per100g: { kcal: 450, protein: 18, carbs: 1, fat: 42 }, portions: [{ label: '1 cucchiaio', grams: 20 }], aliases: ["'nduja"] },
   { id: 'bollito-misto', name: 'Bollito misto', per100g: { kcal: 190, protein: 26, carbs: 0, fat: 9.5 }, portions: [{ label: '1 porzione', grams: 200 }] },
-  { id: 'brasato-al-barolo', name: 'Brasato al Barolo', per100g: { kcal: 200, protein: 25, carbs: 3, fat: 10 }, portions: [{ label: '1 porzione', grams: 200 }], aliases: ['brasato'] },
   { id: 'baccala-mantecato', name: 'Baccalà mantecato', per100g: { kcal: 220, protein: 15, carbs: 1, fat: 17 }, portions: [{ label: '1 porzione', grams: 100 }] },
   { id: 'caciocavallo', name: 'Caciocavallo', per100g: { kcal: 395, protein: 28, carbs: 1, fat: 31 }, portions: [{ label: '1 fetta', grams: 30 }] },
   { id: 'ricotta-di-pecora', name: 'Ricotta di pecora', per100g: { kcal: 160, protein: 9, carbs: 3.5, fat: 12.5 }, portions: [{ label: '1 porzione', grams: 100 }] },
@@ -568,17 +542,14 @@ export const FOODS = [
   { id: 'zeppola-di-san-giuseppe', name: 'Zeppola di San Giuseppe', per100g: { kcal: 380, protein: 5, carbs: 45, fat: 20 }, portions: [{ label: '1 zeppola', grams: 90 }], aliases: ['zeppole'] },
   { id: 'cassata-siciliana', name: 'Cassata siciliana', per100g: { kcal: 340, protein: 6, carbs: 50, fat: 13 }, portions: [{ label: '1 fetta', grams: 100 }] },
   { id: 'torta-della-nonna', name: 'Torta della nonna', per100g: { kcal: 350, protein: 6, carbs: 42, fat: 17 }, portions: [{ label: '1 fetta', grams: 100 }] },
-  { id: 'torta-di-mele', name: 'Torta di mele', per100g: { kcal: 275, protein: 4, carbs: 42, fat: 10 }, portions: [{ label: '1 fetta', grams: 100 }] },
   { id: 'ricciarelli', name: 'Ricciarelli', per100g: { kcal: 400, protein: 7, carbs: 62, fat: 14 }, portions: [{ label: '1 ricciarello', grams: 25 }] },
   { id: 'zabaione', name: 'Zabaione', per100g: { kcal: 140, protein: 4.5, carbs: 17, fat: 5.5 }, portions: [{ label: '1 coppa', grams: 100 }], aliases: ['zabaglione'] },
   { id: 'granita', name: 'Granita', per100g: { kcal: 85, protein: 0, carbs: 21, fat: 0 }, portions: [{ label: '1 porzione', grams: 150 }], aliases: ['granita al limone'] },
   { id: 'tartufo-gelato', name: 'Tartufo (gelato)', per100g: { kcal: 280, protein: 4, carbs: 30, fat: 16 }, portions: [{ label: '1 tartufo', grams: 100 }], aliases: ['tartufo di pizzo'] },
   { id: 'semifreddo', name: 'Semifreddo', per100g: { kcal: 290, protein: 5, carbs: 25, fat: 19 }, portions: [{ label: '1 porzione', grams: 100 }] },
   { id: 'strudel-di-mele', name: 'Strudel di mele', per100g: { kcal: 270, protein: 3.5, carbs: 37, fat: 12 }, portions: [{ label: '1 fetta', grams: 100 }], aliases: ['strudel'] },
-  { id: 'pastiera-napoletana', name: 'Pastiera napoletana', per100g: { kcal: 330, protein: 8, carbs: 46, fat: 13 }, portions: [{ label: '1 fetta', grams: 100 }], aliases: ['pastiera'] },
   { id: 'struffoli', name: 'Struffoli', per100g: { kcal: 430, protein: 6, carbs: 60, fat: 18 }, portions: [{ label: '1 porzione', grams: 50 }] },
   { id: 'chiacchiere-di-carnevale', name: 'Chiacchiere di Carnevale', per100g: { kcal: 470, protein: 6.5, carbs: 60, fat: 23 }, portions: [{ label: '1 porzione', grams: 50 }], aliases: ['chiacchiere', 'frappe', 'bugie', 'cenci'] },
-  { id: 'castagnaccio', name: 'Castagnaccio', per100g: { kcal: 250, protein: 4.5, carbs: 39, fat: 8.5 }, portions: [{ label: '1 fetta', grams: 80 }] },
   { id: 'torta-caprese', name: 'Torta caprese', per100g: { kcal: 440, protein: 9, carbs: 38, fat: 28 }, portions: [{ label: '1 fetta', grams: 100 }] },
   { id: 'torta-al-cioccolato', name: 'Torta al cioccolato', per100g: { kcal: 390, protein: 5.5, carbs: 50, fat: 19 }, portions: [{ label: '1 fetta', grams: 100 }] },
   { id: 'crema-pasticcera', name: 'Crema pasticcera', per100g: { kcal: 160, protein: 3.5, carbs: 24, fat: 5.5 }, portions: [{ label: '1 porzione', grams: 100 }] },
@@ -589,7 +560,6 @@ export const FOODS = [
   { id: 'puntarelle', name: 'Puntarelle', per100g: { kcal: 20, protein: 1.9, carbs: 2.8, fat: 0.3 }, portions: [{ label: '1 porzione', grams: 100 }] },
   { id: 'giardiniera', name: 'Giardiniera', per100g: { kcal: 25, protein: 0.8, carbs: 4.5, fat: 0.2 }, portions: [{ label: '1 porzione', grams: 50 }], aliases: ['sottaceti'] },
   { id: 'melanzane-grigliate', name: 'Melanzane grigliate', per100g: { kcal: 75, protein: 1.5, carbs: 4, fat: 6 }, portions: [{ label: '1 porzione', grams: 150 }] },
-  { id: 'zucchine-grigliate', name: 'Zucchine grigliate', per100g: { kcal: 55, protein: 1.8, carbs: 2.5, fat: 4 }, portions: [{ label: '1 porzione', grams: 150 }] },
   { id: 'farinata-di-ceci', name: 'Farinata di ceci', per100g: { kcal: 195, protein: 8, carbs: 20, fat: 9 }, portions: [{ label: '1 porzione', grams: 120 }], aliases: ['farinata', 'cecina'] },
   { id: 'vermouth', alcohol: true, name: 'Vermouth', per100g: { kcal: 150, protein: 0, carbs: 15, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 60 }], aliases: ['vermut'] },
   { id: 'lambrusco', alcohol: true, name: 'Lambrusco', per100g: { kcal: 70, protein: 0.2, carbs: 2, fat: 0 }, portions: [{ label: '1 calice', grams: 150 }] },
@@ -648,6 +618,40 @@ export const FOODS = [
   { id: 'special-k-barretta', name: 'Special K (barretta)', per100g: { kcal: 395, protein: 7, carbs: 65.1, fat: 9.3 }, portions: [{ label: '1 barretta', grams: 22 }] },
   { id: 'sottilette', name: 'Sottilette', per100g: { kcal: 224, protein: 17, carbs: 4.5, fat: 14 }, portions: [{ label: '2 fette', grams: 29 }, { label: '1 fetta', grams: 14 }] },
 ];
+
+const DISH_EXTENDED = ['fiberG', 'satFatG', 'sugarsG'];   // il sale no: quello da cucina non è negli ingredienti (vedi dishes.js)
+const FIRST_COURSE = new Set(['pasta-cotta', 'pasta-uovo', 'tortellini', 'gnocchi', 'riso-cotto', 'couscous-cotto', 'farro', 'zucca']);
+
+/**
+ * Un piatto di RECIPE_DISHES con i suoi valori per 100 g: la somma degli ingredienti (`[id, grammi]`, 'acqua' = 0 kcal) divisa per il peso del piatto finito
+ * (`cooked`, se no la somma). Fibre, saturi e zuccheri solo se li conoscono TUTTI gli ingredienti (mai uno zero inventato). Le porzioni: quelle date
+ * (o una funzione del peso del piatto), altrimenti il piatto intero come «1 piatto» (primi) o «1 porzione» (il resto), con quella del ristorante.
+ * Un ingrediente che non esiste è un errore di battitura: si ferma tutto subito (il test lo vede).
+ */
+export function dishFromRecipe({ recipe, cooked, portions, ...dish }, lookup) {
+  const parts = recipe.map(([id, grams]) => {
+    if (id === 'acqua') return { grams, per100g: { kcal: 0, protein: 0, carbs: 0, fat: 0, fiberG: 0, satFatG: 0, sugarsG: 0 } };
+    const food = lookup(id);
+    if (!food) throw new Error(`${dish.id}: ingrediente sconosciuto «${id}»`);
+    return { grams, per100g: food.per100g };
+  });
+  const weight = cooked ?? parts.reduce((sum, part) => sum + part.grams, 0);
+  const total = key => parts.reduce((sum, part) => sum + (part.per100g[key] * part.grams) / 100, 0);
+  const per100 = key => Math.round((total(key) / weight) * 1000) / 10;
+  const per100g = { kcal: Math.round((total('kcal') / weight) * 100), protein: per100('protein'), carbs: per100('carbs'), fat: per100('fat') };
+  for (const key of DISH_EXTENDED) if (parts.every(part => Number.isFinite(part.per100g[key]))) per100g[key] = per100(key);
+  const ownPortions = typeof portions === 'function' ? portions(weight) : portions;
+  const restaurant = (label, factor) => ({ label: `${label} al ristorante`, grams: Math.round((weight * factor) / 10) * 10 });
+  const defaultPortions = FIRST_COURSE.has(recipe[0][0])
+    ? [{ label: '1 piatto', grams: weight }, restaurant('1 piatto', 1.4)]
+    : [{ label: '1 porzione', grams: weight }, restaurant('1 porzione', 1.3)];
+  return { ...dish, source: 'ricetta', per100g, portions: ownPortions ?? defaultPortions };
+}
+
+{
+  const curated = new Map(flatFoods(FOODS).map(food => [food.id, food]));
+  FOODS.push(...RECIPE_DISHES.map(dish => dishFromRecipe(dish, id => curated.get(id))));
+}
 
 /** Dizionario + alimenti personali (quelli tuoi vengono prima). */
 const allFoods = custom => [...custom, ...FOODS];

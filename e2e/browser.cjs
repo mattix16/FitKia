@@ -98,6 +98,18 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => document.querySelectorAll('#food-results [data-quick-add-id]').length > 0);
   await $('#food-results [data-quick-add-id]').first().click();
   ok('il «+» di una riga aggiunge subito la porzione proposta', Object.values((await stored('fitkia:v1:logs')) ?? {})[0]?.lunch?.length === 1);
+  // piatti comuni senza marchio: in cima, tra gli «Alimenti comuni», con la porzione scritta nella ricerca
+  await page.fill('#food-search', 'carbonara');
+  await page.waitForFunction(() => /Pasta alla carbonara/.test(document.getElementById('food-results').textContent));
+  ok('«carbonara»: il primo risultato è il piatto, tra gli «Alimenti comuni»', (await $('#food-results [data-food-id]').first().getAttribute('data-food-id')) === 'pasta-carbonara'
+    && (await $('#food-results [data-section]').first().getAttribute('data-section')) === 'common');
+  await $('#food-results [data-food-id]').first().click();
+  ok('un piatto comune dice da dove vengono i valori, e offre il piatto del ristorante', /tabelle CREA/.test(await text('#food-custom-note'))
+    && /al ristorante/.test(await text('#food-portions')), await text('#food-custom-note'));
+  await page.fill('#food-search', '2 fette di pizza');
+  await page.waitForFunction(() => /Pizza margherita/.test(document.getElementById('food-results').textContent));
+  const pizzaRow = await $('#food-results [data-food-id="pizza-margherita"]').first().textContent();
+  ok('«2 fette di pizza»: la margherita propone 2 fette (134 g), non 2 pizze', /134 g/.test(pizzaRow), pizzaRow.replace(/\s+/g, ' '));
 
   // --- alimento tuo con la foto dell'etichetta
   await page.fill('#food-search', 'Barretta di Chiara');

@@ -5,6 +5,8 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 ## Non ancora rilasciato
 
 ### Novità
+- **Circa 130 piatti comuni senza marchio in più** (o con valori nuovi), per quando mangi al ristorante, in pizzeria, al bar o da parenti e non c'è un'etichetta: primi, secondi di carne e pesce, contorni, pizze, panini e piadine, colazioni, dolci, aperitivo, fast food e cucina etnica. 70 hanno i valori **misurati dal CREA** (Tabelle di composizione degli alimenti, «Ricette italiane», «Alimenti etnici», «Fast food»: carbonara, amatriciana, lasagne, parmigiana, pizza margherita…), gli altri sono **calcolati da una ricetta tipica** con gli ingredienti del dizionario (scritta nel codice, in `src/data/dishes.js`). Il pannello dice quale delle due. I primi hanno «1 piatto» (di casa) e «1 piatto al ristorante», le pizze la pizza intera e la fetta. Stanno tra gli «Alimenti comuni», sopra i prodotti di marca.
+- **«Un piatto di carbonara», «2 fette di pizza»**: si può scrivere così; il contenitore non entra nella ricerca e sceglie la porzione (2 fette, non 2 pizze).
 - **Nuova barra in basso: Home · Diario · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home) e, nella scheda «Ricette e pasti», ricette, pasti salvati e alimenti tuoi da aggiungere o correggere.
 
 ### Modifiche
