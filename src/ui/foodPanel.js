@@ -6,7 +6,7 @@ import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js'
 import { nameKey, parseQuery } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
-import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning } from '../native.js';
+import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
 import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
@@ -810,6 +810,49 @@ const SCAN_MESSAGES = {
   unknown: 'Questo non è il codice a barre di un prodotto: scrivi il codice nella ricerca.',
 };
 
+const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
+const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
+const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
+
+/** Disegna i pulsanti dello zoom (1× 2× 3×, quelli che la fotocamera permette) e mostra la torcia se c'è. Con un solo zoom i pulsanti non servono. */
+function showScanControls({ zoom, zoomSteps, torch }) {
+  const group = $('scan-zoom');
+  group.replaceChildren(...zoomSteps.map(step => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.zoom = String(step);
+    button.textContent = `${step}×`;
+    button.setAttribute('aria-label', `Zoom ${step}×`);
+    button.setAttribute('aria-pressed', String(step === zoom));
+    button.className = 'h-9 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
+    return button;
+  }));
+  group.classList.toggle('hidden', zoomSteps.length < 2);
+  const torchButton = $('scan-torch');
+  torchButton.setAttribute('aria-pressed', 'false');
+  torchButton.classList.toggle('hidden', !torch);
+}
+
+function resetScanControls() {
+  $('scan-zoom').replaceChildren();
+  $('scan-zoom').classList.add('hidden');
+  $('scan-torch').classList.add('hidden');
+  $('scan-torch').setAttribute('aria-pressed', 'false');
+  $('scan-hint').textContent = SCAN_HINT;
+}
+
+async function pickScanZoom(event) {
+  const button = event.target.closest('[data-zoom]');
+  if (!button) return;
+  if (!await setScanZoom(Number(button.dataset.zoom))) return;
+  for (const other of $('scan-zoom').children) other.setAttribute('aria-pressed', String(other === button));
+}
+
+async function flipScanTorch() {
+  const on = await toggleScanTorch();
+  if (on !== null) $('scan-torch').setAttribute('aria-pressed', String(on));
+}
+
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
  *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla». */
 async function startScan() {
@@ -817,12 +860,17 @@ async function startScan() {
   const status = $('food-scan-status');
   status.textContent = '';
   const scanDialog = $('scan-dialog');
+  resetScanControls();
+  const slow = setTimeout(() => { $('scan-hint').textContent = SCAN_HINT_SLOW; }, SCAN_SLOW_MS);
   const result = await scanBarcode({
     onStart: () => {
       document.documentElement.classList.add('scanning');
       if (!scanDialog.open) scanDialog.showModal();
     },
+    onReady: showScanControls,
   });
+  clearTimeout(slow);
+  resetScanControls();
   document.documentElement.classList.remove('scanning');
   if (scanDialog.open) scanDialog.close();
   if (!$('food-dialog').open) return;                    // il foglio si è chiuso nel frattempo
@@ -862,6 +910,8 @@ export function mountFoodPanel() {
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
   $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
+  $('scan-zoom').addEventListener('click', pickScanZoom);
+  $('scan-torch').addEventListener('click', flipScanTorch);
   $('scan-dialog').addEventListener('cancel', event => { event.preventDefault(); cancelBarcodeScan(); });   // Esc: come «Annulla» (la finestra la chiude startScan)
   // Dopo un «+» il testo cercato resta (si possono aggiungere più voci dalla stessa lista): toccando il campo si seleziona tutto, così scrivere lo sostituisce senza cancellare a mano.
   // Il primo mouseup dopo il focus non deve rimettere il cursore, che toglierebbe la selezione.

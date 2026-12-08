@@ -5,6 +5,7 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 ## Non ancora rilasciato
 
 ### Modifiche
+- **Lettura del codice a barre più facile**: la fotocamera analizza le immagini in 1920×1080 invece di 1280×720 e parte già a zoom 2×, così il codice si legge da 15-20 cm dove la messa a fuoco funziona; durante la lettura si sceglie lo zoom (1×, 2×, 3×) e si accende la torcia, e dopo qualche secondo senza lettura compare un consiglio.
 - **Nuova icona dell'app** (anello e stella su fondo chiaro): icone della PWA in `assets/` con `purpose: "any maskable"`, favicon e icona per iPhone; icone launcher di Android rigenerate dalla stessa immagine.
 
 ## 1.0.0 · 7 dicembre 2026
