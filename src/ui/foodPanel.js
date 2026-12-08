@@ -224,7 +224,8 @@ async function showResults() {
   const parsed = parseQuery(text);                       // "una mela" -> mela; "100g di pasta" -> pasta e 100 g; "2 uova" -> uova e 2 pezzi
   typedQuantity = { grams: parsed.grams, count: parsed.count };
   let query = parsed.text;                               // ciò che si cerca davvero: il testo ripulito, o il suo refuso corretto
-  let curated = (await listFoods(query, customFoods())).slice(0, MAX_RESULTS);
+  const used = new Set(usage().ids);                     // gli alimenti registrati di recente: a parità vengono prima
+  let curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
   if (token !== searchToken) return;
   let fix = null;                                        // { text, changes } se il testo scritto è stato corretto
   if (searching && curated.length === 0 && forceRaw !== text) {
@@ -235,7 +236,7 @@ async function showResults() {
       if (token !== searchToken) return;
       if (raw.failed || corrected.failed || !isRealQuery(raw.total, corrected.total)) {
         query = fix.text;
-        curated = (await listFoods(query, customFoods())).slice(0, MAX_RESULTS);
+        curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
         if (token !== searchToken) return;
       } else fix = null;
     }
@@ -316,8 +317,9 @@ function renderSuggestion() {
 async function loadBigPage(token) {
   const exclude = new Set(results.map(food => nameKey(food.name)));
   const first = bigResults.length === 0;
+  const prefer = usage().ids.filter(isBigId).map(id => id.slice('off-'.length));   // i prodotti di marca che hai registrato di recente vengono per primi
   const page = await bigDictionary.search(bigQuery, { limit: first ? BIG_FIRST_PAGE : BIG_PAGE, offset: bigResults.length, exclude,
-    brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined });
+    brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined, prefer });
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
   bigBusy = false;
   bigState = page.failed ? 'failed' : 'ready';
@@ -376,6 +378,11 @@ function renderBigFooter() {
   $('food-big-note').classList.toggle('hidden', note === '');
 }
 
+const SECTION_TITLES = { mine: 'I tuoi alimenti', common: 'Alimenti comuni', brand: 'Prodotti di marca' };
+const SECTION_ORDER = ['mine', 'common', 'brand'];
+/** La sezione dell'elenco di una riga: i tuoi alimenti (e ricette), quelli del dizionario curato, i prodotti di marca. */
+const resultSection = food => (food.big ? 'brand' : food.custom ? 'mine' : 'common');
+
 /** Disegna l'elenco: i tuoi alimenti e quelli curati, poi i prodotti di marca trovati finora. */
 function renderResults() {
   const text = $('food-search').value;
@@ -394,16 +401,23 @@ function renderResults() {
   const clashKey = food => (food.big ? `${nameKey(food.label)}|${nameKey(food.brand)}` : null);
   const clashes = new Map();
   for (const food of shown) { const key = clashKey(food); if (key) clashes.set(key, (clashes.get(key) ?? 0) + 1); }
-  $('food-results').innerHTML = shown.map(food => {
+  // Cercando, l'elenco ha tre sezioni con il loro titolo: da dove viene un risultato si capisce senza leggere ogni riga.
+  // Un alimento tuo trovato solo a metà parola sta comunque tra i tuoi: le sezioni non si spezzano (l'ordinamento è stabile, dentro una sezione non cambia nulla).
+  const sectioned = searching ? [...shown].sort((a, b) => SECTION_ORDER.indexOf(resultSection(a)) - SECTION_ORDER.indexOf(resultSection(b))) : shown;
+  let section = null;
+  $('food-results').innerHTML = sectioned.map(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
-    // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
+    // Sotto, la marca (sui prodotti di marca: sulla prima riga si tagliava) e la porzione che il pannello proporrà, con le sue kcal.
     const offer = proposal(food, use);
     const matched = food.matchedVariantId ? resolveFoodVariant(food, food.matchedVariantId) : null;
-    return `<li class="flex items-center gap-2">
+    const kind = resultSection(food);
+    const heading = searching && kind !== section ? `<li class="pt-1 text-xs font-semibold uppercase tracking-wide text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>` : '';
+    section = kind;
+    return `${heading}<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
-          <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? esc(food.label) : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="block truncate text-xs text-muted">${food.big && food.brand && bigBrand === null ? `<span class="font-semibold">${esc(food.brand)}</span> · ` : ''}${esc(servingText(offer))}</span>
           ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
