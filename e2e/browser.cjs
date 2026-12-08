@@ -41,7 +41,17 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const $ = s => page.locator(s);
   const text = async s => ((await $(s).textContent()) ?? '').trim();
   const isOpen = s => $(s).evaluate(d => d.open);
-  const goTo = async view => { await $(`[data-nav=${view}]`).click(); await page.waitForSelector(`[data-view=${view}]`, { state: 'visible' }); };
+  // Le Impostazioni non sono nella barra in basso: ci si va dall'icona in alto nella Home.
+  const goTo = async view => {
+    if (view === 'settings') { await goTo('home'); await $('#settings-link').click(); } else await $(`[data-nav=${view}]`).click();
+    await page.waitForSelector(`[data-view=${view}]`, { state: 'visible' });
+  };
+  // Una sezione delle Impostazioni: dall'elenco, la sua riga (#settings/<sezione>).
+  const openSettings = async section => {
+    await goTo('settings');
+    await $(`[data-settings-row=${section}]`).click();
+    await page.waitForSelector(`[data-settings-section=${section}]`, { state: 'visible' });
+  };
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.data ?? null, key);
 
   // --- onboarding
@@ -131,20 +141,53 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('foglio chiuso, pagina di nuovo scorrevole', !(await isOpen('#food-dialog')) && (await page.evaluate(() => getComputedStyle(document.documentElement).overflow)) !== 'hidden');
   ok('Home: consumate aggiornate', (await text('#kcal-eaten')) !== '0', await text('#kcal-eaten'));
 
-  // --- note e umore del giorno
+  // --- note e umore del giorno: una riga in Home che apre la finestra
+  ok('note del giorno: una riga in Home, finestra chiusa', /Com'è andata oggi\?/.test(await text('#journal-open')) && !(await isOpen('#journal-dialog')));
+  await $('#journal-open').click();
+  ok('note del giorno: la finestra si apre con 5 volti SVG, niente emoji', await isOpen('#journal-dialog')
+    && (await $('#journal-mood [data-mood] svg').count()) === 5 && !/\p{Extended_Pictographic}/u.test(await text('#journal-mood')));
   await $('#journal-mood [data-mood="4"]').click();
   await page.fill('#journal-note', 'Pranzo fuori con i colleghi');
-  await $('#journal-note').blur();
+  await $('#journal-done').click();
   const journal = await stored('fitkia:v1:journal');
   const today = Object.values(journal ?? {})[0];
-  ok('note del giorno: umore e nota salvati insieme', today?.mood === 4 && today?.note === 'Pranzo fuori con i colleghi', JSON.stringify(today));
+  ok('note del giorno: «Fatto» chiude e umore e nota sono salvati', !(await isOpen('#journal-dialog')) && today?.mood === 4 && today?.note === 'Pranzo fuori con i colleghi', JSON.stringify(today));
   ok('umore scelto segnato come premuto', (await $('#journal-mood [data-mood="4"]').getAttribute('aria-pressed')) === 'true');
+  ok('la riga in Home riassume umore e nota', (await text('#journal-open-summary')) === 'Bene · Pranzo fuori con i colleghi', await text('#journal-open-summary'));
 
-  // --- Progressi: acqua, peso, statistiche
+  // --- Diario: cosa ho mangiato giorno per giorno
   await goTo('diary');
-  ok('Progressi: voce del menu attiva', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page');
-  await $('[data-water="500"]').first().click();
-  ok('acqua +500 ml', /0,5/.test(await text('#water-total')), await text('#water-total'));
+  ok('Diario: voce del menu attiva, scheda «Giorni» scelta', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page'
+    && (await $('[data-diary-tab=days]').getAttribute('aria-pressed')) === 'true');
+  const todayCard = $('#diary-days [data-open-day]').first();
+  ok('Diario: oggi per primo, con il pranzo, l\'umore e la nota', /^Oggi/.test(((await todayCard.textContent()) ?? '').trim()) && /Pranzo/.test(await todayCard.textContent())
+    && /Pranzo fuori con i colleghi/.test(await todayCard.textContent()) && (await todayCard.locator('.tone-icon').count()) === 1, ((await todayCard.textContent()) ?? '').replace(/\s+/g, ' ').trim());
+  await $('[data-diary-tab=recipes]').click();
+  ok('Diario, Ricette e pasti: l\'alimento tuo c\'è', /Barretta di Chiara/.test(await text('#diary-recipes')), await text('#diary-recipes'));
+  await $('#diary-recipes [data-diary-add=food]').first().click();
+  ok('Ricette e pasti: «Aggiungi» apre il foglio con l\'alimento già scelto', await isOpen('#food-dialog') && (await text('#food-selected')) === 'Barretta di Chiara', await text('#food-selected'));
+  await $('#food-close').click();
+  await $('[data-diary-tab=days]').click();
+  await todayCard.click();
+  await page.waitForSelector('[data-view=home]', { state: 'visible' });
+  ok('Diario: toccare un giorno apre la Home su quel giorno', /^#home$/.test(await page.evaluate(() => location.hash)));
+
+  // --- Home: acqua e integratori nelle loro finestre
+  await $('[data-open-dialog=water-dialog]').click();
+  await $('#water-dialog [data-water="500"]').click();
+  ok('acqua: la finestra si apre dalla Home, +500 ml', await isOpen('#water-dialog') && /0,5/.test(await text('#water-total')), await text('#water-total'));
+  await $('#water-dialog [data-close-dialog]').click();
+  await $('[data-open-dialog=supplements-dialog]').first().click();
+  await page.fill('#supplement-form [name=name]', 'Creatina');
+  await $('#supplement-form button[type=submit]').click();
+  await $('#supplements-list [data-supplement-id]').first().check();
+  await $('#supplements-dialog [data-close-dialog]').click();
+  ok('integratori: aggiunto e spuntato dalla finestra, la Home lo conta', !(await isOpen('#supplements-dialog')) && (await text('#home-supplements')) === '1 / 1', await text('#home-supplements'));
+
+  // --- Progressi: peso, statistiche
+  await goTo('progress');
+  ok('Progressi: voce del menu attiva, niente acqua né integratori', (await $('[data-nav=progress]').getAttribute('aria-current')) === 'page'
+    && !(await $('[data-view=progress] [data-water]').count()));
   await page.fill('#weight-form [name=weightKg]', '79.4');
   await $('#weight-form button[type=submit]').click();
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));
@@ -153,6 +196,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');
+  ok('Impostazioni: un elenco di sezioni, con i valori attuali, e nessuna scheda aperta', (await $('#settings-list [data-settings-row]').count()) === 8
+    && /kcal/.test(await text('#settings-value-goal')) && (await text('#settings-value-personal')) === 'Mattia' && !(await $('#goal-card').isVisible()));
+  await openSettings('export');
+  ok('Impostazioni: una sezione si apre da sola, con il suo titolo e «‹ Impostazioni»', (await text('#settings-heading')) === 'Esporta il diario'
+    && !(await $('#settings-list').isVisible()) && !(await $('#data-card').isVisible()) && (await $('#settings-back').getAttribute('href')) === '#settings');
   const [csv] = await Promise.all([page.waitForEvent('download'), $('#export-csv').click()]);
   const csvFile = path.join(tmp, 'diario.csv');
   await csv.saveAs(csvFile);
@@ -162,6 +210,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const pdfFile = path.join(tmp, 'diario.pdf');
   await pdf.saveAs(pdfFile);
   ok('esporta PDF: un PDF vero', fs.readFileSync(pdfFile).subarray(0, 5).toString() === '%PDF-', pdf.suggestedFilename());
+  await openSettings('data');
   const [download] = await Promise.all([page.waitForEvent('download'), $('#export-button').click()]);
   const backupFile = path.join(tmp, 'backup.json');
   await download.saveAs(backupFile);
@@ -170,8 +219,9 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     && backup.profile.name === 'Mattia' && backup.customFoods.length === 1 && Object.keys(backup.journal).length === 1);
 
   // --- aspetto: testo grande e contrasto alto
-  await $('#appearance-text input[value=large]').check({ force: true });
-  await $('#appearance-contrast input[value=high]').check({ force: true });
+  await openSettings('appearance');
+  await $('#appearance-text label:has(input[value=large])').click();
+  await $('#appearance-contrast label:has(input[value=high])').click();
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
 
   // --- i dati restano dopo il riavvio
@@ -182,7 +232,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     && (await page.evaluate(() => document.documentElement.dataset.text)) === 'large');
 
   // --- cancellazione e ripristino
-  await goTo('settings');
+  await openSettings('data');
   await $('#delete-button').click();
   await $('#delete-confirm').click();
   await page.waitForSelector('#onboarding-section', { state: 'visible' });
@@ -195,7 +245,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#onboarding-form button[type=submit]').click();
   await page.waitForSelector('#app-section', { state: 'visible' });
   await $('#welcome-close').click();
-  await goTo('settings');
+  await openSettings('data');
   const junk = path.join(tmp, 'altro.json');
   fs.writeFileSync(junk, '{"app":"altro"}');
   await $('#import-file').setInputFiles(junk);

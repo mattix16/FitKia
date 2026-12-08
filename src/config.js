@@ -40,13 +40,14 @@ export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:log
 // (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).
 export const LABEL_PHOTO = { maxSide: 1000, quality: 0.6, maxLength: 200_000, maxPhotos: 30, budget: 2_500_000 };
 
-// Umore del giorno (journal.js): l'id si salva (1..5), emoji ed etichetta servono solo alla UI e all'esportazione (nel PDF l'emoji non c'è: si scrive l'etichetta).
+// Umore del giorno (journal.js): l'id si salva (1..5); etichetta e tinta servono solo alla UI (l'icona è un volto SVG in ui/icons.js, `mood1`..`mood5`)
+// e all'esportazione (nel PDF e nel CSV si scrive l'etichetta). `tone` = token della palette, come le altre icone tinte.
 export const MOODS = [
-  { id: 1, emoji: '😣', label: 'Pessimo' },
-  { id: 2, emoji: '🙁', label: 'Così così' },
-  { id: 3, emoji: '😐', label: 'Normale' },
-  { id: 4, emoji: '🙂', label: 'Bene' },
-  { id: 5, emoji: '😄', label: 'Ottimo' },
+  { id: 1, label: 'Pessimo', tone: 'danger' },
+  { id: 2, label: 'Così così', tone: 'carbs' },
+  { id: 3, label: 'Normale', tone: 'fat' },
+  { id: 4, label: 'Bene', tone: 'water' },
+  { id: 5, label: 'Ottimo', tone: 'brand' },
 ];
 export const NOTE_MAX_LENGTH = 1000;   // caratteri della nota di un giorno
 
@@ -124,7 +125,7 @@ export const LIMITS = {                                                    // al
 };
 
 // Diario (M3)
-export const HISTORY_DAYS = 7;          // giorni di calorie mostrati nella card "Ultimi 7 giorni"
+export const DIARY_PAGE_DAYS = 14;      // giorni mostrati nel Diario prima di «Mostra altri giorni» (e quanti se ne aggiungono a ogni tocco)
 export const TARGET_BAND = { min: 0.85, max: 1.05 };   // "giorno in target" = kcal tra l'85% e il 105% dell'obiettivo
 export const WEIGHT_HISTORY_SHOWN = 7;  // pesi mostrati nell'elenco
 // Periodi del grafico peso (giorni di CALENDARIO; null = tutto lo storico). L'id si salva in meta.weightRange.

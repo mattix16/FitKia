@@ -4,7 +4,13 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 
 ## Non ancora rilasciato
 
+### Novità
+- **Nuova barra in basso: Home · Diario · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home) e, nella scheda «Ricette e pasti», ricette, pasti salvati e alimenti tuoi da aggiungere o correggere.
+
 ### Modifiche
+- **Progressi più corta**: solo statistiche e peso. «Ultimi 7 giorni» lascia il posto al Diario; acqua e integratori si segnano dalla Home, nelle loro finestre.
+- **Impostazioni a elenco**, dall'icona in alto nella Home: tre gruppi di righe con il valore attuale, ogni riga apre la sua sezione.
+- **Note del giorno in una finestra**: in Home resta una riga sola, «Com'è andata oggi?», con l'umore e l'inizio della nota; toccandola si apre la finestra con umore e nota. Le emoji dell'umore diventano 5 volti disegnati nello stile delle altre icone, con la tinta della palette (seguono tema chiaro e scuro).
 - **Lettura del codice a barre più facile**: la fotocamera analizza le immagini in 1920×1080 invece di 1280×720 e parte già a zoom 2×, così il codice si legge da 15-20 cm dove la messa a fuoco funziona; durante la lettura si sceglie lo zoom (1×, 2×, 3×) e si accende la torcia, e dopo qualche secondo senza lettura compare un consiglio.
 - **Ricerca alimenti più ordinata**: l'elenco ha le sezioni «I tuoi alimenti», «Alimenti comuni» e «Prodotti di marca»; la marca va sulla seconda riga (non si taglia più); i doppioni di marca (stesso nome, stessa marca, kcal entro il 5%) restano una riga sola; i chip delle marche contano solo i prodotti con le parole cercate nel nome.
 - **Risultati più pertinenti**: singolare e plurale contano, ma la stessa radice non basta più («pizza» non trova il pizzo, «pesca» non trova il pesce spada, «pasta» non trova «pastorizzato»); le mele vengono prima delle melanzane; scrivendo a metà vince la parola più comune («yog» → yogurt); gli alimenti e i prodotti registrati di recente vengono per primi.

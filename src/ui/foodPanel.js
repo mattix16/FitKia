@@ -1,5 +1,5 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca (con il filtro per marca), grammi, porzioni, modifica di una voce, alimento personale, annulla.
-// Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
+// Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto nel Diario. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
@@ -1154,4 +1154,37 @@ export function openFoodPanel(mealId) {
   $('food-scroll').scrollTop = 0;                        // il centro riparte dall'alto (la finestra si riusa)
   backGuard.arm();                                       // il tasto Indietro del browser chiude prima ciò che è aperto qui dentro (backGuard.js)
   $('food-dialog').showModal();                          // finestra modale nativa
+}
+
+/**
+ * Apre il foglio (sul pasto `mealId` del giorno mostrato) già su una cosa precisa: è come la usa la scheda «Ricette e pasti» del Diario.
+ *   { kind: 'food', id }           = l'alimento (una ricetta o un alimento tuo) scelto, con la sua porzione: si correggono i grammi e si aggiunge
+ *   { kind: 'favorite', id }       = il pasto salvato aggiunto tutto, con «Annulla» (come toccarlo nel foglio)
+ *   { kind: 'recipe', id }         = la ricetta da correggere; senza id una ricetta nuova
+ *   { kind: 'custom', id }         = l'alimento tuo da correggere
+ *   { kind: 'edit-favorite', id }  = il pasto salvato da correggere
+ * Una cosa che non c'è più (cancellata nel frattempo) lascia il foglio sulla vista Aggiungi.
+ */
+export function openFoodPanelOn(mealId, { kind, id = null }) {
+  openFoodPanel(mealId);
+  if (kind === 'food') {
+    const food = findFood(id, customFoods());
+    if (!food) return;
+    selected = food;
+    variantId = null;
+    showPicker({ title: food.name, food, grams: defaultServing(food).grams });
+  } else if (kind === 'favorite') {
+    const favorite = getState().favorites.find(f => f.id === id);
+    if (!favorite) return;
+    const meal = currentMeal;
+    const day = currentDay;
+    const copies = addFavoriteToMeal(meal, id, day);
+    showUndo($('food-undo'), `${favorite.name}: aggiunti ${formatFoodCount(copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
+  } else if (kind === 'recipe') {
+    if (openRecipeEditor(id ? { recipeId: id } : { name: '' })) setView('recipe');
+  } else if (kind === 'custom') {
+    if (openCustomFoodEditor({ foodId: id })) setView('custom');
+  } else if (kind === 'edit-favorite') {
+    if (openFavoriteEditor(id)) setView('favorite');
+  }
 }
