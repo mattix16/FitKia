@@ -115,3 +115,22 @@ test('foodSheetBack: dalle viste «Alimento tuo» e «Pasto salvato» si torna a
     assert.equal(foodSheetBack({ view, pickerOpen: true }), 'close-picker');
   }
 });
+
+test('Impostazioni a elenco: ogni sezione ha la sua riga, il suo titolo e almeno una scheda in index.html', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { SETTINGS_SECTIONS } = await import('../src/router.js');
+  const { SECTION_TITLES, settingsRowValues } = await import('../src/ui/settingsNav.js');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.deepEqual(Object.keys(SECTION_TITLES).sort(), [...SETTINGS_SECTIONS].sort());
+  for (const section of SETTINGS_SECTIONS) {
+    assert.match(html, new RegExp(`<a href="#settings/${section}" data-settings-row="${section}"`), section);
+    assert.match(html, new RegExp(`data-settings-section="${section}"`), section);
+    assert.match(html, new RegExp(`id="settings-value-${section}"`), section);
+  }
+  const profile = { name: 'Mattia', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'lose', activity: 'light', targetWeightKg: null, weeklyRateKg: 0.5 };
+  const values = settingsRowValues({ profile, meta: { appearance: { theme: 'dark' } } });
+  assert.match(values.goal, /^\d[\d.]* kcal$/);
+  assert.equal(values.personal, 'Mattia');
+  assert.equal(values.appearance, 'Scuro');
+  assert.equal(settingsRowValues({ profile, meta: {} }).appearance, 'Automatico');
+});

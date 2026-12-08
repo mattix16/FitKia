@@ -277,9 +277,32 @@
 
     <!-- VISTA impostazioni (M3) -->
     <section data-view="settings" class="hidden px-4 pt-14">
-      <h1 class="px-1 text-[2.125rem] font-bold leading-tight tracking-tight">Impostazioni</h1>
+      <!-- «‹ Home» nell'elenco, «‹ Impostazioni» in una sezione (ui/settings.js); il titolo diventa quello della sezione aperta -->
+      <a id="settings-back" href="#home" class="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-deep"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg><span id="settings-back-label">Home</span></a>
+      <h1 id="settings-heading" class="px-1 text-[2.125rem] font-bold leading-tight tracking-tight">Impostazioni</h1>
       <div class="mt-4 flex flex-col gap-4">
-        <section id="goal-card" aria-labelledby="goal-title" class="reveal card" style="--i:1">
+        <!-- Elenco delle sezioni (#settings): una riga per sezione, con il valore attuale dove serve (ui/settings.js, renderSettingsNav). Ogni riga apre #settings/<sezione>,
+             che mostra da sola la scheda (o le schede) con data-settings-section uguale. Così la pagina sta in una schermata e Backup non finisce in fondo. -->
+        <nav id="settings-list" aria-label="Sezioni delle impostazioni" class="flex flex-col gap-2">
+          <h2 class="mt-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted">Tu e il tuo piano</h2>
+          <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
+            <li><a href="#settings/goal" data-settings-row="goal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivo e attività</span><span id="settings-value-goal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/nutrients" data-settings-row="nutrients" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivi dei nutrienti</span><span id="settings-value-nutrients" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/personal" data-settings-row="personal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Dati personali</span><span id="settings-value-personal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+          </ul>
+          <h2 class="mt-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted">App</h2>
+          <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
+            <li><a href="#settings/appearance" data-settings-row="appearance" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></span><span class="min-w-0 flex-1 font-medium">Aspetto</span><span id="settings-value-appearance" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/reminders" data-settings-row="reminders" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--fat)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Promemoria</span><span id="settings-value-reminders" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+          </ul>
+          <h2 class="mt-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted">I tuoi dati</h2>
+          <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
+            <li><a href="#settings/export" data-settings-row="export" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4v13H7z"/><path d="M10 13h5M10 16.5h5"/></svg></span><span class="min-w-0 flex-1 font-medium">Esporta il diario</span><span id="settings-value-export" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/data" data-settings-row="data" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="min-w-0 flex-1 font-medium">Backup e ripristino</span><span id="settings-value-data" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/privacy" data-settings-row="privacy" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7 3v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9v-5z"/></svg></span><span class="min-w-0 flex-1 font-medium">Privacy e fonti dei dati</span><span id="settings-value-privacy" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+          </ul>
+        </nav>
+        <section id="goal-card" data-settings-section="goal" aria-labelledby="goal-title" class="reveal card" style="--i:1">
           <h2 id="goal-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivo e attività</h2>
           <form id="goal-form" novalidate class="mt-3 flex flex-col gap-3">
             <fieldset class="flex min-w-0 flex-col gap-1.5">
@@ -313,7 +336,7 @@
           </form>
         </section>
         <!-- Obiettivi giornalieri per fibre, grassi saturi, sale e zuccheri: le righe le genera ui/settings.js da NUTRIENT_GOALS (config.js). Vuoto = valore consigliato. -->
-        <section id="nutrient-goals-card" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
+        <section id="nutrient-goals-card" data-settings-section="nutrients" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
           <h2 id="nutrient-goals-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivi dei nutrienti</h2>
           <p class="mt-1 text-sm text-muted">In Home, sotto i macro, ogni nutriente seguito ha la sua barra; un limite superato si vede anche a «Dettagli» chiuso.
             Lascia vuoto per il valore consigliato; togli la spunta per non seguirlo.</p>
@@ -324,7 +347,7 @@
             <button type="submit" class="btn-primary mt-1">Salva</button>
           </form>
         </section>
-        <section id="personal-card" aria-labelledby="personal-title" class="reveal card" style="--i:2">
+        <section id="personal-card" data-settings-section="personal" aria-labelledby="personal-title" class="reveal card" style="--i:2">
           <h2 id="personal-title" class="text-[1.0625rem] font-semibold tracking-tight">Dati personali</h2>
           <p class="mt-1 text-sm text-muted">Cambiando peso, età o altezza i target si ricalcolano.</p>
           <form id="personal-form" novalidate class="mt-3 flex flex-col gap-3">
@@ -348,7 +371,7 @@
           </form>
         </section>
         <!-- Aspetto: preferenze di questo dispositivo (meta.appearance), fuori dal backup. ui/appearance.js -->
-        <section id="appearance-card" aria-labelledby="appearance-title" class="reveal card" style="--i:3">
+        <section id="appearance-card" data-settings-section="appearance" aria-labelledby="appearance-title" class="reveal card" style="--i:3">
           <h2 id="appearance-title" class="text-[1.0625rem] font-semibold tracking-tight">Aspetto</h2>
           <form id="appearance-form" class="mt-3 flex flex-col gap-3">
             <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-1.5 text-sm font-medium">Tema</legend>
@@ -362,7 +385,7 @@
           </form>
         </section>
         <!-- Esportazione per il nutrizionista: CSV e PDF generati sul dispositivo (export.js, pdf.js), senza rete. ui/export.js -->
-        <section id="export-card" aria-labelledby="export-title" class="reveal card" style="--i:4">
+        <section id="export-card" data-settings-section="export" aria-labelledby="export-title" class="reveal card" style="--i:4">
           <h2 id="export-title" class="text-[1.0625rem] font-semibold tracking-tight">Esporta il diario</h2>
           <p class="mt-1 text-sm text-muted">Per il nutrizionista: pasti, calorie, macro, acqua, peso, umore e note dei giorni scelti.</p>
           <form id="export-form" class="mt-3 flex flex-col gap-3">
@@ -382,7 +405,7 @@
         </section>
         <!-- Promemoria: notifiche locali dell'app Android (pasti e acqua). Le righe dei pasti le disegna ui/reminders.js da MEALS; nel browser la card spiega
              che servono l'app e i controlli restano spenti. -->
-        <section id="reminders-card" aria-labelledby="reminders-title" class="reveal card" style="--i:5">
+        <section id="reminders-card" data-settings-section="reminders" aria-labelledby="reminders-title" class="reveal card" style="--i:5">
           <h2 id="reminders-title" class="text-[1.0625rem] font-semibold tracking-tight">Promemoria</h2>
           <p id="reminders-intro" class="mt-1 text-sm text-muted">Notifiche sul telefono, anche senza rete. Il promemoria di un pasto salta se l'hai già segnato.</p>
           <p id="reminders-unsupported" class="mt-2 hidden rounded-2xl bg-tint px-4 py-3 text-sm text-muted">I promemoria funzionano nell'app Android di Fitkia.</p>
@@ -409,7 +432,7 @@
             <p id="reminders-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
           </form>
         </section>
-        <section id="data-card" aria-labelledby="data-title" class="reveal card" style="--i:6">
+        <section id="data-card" data-settings-section="data" aria-labelledby="data-title" class="reveal card" style="--i:6">
           <h2 id="data-title" class="text-[1.0625rem] font-semibold tracking-tight">Backup e ripristino</h2>
           <p class="mt-1 text-sm text-muted">I dati restano solo su questo dispositivo. Salva un backup per non perderli o per passare a un altro telefono.</p>
           <p id="last-backup" class="mt-1 text-xs font-semibold text-deep"></p>
@@ -428,12 +451,12 @@
             <button id="delete-button" type="button" class="h-12 rounded-full border border-danger/40 font-semibold text-danger transition active:scale-[.97]">Elimina tutti i dati</button>
           </div>
         </section>
-        <section id="privacy-card" aria-labelledby="privacy-title" class="reveal card" style="--i:7">
+        <section id="privacy-card" data-settings-section="privacy" aria-labelledby="privacy-title" class="reveal card" style="--i:7">
           <h2 id="privacy-title" class="text-[1.0625rem] font-semibold tracking-tight">Privacy</h2>
           <p class="mt-1 text-sm text-muted">Fitkia non ha account, pubblicità né statistiche d'uso e non invia nulla in rete: peso, pasti e abitudini restano su questo dispositivo.</p>
           <button id="privacy-button" type="button" class="btn-soft mt-4 inline-flex h-12 w-full items-center justify-center">Leggi l'informativa sulla privacy</button>
         </section>
-        <section id="sources-card" aria-labelledby="sources-title" class="reveal card" style="--i:8">
+        <section id="sources-card" data-settings-section="privacy" aria-labelledby="sources-title" class="reveal card" style="--i:8">
           <h2 id="sources-title" class="text-[1.0625rem] font-semibold tracking-tight">Fonti dei dati</h2>
           <p class="mt-1 text-sm text-muted">I valori degli alimenti sono indicativi: controlla sempre l'etichetta di ciò che mangi. I prodotti di marca vengono da Open Food Facts, un archivio aperto scritto da volontari (© contributori di Open Food Facts, licenza ODbL, openfoodfacts.org). I dati sono dentro l'app e funzionano anche senza rete.</p>
         </section>

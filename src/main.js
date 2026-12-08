@@ -9,7 +9,8 @@ import { mountDiary, renderDiary } from './ui/diary.js';
 import { mountProgress, renderProgress } from './ui/progress.js';
 import { mountWater, renderWater } from './ui/water.js';
 import { mountSupplements, renderSupplements } from './ui/supplements.js';
-import { viewFromHash, backAction } from './router.js';
+import { viewFromHash, backAction, settingsSectionFromHash } from './router.js';
+import { renderSettingsNav } from './ui/settingsNav.js';
 import { mountMeals } from './ui/meals.js';
 import { mountFoodPanel, openFoodPanel, openFoodPanelOn, foodPanelBack } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
@@ -26,6 +27,7 @@ const $ = id => document.getElementById(id);
 let shownDay = todayKey(); // il giorno che la schermata sta mostrando
 let onboardingShown = false; // l'onboarding era la schermata visibile all'ultimo disegno
 let shownView = null;        // la vista (home, diary, progress, settings) mostrata all'ultimo disegno
+let shownSection = null;     // la sezione delle Impostazioni aperta all'ultimo disegno (null = l'elenco)
 
 function render(state) {
   shownDay = todayKey();
@@ -42,15 +44,17 @@ function render(state) {
   // Una sola vista visibile alla volta: quella indicata dallo stato.
   document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('hidden', el.dataset.view !== state.view));
   // Cambiando scheda (o aprendo un giorno dal Diario) la pagina è la stessa e restava scorsa dov'era: le pagine si aprivano a metà.
-  if (shownView !== null && shownView !== state.view) window.scrollTo(0, 0);
+  const section = state.view === 'settings' ? settingsSectionFromHash(location.hash) : null;
+  if ((shownView !== null && shownView !== state.view) || section !== shownSection) window.scrollTo(0, 0);
   shownView = state.view;
+  shownSection = section;
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
   renderWater(state);                                    // finestre Acqua e Integratori: si aprono dalla Home, ma restano aggiornate anche se aperte
   renderSupplements(state);
   if (state.view === 'diary') renderDiary(state);
   if (state.view === 'progress') renderProgress(state);
-  if (state.view === 'settings') { renderSettings(state); renderReminders(state); }
+  if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state); renderReminders(state); }
 }
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -111,8 +115,9 @@ function init() {
     if (foodPanelBack()) return true;                    // nel foglio alimenti, dalla vista "Pasto" si torna ad aggiungere (poi si chiude)
     const dialog = document.querySelector('dialog[open]');
     const { view, viewedDay } = getState();
-    const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay });
+    const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay, section: settingsSectionFromHash(location.hash) });
     if (action === 'close-dialog') dialog.close();
+    else if (action === 'go-settings') location.hash = '#settings';
     else if (action === 'go-home') location.hash = '#home';
     else if (action === 'go-today') setViewedDay(null);
     return action !== 'exit';

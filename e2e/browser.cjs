@@ -46,6 +46,12 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     if (view === 'settings') { await goTo('home'); await $('#settings-link').click(); } else await $(`[data-nav=${view}]`).click();
     await page.waitForSelector(`[data-view=${view}]`, { state: 'visible' });
   };
+  // Una sezione delle Impostazioni: dall'elenco, la sua riga (#settings/<sezione>).
+  const openSettings = async section => {
+    await goTo('settings');
+    await $(`[data-settings-row=${section}]`).click();
+    await page.waitForSelector(`[data-settings-section=${section}]`, { state: 'visible' });
+  };
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.data ?? null, key);
 
   // --- onboarding
@@ -187,6 +193,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');
+  ok('Impostazioni: un elenco di sezioni, con i valori attuali, e nessuna scheda aperta', (await $('#settings-list [data-settings-row]').count()) === 8
+    && /kcal/.test(await text('#settings-value-goal')) && (await text('#settings-value-personal')) === 'Mattia' && !(await $('#goal-card').isVisible()));
+  await openSettings('export');
+  ok('Impostazioni: una sezione si apre da sola, con il suo titolo e «‹ Impostazioni»', (await text('#settings-heading')) === 'Esporta il diario'
+    && !(await $('#settings-list').isVisible()) && !(await $('#data-card').isVisible()) && (await $('#settings-back').getAttribute('href')) === '#settings');
   const [csv] = await Promise.all([page.waitForEvent('download'), $('#export-csv').click()]);
   const csvFile = path.join(tmp, 'diario.csv');
   await csv.saveAs(csvFile);
@@ -196,6 +207,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const pdfFile = path.join(tmp, 'diario.pdf');
   await pdf.saveAs(pdfFile);
   ok('esporta PDF: un PDF vero', fs.readFileSync(pdfFile).subarray(0, 5).toString() === '%PDF-', pdf.suggestedFilename());
+  await openSettings('data');
   const [download] = await Promise.all([page.waitForEvent('download'), $('#export-button').click()]);
   const backupFile = path.join(tmp, 'backup.json');
   await download.saveAs(backupFile);
@@ -204,8 +216,9 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     && backup.profile.name === 'Mattia' && backup.customFoods.length === 1 && Object.keys(backup.journal).length === 1);
 
   // --- aspetto: testo grande e contrasto alto
-  await $('#appearance-text input[value=large]').check({ force: true });
-  await $('#appearance-contrast input[value=high]').check({ force: true });
+  await openSettings('appearance');
+  await $('#appearance-text label:has(input[value=large])').click();
+  await $('#appearance-contrast label:has(input[value=high])').click();
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
 
   // --- i dati restano dopo il riavvio
@@ -216,7 +229,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     && (await page.evaluate(() => document.documentElement.dataset.text)) === 'large');
 
   // --- cancellazione e ripristino
-  await goTo('settings');
+  await openSettings('data');
   await $('#delete-button').click();
   await $('#delete-confirm').click();
   await page.waitForSelector('#onboarding-section', { state: 'visible' });
@@ -229,7 +242,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#onboarding-form button[type=submit]').click();
   await page.waitForSelector('#app-section', { state: 'visible' });
   await $('#welcome-close').click();
-  await goTo('settings');
+  await openSettings('data');
   const junk = path.join(tmp, 'altro.json');
   fs.writeFileSync(junk, '{"app":"altro"}');
   await $('#import-file').setInputFiles(junk);
