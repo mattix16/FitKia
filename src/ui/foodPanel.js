@@ -6,7 +6,7 @@ import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js'
 import { nameKey, parseQuery } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
-import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning } from '../native.js';
+import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
 import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
@@ -224,7 +224,8 @@ async function showResults() {
   const parsed = parseQuery(text);                       // "una mela" -> mela; "100g di pasta" -> pasta e 100 g; "2 uova" -> uova e 2 pezzi
   typedQuantity = { grams: parsed.grams, count: parsed.count };
   let query = parsed.text;                               // ciò che si cerca davvero: il testo ripulito, o il suo refuso corretto
-  let curated = (await listFoods(query, customFoods())).slice(0, MAX_RESULTS);
+  const used = new Set(usage().ids);                     // gli alimenti registrati di recente: a parità vengono prima
+  let curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
   if (token !== searchToken) return;
   let fix = null;                                        // { text, changes } se il testo scritto è stato corretto
   if (searching && curated.length === 0 && forceRaw !== text) {
@@ -235,7 +236,7 @@ async function showResults() {
       if (token !== searchToken) return;
       if (raw.failed || corrected.failed || !isRealQuery(raw.total, corrected.total)) {
         query = fix.text;
-        curated = (await listFoods(query, customFoods())).slice(0, MAX_RESULTS);
+        curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
         if (token !== searchToken) return;
       } else fix = null;
     }
@@ -316,8 +317,9 @@ function renderSuggestion() {
 async function loadBigPage(token) {
   const exclude = new Set(results.map(food => nameKey(food.name)));
   const first = bigResults.length === 0;
+  const prefer = usage().ids.filter(isBigId).map(id => id.slice('off-'.length));   // i prodotti di marca che hai registrato di recente vengono per primi
   const page = await bigDictionary.search(bigQuery, { limit: first ? BIG_FIRST_PAGE : BIG_PAGE, offset: bigResults.length, exclude,
-    brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined });
+    brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined, prefer });
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
   bigBusy = false;
   bigState = page.failed ? 'failed' : 'ready';
@@ -376,6 +378,11 @@ function renderBigFooter() {
   $('food-big-note').classList.toggle('hidden', note === '');
 }
 
+const SECTION_TITLES = { mine: 'I tuoi alimenti', common: 'Alimenti comuni', brand: 'Prodotti di marca' };
+const SECTION_ORDER = ['mine', 'common', 'brand'];
+/** La sezione dell'elenco di una riga: i tuoi alimenti (e ricette), quelli del dizionario curato, i prodotti di marca. */
+const resultSection = food => (food.big ? 'brand' : food.custom ? 'mine' : 'common');
+
 /** Disegna l'elenco: i tuoi alimenti e quelli curati, poi i prodotti di marca trovati finora. */
 function renderResults() {
   const text = $('food-search').value;
@@ -394,16 +401,23 @@ function renderResults() {
   const clashKey = food => (food.big ? `${nameKey(food.label)}|${nameKey(food.brand)}` : null);
   const clashes = new Map();
   for (const food of shown) { const key = clashKey(food); if (key) clashes.set(key, (clashes.get(key) ?? 0) + 1); }
-  $('food-results').innerHTML = shown.map(food => {
+  // Cercando, l'elenco ha tre sezioni con il loro titolo: da dove viene un risultato si capisce senza leggere ogni riga.
+  // Un alimento tuo trovato solo a metà parola sta comunque tra i tuoi: le sezioni non si spezzano (l'ordinamento è stabile, dentro una sezione non cambia nulla).
+  const sectioned = searching ? [...shown].sort((a, b) => SECTION_ORDER.indexOf(resultSection(a)) - SECTION_ORDER.indexOf(resultSection(b))) : shown;
+  let section = null;
+  $('food-results').innerHTML = sectioned.map(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che la ricerca indica e quanti tipi ha.
-    // Sotto, la porzione che il pannello proporrà, con le sue kcal (non più le kcal per 100 g: non sono quello che mangi).
+    // Sotto, la marca (sui prodotti di marca: sulla prima riga si tagliava) e la porzione che il pannello proporrà, con le sue kcal.
     const offer = proposal(food, use);
     const matched = food.matchedVariantId ? resolveFoodVariant(food, food.matchedVariantId) : null;
-    return `<li class="flex items-center gap-2">
+    const kind = resultSection(food);
+    const heading = searching && kind !== section ? `<li class="pt-1 text-xs font-semibold uppercase tracking-wide text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>` : '';
+    section = kind;
+    return `${heading}<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? `${esc(food.label)}${food.brand && bigBrand === null ? `<span class="text-muted"> · ${esc(food.brand)}</span>` : ''}` : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
-          <span class="block truncate text-xs text-muted">${esc(servingText(offer))}</span>
+          <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? esc(food.label) : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
+          <span class="block truncate text-xs text-muted">${food.big && food.brand && bigBrand === null ? `<span class="font-semibold">${esc(food.brand)}</span> · ` : ''}${esc(servingText(offer))}</span>
           ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
@@ -810,6 +824,49 @@ const SCAN_MESSAGES = {
   unknown: 'Questo non è il codice a barre di un prodotto: scrivi il codice nella ricerca.',
 };
 
+const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
+const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
+const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
+
+/** Disegna i pulsanti dello zoom (1× 2× 3×, quelli che la fotocamera permette) e mostra la torcia se c'è. Con un solo zoom i pulsanti non servono. */
+function showScanControls({ zoom, zoomSteps, torch }) {
+  const group = $('scan-zoom');
+  group.replaceChildren(...zoomSteps.map(step => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.zoom = String(step);
+    button.textContent = `${step}×`;
+    button.setAttribute('aria-label', `Zoom ${step}×`);
+    button.setAttribute('aria-pressed', String(step === zoom));
+    button.className = 'h-9 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
+    return button;
+  }));
+  group.classList.toggle('hidden', zoomSteps.length < 2);
+  const torchButton = $('scan-torch');
+  torchButton.setAttribute('aria-pressed', 'false');
+  torchButton.classList.toggle('hidden', !torch);
+}
+
+function resetScanControls() {
+  $('scan-zoom').replaceChildren();
+  $('scan-zoom').classList.add('hidden');
+  $('scan-torch').classList.add('hidden');
+  $('scan-torch').setAttribute('aria-pressed', 'false');
+  $('scan-hint').textContent = SCAN_HINT;
+}
+
+async function pickScanZoom(event) {
+  const button = event.target.closest('[data-zoom]');
+  if (!button) return;
+  if (!await setScanZoom(Number(button.dataset.zoom))) return;
+  for (const other of $('scan-zoom').children) other.setAttribute('aria-pressed', String(other === button));
+}
+
+async function flipScanTorch() {
+  const on = await toggleScanTorch();
+  if (on !== null) $('scan-torch').setAttribute('aria-pressed', String(on));
+}
+
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
  *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla». */
 async function startScan() {
@@ -817,12 +874,17 @@ async function startScan() {
   const status = $('food-scan-status');
   status.textContent = '';
   const scanDialog = $('scan-dialog');
+  resetScanControls();
+  const slow = setTimeout(() => { $('scan-hint').textContent = SCAN_HINT_SLOW; }, SCAN_SLOW_MS);
   const result = await scanBarcode({
     onStart: () => {
       document.documentElement.classList.add('scanning');
       if (!scanDialog.open) scanDialog.showModal();
     },
+    onReady: showScanControls,
   });
+  clearTimeout(slow);
+  resetScanControls();
   document.documentElement.classList.remove('scanning');
   if (scanDialog.open) scanDialog.close();
   if (!$('food-dialog').open) return;                    // il foglio si è chiuso nel frattempo
@@ -862,6 +924,8 @@ export function mountFoodPanel() {
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
   $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
+  $('scan-zoom').addEventListener('click', pickScanZoom);
+  $('scan-torch').addEventListener('click', flipScanTorch);
   $('scan-dialog').addEventListener('cancel', event => { event.preventDefault(); cancelBarcodeScan(); });   // Esc: come «Annulla» (la finestra la chiude startScan)
   // Dopo un «+» il testo cercato resta (si possono aggiungere più voci dalla stessa lista): toccando il campo si seleziona tutto, così scrivere lo sostituisce senza cancellare a mano.
   // Il primo mouseup dopo il focus non deve rimettere il cursore, che toglierebbe la selezione.

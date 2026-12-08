@@ -144,6 +144,25 @@ export function onReminderTap(handler) {
 /** I formati dei prodotti in negozio: gli unici che data/barcode.js sa cercare. Limitarli rende la lettura più veloce e scarta i QR. */
 export const SCAN_FORMATS = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E'];
 
+/** Risoluzione delle immagini analizzate: Resolution['1920x1080'] del plugin (quella predefinita è 1280x720). Più pixel sulle barre = il codice si legge
+ *  anche quando è piccolo nell'inquadratura. Se il telefono non la offre, CameraX prende la più vicina sotto. */
+export const SCAN_RESOLUTION = 2;
+
+/** Lo zoom con cui si accende la fotocamera. A 1× bisogna avvicinare il telefono a pochi centimetri, dove la messa a fuoco non arriva (sotto i 10 cm circa):
+ *  a 2× il codice riempie il riquadro da 15-20 cm, dove l'autofocus lavora bene. */
+export const SCAN_START_ZOOM = 2;
+
+/** Gli ingrandimenti tra cui scegliere durante la lettura, quelli che la fotocamera permette (tra `min` e `max`). Sempre almeno uno. */
+export function zoomSteps(min, max) {
+  const lo = Number.isFinite(min) && min > 0 ? min : 1;
+  const hi = Number.isFinite(max) && max >= lo ? max : lo;
+  const steps = [1, 2, 3].filter(step => step >= lo && step <= hi);
+  return steps.length > 0 ? steps : [lo];
+}
+
+/** Lo zoom iniziale tra quelli possibili: SCAN_START_ZOOM, o il più vicino sotto. */
+export const startZoom = steps => steps.filter(step => step <= SCAN_START_ZOOM).at(-1) ?? steps[0];
+
 let activeScan = null;   // la lettura in corso: { finish }; null se la fotocamera è spenta
 
 /** true se si può leggere un codice con la fotocamera: solo nell'app Android con il plugin installato. Nel browser e nella PWA si scrive il codice nella ricerca. */
@@ -156,11 +175,13 @@ const allowed = camera => camera === 'granted' || camera === 'limited';
 
 /**
  * Legge UN codice a barre con la fotocamera. Chiede il permesso la prima volta; la fotocamera si spegne da sola al primo codice letto.
- * @param {{ onStart?: () => void }} [options] `onStart` si chiama appena prima di accendere la fotocamera (dopo il permesso): lì la pagina diventa trasparente.
+ * @param {{ onStart?: () => void, onReady?: (controls: { zoom: number, zoomSteps: number[], torch: boolean }) => void }} [options]
+ *  `onStart` si chiama appena prima di accendere la fotocamera (dopo il permesso): lì la pagina diventa trasparente.
+ *  `onReady` si chiama a fotocamera accesa, già ingrandita a SCAN_START_ZOOM: lo zoom attuale, quelli tra cui scegliere e se c'è la torcia.
  * @returns {Promise<{ status: 'scanned', barcode: object } | { status: 'canceled' | 'denied' | 'unavailable' } | { status: 'failed', message: string }>}
  *  'denied' = l'utente non ha dato il permesso; 'canceled' = cancelBarcodeScan (Annulla, indietro); 'unavailable' = fuori dall'app Android.
  */
-export async function scanBarcode({ onStart = () => {} } = {}) {
+export async function scanBarcode({ onStart = () => {}, onReady = () => {} } = {}) {
   const Scanner = plugin('BarcodeScanner');
   if (!isNativeApp() || !Scanner) return { status: 'unavailable' };
   if (activeScan) await cancelBarcodeScan();           // una sola lettura alla volta
@@ -197,13 +218,52 @@ export async function scanBarcode({ onStart = () => {} } = {}) {
         await listen('scanError', event => scan.finish({ status: 'failed', message: String(event?.message ?? 'errore') }));
         if (activeScan !== scan) return;               // annullata prima di accendere: la fotocamera non si accende
         onStart();
-        await Scanner.startScan({ formats: SCAN_FORMATS });
-        if (activeScan !== scan) await Scanner.stopScan();   // annullata mentre la fotocamera si accendeva: si spegne di nuovo
+        await Scanner.startScan({ formats: SCAN_FORMATS, resolution: SCAN_RESOLUTION });
+        if (activeScan !== scan) { await Scanner.stopScan(); return; }   // annullata mentre la fotocamera si accendeva: si spegne di nuovo
+        const controls = await prepareCamera(Scanner);
+        if (activeScan === scan) onReady(controls);
       } catch (error) {
         scan.finish({ status: 'failed', message: String(error?.message ?? error) });
       }
     })();
   });
+}
+
+/** A fotocamera accesa: legge zoom e torcia e mette lo zoom iniziale. Best effort: se il telefono non risponde si resta a 1× e senza torcia, ma si legge lo stesso. */
+async function prepareCamera(Scanner) {
+  let steps = [1];
+  for (let attempt = 0; attempt < 2; attempt++) {           // appena accesa, la fotocamera può non conoscere ancora il suo zoom: si riprova una volta
+    try {
+      const [{ zoomRatio: min }, { zoomRatio: max }] = await Promise.all([Scanner.getMinZoomRatio(), Scanner.getMaxZoomRatio()]);
+      steps = zoomSteps(min, max);
+      break;
+    } catch { if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 300)); }
+  }
+  let zoom = steps.includes(1) ? 1 : steps[0];
+  const wanted = startZoom(steps);
+  if (wanted !== zoom) {
+    try { await Scanner.setZoomRatio({ zoomRatio: wanted }); zoom = wanted; } catch { /* resta com'era */ }
+  }
+  let torch = false;
+  try { ({ available: torch } = await Scanner.isTorchAvailable()); } catch { /* niente torcia */ }
+  return { zoom, zoomSteps: steps, torch: torch === true };
+}
+
+/** Cambia lo zoom durante la lettura. true se la fotocamera l'ha preso. */
+export async function setScanZoom(ratio) {
+  const Scanner = plugin('BarcodeScanner');
+  if (!activeScan || !Scanner) return false;
+  try { await Scanner.setZoomRatio({ zoomRatio: ratio }); return true; } catch { return false; }
+}
+
+/** Accende o spegne la torcia durante la lettura (si spegne da sola con la fotocamera). Ritorna se è accesa, o null se non ha risposto. */
+export async function toggleScanTorch() {
+  const Scanner = plugin('BarcodeScanner');
+  if (!activeScan || !Scanner) return null;
+  try {
+    await Scanner.toggleTorch();
+    return (await Scanner.isTorchEnabled()).enabled === true;
+  } catch { return null; }
 }
 
 /** Spegne la fotocamera se è accesa: la lettura in corso finisce con 'canceled'. true se c'era una lettura da annullare. */

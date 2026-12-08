@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFoodIndex } from '../src/data/foodIndex.js';
-import { foldText, stemWord, nameKey } from '../src/data/searchText.js';
+import { foldText, stemWord, nameKey, wordForms } from '../src/data/searchText.js';
 import { HEADER, HEADER_V2 } from '../scripts/lib/dictionary.mjs';
 
 const ROWS = [
@@ -156,7 +156,7 @@ test('search: una riga con il nome uguale alla marca non conta come «nome ugual
   assert.deepEqual(idx.search('granarolo', { facets: 4 }).brands, []);                       // una marca sola: nessun chip
   const three = build([...[1, 2, 3].map(n => row(`7000000${n}`, 'Granarolo', 'Granarolo')), row('70000009', 'Granarolo Latte', 'Granarolo')]);
   assert.equal(three.search('granarolo', { limit: 1 }).items[0].name, 'Granarolo Latte');     // anche se sono solo tre (sotto la soglia dei nomi uguali) e non otto
-  assert.equal(three.search('granarolo').total, 4);
+  assert.equal(three.search('granarolo').total, 2);                                          // le tre righe uguali sono doppioni: ne resta una
 });
 
 // Il lessico dell'indice per i refusi: mozzarella in 6 prodotti, il refuso "Mozarella" in uno solo, pomodori in 4, Kinder (marca) in 5.
@@ -245,13 +245,38 @@ test('file vero: «yogurt», «latte» e «pasta» non cominciano con un muro di
 });
 
 test('file vero: ogni risultato contiene davvero le parole cercate (nessun falso positivo)', () => {
-  for (const query of ['pasta', 'yogurt greco', 'olio extra vergine', 'ferrero', 'biscotti integrali']) {
-    const tokens = foldText(query).split(/\s+/).map(stemWord);
+  for (const query of ['pasta', 'yogurt greco', 'olio extra vergine', 'ferrero', 'biscotti integrali', 'pizza', 'pane']) {
+    const typed = foldText(query).split(/\s+/);
     for (const item of real.search(query, { limit: 40 }).items) {
       const words = foldText(`${item.name} ${item.brand}`).split(/[^a-z0-9]+/);
-      for (const token of tokens) assert.ok(words.some(word => word.startsWith(token)), `"${query}": ${item.name} (${item.brand}) non ha "${token}"`);
+      for (const word of typed) assert.ok(words.some(other => other.startsWith(word) || wordForms(word).includes(other)), `"${query}": ${item.name} (${item.brand}) non ha "${word}"`);
     }
   }
+});
+
+test('file vero: la radice non basta più, serve la parola (o il suo singolare/plurale): «pasta» non trova «pastorizzato», «pizza» non trova «pizzo»', () => {
+  const hits = (query, word) => real.search(query, { limit: 100000 }).items.filter(item => foldText(`${item.name} ${item.brand}`).split(/[^a-z0-9]+/).includes(word)).length;
+  assert.ok(real.search('pasta', { limit: 0 }).total < 2000);                                             // prima: 2.287, con «pastorizzato», «pastiglie»...
+  assert.equal(hits('pasta', 'pastorizzato'), hits('pasta pastorizzato', 'pastorizzato'));               // solo dove c'è anche «pasta»
+  assert.equal(real.search('pizza', { limit: 100000 }).items.filter(item => /\bpizzo\b/i.test(item.name) && !/\bpizz[ae]\b/i.test(`${item.name} ${item.brand}`)).length, 0);
+  assert.ok(real.search('uova', { limit: 40 }).items.some(item => /\buovo\b/i.test(item.name)) || real.search('uovo', { limit: 1 }).total > 0);   // plurale irregolare
+  const bread = real.search('pane integrale', { limit: 300 }).items.map(item => item.name);
+  assert.ok(bread.some(name => /^pan carr/i.test(name)), 'Pan Carrè integrale c\'è ancora (pan = pane)');
+});
+
+test('file vero: scrivendo a metà vince la parola più comune («yog» -> yogurt, non la marca Yoga)', () => {
+  const first = real.search('yog', { limit: 12 }).items;
+  assert.ok(first.filter(item => /^yogurt\b/i.test(item.name)).length >= 8, first.map(item => item.name).join(' | '));
+  assert.equal(first.filter(item => /^yoga\b/i.test(item.name)).length, 0, first.map(item => item.name).join(' | '));
+});
+
+test('search: `prefer` porta in cima i prodotti registrati di recente, se il nome ha le parole cercate per intero', () => {
+  assert.deepEqual(names('latte'), ['Latte', 'Latte parzialmente scremato UHT']);
+  assert.deepEqual(names('latte', { prefer: ['8002724002966'] }), ['Latte parzialmente scremato UHT', 'Latte']);
+  assert.deepEqual(names('latte', { prefer: new Set(['99999999']) }), ['Latte', 'Latte parzialmente scremato UHT']);   // codice che non c'è: niente cambia
+  const mixed = createFoodIndex(`#fitkia-foods v1\n10000001\tPastarelle\tZed\t1\t1\t1\t1\t0\t\n10000002\tPasta\tZed\t1\t1\t1\t1\t0\t\n`);
+  assert.deepEqual(mixed.search('pasta', { prefer: ['10000001'] }).items.map(item => item.name), ['Pasta', 'Pastarelle']);   // scritto a metà: non passa avanti
+  assert.equal(index.search('latte', { prefer: ['8002724002966'] }).total, 2);
 });
 
 test('file vero: cercando una marca («granarolo», «barilla», «esselunga») le righe che si chiamano come la marca non stanno tra le prime', () => {
@@ -320,4 +345,40 @@ test('un file v1 non cambia (kcal e macro e basta); un file v2 può avere righe 
 test('le intestazioni che la pipeline scrive (v1 e v2) sono quelle che l\'indice legge; una versione futura si rifiuta', () => {
   for (const firstLine of [HEADER, HEADER_V2]) assert.equal(createFoodIndex(`${firstLine}\n80177173\tNutella\tFerrero\t539\t6.3\t57.5\t30.9\t15\t\n`).size, 1, firstLine);
   assert.throws(() => createFoodIndex('#fitkia-foods v3\n'), /formato/);
+});
+
+test('search: i doppioni (stesso nome, stessa marca, kcal entro il 5%) restano una riga sola, la più rilevante; con kcal diverse sono prodotti diversi', () => {
+  const idx = build([row('80000001', 'Nutella', 'Ferrero', 539), row('80000002', 'Nutella', 'Ferrero', 530), row('80000003', 'Nutella', 'Ferrero', 400),
+    row('80000004', 'Nutella', 'Nutella Ferrero', 539), row('80000005', 'Nutella B-ready', 'Ferrero', 515)]);
+  const found = idx.search('nutella').items.map(item => `${item.code}`);
+  assert.deepEqual(found, ['80000001', '80000003', '80000004', '80000005']);                 // 80000002 (530 kcal) è un doppione di 80000001 (539)
+  assert.equal(idx.search('nutella').total, 4);
+  assert.equal(idx.byCode('80000002').name, 'Nutella');                                       // il codice a barre lo trova ancora
+});
+
+test('search: i chip delle marche contano solo i prodotti con le parole cercate nel nome, non nella marca', () => {
+  const idx = build([
+    ...[1, 2, 3, 4].map(n => row(`8100000${n}`, `Sugo ${n}`, 'La Pasta di Camerino')),
+    ...[1, 2, 3].map(n => row(`8200000${n}`, `Pasta ${n}`, 'Barilla')),
+    ...[1, 2, 3].map(n => row(`8300000${n}`, `Pasta corta ${n}`, 'De Cecco')),
+  ]);
+  const { brands, total } = idx.search('pasta', { facets: 8 });
+  assert.equal(total, 10);                                                                     // si trovano ancora tutti
+  assert.deepEqual(brands.map(brand => brand.label), ['Barilla', 'De Cecco']);
+});
+
+test('file vero: niente doppioni tra i primi risultati («nutella», «coca cola», «pane»)', () => {
+  for (const query of ['nutella', 'coca cola', 'pane', 'latte']) {
+    const items = real.search(query, { limit: 40 }).items;
+    for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+      const same = nameKey(items[a].name) === nameKey(items[b].name) && nameKey(items[a].brand) === nameKey(items[b].brand);
+      const near = Math.abs(items[a].per100g.kcal - items[b].per100g.kcal) <= 0.05 * Math.max(items[a].per100g.kcal, items[b].per100g.kcal);
+      assert.ok(!(same && near), `${query}: ${items[a].name} · ${items[a].brand} due volte`);
+    }
+  }
+});
+
+test('file vero: con «pasta» il primo chip non è più «La Pasta di Camerino» (marca con «pasta» nel nome, ma piena di sughi)', () => {
+  const { brands } = real.search('pasta', { facets: 8 });
+  assert.ok(brands.length >= 2 && !/camerino/i.test(brands[0].label), brands.map(brand => brand.label).join(' | '));
 });

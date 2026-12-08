@@ -135,11 +135,11 @@ test('exportBackup (Android): menu chiuso senza scegliere = nessun backup e la d
 });
 
 // ---------- Codice a barre con la fotocamera (plugin BarcodeScanner, finto) ----------
-import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, SCAN_FORMATS } from '../src/native.js';
+import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, SCAN_FORMATS, SCAN_RESOLUTION, zoomSteps, startZoom, setScanZoom, toggleScanTorch } from '../src/native.js';
 
 /** Un BarcodeScanner finto: `camera` = permesso attuale, `afterRequest` = la risposta alla richiesta. `emit(evento, dati)` simula la fotocamera. */
 async function withScanner(options, run) {
-  const { native = true, camera = 'granted', afterRequest = 'granted', startError = null } = options;
+  const { native = true, camera = 'granted', afterRequest = 'granted', startError = null, zoom = null, torch = null } = options;
   const calls = [];
   const listeners = {};
   const BarcodeScanner = {
@@ -153,6 +153,17 @@ async function withScanner(options, run) {
     startScan: async args => { calls.push(['startScan', args]); if (startError) throw startError; },
     stopScan: async () => { calls.push(['stopScan']); },
   };
+  if (zoom) {                                            // { min, max }: la fotocamera sa zoomare (il plugin vero ha sempre questi metodi; qui solo se richiesti)
+    BarcodeScanner.getMinZoomRatio = async () => ({ zoomRatio: zoom.min });
+    BarcodeScanner.getMaxZoomRatio = async () => ({ zoomRatio: zoom.max });
+    BarcodeScanner.setZoomRatio = async ({ zoomRatio }) => { calls.push(['setZoomRatio', zoomRatio]); };
+  }
+  if (torch !== null) {                                  // true/false: c'è la torcia
+    let on = false;
+    BarcodeScanner.isTorchAvailable = async () => ({ available: torch });
+    BarcodeScanner.toggleTorch = async () => { calls.push(['toggleTorch']); on = !on; };
+    BarcodeScanner.isTorchEnabled = async () => ({ enabled: on });
+  }
   globalThis.Capacitor = { isNativePlatform: () => native, Plugins: { BarcodeScanner } };
   try { return await run({ calls, listeners, emit: (name, data) => listeners[name]?.(data) }); } finally { delete globalThis.Capacitor; }
 }
@@ -173,7 +184,8 @@ test('scanBarcode: accende la fotocamera solo per i codici dei prodotti, rende i
     await until(() => listeners.barcodesScanned && names(calls).includes('startScan'));
     assert.equal(started, 1);
     assert.equal(isScanning(), true);
-    assert.deepEqual(calls.find(([n]) => n === 'startScan')[1], { formats: SCAN_FORMATS });
+    assert.deepEqual(calls.find(([n]) => n === 'startScan')[1], { formats: SCAN_FORMATS, resolution: SCAN_RESOLUTION });
+    assert.equal(SCAN_RESOLUTION, 2);                                                   // Resolution['1920x1080']: più pixel sulle barre, si legge più da lontano
     assert.deepEqual(SCAN_FORMATS, ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E']);
     const barcode = { rawValue: '8000500415573', format: 'EAN_13' };
     emit('barcodesScanned', { barcodes: [barcode] });
@@ -229,5 +241,47 @@ test('scanBarcode: un errore della fotocamera (all\'avvio o durante) finisce con
     emit('scanError', { message: 'boom' });
     assert.deepEqual(await scan, { status: 'failed', message: 'boom' });
     assert.equal(isScanning(), false);
+  });
+});
+
+test('zoomSteps / startZoom: 1× 2× 3× quando la fotocamera li permette; si parte da 2× (il codice si mette a fuoco da 15-20 cm)', () => {
+  assert.deepEqual(zoomSteps(1, 8), [1, 2, 3]);
+  assert.deepEqual(zoomSteps(0.6, 10), [1, 2, 3]);         // con il grandangolo il minimo scende sotto 1: si resta sulla fotocamera principale
+  assert.deepEqual(zoomSteps(1, 2.5), [1, 2]);
+  assert.deepEqual(zoomSteps(1, 1), [1]);
+  assert.deepEqual(zoomSteps(undefined, undefined), [1]);  // il telefono non risponde
+  assert.deepEqual(zoomSteps(1.5, 1.2), [1.5]);            // valori strani: almeno uno
+  assert.equal(startZoom([1, 2, 3]), 2);
+  assert.equal(startZoom([1, 2]), 2);
+  assert.equal(startZoom([1]), 1);
+});
+
+test('scanBarcode: a fotocamera accesa mette lo zoom a 2× e dice a chi chiama zoom e torcia; si possono cambiare durante la lettura', async () => {
+  await withScanner({ zoom: { min: 1, max: 8 }, torch: true }, async ({ calls, emit }) => {
+    let ready = null;
+    const scan = scanBarcode({ onReady: controls => { ready = controls; } });
+    await until(() => ready);
+    assert.deepEqual(ready, { zoom: 2, zoomSteps: [1, 2, 3], torch: true });
+    assert.deepEqual(calls.filter(([n]) => n === 'setZoomRatio'), [['setZoomRatio', 2]]);
+    assert.equal(await setScanZoom(3), true);
+    assert.equal(await toggleScanTorch(), true);
+    assert.equal(await toggleScanTorch(), false);
+    emit('barcodesScanned', { barcodes: [{ rawValue: '80052760', format: 'EAN_8' }] });
+    assert.equal((await scan).status, 'scanned');
+    assert.equal(await setScanZoom(1), false);               // fotocamera spenta: niente da cambiare
+    assert.equal(await toggleScanTorch(), null);
+  });
+});
+
+test('scanBarcode: senza zoom né torcia (o se il telefono non risponde) si legge lo stesso, a 1×', async () => {
+  await withScanner({ torch: false }, async ({ calls, emit }) => {
+    let ready = null;
+    const scan = scanBarcode({ onReady: controls => { ready = controls; } });
+    await new Promise(resolve => setTimeout(resolve, 350));   // lo zoom non risponde: si riprova una volta dopo 300 ms
+    await until(() => ready);
+    assert.deepEqual(ready, { zoom: 1, zoomSteps: [1], torch: false });
+    assert.equal(calls.some(([n]) => n === 'setZoomRatio'), false);
+    emit('barcodesScanned', { barcodes: [{ rawValue: '80052760', format: 'EAN_8' }] });
+    assert.equal((await scan).status, 'scanned');
   });
 });
