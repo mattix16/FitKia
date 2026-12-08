@@ -1,10 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { viewFromHash, backAction, foodSheetBack } from '../src/router.js';
+import { viewFromHash, backAction, foodSheetBack, settingsSectionFromHash } from '../src/router.js';
 
-test('hash noti -> vista corrispondente', () => {
+test('hash noti -> vista corrispondente; una sezione delle Impostazioni resta nella vista Impostazioni', () => {
   assert.equal(viewFromHash('#diary'), 'diary');
+  assert.equal(viewFromHash('#progress'), 'progress');
   assert.equal(viewFromHash('#settings'), 'settings');
+  assert.equal(viewFromHash('#settings/goal'), 'settings');
+});
+
+test('sezione delle Impostazioni dall\'hash: solo quelle note, solo dentro #settings', () => {
+  assert.equal(settingsSectionFromHash('#settings/goal'), 'goal');
+  assert.equal(settingsSectionFromHash('#settings/data'), 'data');
+  assert.equal(settingsSectionFromHash('#settings'), null);
+  assert.equal(settingsSectionFromHash('#settings/boh'), null);
+  assert.equal(settingsSectionFromHash('#diary/goal'), null);
+  assert.equal(settingsSectionFromHash(undefined), null);
 });
 
 test('hash vuoto, sconosciuto o #profile -> home', () => {
@@ -16,13 +27,16 @@ test('hash vuoto, sconosciuto o #profile -> home', () => {
 
 // ---------- tasto "indietro" di Android ----------
 test('indietro: una finestra aperta si chiude per prima, in qualunque pagina e su qualunque giorno', () => {
-  for (const view of ['home', 'diary', 'settings']) {
+  for (const view of ['home', 'diary', 'progress', 'settings']) {
     for (const viewedDay of [null, '2026-11-16']) assert.equal(backAction({ hasOpenDialog: true, view, viewedDay }), 'close-dialog', `${view} ${viewedDay}`);
   }
 });
 
-test('indietro: da Progressi e Impostazioni si torna alla Home; in Home su un giorno passato si torna a oggi', () => {
+test('indietro: da Diario, Progressi e Impostazioni si torna alla Home; da una sezione delle Impostazioni all\'elenco; in Home su un giorno passato si torna a oggi', () => {
   assert.equal(backAction({ view: 'diary' }), 'go-home');
+  assert.equal(backAction({ view: 'progress' }), 'go-home');
+  assert.equal(backAction({ view: 'settings', section: 'goal' }), 'go-settings');
+  assert.equal(backAction({ view: 'settings', section: 'goal', hasOpenDialog: true }), 'close-dialog');
   assert.equal(backAction({ view: 'settings', viewedDay: '2026-11-16' }), 'go-home');     // prima la pagina, poi il giorno
   assert.equal(backAction({ view: 'home', viewedDay: '2026-11-16' }), 'go-today');
 });

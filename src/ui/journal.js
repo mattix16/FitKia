@@ -1,5 +1,5 @@
 // «Note del giorno» in Home: una riga («Com'è andata oggi?» con l'umore e l'inizio della nota) che apre una finestra con l'umore (5 volti SVG)
-// e la nota libera del giorno MOSTRATO (oggi o quello passato aperto da Progressi).
+// e la nota libera del giorno MOSTRATO (oggi o quello passato aperto dal Diario).
 // La nota si salva da sola: 600 ms dopo l'ultimo tasto, e subito quando si esce dal campo, si chiude la finestra o si cambia giorno. La logica è in journal.js.
 import { MOODS, NOTE_MAX_LENGTH } from '../config.js';
 import { journalOn, moodLabel } from '../journal.js';

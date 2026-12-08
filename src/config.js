@@ -125,7 +125,7 @@ export const LIMITS = {                                                    // al
 };
 
 // Diario (M3)
-export const HISTORY_DAYS = 7;          // giorni di calorie mostrati nella card "Ultimi 7 giorni"
+export const DIARY_PAGE_DAYS = 14;      // giorni mostrati nel Diario prima di «Mostra altri giorni» (e quanti se ne aggiungono a ogni tocco)
 export const TARGET_BAND = { min: 0.85, max: 1.05 };   // "giorno in target" = kcal tra l'85% e il 105% dell'obiettivo
 export const WEIGHT_HISTORY_SHOWN = 7;  // pesi mostrati nell'elenco
 // Periodi del grafico peso (giorni di CALENDARIO; null = tutto lo storico). L'id si salva in meta.weightRange.

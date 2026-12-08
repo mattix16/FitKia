@@ -1,23 +1,38 @@
 // Logica PURA del "router": da un hash (es. '#diary') al nome della vista, e cosa fa il tasto "indietro" di Android.
 // Niente DOM: si testa con node:test.
-export const VIEWS = ['home', 'diary', 'settings'];
+//   #home      = Home (oggi, o il giorno passato aperto)
+//   #diary     = Diario: i giorni passati e le ricette (barra in basso)
+//   #progress  = Progressi: statistiche e peso (barra in basso)
+//   #settings  = Impostazioni (dall'icona in alto nella Home); #settings/<sezione> = una sezione aperta da sola (vedi SETTINGS_SECTIONS)
+export const VIEWS = ['home', 'diary', 'progress', 'settings'];
+export const SETTINGS_SECTIONS = ['goal', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'];
+
+const parts = hash => String(hash ?? '').replace(/^#/, '').split('/');
 
 export function viewFromHash(hash) {
-  const name = String(hash ?? '').replace(/^#/, '');
+  const [name] = parts(hash);
   return VIEWS.includes(name) ? name : 'home'; // hash sconosciuto o vuoto -> home
+}
+
+/** La sezione delle Impostazioni aperta ('goal'...), o null per l'elenco (e per qualunque altra pagina o sezione sconosciuta). */
+export function settingsSectionFromHash(hash) {
+  const [name, section] = parts(hash);
+  return name === 'settings' && SETTINGS_SECTIONS.includes(section) ? section : null;
 }
 
 /**
  * Che cosa deve fare il tasto "indietro" di Android? Riceve solo valori semplici (il DOM lo legge main.js).
  *   'close-dialog' = c'è una finestra aperta: si chiude (mai tornare indietro "sotto" una finestra)
- *   'go-home'      = in un'altra pagina (Progressi, Impostazioni): si torna alla Home
+ *   'go-settings'  = in una sezione delle Impostazioni: si torna all'elenco
+ *   'go-home'      = in un'altra pagina (Diario, Progressi, Impostazioni): si torna alla Home
  *   'go-today'     = in Home su un giorno passato: si torna a oggi
  *   'exit'         = in Home, su oggi, senza finestre: si esce dall'app
- * @param {{ hasOpenDialog?: boolean, view?: string, viewedDay?: string | null }} [state]
- * @returns {'close-dialog' | 'go-home' | 'go-today' | 'exit'}
+ * @param {{ hasOpenDialog?: boolean, view?: string, viewedDay?: string | null, section?: string | null }} [state]
+ * @returns {'close-dialog' | 'go-settings' | 'go-home' | 'go-today' | 'exit'}
  */
-export function backAction({ hasOpenDialog = false, view = 'home', viewedDay = null } = {}) {
+export function backAction({ hasOpenDialog = false, view = 'home', viewedDay = null, section = null } = {}) {
   if (hasOpenDialog) return 'close-dialog';
+  if (view === 'settings' && section) return 'go-settings';
   if (view !== 'home') return 'go-home';
   if (viewedDay !== null) return 'go-today';
   return 'exit';

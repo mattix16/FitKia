@@ -85,12 +85,12 @@ test('la barra in basso ha id="main-nav" e il CSS la ritira quando c\'è la tast
 });
 
 test('Progressi ha la striscia «Stai modificando…» (con «Torna a oggi») prima di tutte le schede: acqua, peso e integratori seguono il giorno aperto', () => {
-  const order = ['diary-banner', 'diary-banner-text', 'diary-banner-back', 'history-card', 'water-card', 'weight-card', 'supplements-card'];
+  const order = ['progress-banner', 'progress-banner-text', 'progress-banner-back', 'stats-card', 'water-card', 'weight-card', 'supplements-card'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti in Progressi');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'la striscia deve stare sopra le schede');
-  assert.match(html, /<section id="diary-banner" role="status" class="hidden">/);          // nascosta finché si guarda oggi (come day-banner in Home)
-  assert.match(html, /<button id="diary-banner-back" type="button"[^>]*>Torna a oggi<\/button>/);
+  assert.match(html, /<section id="progress-banner" role="status" class="hidden">/);          // nascosta finché si guarda oggi (come day-banner in Home)
+  assert.match(html, /<button id="progress-banner-back" type="button"[^>]*>Torna a oggi<\/button>/);
 });
 
 test('foglio alimenti: l\'alimento scelto ha la sua ✕ per scartarlo con un tocco (vale per l\'aggiunta e per la modifica), al posto del vecchio «Annulla modifica»', () => {
@@ -234,9 +234,10 @@ test('codice a barre: il pulsante della fotocamera accanto alla ricerca e la fin
 });
 
 // ---------- Statistiche (Progressi) e obiettivi dei nutrienti (Impostazioni) ----------
-test('Progressi: la card «Statistiche» sta subito dopo «Ultimi 7 giorni», con Settimana/Mese, «‹ ›» con un nome e il corpo che scrive ui/stats.js', () => {
-  const history = html.indexOf('id="history-card"'), stats = html.indexOf('id="stats-card"'), water = html.indexOf('id="water-card"');
-  assert.ok(history > 0 && stats > history && water > stats);
+test('Progressi: la card «Statistiche» è la prima, con Settimana/Mese, «‹ ›» con un nome e il corpo che scrive ui/stats.js', () => {
+  const page = html.indexOf('data-view="progress"'), stats = html.indexOf('id="stats-card"'), water = html.indexOf('id="water-card"');
+  assert.ok(page > 0 && stats > page && water > stats);
+  assert.equal(html.includes('id="history-card"'), false);            // «Ultimi 7 giorni» è diventato il Diario giorno per giorno
   const card = html.slice(stats, water);
   for (const id of ['stats-period', 'stats-prev', 'stats-next', 'stats-title-period', 'stats-dates', 'stats-body']) assert.match(card, new RegExp(`id="${id}"`));
   assert.match(card, /id="stats-prev"[^>]*aria-label="Periodo precedente"/);

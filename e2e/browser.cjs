@@ -41,7 +41,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const $ = s => page.locator(s);
   const text = async s => ((await $(s).textContent()) ?? '').trim();
   const isOpen = s => $(s).evaluate(d => d.open);
-  const goTo = async view => { await $(`[data-nav=${view}]`).click(); await page.waitForSelector(`[data-view=${view}]`, { state: 'visible' }); };
+  // Le Impostazioni non sono nella barra in basso: ci si va dall'icona in alto nella Home.
+  const goTo = async view => {
+    if (view === 'settings') { await goTo('home'); await $('#settings-link').click(); } else await $(`[data-nav=${view}]`).click();
+    await page.waitForSelector(`[data-view=${view}]`, { state: 'visible' });
+  };
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.data ?? null, key);
 
   // --- onboarding
@@ -142,9 +146,20 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('umore scelto segnato come premuto', (await $('#journal-mood [data-mood="4"]').getAttribute('aria-pressed')) === 'true');
   ok('la riga in Home riassume umore e nota', (await text('#journal-open-summary')) === 'Bene · Pranzo fuori con i colleghi', await text('#journal-open-summary'));
 
-  // --- Progressi: acqua, peso, statistiche
+  // --- Diario: cosa ho mangiato giorno per giorno
   await goTo('diary');
-  ok('Progressi: voce del menu attiva', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page');
+  ok('Diario: voce del menu attiva, scheda «Giorni» scelta', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page'
+    && (await $('[data-diary-tab=days]').getAttribute('aria-pressed')) === 'true');
+  const todayCard = $('#diary-days [data-open-day]').first();
+  ok('Diario: oggi per primo, con il pranzo, l\'umore e la nota', /^Oggi/.test(((await todayCard.textContent()) ?? '').trim()) && /Pranzo/.test(await todayCard.textContent())
+    && /Pranzo fuori con i colleghi/.test(await todayCard.textContent()) && (await todayCard.locator('.tone-icon').count()) === 1, ((await todayCard.textContent()) ?? '').replace(/\s+/g, ' ').trim());
+  await todayCard.click();
+  await page.waitForSelector('[data-view=home]', { state: 'visible' });
+  ok('Diario: toccare un giorno apre la Home su quel giorno', /^#home$/.test(await page.evaluate(() => location.hash)));
+
+  // --- Progressi: acqua, peso, statistiche
+  await goTo('progress');
+  ok('Progressi: voce del menu attiva', (await $('[data-nav=progress]').getAttribute('aria-current')) === 'page');
   await $('[data-water="500"]').first().click();
   ok('acqua +500 ml', /0,5/.test(await text('#water-total')), await text('#water-total'));
   await page.fill('#weight-form [name=weightKg]', '79.4');

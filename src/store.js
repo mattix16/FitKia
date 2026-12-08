@@ -246,7 +246,7 @@ export function restoreCustomFood(food, index) {
 }
 
 // ---------- abitudini (acqua, peso, integratori): la logica è in habits.js, qui si applica allo stato ----------
-// Come il diario, acqua, spunte e peso lavorano su `date` (ultimo parametro, di default il giorno aperto): con ieri aperto in Progressi,
+// Come il diario, acqua, spunte e peso lavorano su `date` (ultimo parametro, di default il giorno aperto): con ieri aperto dal Diario,
 // «+250 ml» è l'acqua di ieri e non di oggi (Beta Testing Report, S9).
 const setHabits = habits => setState({ habits });
 
