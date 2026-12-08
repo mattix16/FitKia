@@ -14,7 +14,13 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 - **Lettura del codice a barre più facile**: la fotocamera analizza le immagini in 1920×1080 invece di 1280×720 e parte già a zoom 2×, così il codice si legge da 15-20 cm dove la messa a fuoco funziona; durante la lettura si sceglie lo zoom (1×, 2×, 3×) e si accende la torcia, e dopo qualche secondo senza lettura compare un consiglio.
 - **Ricerca alimenti più ordinata**: l'elenco ha le sezioni «I tuoi alimenti», «Alimenti comuni» e «Prodotti di marca»; la marca va sulla seconda riga (non si taglia più); i doppioni di marca (stesso nome, stessa marca, kcal entro il 5%) restano una riga sola; i chip delle marche contano solo i prodotti con le parole cercate nel nome.
 - **Risultati più pertinenti**: singolare e plurale contano, ma la stessa radice non basta più («pizza» non trova il pizzo, «pesca» non trova il pesce spada, «pasta» non trova «pastorizzato»); le mele vengono prima delle melanzane; scrivendo a metà vince la parola più comune («yog» → yogurt); gli alimenti e i prodotti registrati di recente vengono per primi.
+- **Dati dei prodotti più puliti**: tolti 51 prodotti dai valori sospetti (una «Coca cola» da 5 kcal, vini da 660 kcal, «Fette biscottate» da 35 kcal); lo stesso prodotto scritto con marche diverse («Nutella · Nutella» accanto a «Nutella · Ferrero») esce una volta sola cercando per nome, ma si trova ancora con il codice a barre (93 righe).
+- **Porzioni scritte in un modo solo**: la porzione tipica dei prodotti di marca si chiama «1 porzione», come quella della confezione e quella degli alimenti comuni (prima «Porzione tipica»).
 - **Nuova icona dell'app** (anello e stella su fondo chiaro): icone della PWA in `assets/` con `purpose: "any maskable"`, favicon e icona per iPhone; icone launcher di Android rigenerate dalla stessa immagine.
+
+### Sotto il cofano
+- `npm run build:dictionary` controlla anche i valori sospetti (confrontando ogni prodotto con quelli dallo stesso nome) e nasconde i quasi-doppioni tra marche (flag `d` nel file); con `--report file.tsv` scrive l'elenco completo di ciò che toglie o nasconde.
+- `test/search-quality.test.js` misura la ricerca: 68 ricerche tipiche, l'alimento atteso deve stare nei primi 3 risultati per almeno 9 su 10.
 
 ## 1.0.0 · 7 dicembre 2026
 
