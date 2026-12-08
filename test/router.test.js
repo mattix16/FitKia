@@ -1,10 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { viewFromHash, backAction, foodSheetBack } from '../src/router.js';
+import { viewFromHash, backAction, foodSheetBack, settingsSectionFromHash } from '../src/router.js';
 
-test('hash noti -> vista corrispondente', () => {
+test('hash noti -> vista corrispondente; una sezione delle Impostazioni resta nella vista Impostazioni', () => {
   assert.equal(viewFromHash('#diary'), 'diary');
+  assert.equal(viewFromHash('#progress'), 'progress');
   assert.equal(viewFromHash('#settings'), 'settings');
+  assert.equal(viewFromHash('#settings/goal'), 'settings');
+});
+
+test('sezione delle Impostazioni dall\'hash: solo quelle note, solo dentro #settings', () => {
+  assert.equal(settingsSectionFromHash('#settings/goal'), 'goal');
+  assert.equal(settingsSectionFromHash('#settings/data'), 'data');
+  assert.equal(settingsSectionFromHash('#settings'), null);
+  assert.equal(settingsSectionFromHash('#settings/boh'), null);
+  assert.equal(settingsSectionFromHash('#diary/goal'), null);
+  assert.equal(settingsSectionFromHash(undefined), null);
 });
 
 test('hash vuoto, sconosciuto o #profile -> home', () => {
@@ -16,13 +27,16 @@ test('hash vuoto, sconosciuto o #profile -> home', () => {
 
 // ---------- tasto "indietro" di Android ----------
 test('indietro: una finestra aperta si chiude per prima, in qualunque pagina e su qualunque giorno', () => {
-  for (const view of ['home', 'diary', 'settings']) {
+  for (const view of ['home', 'diary', 'progress', 'settings']) {
     for (const viewedDay of [null, '2026-11-16']) assert.equal(backAction({ hasOpenDialog: true, view, viewedDay }), 'close-dialog', `${view} ${viewedDay}`);
   }
 });
 
-test('indietro: da Progressi e Impostazioni si torna alla Home; in Home su un giorno passato si torna a oggi', () => {
+test('indietro: da Diario, Progressi e Impostazioni si torna alla Home; da una sezione delle Impostazioni all\'elenco; in Home su un giorno passato si torna a oggi', () => {
   assert.equal(backAction({ view: 'diary' }), 'go-home');
+  assert.equal(backAction({ view: 'progress' }), 'go-home');
+  assert.equal(backAction({ view: 'settings', section: 'goal' }), 'go-settings');
+  assert.equal(backAction({ view: 'settings', section: 'goal', hasOpenDialog: true }), 'close-dialog');
   assert.equal(backAction({ view: 'settings', viewedDay: '2026-11-16' }), 'go-home');     // prima la pagina, poi il giorno
   assert.equal(backAction({ view: 'home', viewedDay: '2026-11-16' }), 'go-today');
 });
@@ -100,4 +114,23 @@ test('foodSheetBack: dalle viste «Alimento tuo» e «Pasto salvato» si torna a
     assert.equal(foodSheetBack({ view, searchText: 'barretta' }), 'show-add');
     assert.equal(foodSheetBack({ view, pickerOpen: true }), 'close-picker');
   }
+});
+
+test('Impostazioni a elenco: ogni sezione ha la sua riga, il suo titolo e almeno una scheda in index.html', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { SETTINGS_SECTIONS } = await import('../src/router.js');
+  const { SECTION_TITLES, settingsRowValues } = await import('../src/ui/settingsNav.js');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.deepEqual(Object.keys(SECTION_TITLES).sort(), [...SETTINGS_SECTIONS].sort());
+  for (const section of SETTINGS_SECTIONS) {
+    assert.match(html, new RegExp(`<a href="#settings/${section}" data-settings-row="${section}"`), section);
+    assert.match(html, new RegExp(`data-settings-section="${section}"`), section);
+    assert.match(html, new RegExp(`id="settings-value-${section}"`), section);
+  }
+  const profile = { name: 'Mattia', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'lose', activity: 'light', targetWeightKg: null, weeklyRateKg: 0.5 };
+  const values = settingsRowValues({ profile, meta: { appearance: { theme: 'dark' } } });
+  assert.match(values.goal, /^\d[\d.]* kcal$/);
+  assert.equal(values.personal, 'Mattia');
+  assert.equal(values.appearance, 'Scuro');
+  assert.equal(settingsRowValues({ profile, meta: {} }).appearance, 'Automatico');
 });

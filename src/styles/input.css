@@ -109,9 +109,12 @@ html[data-text="xlarge"] { font-size: 130%; }
   /* Pillola "Aggiungi" (sostituisce il vecchio cerchio con il "+" testuale) */
   .pill-add { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep transition-colors; }
   .card { @apply hairline rounded-3xl bg-surface p-5; }
-  /* Umore del giorno (ui/journal.js): 5 pulsanti con emoji ed etichetta. Scelto (aria-pressed) = sfondo e anello del brand, come le schede di scelta. */
-  .mood { @apply flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-spring active:scale-95; }
-  .mood[aria-pressed="true"] { @apply bg-brand/15 text-ink ring-2 ring-brand; }
+  /* Umore del giorno (ui/journal.js): 5 pulsanti con un volto SVG ed etichetta. Grigi finché non si sceglie; quello scelto (aria-pressed) prende la sua tinta
+     (--tone, da MOODS in config.js) come le icone tinte (.tone-icon): sfondo pastello, glifo mescolato col colore del testo e un anello. */
+  .mood { @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-spring active:scale-95; }
+  .mood[aria-pressed="true"] { background-color: rgb(var(--tone) / .22); color: color-mix(in srgb, rgb(var(--tone)) 62%, rgb(var(--ink)));
+    box-shadow: inset 0 0 0 2px rgb(var(--tone) / .9); }
+  .mood[aria-pressed="true"] span { color: rgb(var(--ink)); }
   /* Riga che si apre con un tocco (un <details>: «Dettagli» in Home, «Altri valori» nell'alimento tuo): niente triangolino di sistema, al suo posto una freccia che
      ruota da sola quando la riga è aperta (stato nativo [open]: nessun JS). Alta almeno 48 px, così si prende col pollice. */
   .disclosure-summary { @apply flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl text-sm font-semibold text-deep; }

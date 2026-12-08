@@ -6,9 +6,13 @@ import { mountDashboard, renderDashboard } from './ui/dashboard.js';
 import { renderNav } from './ui/nav.js';
 import { mountSettings, renderSettings } from './ui/settings.js';
 import { mountDiary, renderDiary } from './ui/diary.js';
-import { viewFromHash, backAction } from './router.js';
+import { mountProgress, renderProgress } from './ui/progress.js';
+import { mountWater, renderWater } from './ui/water.js';
+import { mountSupplements, renderSupplements } from './ui/supplements.js';
+import { viewFromHash, backAction, settingsSectionFromHash } from './router.js';
+import { renderSettingsNav } from './ui/settingsNav.js';
 import { mountMeals } from './ui/meals.js';
-import { mountFoodPanel, openFoodPanel, foodPanelBack } from './ui/foodPanel.js';
+import { mountFoodPanel, openFoodPanel, openFoodPanelOn, foodPanelBack } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { mountKeyboard } from './ui/keyboard.js';
 import { mountJournal } from './ui/journal.js';
@@ -22,7 +26,8 @@ const $ = id => document.getElementById(id);
 
 let shownDay = todayKey(); // il giorno che la schermata sta mostrando
 let onboardingShown = false; // l'onboarding era la schermata visibile all'ultimo disegno
-let shownView = null;        // la vista (home, diary, settings) mostrata all'ultimo disegno
+let shownView = null;        // la vista (home, diary, progress, settings) mostrata all'ultimo disegno
+let shownSection = null;     // la sezione delle Impostazioni aperta all'ultimo disegno (null = l'elenco)
 
 function render(state) {
   shownDay = todayKey();
@@ -38,13 +43,18 @@ function render(state) {
 
   // Una sola vista visibile alla volta: quella indicata dallo stato.
   document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('hidden', el.dataset.view !== state.view));
-  // Cambiando scheda (o aprendo un giorno da Progressi) la pagina è la stessa e restava scorsa dov'era: Progressi si apriva a metà, con lo storico fuori vista.
-  if (shownView !== null && shownView !== state.view) window.scrollTo(0, 0);
+  // Cambiando scheda (o aprendo un giorno dal Diario) la pagina è la stessa e restava scorsa dov'era: le pagine si aprivano a metà.
+  const section = state.view === 'settings' ? settingsSectionFromHash(location.hash) : null;
+  if ((shownView !== null && shownView !== state.view) || section !== shownSection) window.scrollTo(0, 0);
   shownView = state.view;
+  shownSection = section;
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
+  renderWater(state);                                    // finestre Acqua e Integratori: si aprono dalla Home, ma restano aggiornate anche se aperte
+  renderSupplements(state);
   if (state.view === 'diary') renderDiary(state);
-  if (state.view === 'settings') { renderSettings(state); renderReminders(state); }
+  if (state.view === 'progress') renderProgress(state);
+  if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state); renderReminders(state); }
 }
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -81,12 +91,23 @@ function init() {
   mountFoodPanel();
   mountSettings();
   mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
-  mountDiary();
+  mountDiary({ onRender: () => render(getState()), openFoodPanelOn });   // le schede del Diario e «Mostra altri giorni» non cambiano i dati: si ridisegna e basta
+  mountProgress();
+  mountWater();
+  mountSupplements();
+  // Finestre semplici (Acqua, Integratori): si aprono da un pulsante con data-open-dialog="<id>", si chiudono con data-close-dialog o toccando fuori.
+  document.addEventListener('click', event => {
+    const opener = event.target.closest('[data-open-dialog]');
+    if (opener) { $(opener.dataset.openDialog)?.showModal(); return; }
+    const closer = event.target.closest('[data-close-dialog]');
+    if (closer) closer.closest('dialog')?.close();
+  });
+  for (const id of ['water-dialog', 'supplements-dialog']) $(id).addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
   mountNotices();
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.
   $('add-food-button').addEventListener('click', () => openFoodPanel(isViewingToday() ? defaultMealId() : firstEmptyMealId(getDayLog())));
-  // La tab Home vuol dire "oggi": toccarla riporta sempre al giorno corrente (un giorno passato si apre da Progressi).
+  // La tab Home vuol dire "oggi": toccarla riporta sempre al giorno corrente (un giorno passato si apre dal Diario).
   document.querySelector('[data-nav="home"]').addEventListener('click', () => setViewedDay(null));
   window.addEventListener('hashchange', () => syncView());
   // Android: il tasto "indietro" chiude la finestra aperta, poi torna a oggi / alla Home; dalla Home di oggi esce dall'app (nel browser non fa nulla).
@@ -94,8 +115,9 @@ function init() {
     if (foodPanelBack()) return true;                    // nel foglio alimenti, dalla vista "Pasto" si torna ad aggiungere (poi si chiude)
     const dialog = document.querySelector('dialog[open]');
     const { view, viewedDay } = getState();
-    const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay });
+    const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay, section: settingsSectionFromHash(location.hash) });
     if (action === 'close-dialog') dialog.close();
+    else if (action === 'go-settings') location.hash = '#settings';
     else if (action === 'go-home') location.hash = '#home';
     else if (action === 'go-today') setViewedDay(null);
     return action !== 'exit';

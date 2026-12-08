@@ -1,12 +1,12 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca (con il filtro per marca), grammi, porzioni, modifica di una voce, alimento personale, annulla.
-// Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto in Progressi. Ogni azione passa quella data allo store,
+// Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto nel Diario. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
 import { nameKey, parseQuery } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
-import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning } from '../native.js';
+import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
 import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
@@ -883,6 +883,49 @@ function startSeries() {
   startScan();
 }
 
+const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
+const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
+const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
+
+/** Disegna i pulsanti dello zoom (1× 2× 3×, quelli che la fotocamera permette) e mostra la torcia se c'è. Con un solo zoom i pulsanti non servono. */
+function showScanControls({ zoom, zoomSteps, torch }) {
+  const group = $('scan-zoom');
+  group.replaceChildren(...zoomSteps.map(step => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.zoom = String(step);
+    button.textContent = `${step}×`;
+    button.setAttribute('aria-label', `Zoom ${step}×`);
+    button.setAttribute('aria-pressed', String(step === zoom));
+    button.className = 'h-9 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
+    return button;
+  }));
+  group.classList.toggle('hidden', zoomSteps.length < 2);
+  const torchButton = $('scan-torch');
+  torchButton.setAttribute('aria-pressed', 'false');
+  torchButton.classList.toggle('hidden', !torch);
+}
+
+function resetScanControls() {
+  $('scan-zoom').replaceChildren();
+  $('scan-zoom').classList.add('hidden');
+  $('scan-torch').classList.add('hidden');
+  $('scan-torch').setAttribute('aria-pressed', 'false');
+  $('scan-hint').textContent = SCAN_HINT;
+}
+
+async function pickScanZoom(event) {
+  const button = event.target.closest('[data-zoom]');
+  if (!button) return;
+  if (!await setScanZoom(Number(button.dataset.zoom))) return;
+  for (const other of $('scan-zoom').children) other.setAttribute('aria-pressed', String(other === button));
+}
+
+async function flipScanTorch() {
+  const on = await toggleScanTorch();
+  if (on !== null) $('scan-torch').setAttribute('aria-pressed', String(on));
+}
+
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
  *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla» («Fine» in serie). */
 async function startScan() {
@@ -892,12 +935,17 @@ async function startScan() {
   notFoundOpened = null;
   showScanSeries();
   const scanDialog = $('scan-dialog');
+  resetScanControls();
+  const slow = setTimeout(() => { $('scan-hint').textContent = SCAN_HINT_SLOW; }, SCAN_SLOW_MS);
   const result = await scanBarcode({
     onStart: () => {
       document.documentElement.classList.add('scanning');
       if (!scanDialog.open) scanDialog.showModal();
     },
+    onReady: showScanControls,
   });
+  clearTimeout(slow);
+  resetScanControls();
   document.documentElement.classList.remove('scanning');
   if (scanDialog.open) scanDialog.close();
   $('scan-undo').textContent = '';
@@ -946,6 +994,8 @@ export function mountFoodPanel() {
   $('food-scan').addEventListener('click', startScan);
   $('scan-next').addEventListener('click', startSeries);
   $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
+  $('scan-zoom').addEventListener('click', pickScanZoom);
+  $('scan-torch').addEventListener('click', flipScanTorch);
   $('scan-dialog').addEventListener('cancel', event => { event.preventDefault(); cancelBarcodeScan(); });   // Esc: come «Annulla» (la finestra la chiude startScan)
   // Dopo un «+» il testo cercato resta (si possono aggiungere più voci dalla stessa lista): toccando il campo si seleziona tutto, così scrivere lo sostituisce senza cancellare a mano.
   // Il primo mouseup dopo il focus non deve rimettere il cursore, che toglierebbe la selezione.
@@ -1178,4 +1228,37 @@ export function openFoodPanel(mealId) {
   $('food-scroll').scrollTop = 0;                        // il centro riparte dall'alto (la finestra si riusa)
   backGuard.arm();                                       // il tasto Indietro del browser chiude prima ciò che è aperto qui dentro (backGuard.js)
   $('food-dialog').showModal();                          // finestra modale nativa
+}
+
+/**
+ * Apre il foglio (sul pasto `mealId` del giorno mostrato) già su una cosa precisa: è come la usa la scheda «Ricette e pasti» del Diario.
+ *   { kind: 'food', id }           = l'alimento (una ricetta o un alimento tuo) scelto, con la sua porzione: si correggono i grammi e si aggiunge
+ *   { kind: 'favorite', id }       = il pasto salvato aggiunto tutto, con «Annulla» (come toccarlo nel foglio)
+ *   { kind: 'recipe', id }         = la ricetta da correggere; senza id una ricetta nuova
+ *   { kind: 'custom', id }         = l'alimento tuo da correggere
+ *   { kind: 'edit-favorite', id }  = il pasto salvato da correggere
+ * Una cosa che non c'è più (cancellata nel frattempo) lascia il foglio sulla vista Aggiungi.
+ */
+export function openFoodPanelOn(mealId, { kind, id = null }) {
+  openFoodPanel(mealId);
+  if (kind === 'food') {
+    const food = findFood(id, customFoods());
+    if (!food) return;
+    selected = food;
+    variantId = null;
+    showPicker({ title: food.name, food, grams: defaultServing(food).grams });
+  } else if (kind === 'favorite') {
+    const favorite = getState().favorites.find(f => f.id === id);
+    if (!favorite) return;
+    const meal = currentMeal;
+    const day = currentDay;
+    const copies = addFavoriteToMeal(meal, id, day);
+    showUndo($('food-undo'), `${favorite.name}: aggiunti ${formatFoodCount(copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
+  } else if (kind === 'recipe') {
+    if (openRecipeEditor(id ? { recipeId: id } : { name: '' })) setView('recipe');
+  } else if (kind === 'custom') {
+    if (openCustomFoodEditor({ foodId: id })) setView('custom');
+  } else if (kind === 'edit-favorite') {
+    if (openFavoriteEditor(id)) setView('favorite');
+  }
 }

@@ -17,7 +17,9 @@ export function renderNav(view) {
   const index = links.findIndex(link => link.dataset.nav === view);
   const tabs = document.getElementById('nav-tabs');
   const lens = document.getElementById('nav-lens');
-  if (!tabs || !lens || index === -1 || index === lastIndex) return;
+  if (!tabs || !lens) return;
+  lens.classList.toggle('opacity-0', index === -1);      // Impostazioni non è una voce della barra: nessuna lente
+  if (index === -1 || index === lastIndex) return;
   tabs.style.setProperty('--nav-index', String(index));
   // La lente si "allunga" mentre si sposta, come una goccia; al primo render nessuna animazione.
   if (lastIndex !== null) {
