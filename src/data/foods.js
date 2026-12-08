@@ -23,7 +23,7 @@ import { newId } from '../id.js';
 import { EXTENDED_KEYS, BACKUP } from '../config.js';
 import { isPer100Amount, isPortion } from '../nutrition.js';
 import { normalizeRecipe } from '../recipes.js';
-import { foldText, stemWord, stemsOf, wordsOf, queryTokens } from './searchText.js';
+import { foldText, stemWord, wordsOf, queryWords, wordForms } from './searchText.js';
 import { createSpeller, correctQuery } from './spelling.js';
 
 export const FOODS = [
@@ -710,27 +710,31 @@ export const findFood = (id, customFoods = []) => customFoods.find(food => food.
 export { foldText, stemWord };
 
 /** Livello di corrispondenza (più alto = meglio):
- *  5 = il testo cercato è ESATTAMENTE il nome o un alias ("pesca" è un alias di Pesche: viene prima del pesce spada, che ha la stessa radice);
- *  4 = parole intere e la prima parola del nome è la prima cercata ("mela" -> Mela);
- *  3 = parole intere in un altro punto del nome o in un alias, oppure il nome INIZIA con la query scritta a metà ("mela" -> Melanzane);
+ *  6 = il testo cercato è ESATTAMENTE il nome o un alias ("pesca" è un alias di Pesche: viene prima del pesce spada);
+ *  5 = parole intere e la prima parola del nome è la prima cercata ("mela" -> Mela);
+ *  4 = parole intere in un altro punto del nome o in un alias ("mela" -> Succo di mela, Torta di mele);
+ *  3 = il nome INIZIA con la query scritta a metà ("mela" -> Melanzane: dopo le mele vere);
  *  2 = la query inizia a un confine di parola; 1 = la query sta dentro un nome; 0 = niente.
- *  `related` = parole che valgono solo come parole intere (per un tipo: gli alias del suo gruppo, "spaghetti" per Pasta integrale). */
-function matchTier({ name, aliases = [], related = [] }, folded, tokens) {
+ *  «Parola intera» vuol dire la stessa parola o il suo singolare/plurale (vedi wordForms): "pizza" non è "pizzo", "parmigiano" non è "parmigiana", "pane" non è "pan".
+ *  `related` = parole che valgono solo come parole intere (per un tipo: gli alias del suo gruppo, "spaghetti" per Pasta integrale).
+ *  `forms` = per ogni parola cercata, le sue forme (wordForms). */
+function matchTier({ name, aliases = [], related = [] }, folded, forms) {
   const nameFolded = foldText(name);
-  const nameStems = stemsOf(name);
-  const nameWords = new Set(wordsOf(name));
-  const pool = [...nameStems, ...[...aliases, ...related].flatMap(stemsOf)];
+  const nameList = wordsOf(name);
+  const nameWords = new Set(nameList);
+  const pool = new Set([...nameList, ...[...aliases, ...related].flatMap(wordsOf)]);
   const texts = [nameFolded, ...aliases.map(foldText)];
+  const hasWord = (set, word) => word.some(form => set.has(form));
   /** Il sinonimo da mostrare nella riga ("Crema di nocciole e cacao · Nutella"): il primo alias che soddisfa `test`; niente se il nome ha già tutte le sue parole ("parmigiana"). */
   const aliasThat = test => {
     const alias = aliases.find((candidate, i) => test(texts[i + 1], candidate));
     return alias && !wordsOf(alias).every(word => nameWords.has(word)) ? alias : null;
   };
-  if (texts.includes(folded)) return { tier: 5, alias: nameFolded === folded ? null : aliasThat(text => text === folded) };
+  if (texts.includes(folded)) return { tier: 6, alias: nameFolded === folded ? null : aliasThat(text => text === folded) };
   // Parole intere (anche al plurale/singolare): ogni parola cercata deve coincidere con una parola del nome o di un alias.
-  if (tokens.length > 0 && tokens.every(token => pool.includes(token))) {
-    const viaName = tokens.every(token => nameStems.includes(token));
-    return { tier: nameStems[0] === tokens[0] ? 4 : 3, alias: viaName ? null : aliasThat((text, alias) => stemsOf(alias).some(stem => tokens.includes(stem))) };
+  if (forms.length > 0 && forms.every(word => hasWord(pool, word))) {
+    const viaName = forms.every(word => hasWord(nameWords, word));
+    return { tier: forms[0].includes(nameList[0]) ? 5 : 4, alias: viaName ? null : aliasThat((text, alias) => forms.some(word => hasWord(new Set(wordsOf(alias)), word))) };
   }
   // Digitazione a metà ("yogu", "gre", "ogurt"): inizio del nome, inizio di una parola, o testo dentro il nome.
   if (texts.some(text => (` ${text}`).includes(` ${folded}`))) {
@@ -743,44 +747,49 @@ function matchTier({ name, aliases = [], related = [] }, folded, tokens) {
 
 /** Livello di un gruppo: il migliore tra il gruppo (nome e alias) e i suoi tipi, ognuno cercato come "Gruppo Tipo" con i suoi alias.
  *  `variantId` = il tipo che la query indica, solo se corrisponde MEGLIO del gruppo stesso ("latte scremato" sì, "latte" no). */
-function matchGroup(group, folded, tokens) {
-  const own = matchTier(group, folded, tokens);
+function matchGroup(group, folded, forms) {
+  const own = matchTier(group, folded, forms);
   let best = { tier: 0, variantId: undefined };
   for (const variant of group.variants) {
-    const { tier } = matchTier({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }, folded, tokens);
+    const { tier } = matchTier({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }, folded, forms);
     if (tier > best.tier) best = { tier, variantId: variant.id };   // a parità vince il primo tipo (l'ordine dice quale è più comune)
   }
   return best.tier > own.tier ? best : own;                         // { tier, variantId } se vince un tipo, altrimenti { tier, alias } del gruppo
 }
 
-/** I tuoi alimenti vengono prima di quelli del dizionario quando corrispondono bene (livello 3 o più): "pollo" mostra "Pollo di Chiara"
- *  prima del gruppo Pollo, che pure si chiama esattamente così. Se la query sta solo dentro il nome (livelli 1-2) vale il livello. */
-const rank = ({ food, tier }) => (food.custom && tier >= 3 ? tier + 3 : tier);
+/** Un alimento (o un tipo di un gruppo) che hai registrato di recente: `used` è l'insieme dei loro id. */
+const isUsed = (food, used) => used.has(food.id) || (food.variants ?? []).some(variant => used.has(variant.id));
 
-/** Alimenti che corrispondono a `query`, i migliori per primi. A parità resta l'ordine di `foods` (i tuoi prima).
+/** I tuoi alimenti vengono prima di quelli del dizionario quando corrispondono bene (livello 3 o più): "pollo" mostra "Pollo di Chiara"
+ *  prima del gruppo Pollo, che pure si chiama esattamente così. Subito dopo, a parità di livello, quelli che hai registrato di recente.
+ *  Se la query sta solo dentro il nome (livelli 1-2) vale il livello. */
+const rank = ({ food, tier }) => (food.custom && tier >= 3 ? tier + 4 : tier);
+
+/** Alimenti che corrispondono a `query`, i migliori per primi. A parità: prima quelli registrati di recente (`used`: id di alimenti e tipi), poi l'ordine di `foods` (i tuoi prima).
  *  Un gruppo compare una volta sola; se la query indica uno dei suoi tipi torna una COPIA con `matchedVariantId` (FOODS non cambia).
  *  Query vuota = tutti. Accenti e plurali non contano: "uova" trova "Uovo intero", "caffè" e "caffe" sono uguali. */
-export function matchFoods(query, foods) {
+export function matchFoods(query, foods, { used = null } = {}) {
   const folded = foldText(query);
   if (!folded) return [...foods];
-  const tokens = queryTokens(query);
+  const forms = queryWords(query).map(wordForms);
+  const recent = used && used.size > 0 ? used : null;
   return foods
-    .map((food, index) => ({ food, index, ...(hasVariants(food) ? matchGroup(food, folded, tokens) : matchTier(food, folded, tokens)) }))
+    .map((food, index) => ({ food, index, used: recent ? isUsed(food, recent) : false, ...(hasVariants(food) ? matchGroup(food, folded, forms) : matchTier(food, folded, forms)) }))
     .filter(match => match.tier > 0)
-    .sort((a, b) => rank(b) - rank(a) || a.index - b.index)
+    .sort((a, b) => rank(b) - rank(a) || b.used - a.used || a.index - b.index)
     .map(({ food, variantId, alias }) => (variantId ? { ...food, matchedVariantId: variantId }
       : alias ? { ...food, matchedAlias: alias.charAt(0).toUpperCase() + alias.slice(1) } : food));
 }
 
 /** Cerca per nome. Async di proposito: domani sarà un fetch. */
-export async function searchFoods(query, customFoods = []) {
-  return matchFoods(query, allFoods(customFoods));
+export async function searchFoods(query, customFoods = [], options = {}) {
+  return matchFoods(query, allFoods(customFoods), options);
 }
 
 /** L'elenco del pannello alimenti: scrivendo, la ricerca; a ricerca vuota solo gli alimenti tuoi (non c'è un altro posto dove sfogliarli).
  *  Il dizionario si cerca, non si scorre: 400 righe in ordine di categoria non aiutano nessuno a trovare il latte. */
-export async function listFoods(query, customFoods = []) {
-  return foldText(query) ? searchFoods(query, customFoods) : [...customFoods];
+export async function listFoods(query, customFoods = [], options = {}) {
+  return foldText(query) ? searchFoods(query, customFoods, options) : [...customFoods];
 }
 
 // ---------- Refusi: il lessico del dizionario curato ----------
