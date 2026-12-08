@@ -3,13 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FOODS, findFood, matchFoods, dishFromRecipe, resolveFoodVariant } from '../src/data/foods.js';
 import { CREA_DISHES, RECIPE_DISHES } from '../src/data/dishes.js';
+import { CREA_INGREDIENTS, ITALY_DISHES } from '../src/data/dishesItaly.js';
 import { parseQuery } from '../src/data/searchText.js';
 
-const DISHES = [...CREA_DISHES, ...RECIPE_DISHES].map(dish => findFood(dish.id));
+const DISHES = [...CREA_DISHES, ...RECIPE_DISHES, ...ITALY_DISHES].map(dish => findFood(dish.id));
 
 test('piatti: ce ne sono tanti, e ognuno dice da dove vengono i suoi valori (scheda CREA o ricetta calcolata)', () => {
   assert.ok(CREA_DISHES.length >= 60, `${CREA_DISHES.length} piatti CREA`);
-  assert.ok(RECIPE_DISHES.length >= 80, `${RECIPE_DISHES.length} piatti calcolati`);
+  assert.ok(RECIPE_DISHES.length + ITALY_DISHES.length >= 330, `${RECIPE_DISHES.length + ITALY_DISHES.length} piatti calcolati`);
+  for (const food of CREA_INGREDIENTS) assert.match(findFood(food.id).source, /^CREA \d{6}$/, food.id);
   for (const dish of DISHES) {
     assert.ok(dish, 'ogni piatto si trova per id');
     assert.match(dish.source, /^(CREA (PC|PE)\d{4}|CREA 1190\d0|ricetta)$/, dish.id);
@@ -80,6 +82,18 @@ const CASES = [
   ['tagliere', 'Tagliere di salumi e formaggi'], ['profiteroles', 'Profiteroles'], ['crepe alla nutella', 'Crêpe alla crema di nocciole'],
   ['poke', 'Poke al salmone'], ['pollo alle mandorle', 'Pollo alle mandorle'], ['ravioli cinesi', 'Ravioli cinesi al vapore'], ['kebab al piatto', 'Kebab (solo carne)'],
   ['carciofi alla romana', 'Carciofi alla romana'], ['pan di spagna', 'Pan di Spagna'], ['1 piatto di carbonara', 'Pasta alla carbonara'],
+  // piatti tipici, regione per regione
+  ['bagna cauda', 'Bagna cauda con verdure'], ['canederli', 'Canederli in brodo'], ['cassoeula', 'Cassoeula'], ['risi e bisi', 'Risi e bisi'], ['sarde in saor', 'Sarde in saor'],
+  ['fegato alla veneziana', 'Fegato alla veneziana'], ['jota', 'Jota'], ['frico', 'Frico con patate'], ['tortelli di zucca', 'Tortelli di zucca'], ['passatelli', 'Passatelli in brodo'],
+  ['erbazzone', 'Erbazzone'], ['crescione', 'Crescione pomodoro e mozzarella'], ['pansoti', 'Pansoti alla salsa di noci'], ['torta pasqualina', 'Torta pasqualina'],
+  ['pici all\'aglione', "Pici all'aglione"], ['pappa al pomodoro', 'Pappa al pomodoro'], ['cacciucco', 'Cacciucco'], ['zuppa di pesce', 'Cacciucco'], ['bistecca alla fiorentina', 'Bistecca alla fiorentina'],
+  ['lampredotto', 'Panino col lampredotto'], ['pasta alla norcina', 'Pasta alla norcina'], ['arrosticini', 'Arrosticini'], ['trippa alla romana', 'Trippa alla romana'],
+  ['abbacchio', 'Abbacchio a scottadito'], ['carciofi alla giudia', 'Carciofi alla giudia'], ['puntarelle', 'Puntarelle alla romana'], ['pasta alla genovese', 'Pasta alla genovese'],
+  ['pizza fritta', 'Pizza fritta'], ['spaghetti alla nerano', 'Pasta alla Nerano'], ['scarola', 'Scarola alla napoletana'], ['sartù', 'Sartù di riso'], ['tiella', 'Riso, patate e cozze'],
+  ['focaccia barese', 'Focaccia barese'], ['pittule', 'Pittule'], ['fave e cicoria', 'Fave e cicoria'], ['ciceri e tria', 'Ciceri e tria'], ['cartellate', 'Cartellate'],
+  ['panelle', 'Panelle'], ['sfincione', 'Sfincione'], ['pasta con le sarde', 'Pasta con le sarde'], ['pasta \'ncasciata', "Pasta 'ncasciata"], ['stoccafisso alla messinese', 'Stoccafisso alla messinese'],
+  ['culurgiones', 'Culurgiones al pomodoro'], ['malloreddus', 'Malloreddus alla campidanese'], ['seadas', 'Seadas'], ['fregola', 'Fregola con le arselle'],
+  ['penne alla vodka', 'Pasta alla vodka'], ['uova in purgatorio', 'Uova al pomodoro'], ['krapfen', 'Bombolone alla crema'], ['zuppa inglese', 'Zuppa inglese'], ['sbrisolona', 'Torta sbrisolona'],
 ];
 
 test(`ricerca dei piatti: per almeno 9 ricerche su 10 il piatto atteso è nei primi 3 risultati (${CASES.length} ricerche)`, () => {
@@ -96,4 +110,6 @@ test('ricerca: le ricerche semplici restano quelle di prima (i piatti non scaval
   assert.equal(top('gnocchi')[0], 'Gnocchi di patate');
   assert.equal(top('salmone')[0], 'Salmone');
   assert.equal(top('pollo')[0], 'Pollo');
+  assert.equal(top('trippa')[0], 'Trippa alla fiorentina');
+  assert.equal(top('frittata')[0], 'Frittata');
 });

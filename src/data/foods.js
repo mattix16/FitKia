@@ -26,6 +26,7 @@ import { normalizeRecipe } from '../recipes.js';
 import { foldText, stemWord, wordsOf, queryWords, wordForms } from './searchText.js';
 import { createSpeller, correctQuery } from './spelling.js';
 import { CREA_DISHES, RECIPE_DISHES } from './dishes.js';
+import { CREA_INGREDIENTS, ITALY_DISHES } from './dishesItaly.js';
 
 export const FOODS = [
   // Latticini e uova
@@ -620,15 +621,16 @@ export const FOODS = [
 ];
 
 const DISH_EXTENDED = ['fiberG', 'satFatG', 'sugarsG'];   // il sale no: quello da cucina non è negli ingredienti (vedi dishes.js)
-const FIRST_COURSE = new Set(['pasta-cotta', 'pasta-uovo', 'tortellini', 'gnocchi', 'riso-cotto', 'couscous-cotto', 'farro', 'zucca']);
+const FIRST_COURSE = new Set(['pasta-cotta', 'pasta-integrale-cotta', 'pasta-uovo', 'tortellini', 'ravioli', 'gnocchi', 'riso-cotto', 'couscous-cotto', 'farro', 'zucca', 'polenta-cotta']);
 
 /**
  * Un piatto di RECIPE_DISHES con i suoi valori per 100 g: la somma degli ingredienti (`[id, grammi]`, 'acqua' = 0 kcal) divisa per il peso del piatto finito
  * (`cooked`, se no la somma). Fibre, saturi e zuccheri solo se li conoscono TUTTI gli ingredienti (mai uno zero inventato). Le porzioni: quelle date
- * (o una funzione del peso del piatto), altrimenti il piatto intero come «1 piatto» (primi) o «1 porzione» (il resto), con quella del ristorante.
+ * (o una funzione del peso del piatto), altrimenti il piatto intero come «1 piatto» (primi: `course: 'primo'` o il primo ingrediente è pasta, riso,
+ * gnocchi, polenta…) o «1 porzione» (il resto), con quella del ristorante.
  * Un ingrediente che non esiste è un errore di battitura: si ferma tutto subito (il test lo vede).
  */
-export function dishFromRecipe({ recipe, cooked, portions, ...dish }, lookup) {
+export function dishFromRecipe({ recipe, cooked, portions, course, ...dish }, lookup) {
   const parts = recipe.map(([id, grams]) => {
     if (id === 'acqua') return { grams, per100g: { kcal: 0, protein: 0, carbs: 0, fat: 0, fiberG: 0, satFatG: 0, sugarsG: 0 } };
     const food = lookup(id);
@@ -642,15 +644,16 @@ export function dishFromRecipe({ recipe, cooked, portions, ...dish }, lookup) {
   for (const key of DISH_EXTENDED) if (parts.every(part => Number.isFinite(part.per100g[key]))) per100g[key] = per100(key);
   const ownPortions = typeof portions === 'function' ? portions(weight) : portions;
   const restaurant = (label, factor) => ({ label: `${label} al ristorante`, grams: Math.round((weight * factor) / 10) * 10 });
-  const defaultPortions = FIRST_COURSE.has(recipe[0][0])
+  const defaultPortions = course === 'primo' || FIRST_COURSE.has(recipe[0][0])
     ? [{ label: '1 piatto', grams: weight }, restaurant('1 piatto', 1.4)]
     : [{ label: '1 porzione', grams: weight }, restaurant('1 porzione', 1.3)];
   return { ...dish, source: 'ricetta', per100g, portions: ownPortions ?? defaultPortions };
 }
 
 {
+  FOODS.push(...CREA_INGREDIENTS);   // ingredienti dei piatti tipici che mancavano (CREA, dishesItaly.js): dopo i piatti di prima, a parità vincono i piatti
   const curated = new Map(flatFoods(FOODS).map(food => [food.id, food]));
-  FOODS.push(...RECIPE_DISHES.map(dish => dishFromRecipe(dish, id => curated.get(id))));
+  FOODS.push(...[...RECIPE_DISHES, ...ITALY_DISHES].map(dish => dishFromRecipe(dish, id => curated.get(id))));
 }
 
 /** Dizionario + alimenti personali (quelli tuoi vengono prima). */
