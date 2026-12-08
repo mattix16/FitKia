@@ -84,8 +84,8 @@ test('la barra in basso ha id="main-nav" e il CSS la ritira quando c\'è la tast
   assert.ok(css.includes('html[data-keyboard] #main-nav'));
 });
 
-test('Progressi ha la striscia «Stai modificando…» (con «Torna a oggi») prima di tutte le schede: acqua, peso e integratori seguono il giorno aperto', () => {
-  const order = ['progress-banner', 'progress-banner-text', 'progress-banner-back', 'stats-card', 'water-card', 'weight-card', 'supplements-card'];
+test('Progressi ha la striscia «Stai modificando…» (con «Torna a oggi») prima delle schede (statistiche e peso: il peso segue il giorno aperto)', () => {
+  const order = ['progress-banner', 'progress-banner-text', 'progress-banner-back', 'stats-card', 'weight-card'];
   const positions = order.map(id => html.indexOf(`id="${id}"`));
   assert.deepEqual(order.filter((id, index) => positions[index] < 0), [], 'id mancanti in Progressi');
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'la striscia deve stare sopra le schede');
@@ -234,8 +234,19 @@ test('codice a barre: il pulsante della fotocamera accanto alla ricerca e la fin
 });
 
 // ---------- Statistiche (Progressi) e obiettivi dei nutrienti (Impostazioni) ----------
+test('acqua e integratori stanno in due finestre che si aprono dalla Home (non più in Progressi), con gli stessi id di prima', () => {
+  const progress = html.slice(html.indexOf('data-view="progress"'), html.indexOf('data-view="settings"'));
+  for (const id of ['water-card', 'supplements-card']) assert.equal(progress.includes(`id="${id}"`), false, id);
+  for (const [dialog, inner] of [['water-dialog', 'water-card'], ['supplements-dialog', 'supplements-list']]) {
+    const block = html.slice(html.indexOf(`<dialog id="${dialog}"`), html.indexOf('</dialog>', html.indexOf(`<dialog id="${dialog}"`)));
+    assert.match(block, new RegExp(`id="${inner}"`));
+    assert.match(block, /data-close-dialog/);
+    assert.match(html, new RegExp(`data-open-dialog="${dialog}"`));
+  }
+});
+
 test('Progressi: la card «Statistiche» è la prima, con Settimana/Mese, «‹ ›» con un nome e il corpo che scrive ui/stats.js', () => {
-  const page = html.indexOf('data-view="progress"'), stats = html.indexOf('id="stats-card"'), water = html.indexOf('id="water-card"');
+  const page = html.indexOf('data-view="progress"'), stats = html.indexOf('id="stats-card"'), water = html.indexOf('id="weight-card"');
   assert.ok(page > 0 && stats > page && water > stats);
   assert.equal(html.includes('id="history-card"'), false);            // «Ultimi 7 giorni» è diventato il Diario giorno per giorno
   const card = html.slice(stats, water);

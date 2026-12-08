@@ -7,6 +7,8 @@ import { renderNav } from './ui/nav.js';
 import { mountSettings, renderSettings } from './ui/settings.js';
 import { mountDiary, renderDiary } from './ui/diary.js';
 import { mountProgress, renderProgress } from './ui/progress.js';
+import { mountWater, renderWater } from './ui/water.js';
+import { mountSupplements, renderSupplements } from './ui/supplements.js';
 import { viewFromHash, backAction } from './router.js';
 import { mountMeals } from './ui/meals.js';
 import { mountFoodPanel, openFoodPanel, openFoodPanelOn, foodPanelBack } from './ui/foodPanel.js';
@@ -44,6 +46,8 @@ function render(state) {
   shownView = state.view;
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
+  renderWater(state);                                    // finestre Acqua e Integratori: si aprono dalla Home, ma restano aggiornate anche se aperte
+  renderSupplements(state);
   if (state.view === 'diary') renderDiary(state);
   if (state.view === 'progress') renderProgress(state);
   if (state.view === 'settings') { renderSettings(state); renderReminders(state); }
@@ -85,6 +89,16 @@ function init() {
   mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
   mountDiary({ onRender: () => render(getState()), openFoodPanelOn });   // le schede del Diario e «Mostra altri giorni» non cambiano i dati: si ridisegna e basta
   mountProgress();
+  mountWater();
+  mountSupplements();
+  // Finestre semplici (Acqua, Integratori): si aprono da un pulsante con data-open-dialog="<id>", si chiudono con data-close-dialog o toccando fuori.
+  document.addEventListener('click', event => {
+    const opener = event.target.closest('[data-open-dialog]');
+    if (opener) { $(opener.dataset.openDialog)?.showModal(); return; }
+    const closer = event.target.closest('[data-close-dialog]');
+    if (closer) closer.closest('dialog')?.close();
+  });
+  for (const id of ['water-dialog', 'supplements-dialog']) $(id).addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
   mountNotices();
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.

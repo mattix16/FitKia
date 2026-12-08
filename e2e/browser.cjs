@@ -163,11 +163,22 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForSelector('[data-view=home]', { state: 'visible' });
   ok('Diario: toccare un giorno apre la Home su quel giorno', /^#home$/.test(await page.evaluate(() => location.hash)));
 
-  // --- Progressi: acqua, peso, statistiche
+  // --- Home: acqua e integratori nelle loro finestre
+  await $('[data-open-dialog=water-dialog]').click();
+  await $('#water-dialog [data-water="500"]').click();
+  ok('acqua: la finestra si apre dalla Home, +500 ml', await isOpen('#water-dialog') && /0,5/.test(await text('#water-total')), await text('#water-total'));
+  await $('#water-dialog [data-close-dialog]').click();
+  await $('[data-open-dialog=supplements-dialog]').first().click();
+  await page.fill('#supplement-form [name=name]', 'Creatina');
+  await $('#supplement-form button[type=submit]').click();
+  await $('#supplements-list [data-supplement-id]').first().check();
+  await $('#supplements-dialog [data-close-dialog]').click();
+  ok('integratori: aggiunto e spuntato dalla finestra, la Home lo conta', !(await isOpen('#supplements-dialog')) && (await text('#home-supplements')) === '1 / 1', await text('#home-supplements'));
+
+  // --- Progressi: peso, statistiche
   await goTo('progress');
-  ok('Progressi: voce del menu attiva', (await $('[data-nav=progress]').getAttribute('aria-current')) === 'page');
-  await $('[data-water="500"]').first().click();
-  ok('acqua +500 ml', /0,5/.test(await text('#water-total')), await text('#water-total'));
+  ok('Progressi: voce del menu attiva, niente acqua né integratori', (await $('[data-nav=progress]').getAttribute('aria-current')) === 'page'
+    && !(await $('[data-view=progress] [data-water]').count()));
   await page.fill('#weight-form [name=weightKg]', '79.4');
   await $('#weight-form button[type=submit]').click();
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));

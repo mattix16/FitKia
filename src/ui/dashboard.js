@@ -33,7 +33,7 @@ const STEP_VIEWS = {
   log: s => ({ title: `È ora: ${mealLabel(s.mealId).toLowerCase()}`, text: 'Registrala ora, così il conteggio resta preciso.', action: `<button type="button" data-step="log" data-meal="${s.mealId}" class="btn-primary !w-auto px-4 !py-2 text-sm">Aggiungi</button>` }),
   weight: () => ({ title: 'Pesati stamattina', text: 'A digiuno e alla stessa ora: il trend è più affidabile.', action: '<a href="#progress" class="btn-soft inline-flex h-9 items-center px-4 text-sm">Vai</a>' }),
   water: () => ({ title: 'Un bicchiere d\'acqua?', text: 'Sei sotto metà dell\'obiettivo di oggi.', action: '<button type="button" data-water="250" class="btn-soft h-9 px-4 text-sm">+250 ml</button>' }),
-  supplements: s => ({ title: `${s.count} ${s.count === 1 ? 'integratore' : 'integratori'} da spuntare`, text: 'Chiudi la giornata con la to-do completa.', action: '<a href="#progress" class="btn-soft inline-flex h-9 items-center px-4 text-sm">Apri</a>' }),
+  supplements: s => ({ title: `${s.count} ${s.count === 1 ? 'integratore' : 'integratori'} da spuntare`, text: 'Chiudi la giornata con la to-do completa.', action: '<button type="button" data-open-dialog="supplements-dialog" class="btn-soft h-9 px-4 text-sm">Apri</button>' }),
 };
 
 let openPanel = () => {};
