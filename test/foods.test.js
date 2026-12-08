@@ -143,7 +143,8 @@ test('matchFoods: se il testo cercato è esattamente un nome o un alias, quell\'
   assert.equal(names('fico')[0], 'Fichi freschi');
   assert.equal(names('mela')[0], 'Mela');
   assert.equal(names('gin')[0], 'Superalcolici (vodka, whisky, rum, gin)');
-  assert.ok(names('pesca').includes('Pesce spada'));    // gli altri risultati ci sono ancora, dopo
+  assert.ok(!names('pesca').includes('Pesce spada'));   // stessa radice ma un'altra parola: il pesce spada non c'entra (vedi wordForms)
+  assert.ok(names('pesce').includes('Pesce spada'));
 });
 
 test('matchFoods: chi inizia con la query viene prima delle sottostringhe interne', () => {
@@ -627,4 +628,32 @@ test('una ricetta è un alimento tuo come gli altri: si cerca per nome, si trova
   assert.equal(entry.kcal, Math.round((169.09 * 275) / 100));
   assert.equal(entry.fiberG, 3.2);
   assert.deepEqual(Object.keys(entry).sort(), ['carbs', 'fat', 'fiberG', 'foodId', 'grams', 'id', 'kcal', 'name', 'protein', 'saltG', 'satFatG', 'sugarsG']);
+});
+
+test('ricerca: la stessa radice non basta, serve la stessa parola (singolare o plurale): «pizza» non trova il Tartufo di pizzo, «parmigiano» non trova la parmigiana', () => {
+  assert.ok(!names('pizza').some(name => name.startsWith('Tartufo')), names('pizza').join(' | '));
+  assert.deepEqual(names('parmigiano'), ['Parmigiano reggiano']);
+  assert.ok(names('mele').includes('Mela') && names('uova').includes('Uovo intero'));   // plurali e irregolari restano
+  const foods = ['Pizzoccheri', 'Pizza', 'Tartufo di pizzo'].map(mk);
+  assert.deepEqual(names('pizza', foods), ['Pizza']);
+  assert.deepEqual(names('pizz', foods), ['Pizzoccheri', 'Pizza', 'Tartufo di pizzo']);   // scritto a metà: tutti, inizio del nome prima
+});
+
+test('ricerca: le parole intere altrove nel nome vengono prima di un nome che inizia con la query scritta a metà («mela»: le mele prima delle melanzane)', () => {
+  const found = names('mela');
+  assert.equal(found[0], 'Mela');
+  for (const apple of ['Succo di mela', 'Torta di mele', 'Strudel di mele']) assert.ok(found.indexOf(apple) < found.indexOf('Melanzane'), found.join(' | '));
+  const foods = ['Melanzane', 'Succo di mela'].map(mk);
+  assert.deepEqual(names('mela', foods), ['Succo di mela', 'Melanzane']);
+});
+
+test('ricerca: a parità di livello vengono prima gli alimenti registrati di recente (anche un tipo di un gruppo), ma non scavalcano un livello migliore', () => {
+  const foods = ['Pollo alla cacciatora', 'Pollo arrosto', 'Insalata di pollo'].map(mk);
+  const order = used => matchFoods('pollo', foods, { used: new Set(used) }).map(food => food.name);
+  assert.deepEqual(order([]), ['Pollo alla cacciatora', 'Pollo arrosto', 'Insalata di pollo']);
+  assert.deepEqual(order(['Pollo arrosto']), ['Pollo arrosto', 'Pollo alla cacciatora', 'Insalata di pollo']);
+  assert.deepEqual(order(['Insalata di pollo']), ['Pollo alla cacciatora', 'Pollo arrosto', 'Insalata di pollo']);   // livello peggiore: resta dopo
+  const group = GROUPS.find(food => food.name === 'Latte');
+  const withLatte = matchFoods('latte', FOODS, { used: new Set([group.variants[1].id]) });
+  assert.equal(withLatte[0].name, 'Latte');
 });

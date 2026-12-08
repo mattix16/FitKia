@@ -68,3 +68,27 @@ test('«una mela» trova la mela e non una voce che ha solo la parola «una»; �
   assert.equal(index.search('la molisana').total, 2);
   assert.equal(index.search('una mela').items.length, 1);                                                  // «una» non conta: ora trova ciò che contiene «mela»
 });
+
+test('wordForms: la stessa parola al singolare e al plurale, non le parole con la stessa radice', async () => {
+  const { wordForms } = await import('../src/data/searchText.js');
+  const has = (word, form) => wordForms(word).includes(form);
+  assert.ok(has('mela', 'mele') && has('mele', 'mela'));
+  assert.ok(has('pollo', 'polli') && has('polli', 'pollo'));
+  assert.ok(has('pane', 'pani') && has('arancia', 'arance') && has('spaghetto', 'spaghetti'));
+  assert.ok(has('uova', 'uovo') && has('uovo', 'uova'));                 // plurale irregolare
+  assert.ok(has('pane', 'pan'));                                          // forma tronca: Pan carrè, Pan bauletto
+  assert.ok(!has('pizza', 'pizzo'));                                      // stessa radice, parole diverse
+  assert.ok(!has('parmigiano', 'parmigiana'));
+  assert.ok(!has('pesca', 'pesce'));
+  assert.deepEqual(wordForms('tè'.normalize('NFD').replace(/[̀-ͯ]/g, '')), ['te']);   // parole corte: solo sé stesse
+});
+
+test('wordForms: dopo c e g il plurale con la h (pesca/pesche, fico/fichi), e «pesce» non è «pesca»', async () => {
+  const { wordForms } = await import('../src/data/searchText.js');
+  const has = (word, form) => wordForms(word).includes(form);
+  assert.ok(has('pesca', 'pesche') && has('pesche', 'pesca'));
+  assert.ok(has('fico', 'fichi') && has('fichi', 'fico'));
+  assert.ok(has('pesce', 'pesci') && has('pesci', 'pesce'));
+  assert.ok(has('arance', 'arancia') && has('arancia', 'arance'));
+  assert.ok(!has('pesce', 'pesca') && !has('pesca', 'pesce') && !has('pesci', 'pesca'));
+});

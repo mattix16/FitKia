@@ -70,6 +70,9 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.fill('#food-search', 'pasta');
   await page.waitForFunction(() => document.querySelectorAll('#food-results [data-food-id]').length > 0);
   ok('ricerca «pasta» trova risultati', (await $('#food-results [data-food-id]').count()) > 0);
+  await page.waitForSelector('#food-results [data-section=brand]', { timeout: 15000 }).catch(() => {});
+  const sections = await $('#food-results [data-section]').evaluateAll(items => items.map(item => item.dataset.section));
+  ok('ricerca: sezioni «Alimenti comuni» e poi «Prodotti di marca», una volta sola', sections.join(',') === 'common,brand', sections.join(','));
   await $('#food-results [data-food-id]').first().click();
   await page.fill('#food-grams', '150');
   ok('anteprima con le kcal della grammatura', /kcal/.test(await text('#food-preview')), await text('#food-preview'));

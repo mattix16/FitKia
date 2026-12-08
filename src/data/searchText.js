@@ -26,11 +26,36 @@ export const nameKey = text => wordsOf(text).join(' ');
 export const FILLER_WORDS = new Set(['di', 'd', 'del', 'dello', 'della', 'dei', 'degli', 'delle', 'al', 'allo', 'alla', 'ai', 'agli', 'alle', 'con', 'e', 'in',
   'un', 'uno', 'una', 'il', 'lo', 'la', 'l', 'i', 'gli', 'le']);
 
-/** Le parole cercate, ridotte alla radice, senza quelle di servizio (se la query ha solo quelle, si tengono tutte). */
-export function queryTokens(query) {
+/** Le parole cercate, piegate e intere, senza quelle di servizio (se la query ha solo quelle, si tengono tutte). */
+export function queryWords(query) {
   const words = wordsOf(query);
   const meaningful = words.filter(word => !FILLER_WORDS.has(word));
-  return (meaningful.length > 0 ? meaningful : words).map(stemWord);
+  return meaningful.length > 0 ? meaningful : words;
+}
+
+/** Le parole cercate, ridotte alla radice, senza quelle di servizio (se la query ha solo quelle, si tengono tutte). */
+export const queryTokens = query => queryWords(query).map(stemWord);
+
+// Singolare e plurale: quali finali sono la stessa parola. La radice da sola è troppo larga: "pizza" e "pizzo", "parmigiano" e "parmigiana", "pesca" e "pesce"
+// hanno la stessa radice ma sono parole diverse. Qui solo i cambi di numero dell'italiano (mela/mele, pollo/polli, pane/pani, arancia/arance, vario/vari).
+const NUMBER_PARTNERS = { o: ['i'], a: ['e', 'i'], e: ['i', 'a'], i: ['o', 'e', 'a', 'io'], io: ['i'], ia: ['e', 'ie'], ie: ['ia'] };
+// Dopo c e g il plurale prende la h (pesca/pesche, fico/fichi, ma anche amico/amici) e -e non torna ad -a ("pesce" non è "pesca"; "arance" è "arancia").
+const HARD_PARTNERS = { a: ['he', 'hi'], o: ['hi', 'i'], e: ['i', 'ia'], i: ['o', 'e', 'io'] };
+// I plurali irregolari e le forme tronche: "pan" è "pane" davanti a un'altra parola (Pan carrè, Pan bauletto).
+const IRREGULAR_FORMS = { uovo: ['uova'], uova: ['uovo'], paio: ['paia'], paia: ['paio'], pane: ['pan'] };
+
+/** Le forme che valgono come «la stessa parola» di `word` (piegata): sé stessa, il suo singolare o plurale, i plurali irregolari ("uova" -> uovo). */
+export function wordForms(word) {
+  const stem = stemWord(word);
+  const tail = word.slice(stem.length);
+  const forms = new Set([word]);
+  if (tail) {
+    if (/[cg]h$/.test(stem) && (tail === 'e' || tail === 'i')) forms.add(stem.slice(0, -1) + (tail === 'e' ? 'a' : 'o'));   // pesche -> pesca, fichi -> fico
+    const partners = (/[cg]$/.test(stem) ? HARD_PARTNERS[tail] : null) ?? NUMBER_PARTNERS[tail] ?? [];
+    for (const partner of partners) forms.add(stem + partner);
+  }
+  for (const form of IRREGULAR_FORMS[word] ?? []) forms.add(form);
+  return [...forms];
 }
 
 // ---------- Frasi naturali: «una mela», «100g di pasta», «pasta 80 g», «2 uova» ----------
