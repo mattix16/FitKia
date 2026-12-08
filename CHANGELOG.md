@@ -5,6 +5,7 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 ## Non ancora rilasciato
 
 ### Modifiche
+- **Note del giorno in una finestra**: in Home resta una riga sola, «Com'è andata oggi?», con l'umore e l'inizio della nota; toccandola si apre la finestra con umore e nota. Le emoji dell'umore diventano 5 volti disegnati nello stile delle altre icone, con la tinta della palette (seguono tema chiaro e scuro).
 - **Nuova icona dell'app** (anello e stella su fondo chiaro): icone della PWA in `assets/` con `purpose: "any maskable"`, favicon e icona per iPhone; icone launcher di Android rigenerate dalla stessa immagine.
 
 ## 1.0.0 · 7 dicembre 2026

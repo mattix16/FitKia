@@ -5,7 +5,7 @@ import { setNote, setMood, journalOn, normalizeJournal, cleanNote, hasJournal, m
 import { buildBackup, describeBackup } from '../src/backup.js';
 import { validateBackup } from '../src/validation.js';
 import { hydrate, getState, resetAll, saveDayNote, saveDayMood, restoreAll } from '../src/store.js';
-import { moodButtonsMarkup } from '../src/ui/journal.js';
+import { moodButtonsMarkup, journalSummary, journalQuestion } from '../src/ui/journal.js';
 import { MOODS, NOTE_MAX_LENGTH, STORAGE_KEYS } from '../src/config.js';
 import { todayKey } from '../src/log.js';
 
@@ -99,4 +99,21 @@ test('pulsanti dell\'umore: 5, con aria-pressed solo su quello scelto', () => {
   assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
   assert.match(html, /data-mood="3" aria-pressed="true"/);
   assert.equal((moodButtonsMarkup(null).match(/aria-pressed="true"/g) ?? []).length, 0);
+});
+
+test('pulsanti dell\'umore: un volto SVG ciascuno con la sua tinta della palette, nessuna emoji', () => {
+  const html = moodButtonsMarkup(null);
+  assert.equal((html.match(/<svg /g) ?? []).length, 5);
+  assert.doesNotMatch(html, /\p{Extended_Pictographic}/u);
+  for (const { tone } of MOODS) assert.match(html, new RegExp(`--tone: var\\(--${tone}\\)`));
+  for (const mood of MOODS) assert.equal('emoji' in mood, false);
+});
+
+test('riga delle note in Home: domanda per oggi o per un giorno passato, riassunto con umore e prima riga della nota', () => {
+  assert.equal(journalQuestion(DAY, DAY), 'Com\'è andata oggi?');
+  assert.match(journalQuestion('2026-12-01', DAY), /^Com'è andato martedì 1 dicembre\?$/);
+  assert.equal(journalSummary({ note: '', mood: null }), 'Umore e note per il nutrizionista');
+  assert.equal(journalSummary({ note: '', mood: 4 }), 'Bene');
+  assert.equal(journalSummary({ note: '  Cena fuori\naltro  ', mood: null }), 'Cena fuori');
+  assert.equal(journalSummary({ note: 'Cena fuori', mood: 1 }), 'Pessimo · Cena fuori');
 });

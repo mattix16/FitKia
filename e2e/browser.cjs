@@ -128,14 +128,19 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('foglio chiuso, pagina di nuovo scorrevole', !(await isOpen('#food-dialog')) && (await page.evaluate(() => getComputedStyle(document.documentElement).overflow)) !== 'hidden');
   ok('Home: consumate aggiornate', (await text('#kcal-eaten')) !== '0', await text('#kcal-eaten'));
 
-  // --- note e umore del giorno
+  // --- note e umore del giorno: una riga in Home che apre la finestra
+  ok('note del giorno: una riga in Home, finestra chiusa', /Com'è andata oggi\?/.test(await text('#journal-open')) && !(await isOpen('#journal-dialog')));
+  await $('#journal-open').click();
+  ok('note del giorno: la finestra si apre con 5 volti SVG, niente emoji', await isOpen('#journal-dialog')
+    && (await $('#journal-mood [data-mood] svg').count()) === 5 && !/\p{Extended_Pictographic}/u.test(await text('#journal-mood')));
   await $('#journal-mood [data-mood="4"]').click();
   await page.fill('#journal-note', 'Pranzo fuori con i colleghi');
-  await $('#journal-note').blur();
+  await $('#journal-done').click();
   const journal = await stored('fitkia:v1:journal');
   const today = Object.values(journal ?? {})[0];
-  ok('note del giorno: umore e nota salvati insieme', today?.mood === 4 && today?.note === 'Pranzo fuori con i colleghi', JSON.stringify(today));
+  ok('note del giorno: «Fatto» chiude e umore e nota sono salvati', !(await isOpen('#journal-dialog')) && today?.mood === 4 && today?.note === 'Pranzo fuori con i colleghi', JSON.stringify(today));
   ok('umore scelto segnato come premuto', (await $('#journal-mood [data-mood="4"]').getAttribute('aria-pressed')) === 'true');
+  ok('la riga in Home riassume umore e nota', (await text('#journal-open-summary')) === 'Bene · Pranzo fuori con i colleghi', await text('#journal-open-summary'));
 
   // --- Progressi: acqua, peso, statistiche
   await goTo('diary');

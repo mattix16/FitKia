@@ -1,10 +1,13 @@
-// Card «Note del giorno» in Home: umore (5 pulsanti) e nota libera del giorno MOSTRATO (oggi o quello passato aperto da Progressi).
-// La nota si salva da sola: 600 ms dopo l'ultimo tasto, e subito quando si esce dal campo o si cambia giorno. La logica è in journal.js.
+// «Note del giorno» in Home: una riga («Com'è andata oggi?» con l'umore e l'inizio della nota) che apre una finestra con l'umore (5 volti SVG)
+// e la nota libera del giorno MOSTRATO (oggi o quello passato aperto da Progressi).
+// La nota si salva da sola: 600 ms dopo l'ultimo tasto, e subito quando si esce dal campo, si chiude la finestra o si cambia giorno. La logica è in journal.js.
 import { MOODS, NOTE_MAX_LENGTH } from '../config.js';
-import { journalOn } from '../journal.js';
+import { journalOn, moodLabel } from '../journal.js';
+import { todayKey } from '../log.js';
 import { saveDayNote, saveDayMood, getViewedDay } from '../store.js';
 import { flashStatus } from './forms.js';
-import { formatInt } from './format.js';
+import { formatInt, formatLongDate } from './format.js';
+import { icon, toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const SAVE_DELAY_MS = 600;
@@ -23,10 +26,21 @@ function flush() {
   flashStatus($('journal-status'), 'Salvato ✓');
 }
 
-/** I pulsanti dell'umore (testo HTML: si prova senza DOM). Solo testi nostri. aria-pressed dice qual è scelto; toccarlo di nuovo lo toglie. */
+/** I pulsanti dell'umore (testo HTML: si prova senza DOM). Solo testi e icone nostri. aria-pressed dice qual è scelto; toccarlo di nuovo lo toglie.
+ *  Ogni pulsante porta la sua tinta (--tone): grigio finché non è scelto, poi si colora come le icone della Home (vedi .mood in input.css). */
 export function moodButtonsMarkup(selected) {
-  return MOODS.map(({ id, emoji, label }) => `<button type="button" data-mood="${id}" aria-pressed="${id === selected}" class="mood">
-      <span aria-hidden="true" class="text-[1.5rem] leading-none">${emoji}</span><span class="text-[0.6875rem] font-semibold leading-tight">${label}</span></button>`).join('');
+  return MOODS.map(({ id, label, tone }) => `<button type="button" data-mood="${id}" aria-pressed="${id === selected}" class="mood" style="--tone: var(--${tone})">
+      ${icon(`mood${id}`, 30)}<span class="text-[0.6875rem] font-semibold leading-tight">${label}</span></button>`).join('');
+}
+
+/** La domanda, per oggi o per un giorno passato. */
+export const journalQuestion = (date, today) => (date === today ? 'Com\'è andata oggi?' : `Com'è andato ${formatLongDate(date)}?`);
+
+/** Il riassunto della riga in Home: «Bene · inizio della nota», solo l'umore, solo la nota, o l'invito se il giorno è vuoto. Testo semplice (va in textContent). */
+export function journalSummary({ note, mood }) {
+  const firstLine = note.trim().split('\n')[0].trim();
+  const parts = [moodLabel(mood), firstLine].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Umore e note per il nutrizionista';
 }
 
 const countText = length => `${formatInt(length)} / ${formatInt(NOTE_MAX_LENGTH)}`;
@@ -42,6 +56,14 @@ export function mountJournal() {
   note.addEventListener('blur', flush);
   // L'app va in background (si cambia app, si spegne lo schermo): si salva prima, il sistema potrebbe chiuderla.
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  const dialog = $('journal-dialog');
+  $('journal-open').addEventListener('click', () => {
+    dialog.showModal();
+    $('journal-done').focus();                         // non il campo: la tastiera non deve coprire subito i volti dell'umore
+  });
+  $('journal-done').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });   // tocco sulla velatura fuori dalla finestra
+  dialog.addEventListener('close', flush);              // Fatto, Esc, Indietro di Android: la nota in sospeso si salva comunque
   $('journal-mood').addEventListener('click', event => {
     const button = event.target.closest('[data-mood]');
     if (!button) return;
@@ -53,7 +75,13 @@ export function mountJournal() {
 
 export function renderJournal(state, date) {
   if (pending && pending.date !== date) flush();          // si è cambiato giorno con una nota in sospeso: va al giorno giusto
-  const { note, mood } = journalOn(state.journal, date);
+  const day = journalOn(state.journal, date);
+  const { note, mood } = day;
+  const question = journalQuestion(date, todayKey());
+  $('journal-open-icon').innerHTML = toneIcon(mood ? `mood${mood}` : 'note');
+  $('journal-open-title').textContent = question;
+  $('journal-open-summary').textContent = journalSummary(pending && pending.date === date ? { note: pending.text, mood } : day);
+  $('journal-title').textContent = question;
   $('journal-mood').innerHTML = moodButtonsMarkup(mood);
   const field = $('journal-note');
   // Mentre si scrive non si riscrive il campo (si perderebbe il cursore): solo quando cambia giorno o il campo non ha il focus.
