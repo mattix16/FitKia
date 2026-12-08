@@ -595,10 +595,18 @@
            Ci si arriva dalla riga «Crea…» sotto i risultati, da «Modifica» o «Copia e correggi» nell'alimento scelto; si torna con «indietro». «Salva» sta nel piede (#food-custom-bar). -->
       <div id="food-custom-view" class="hidden">
           <form id="custom-food-form" novalidate class="flex flex-col gap-2">
-            <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
               <input name="name" type="text" autocomplete="off" class="field-input">
               <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <!-- Valori per 100 g (da mangiare) o per 100 ml (da bere: uno shaker, un succo): cambia come si leggono porzione e voci del diario (vedi units.js). -->
+            <fieldset class="flex flex-col gap-1 pb-2">
+              <legend class="pb-1 text-sm font-medium">I valori dell'etichetta sono per</legend>
+              <div class="segmented">
+                <label class="choice"><input type="radio" name="unit" value="g" class="sr-only" checked><span>100 g · da mangiare</span></label>
+                <label class="choice"><input type="radio" name="unit" value="ml" class="sr-only"><span>100 ml · da bere</span></label>
+              </div>
+              <p id="custom-food-unit-hint" class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
+            </fieldset>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
               <input name="kcal" type="number" inputmode="decimal" class="field-input">
               <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
@@ -634,15 +642,15 @@
                   <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </details>
-            <!-- Porzione propria (facoltativa): «1 barretta» = 35 g diventa un chip nel pannello, come le porzioni del dizionario. Nome e grammi, tutti e due o nessuno. -->
+            <!-- Porzione propria (facoltativa): «1 barretta» = 35 g (o «1 shaker» = 300 ml) diventa un chip nel pannello, come le porzioni del dizionario. Nome e quantità, tutti e due o nessuno. -->
             <fieldset class="flex flex-col gap-2 pt-2">
               <legend class="text-sm font-semibold">Porzione <span class="font-medium text-muted">(facoltativa)</span></legend>
               <div class="flex items-start gap-2">
                 <label class="flex min-w-0 flex-1 flex-col gap-1"><span class="text-xs text-muted">Nome</span>
-                  <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" class="field-input">
+                  <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" data-placeholder-g="es. 1 barretta" data-placeholder-ml="es. 1 shaker" class="field-input">
                   <p data-error-for="portionLabel" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-                <label class="flex w-28 shrink-0 flex-col gap-1"><span class="text-xs text-muted">Grammi</span>
-                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" class="field-input">
+                <label class="flex w-28 shrink-0 flex-col gap-1"><span id="custom-food-portion-unit" class="text-xs text-muted">Grammi</span>
+                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" data-placeholder-g="35" data-placeholder-ml="300" class="field-input">
                   <p data-error-for="portionGrams" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </fieldset>
@@ -727,6 +735,13 @@
       <div id="food-variants" role="radiogroup" aria-label="Tipo" class="-m-1 flex gap-2 overflow-x-auto p-1 empty:hidden"></div>
       <!-- Porzioni a pezzi (1 uovo, 1 fetta...): il tocco imposta i grammi. Vuoto = nascosto. -->
       <div id="food-portions" role="group" aria-label="Porzioni" class="flex gap-2 overflow-x-auto empty:hidden"></div>
+      <!-- Quante porzioni (2026-12-08): «2 × fetta (9 g)» con − e +, così non serve fare il conto dei grammi. Solo per un alimento con porzioni; la quantità
+           scritta sotto resta quella che conta, e si può sempre correggere a mano (vedi portionCount in units.js). -->
+      <div id="food-count" class="hidden items-center gap-2">
+        <button id="food-count-minus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 7h10"/></svg></button>
+        <p id="food-count-text" aria-live="polite" class="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums"></p>
+        <button id="food-count-plus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg></button>
+      </div>
       <!-- Una ricetta scelta: com'è fatta e il modo di correggerla (apre la vista Ricetta). Nascosto per ogni altro alimento e mentre si sceglie un ingrediente. -->
       <!-- Un alimento tuo semplice: «Modifica»; uno del dizionario (curato o di marca): «Copia e correggi», che ne fa un alimento tuo con i valori giusti. Apre la vista «Alimento tuo». -->
       <div id="food-custom-actions" class="hidden flex items-center gap-2">
@@ -739,8 +754,8 @@
       </div>
       <div class="flex items-center gap-2">
         <div class="relative flex-1">
-          <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-9">
-          <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-medium text-muted">g</span>
+          <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-11">
+          <span id="food-grams-unit" aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-medium text-muted">g</span>
         </div>
         <button id="food-add" type="button" class="btn-primary !w-auto px-7 disabled:opacity-40">Aggiungi</button>
       </div>

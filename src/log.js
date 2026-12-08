@@ -3,6 +3,7 @@ import { MEALS, EXTENDED_NUTRIENTS } from './config.js';
 import { nutrientsFor, pickExtended, isKnownAmount, roundTo } from './nutrition.js';
 import { newId } from './id.js';
 import { foldText } from './data/searchText.js';
+import { unitField } from './units.js';
 
 /** Chiave del giorno YYYY-MM-DD in ora LOCALE (toISOString userebbe l'UTC e di notte sbaglierebbe giorno). */
 export const todayKey = () => new Date().toLocaleDateString('sv-SE');
@@ -23,9 +24,10 @@ export function firstEmptyMealId(day) {
   return (MEALS.find(meal => (day[meal.id] ?? []).length === 0) ?? MEALS.at(-1)).id;
 }
 
-/** Una voce salva uno SNAPSHOT dei valori: resta corretta anche se il dizionario o l'API cambiano. */
+/** Una voce salva uno SNAPSHOT dei valori: resta corretta anche se il dizionario o l'API cambiano. Un alimento da bere porta con sé `unit: 'ml'` (vedi units.js):
+ *  la quantità resta in `grams`, l'unità dice solo come mostrarla. */
 export function makeEntry(food, grams) {
-  return { id: newId(), foodId: food.id, name: food.name, grams, ...nutrientsFor(food, grams) };
+  return { id: newId(), foodId: food.id, name: food.name, grams, ...unitField(food), ...nutrientsFor(food, grams) };
 }
 
 /** Restituisce un NUOVO giorno (non modifica l'originale: lo store ragiona per sostituzione). */
@@ -132,7 +134,7 @@ export function copyMeal(day, sourceDay, mealId) {
 }
 
 // ---------- Pasti preferiti: un nome + gli SNAPSHOT degli alimenti (senza id: gli id nascono quando li rimetti nel diario) ----------
-const snapshot = item => ({ foodId: item.foodId, name: item.name, grams: item.grams, kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
+const snapshot = item => ({ foodId: item.foodId, name: item.name, grams: item.grams, ...unitField(item), kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
 
 /** Crea un preferito dalle voci di un pasto. favorite = { id, name, mealId, items: [{ foodId, name, grams, kcal, ... }] } */
 export const makeFavorite = (name, mealId, entries) => ({ id: newId(), name, mealId, items: entries.map(snapshot) });
