@@ -4,6 +4,10 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 
 ## Non ancora rilasciato
 
+### Novità
+- **Codice non trovato → alimento tuo**: un codice letto con la fotocamera che non è nel dizionario apre subito «Nuovo alimento tuo» con il codice già scritto e l'invito a copiare i valori (e fotografare) l'etichetta; la volta dopo lo stesso codice trova il tuo alimento. Un codice scritto a mano resta nell'elenco (potrebbe avere una cifra sbagliata).
+- **Scansione in serie**: dopo aver aggiunto un prodotto letto compare «Scansiona il prossimo prodotto»; da lì, a ogni prodotto aggiunto, la fotocamera si riapre da sola con il conto dei prodotti, l'«Annulla» dell'ultimo e «Fine».
+
 ### Modifiche
 - **Ricerca alimenti più ordinata**: l'elenco ha le sezioni «I tuoi alimenti», «Alimenti comuni» e «Prodotti di marca»; la marca va sulla seconda riga (non si taglia più); i doppioni di marca (stesso nome, stessa marca, kcal entro il 5%) restano una riga sola; i chip delle marche contano solo i prodotti con le parole cercate nel nome.
 - **Risultati più pertinenti**: singolare e plurale contano, ma la stessa radice non basta più («pizza» non trova il pizzo, «pesca» non trova il pesce spada, «pasta» non trova «pastorizzato»); le mele vengono prima delle melanzane; scrivendo a metà vince la parola più comune («yog» → yogurt); gli alimenti e i prodotti registrati di recente vengono per primi.

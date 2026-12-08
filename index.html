@@ -488,6 +488,8 @@
         <button id="food-scan" type="button" aria-label="Leggi il codice a barre con la fotocamera" class="hidden flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
       </div>
       <p id="food-scan-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
+      <!-- Scansione in serie (vedi scanSeries.js): dopo aver aggiunto il prodotto letto con la fotocamera, un tocco legge il prossimo. Da lì la fotocamera si riapre da sola. -->
+      <button id="scan-next" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-2 text-sm"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Scansiona il prossimo prodotto</button>
       <!-- Viste "Pasto" e "Ricetta" (al posto della ricerca): torna ad aggiungere alimenti. Il testo lo sceglie applyView (ui/foodPanel.js). -->
       <button id="food-meal-back" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-1.5 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg><span id="food-meal-back-label">Aggiungi altri alimenti</span></button>
     </div>
@@ -580,6 +582,8 @@
            Ci si arriva dalla riga «Crea…» sotto i risultati, da «Modifica» o «Copia e correggi» nell'alimento scelto; si torna con «indietro». «Salva» sta nel piede (#food-custom-bar). -->
       <div id="food-custom-view" class="hidden">
           <form id="custom-food-form" novalidate class="flex flex-col gap-2">
+            <!-- Solo arrivando da un codice letto con la fotocamera e non trovato (vedi notFoundNote in scanSeries.js). -->
+            <p id="custom-food-note" role="status" class="rounded-2xl bg-tint px-4 py-3 text-sm text-deep empty:hidden"></p>
             <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
               <input name="name" type="text" autocomplete="off" class="field-input">
@@ -782,7 +786,10 @@
       <h2 id="scan-title" class="relative z-10 rounded-full bg-black/60 px-4 py-2 text-center text-[0.9375rem] font-semibold">Inquadra il codice a barre</h2>
       <div class="scan-frame aspect-[3/2] w-full max-w-xs rounded-3xl border-[3px] border-white"></div>
     </div>
-    <div class="flex justify-center px-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <!-- In serie (vedi scanSeries.js): quanti prodotti sono stati aggiunti, l'ultimo con «Annulla» (la pagina sotto non si vede) e «Fine» al posto di «Annulla». -->
+    <div class="flex flex-col items-center gap-3 px-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <p id="scan-series" role="status" class="relative z-10 hidden rounded-full bg-black/60 px-4 py-2 text-center text-sm font-semibold"></p>
+      <div id="scan-undo" class="relative z-10 flex w-full max-w-xs items-center gap-3 rounded-2xl bg-white px-4 py-2 text-sm text-black empty:hidden"></div>
       <button id="scan-cancel" type="button" class="h-12 w-full max-w-xs rounded-full bg-white font-semibold text-black transition active:scale-[.97]">Annulla</button>
     </div>
   </dialog>
