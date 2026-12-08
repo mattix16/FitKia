@@ -153,6 +153,12 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const todayCard = $('#diary-days [data-open-day]').first();
   ok('Diario: oggi per primo, con il pranzo, l\'umore e la nota', /^Oggi/.test(((await todayCard.textContent()) ?? '').trim()) && /Pranzo/.test(await todayCard.textContent())
     && /Pranzo fuori con i colleghi/.test(await todayCard.textContent()) && (await todayCard.locator('.tone-icon').count()) === 1, ((await todayCard.textContent()) ?? '').replace(/\s+/g, ' ').trim());
+  await $('[data-diary-tab=recipes]').click();
+  ok('Diario, Ricette e pasti: l\'alimento tuo c\'è', /Barretta di Chiara/.test(await text('#diary-recipes')), await text('#diary-recipes'));
+  await $('#diary-recipes [data-diary-add=food]').first().click();
+  ok('Ricette e pasti: «Aggiungi» apre il foglio con l\'alimento già scelto', await isOpen('#food-dialog') && (await text('#food-selected')) === 'Barretta di Chiara', await text('#food-selected'));
+  await $('#food-close').click();
+  await $('[data-diary-tab=days]').click();
   await todayCard.click();
   await page.waitForSelector('[data-view=home]', { state: 'visible' });
   ok('Diario: toccare un giorno apre la Home su quel giorno', /^#home$/.test(await page.evaluate(() => location.hash)));

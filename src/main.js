@@ -9,7 +9,7 @@ import { mountDiary, renderDiary } from './ui/diary.js';
 import { mountProgress, renderProgress } from './ui/progress.js';
 import { viewFromHash, backAction } from './router.js';
 import { mountMeals } from './ui/meals.js';
-import { mountFoodPanel, openFoodPanel, foodPanelBack } from './ui/foodPanel.js';
+import { mountFoodPanel, openFoodPanel, openFoodPanelOn, foodPanelBack } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { mountKeyboard } from './ui/keyboard.js';
 import { mountJournal } from './ui/journal.js';
@@ -83,7 +83,7 @@ function init() {
   mountFoodPanel();
   mountSettings();
   mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
-  mountDiary({ onRender: () => render(getState()) });   // le schede del Diario e «Mostra altri giorni» non cambiano i dati: si ridisegna e basta
+  mountDiary({ onRender: () => render(getState()), openFoodPanelOn });   // le schede del Diario e «Mostra altri giorni» non cambiano i dati: si ridisegna e basta
   mountProgress();
   mountNotices();
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira

@@ -204,7 +204,12 @@
         <ul id="diary-days" class="flex flex-col gap-3"></ul>
         <button id="diary-more" type="button" class="btn-soft mt-4 hidden h-11 w-full text-sm">Mostra altri giorni</button>
       </div>
-      <div id="diary-recipes-panel" class="mt-4 hidden"></div>
+      <div id="diary-recipes-panel" class="mt-4 hidden">
+        <button id="diary-new-recipe" type="button" class="btn-primary flex items-center justify-center gap-2">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Nuova ricetta</button>
+        <!-- Ricette, pasti salvati e alimenti tuoi: un gruppo per tipo (ui/diary.js). Il nome apre la modifica, «Aggiungi» li mette nel pasto dell'ora di oggi. -->
+        <div id="diary-recipes" class="mt-2 flex flex-col"></div>
+      </div>
     </section>
 
     <!-- VISTA Progressi (ui/progress.js): statistiche e peso. -->
