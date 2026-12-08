@@ -99,6 +99,41 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#food-results [data-quick-add-id]').first().click();
   ok('il «+» di una riga aggiunge subito la porzione proposta', Object.values((await stored('fitkia:v1:logs')) ?? {})[0]?.lunch?.length === 1);
 
+  // --- solo calorie (aggiunta rapida) e sua correzione
+  const shots = process.env.SHOTS_DIR;                    // facoltativo: dove salvare le schermate per chi rivede la PR
+  const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, name + '.png') }); };
+  const lunchOf = async () => Object.values((await stored('fitkia:v1:logs')) ?? {})[0]?.lunch ?? [];
+  await page.fill('#food-search', '');
+  ok('scorciatoie «Solo calorie» e «Da un altro giorno» a ricerca vuota', await $('#quick-add-open').isVisible() && await $('#copy-day-open').isVisible());
+  await $('#quick-add-open').click();
+  await page.waitForSelector('#food-quick-view', { state: 'visible' });
+  ok('«Solo calorie»: titolo e campo kcal pronto', /Solo calorie/.test(await text('#food-dialog-title'))
+    && (await page.evaluate(() => document.activeElement?.name)) === 'kcal', await text('#food-dialog-title'));
+  await $('#quick-save').click();
+  ok('«Solo calorie»: senza kcal c\'è un errore', (await text('#quick-form [data-error-for=kcal]')).length > 0);
+  await page.fill('#quick-form [name=kcal]', '350');
+  await page.fill('#quick-form [name=protein]', '12.5');
+  await page.fill('#quick-form [name=name]', 'Panino al bar');
+  await shot('solo-calorie');
+  await $('#quick-save').click();
+  await page.waitForSelector('#food-add-view', { state: 'visible' });
+  const quickSaved = (await lunchOf()).find(entry => entry.quick);
+  ok('aggiunta rapida salvata nel pasto (kcal, proteine, nome)', quickSaved?.kcal === 350 && quickSaved?.protein === 12.5 && quickSaved?.name === 'Panino al bar', JSON.stringify(quickSaved));
+  ok('aggiunta rapida: messaggio con Annulla', /350 kcal/.test(await text('#food-undo')) && /Annulla/.test(await text('#food-undo')), await text('#food-undo'));
+  await $('#food-meal-bar').click();
+  await page.waitForSelector('#food-meal-view', { state: 'visible' });
+  ok('nel pasto l\'aggiunta rapida dice «solo kcal», non i grammi', /Panino al bar · solo kcal/.test(await text('#food-entries')), await text('#food-entries'));
+  await $('#food-entries [data-edit-quick-id]').click();
+  await page.waitForSelector('#food-quick-view', { state: 'visible' });
+  ok('correggere un\'aggiunta rapida riapre i suoi valori', (await $('#quick-form [name=kcal]').inputValue()) === '350');
+  await page.fill('#quick-form [name=kcal]', '420');
+  await $('#quick-save').click();
+  await page.waitForSelector('#food-meal-view', { state: 'visible' });
+  const corrected = (await lunchOf()).filter(entry => entry.quick);
+  ok('correzione salvata sulla stessa voce, si torna al pasto', corrected.length === 1 && corrected[0].kcal === 420 && corrected[0].id === quickSaved.id, JSON.stringify(corrected));
+  await $('#food-meal-back').click();
+  await page.waitForSelector('#food-add-view', { state: 'visible' });
+
   // --- alimento tuo con la foto dell'etichetta
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForSelector('#custom-food-offer', { state: 'visible' });
@@ -140,6 +175,48 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#food-close').click();
   ok('foglio chiuso, pagina di nuovo scorrevole', !(await isOpen('#food-dialog')) && (await page.evaluate(() => getComputedStyle(document.documentElement).overflow)) !== 'hidden');
   ok('Home: consumate aggiornate', (await text('#kcal-eaten')) !== '0', await text('#kcal-eaten'));
+
+  // --- da un altro giorno, «Più usati», copia di un giorno intero
+  await page.evaluate(async () => {
+    const store = await import('./src/store.js');
+    const { shiftDayKey, todayKey } = await import('./src/log.js');
+    const yesterday = shiftDayKey(todayKey(), -1), older = shiftDayKey(todayKey(), -45);
+    store.addQuickEntry('dinner', { name: 'Pizza margherita', kcal: 800, protein: 30, carbs: 100, fat: 28 }, yesterday);
+    store.addQuickEntry('dinner', { name: 'Birra', kcal: 150, protein: 1, carbs: 12, fat: 0 }, yesterday);
+    const apple = { id: 'mela', name: 'Mela', per100g: { kcal: 52, protein: 0.3, carbs: 14, fat: 0.2 } };
+    for (let i = 0; i < 3; i++) store.addFood('snack', apple, 150, shiftDayKey(older, -i));   // la più usata, ma oltre i 30 giorni dei Recenti
+  });
+  await $('[data-meal-id=dinner]').click();
+  await page.waitForSelector('#food-dialog[open]');
+  await $('#copy-day-open').click();
+  await page.waitForSelector('#food-copy-view', { state: 'visible' });
+  ok('«Da un altro giorno»: ieri con la cena da copiare', (await $('#copy-sources [data-copy-date]').count()) === 1 && /Pizza margherita, Birra/.test(await text('#copy-sources')), await text('#copy-sources'));
+  await $('#copy-meals label:has(input[value=lunch])').click();
+  ok('«Da un altro giorno»: cambiando pasto cambiano i giorni', /Nessun|sempre vuoto/.test(await text('#copy-sources')), await text('#copy-sources'));
+  await $('#copy-meals label:has(input[value=dinner])').click();
+  await shot('da-un-altro-giorno');
+  await $('#copy-sources [data-copy-date]').first().click();
+  await page.waitForSelector('#food-add-view', { state: 'visible' });
+  const dinnerToday = async () => { const logs = await stored('fitkia:v1:logs'); const key = await page.evaluate(() => new Date().toLocaleDateString('sv-SE')); return logs?.[key]?.dinner ?? []; };
+  ok('copiata la cena di ieri, con Annulla', (await dinnerToday()).length === 2 && /copiati 2 alimenti/.test(await text('#food-undo')), await text('#food-undo'));
+  await $('#food-undo [data-undo]').click();
+  ok('Annulla toglie la copia', (await dinnerToday()).length === 0);
+  ok('schede «Recenti» e «Più usati» quando le liste sono diverse', await $('#food-recents-tabs').isVisible());
+  await $('#food-recents-tabs label:has(input[value=frequent])').click();
+  ok('«Più usati»: l\'alimento più registrato anche se vecchio', /\bMela\b/.test(await text('#food-recents')), await text('#food-recents'));
+  await shot('piu-usati');
+  await $('#food-recents-tabs label:has(input[value=recent])').click();
+  ok('«Recenti»: solo gli ultimi 30 giorni', !/\bMela\b/.test(await text('#food-recents')), await text('#food-recents'));
+  await $('#food-close').click();
+  await page.evaluate(async () => { const store = await import('./src/store.js'); const { shiftDayKey, todayKey } = await import('./src/log.js'); store.setViewedDay(shiftDayKey(todayKey(), -1)); });
+  await page.waitForSelector('#day-banner-copy', { state: 'visible' });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot('copia-su-oggi');
+  await $('#day-banner-copy').click();
+  await page.waitForSelector('#day-banner', { state: 'hidden' });
+  ok('«Copia su oggi»: il giorno passato finisce in oggi e si torna a oggi', (await dinnerToday()).length === 2 && /Copiati su oggi 2 alimenti/.test(await text('#app-toast')), await text('#app-toast'));
+  await $('#app-toast [data-undo]').click();
+  ok('«Copia su oggi»: Annulla', (await dinnerToday()).length === 0);
 
   // --- note e umore del giorno: una riga in Home che apre la finestra
   ok('note del giorno: una riga in Home, finestra chiusa', /Com'è andata oggi\?/.test(await text('#journal-open')) && !(await isOpen('#journal-dialog')));
@@ -253,7 +330,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('ripristino: un file sbagliato si rifiuta', /non è un backup/.test(await text('#import-error')) && !(await isOpen('#import-dialog')), await text('#import-error'));
   await $('#import-file').setInputFiles(backupFile);
   await page.waitForFunction(() => document.getElementById('import-dialog').open);
-  ok('ripristino: riepilogo prima di sovrascrivere', /Mattia · 1 giorno di diario/.test(await text('#import-summary')), await text('#import-summary'));
+  ok('ripristino: riepilogo prima di sovrascrivere (oggi, ieri e i 3 giorni della mela)', /Mattia · 5 giorni di diario/.test(await text('#import-summary')), await text('#import-summary'));
   await $('#import-confirm').click();
   await goTo('home');
   ok('ripristino: profilo, kcal e note tornano', (await text('#welcome-header')) === 'Ciao, Mattia' && (await text('#kcal-eaten')) === eaten
