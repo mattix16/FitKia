@@ -198,27 +198,52 @@
 
     </section>
 
-    <!-- VISTA Diario (ui/diary.js): «Giorni» = cosa hai mangiato giorno per giorno, dal più recente (diaryDays.js); «Ricette e pasti» = ricette, pasti salvati
-         e alimenti tuoi, per aggiungerli o correggerli. Le schede le scrive il JS. -->
-    <section data-view="diary" class="hidden px-4 pt-14">
-      <h1 class="px-1 text-[2.125rem] font-bold leading-tight tracking-tight">Diario</h1>
-      <div id="diary-tabs" role="group" aria-label="Cosa mostrare" class="mt-4 flex gap-1 rounded-full bg-tint p-1"></div>
-      <div id="diary-days-panel" class="mt-4">
-        <ul id="diary-days" class="flex flex-col gap-3"></ul>
-        <button id="diary-more" type="button" class="btn-soft mt-4 hidden h-11 w-full text-sm">Mostra altri giorni</button>
+    <!-- VISTA Diario (ui/diary.js): cosa hai mangiato giorno per giorno, dal più recente (diaryDays.js). Le schede le scrive il JS. -->
+    <section data-view="diary" class="page hidden">
+      <header class="page-header">
+        <h1 class="page-title">Diario</h1>
+        <p class="page-lede">Cosa hai mangiato, giorno per giorno. Tocca un giorno per rivederlo o correggerlo.</p>
+      </header>
+      <ul id="diary-days" class="mt-7 flex flex-col gap-4"></ul>
+      <button id="diary-more" type="button" class="btn-soft mt-6 hidden h-11 w-full text-sm">Mostra altri giorni</button>
+    </section>
+
+    <!-- VISTA Ricette (ui/recipesPage.js, voci e filtri in library.js): ricette, pasti salvati e alimenti tuoi in un posto solo, con kcal, macro,
+         zuccheri, saturi, fibre e sale. Creare e modificare aprono gli editor del foglio alimenti; «Aggiungi» mette la voce nel pasto dell'ora di oggi. -->
+    <section data-view="recipes" class="page hidden">
+      <header class="page-header">
+        <h1 class="page-title">Ricette</h1>
+        <p class="page-lede">Ricette, pasti salvati e alimenti tuoi, con i valori di ognuno.</p>
+      </header>
+      <div class="mt-7 grid grid-cols-2 gap-3">
+        <button id="recipes-new-recipe" type="button" class="create-tile">
+          <span aria-hidden="true" class="tone-icon h-10 w-10 rounded-xl" style="--tone: var(--carbs)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v4.5a5.5 5.5 0 0 1-5.5 5.5h-5A5.5 5.5 0 0 1 4 14.5z"/><path d="M2.5 10h19"/><path d="M9 6.8c0-1 1-1.5 1-2.6M14 6.8c0-1 1-1.5 1-2.6"/></svg></span>
+          <span class="block font-semibold tracking-tight">Nuova ricetta</span>
+          <span class="block text-xs text-muted">Somma gli ingredienti di un piatto</span>
+        </button>
+        <button id="recipes-new-food" type="button" class="create-tile">
+          <span aria-hidden="true" class="tone-icon h-10 w-10 rounded-xl" style="--tone: var(--protein)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 12.6V4.8a1 1 0 0 1 1-1h7.8l7.6 7.6-8.6 8.6z"/><circle cx="8.3" cy="8.3" r="1.3"/></svg></span>
+          <span class="block font-semibold tracking-tight">Nuovo alimento</span>
+          <span class="block text-xs text-muted">Dai valori dell'etichetta</span>
+        </button>
       </div>
-      <div id="diary-recipes-panel" class="mt-4 hidden">
-        <button id="diary-new-recipe" type="button" class="btn-primary flex items-center justify-center gap-2">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Nuova ricetta</button>
-        <!-- Ricette, pasti salvati e alimenti tuoi: un gruppo per tipo (ui/diary.js). Il nome apre la modifica, «Aggiungi» li mette nel pasto dell'ora di oggi. -->
-        <div id="diary-recipes" class="mt-2 flex flex-col"></div>
-      </div>
+      <label id="recipes-search-wrap" class="relative mt-7 block">
+        <span class="sr-only">Cerca tra ricette, pasti e alimenti tuoi</span>
+        <svg aria-hidden="true" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input id="recipes-search" type="search" autocomplete="off" enterkeyhint="search" placeholder="Cerca per nome o ingrediente" class="field-input !pl-11">
+      </label>
+      <div id="recipes-filters" role="group" aria-label="Cosa mostrare" class="mt-3 flex gap-1 rounded-full bg-tint p-1"></div>
+      <p id="recipes-status" role="status" class="sr-only"></p>
+      <ul id="recipes-list" class="mt-7 flex flex-col gap-4"></ul>
     </section>
 
     <!-- VISTA Progressi (ui/progress.js): statistiche e peso. -->
-    <section data-view="progress" class="hidden px-4 pt-14">
-      <h1 class="px-1 text-[2.125rem] font-bold leading-tight tracking-tight">Progressi</h1>
-      <div class="mt-4 flex flex-col gap-4">
+    <section data-view="progress" class="page hidden">
+      <header class="page-header">
+        <h1 class="page-title">Progressi</h1>
+        <p class="page-lede">Come va la settimana, il mese e il peso.</p>
+      </header>
+      <div class="mt-7 flex flex-col gap-6">
         <!-- Con un giorno passato aperto, acqua, peso e integratori scrivono su QUEL giorno: la striscia lo dice, come in Home (ui/progress.js) -->
         <section id="progress-banner" role="status" class="hidden">
           <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
@@ -227,7 +252,7 @@
           </div>
         </section>
         <!-- Statistiche: settimana (lun-dom) o mese, con «‹ ›» per i periodi passati e il confronto col periodo prima (ui/stats.js, conti in stats.js) -->
-        <section id="stats-card" aria-labelledby="stats-title" class="reveal card flex flex-col gap-3" style="--i:2">
+        <section id="stats-card" aria-labelledby="stats-title" class="reveal card flex flex-col gap-4" style="--i:2">
           <h2 id="stats-title" class="text-[1.0625rem] font-semibold tracking-tight">Statistiche</h2>
           <div id="stats-period" role="group" aria-label="Periodo delle statistiche" class="flex gap-1 rounded-full bg-tint p-1"></div>
           <div class="flex items-center gap-2">
@@ -238,19 +263,19 @@
             </div>
             <button id="stats-next" type="button" aria-label="Periodo successivo" class="btn-soft h-11 w-11 shrink-0 text-lg disabled:opacity-40">›</button>
           </div>
-          <div id="stats-body" class="flex flex-col gap-3"></div>
+          <div id="stats-body" class="flex flex-col gap-4"></div>
           <p class="text-xs text-muted">Medie sui giorni completi; il peso si confronta sulla media delle pesate di ciascun periodo.</p>
         </section>
         <section id="weight-card" aria-labelledby="weight-title" class="reveal card" style="--i:3">
           <h2 id="weight-title" class="text-[1.0625rem] font-semibold tracking-tight">Peso</h2>
-          <form id="weight-form" novalidate class="mt-3 flex items-start gap-2">
+          <form id="weight-form" novalidate class="mt-4 flex items-start gap-2">
             <label class="flex-1"><span id="weight-label" class="sr-only">Peso di oggi (kg)</span>
               <input name="weightKg" type="number" step="0.1" inputmode="decimal" placeholder="Peso di oggi (kg)" class="field-input"></label>
             <button type="submit" class="btn-primary !w-auto px-5">Salva</button>
           </form>
           <p id="weight-error" role="alert" class="min-h-5 text-sm text-danger"></p>
           <!-- Trend: pesate + media mobile a 7 giorni (coordinate calcolate in nutrition.js, disegno in ui/weight.js) -->
-          <figure id="weight-trend" class="mt-1 flex flex-col gap-2" aria-labelledby="weight-trend-title">
+          <figure id="weight-trend" class="mt-3 flex flex-col gap-3" aria-labelledby="weight-trend-title">
             <div class="flex items-baseline justify-between gap-2">
               <figcaption id="weight-trend-title" class="text-sm font-semibold">Andamento</figcaption>
               <span id="weight-trend-summary" class="text-xs font-semibold text-deep"></span>
@@ -270,32 +295,32 @@
             </div>
             <p id="weight-chart-readout" role="status" class="min-h-5 text-sm font-semibold"></p>
           </figure>
-          <ul id="weight-list" class="mt-1 flex flex-col gap-2"></ul>
+          <ul id="weight-list" class="mt-4 flex flex-col gap-2"></ul>
         </section>
       </div>
     </section>
 
     <!-- VISTA impostazioni (M3) -->
-    <section data-view="settings" class="hidden px-4 pt-14">
+    <section data-view="settings" class="page hidden !pt-10">
       <!-- «‹ Home» nell'elenco, «‹ Impostazioni» in una sezione (ui/settings.js); il titolo diventa quello della sezione aperta -->
       <a id="settings-back" href="#home" class="inline-flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-deep"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg><span id="settings-back-label">Home</span></a>
-      <h1 id="settings-heading" class="px-1 text-[2.125rem] font-bold leading-tight tracking-tight">Impostazioni</h1>
-      <div class="mt-4 flex flex-col gap-4">
+      <h1 id="settings-heading" class="page-title mt-1">Impostazioni</h1>
+      <div class="mt-6 flex flex-col gap-6">
         <!-- Elenco delle sezioni (#settings): una riga per sezione, con il valore attuale dove serve (ui/settings.js, renderSettingsNav). Ogni riga apre #settings/<sezione>,
              che mostra da sola la scheda (o le schede) con data-settings-section uguale. Così la pagina sta in una schermata e Backup non finisce in fondo. -->
-        <nav id="settings-list" aria-label="Sezioni delle impostazioni" class="flex flex-col gap-2">
-          <h2 class="mt-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted">Tu e il tuo piano</h2>
+        <nav id="settings-list" aria-label="Sezioni delle impostazioni" class="flex flex-col gap-2.5">
+          <h2 class="section-label mt-5 first:mt-0">Tu e il tuo piano</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
             <li><a href="#settings/goal" data-settings-row="goal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivo e attività</span><span id="settings-value-goal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
             <li><a href="#settings/nutrients" data-settings-row="nutrients" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivi dei nutrienti</span><span id="settings-value-nutrients" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
             <li><a href="#settings/personal" data-settings-row="personal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Dati personali</span><span id="settings-value-personal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
-          <h2 class="mt-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted">App</h2>
+          <h2 class="section-label mt-5 first:mt-0">App</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
             <li><a href="#settings/appearance" data-settings-row="appearance" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></span><span class="min-w-0 flex-1 font-medium">Aspetto</span><span id="settings-value-appearance" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
             <li><a href="#settings/reminders" data-settings-row="reminders" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--fat)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Promemoria</span><span id="settings-value-reminders" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
-          <h2 class="mt-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted">I tuoi dati</h2>
+          <h2 class="section-label mt-5 first:mt-0">I tuoi dati</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
             <li><a href="#settings/export" data-settings-row="export" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4v13H7z"/><path d="M10 13h5M10 16.5h5"/></svg></span><span class="min-w-0 flex-1 font-medium">Esporta il diario</span><span id="settings-value-export" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
             <li><a href="#settings/data" data-settings-row="data" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="min-w-0 flex-1 font-medium">Backup e ripristino</span><span id="settings-value-data" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
@@ -304,13 +329,13 @@
         </nav>
         <section id="goal-card" data-settings-section="goal" aria-labelledby="goal-title" class="reveal card" style="--i:1">
           <h2 id="goal-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivo e attività</h2>
-          <form id="goal-form" novalidate class="mt-3 flex flex-col gap-3">
+          <form id="goal-form" novalidate class="mt-4 flex flex-col gap-5">
             <fieldset class="flex min-w-0 flex-col gap-1.5">
-              <legend class="mb-1.5 text-sm font-medium">Obiettivo</legend>
+              <legend class="mb-2 text-sm font-medium">Obiettivo</legend>
               <div id="settings-goal"></div>
             </fieldset>
             <fieldset class="flex min-w-0 flex-col gap-1.5">
-              <legend class="mb-1.5 text-sm font-medium">Livello di attività</legend>
+              <legend class="mb-2 text-sm font-medium">Livello di attività</legend>
               <div id="settings-activity"></div>
             </fieldset>
             <label class="flex flex-col gap-1.5">
@@ -320,7 +345,7 @@
             <!-- Il ritmo (kg a settimana) c'è solo se si dimagrisce o si ingrassa: lo nasconde ui/settings.js -->
             <div id="rate-field">
               <fieldset class="flex min-w-0 flex-col gap-1.5" aria-describedby="rate-hint">
-                <legend class="mb-1.5 text-sm font-medium">Ritmo</legend>
+                <legend class="mb-2 text-sm font-medium">Ritmo</legend>
                 <div id="settings-rate"></div>
                 <span id="rate-hint" class="px-1 text-xs text-muted"></span>
               </fieldset>
@@ -340,7 +365,7 @@
           <h2 id="nutrient-goals-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivi dei nutrienti</h2>
           <p class="mt-1 text-sm text-muted">In Home, sotto i macro, ogni nutriente seguito ha la sua barra; un limite superato si vede anche a «Dettagli» chiuso.
             Lascia vuoto per il valore consigliato; togli la spunta per non seguirlo.</p>
-          <form id="nutrient-goals-form" novalidate class="mt-3 flex flex-col gap-3">
+          <form id="nutrient-goals-form" novalidate class="mt-4 flex flex-col gap-5">
             <div id="nutrient-goals-fields" class="flex flex-col gap-3"></div>
             <p class="px-1 text-xs text-muted">Valori di riferimento per un adulto (OMS, EFSA, LARN), non consigli medici. Saturi e zuccheri si ricalcolano con il tuo obiettivo di kcal.</p>
             <p id="nutrient-goals-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
@@ -350,7 +375,7 @@
         <section id="personal-card" data-settings-section="personal" aria-labelledby="personal-title" class="reveal card" style="--i:2">
           <h2 id="personal-title" class="text-[1.0625rem] font-semibold tracking-tight">Dati personali</h2>
           <p class="mt-1 text-sm text-muted">Cambiando peso, età o altezza i target si ricalcolano.</p>
-          <form id="personal-form" novalidate class="mt-3 flex flex-col gap-3">
+          <form id="personal-form" novalidate class="mt-4 flex flex-col gap-5">
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Nome</span>
               <input name="name" type="text" autocomplete="given-name" class="field-input">
               <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
@@ -363,7 +388,7 @@
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Altezza (cm)</span>
               <input name="heightCm" type="number" inputmode="numeric" class="field-input">
               <p data-error-for="heightCm" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-1.5 text-sm font-medium">Sesso</legend>
+            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Sesso</legend>
               <div id="settings-sex"></div>
               <p data-error-for="sex" role="alert" class="min-h-5 text-sm text-danger"></p></fieldset>
             <p id="personal-status" role="status" class="min-h-5 text-sm text-deep"></p>
@@ -373,13 +398,13 @@
         <!-- Aspetto: preferenze di questo dispositivo (meta.appearance), fuori dal backup. ui/appearance.js -->
         <section id="appearance-card" data-settings-section="appearance" aria-labelledby="appearance-title" class="reveal card" style="--i:3">
           <h2 id="appearance-title" class="text-[1.0625rem] font-semibold tracking-tight">Aspetto</h2>
-          <form id="appearance-form" class="mt-3 flex flex-col gap-3">
-            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-1.5 text-sm font-medium">Tema</legend>
+          <form id="appearance-form" class="mt-4 flex flex-col gap-5">
+            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Tema</legend>
               <div id="appearance-theme"></div>
               <span class="px-1 text-xs text-muted">«Automatico» segue il chiaro o scuro del telefono.</span></fieldset>
-            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-1.5 text-sm font-medium">Dimensione del testo</legend>
+            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Dimensione del testo</legend>
               <div id="appearance-text"></div></fieldset>
-            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-1.5 text-sm font-medium">Contrasto</legend>
+            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Contrasto</legend>
               <div id="appearance-contrast"></div>
               <span class="px-1 text-xs text-muted">«Alto» scurisce il testo secondario e mostra i bordi di card e campi.</span></fieldset>
           </form>
@@ -388,8 +413,8 @@
         <section id="export-card" data-settings-section="export" aria-labelledby="export-title" class="reveal card" style="--i:4">
           <h2 id="export-title" class="text-[1.0625rem] font-semibold tracking-tight">Esporta il diario</h2>
           <p class="mt-1 text-sm text-muted">Per il nutrizionista: pasti, calorie, macro, acqua, peso, umore e note dei giorni scelti.</p>
-          <form id="export-form" class="mt-3 flex flex-col gap-3">
-            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-1.5 text-sm font-medium">Periodo</legend>
+          <form id="export-form" class="mt-4 flex flex-col gap-5">
+            <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Periodo</legend>
               <div id="export-range"></div>
               <span id="export-summary" class="px-1 text-xs text-muted"></span></fieldset>
             <div class="grid grid-cols-2 gap-2">
@@ -409,13 +434,13 @@
           <h2 id="reminders-title" class="text-[1.0625rem] font-semibold tracking-tight">Promemoria</h2>
           <p id="reminders-intro" class="mt-1 text-sm text-muted">Notifiche sul telefono, anche senza rete. Il promemoria di un pasto salta se l'hai già segnato.</p>
           <p id="reminders-unsupported" class="mt-2 hidden rounded-2xl bg-tint px-4 py-3 text-sm text-muted">I promemoria funzionano nell'app Android di Fitkia.</p>
-          <form id="reminders-form" novalidate class="mt-3 flex flex-col gap-3">
+          <form id="reminders-form" novalidate class="mt-4 flex flex-col gap-5">
             <fieldset class="flex min-w-0 flex-col gap-2">
-              <legend class="mb-1.5 text-sm font-medium">Pasti</legend>
+              <legend class="mb-2 text-sm font-medium">Pasti</legend>
               <div id="reminders-meals" class="flex flex-col gap-2"></div>
             </fieldset>
             <fieldset class="flex min-w-0 flex-col gap-2">
-              <legend class="mb-1.5 text-sm font-medium">Acqua</legend>
+              <legend class="mb-2 text-sm font-medium">Acqua</legend>
               <label class="flex min-h-11 items-center gap-3 rounded-2xl bg-tint px-4 py-2">
                 <input name="water-on" type="checkbox" class="h-5 w-5 accent-action">
                 <span class="flex-1 text-sm font-medium">Ricordami di bere</span>
@@ -436,7 +461,7 @@
           <h2 id="data-title" class="text-[1.0625rem] font-semibold tracking-tight">Backup e ripristino</h2>
           <p class="mt-1 text-sm text-muted">I dati restano solo su questo dispositivo. Salva un backup per non perderli o per passare a un altro telefono.</p>
           <p id="last-backup" class="mt-1 text-xs font-semibold text-deep"></p>
-          <div class="mt-4 flex flex-col gap-3">
+          <div class="mt-4 flex flex-col gap-5">
             <button id="export-button" type="button" class="btn-primary inline-flex items-center justify-center gap-2">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
               Scarica backup (.json)</button>
@@ -466,19 +491,17 @@
     <!-- Toast globale: conferme e "Annulla" fuori dal pannello alimenti (es. "Copia da ieri" dalla home) -->
     <div id="app-toast" role="status" class="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-sm items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm font-medium text-canvas shadow-2xl empty:hidden"></div>
 
-    <!-- Tab bar "Liquid Glass" (iOS 26): capsula di vetro flottante con una lente che scivola sotto la voce attiva,
-         e il pulsante Aggiungi come bolla di vetro separata. pointer-events-none sul contenitore: i tocchi tra le due
-         bolle arrivano alla pagina sotto. -->
-    <nav id="main-nav" aria-label="Navigazione principale" class="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div class="mx-auto flex max-w-md items-center gap-2.5">
-      <div id="nav-tabs" class="liquid-glass pointer-events-auto grid flex-1 grid-cols-3 rounded-full p-[3px]">
-        <span id="nav-lens" class="nav-lens" aria-hidden="true"></span>
-        <a href="#home" data-nav="home" class="nav-link relative z-10 flex h-11 flex-col items-center justify-center gap-px rounded-full text-[0.625rem] font-medium text-muted"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="fill-when-active" d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z"/></svg>Home</a>
-        <a href="#diary" data-nav="diary" class="nav-link relative z-10 flex h-11 flex-col items-center justify-center gap-px rounded-full text-[0.625rem] font-medium text-muted"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="fill-when-active" d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11.5M9 8.5h6"/></svg>Diario</a>
-        <a href="#progress" data-nav="progress" class="nav-link relative z-10 flex h-11 flex-col items-center justify-center gap-px rounded-full text-[0.625rem] font-medium text-muted"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect class="fill-when-active" x="4" y="11" width="3.5" height="9" rx="1"/><rect class="fill-when-active" x="10.25" y="4" width="3.5" height="16" rx="1"/><rect class="fill-when-active" x="16.5" y="8" width="3.5" height="12" rx="1"/></svg>Progressi</a>
-      </div>
-      <button id="add-food-button" type="button" aria-label="Aggiungi alimento" class="liquid-glass add-action pointer-events-auto flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full text-deep">
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <!-- Barra in basso: una scheda come le altre dell'app (superficie, bordo sottile, angoli ampi), quattro voci e al centro il pulsante Aggiungi
+         nel colore delle azioni. La voce attiva ha la «pillola» tinta dietro l'icona, come i quadratini colorati delle schede (ui/nav.js sceglie solo quale).
+         pointer-events-none sul contenitore: fuori dalla barra i tocchi arrivano alla pagina sotto. -->
+    <nav id="main-nav" aria-label="Navigazione principale" class="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+      <div id="nav-tabs" class="tab-bar pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center px-1 py-1.5">
+        <a href="#home" data-nav="home" class="nav-link"><span class="nav-pill"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="fill-when-active" d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z"/></svg></span>Home</a>
+        <a href="#diary" data-nav="diary" class="nav-link"><span class="nav-pill"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="fill-when-active" d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11.5M9 8.5h6"/></svg></span>Diario</a>
+        <button id="add-food-button" type="button" aria-label="Aggiungi alimento" class="nav-add">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <a href="#recipes" data-nav="recipes" class="nav-link"><span class="nav-pill"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="fill-when-active" d="M4 10h16v4.5a5.5 5.5 0 0 1-5.5 5.5h-5A5.5 5.5 0 0 1 4 14.5z"/><path d="M2.5 10h19"/><path d="M9 6.8c0-1 1-1.5 1-2.6M14 6.8c0-1 1-1.5 1-2.6"/></svg></span>Ricette</a>
+        <a href="#progress" data-nav="progress" class="nav-link"><span class="nav-pill"><svg aria-hidden="true" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect class="fill-when-active" x="4" y="11" width="3.5" height="9" rx="1"/><rect class="fill-when-active" x="10.25" y="4" width="3.5" height="16" rx="1"/><rect class="fill-when-active" x="16.5" y="8" width="3.5" height="12" rx="1"/></svg></span>Progressi</a>
       </div>
     </nav>
   </section>

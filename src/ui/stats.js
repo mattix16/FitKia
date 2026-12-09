@@ -54,7 +54,7 @@ export function kcalColumnsMarkup(days, goalKcal, kind) {
 }
 
 /** Una riga del riepilogo: etichetta, valore e (se c'è) la differenza con il periodo prima, in grigio: un confronto, non un giudizio. */
-const statRow = (label, value, delta = '') => `<div class="flex items-baseline justify-between gap-3">
+const statRow = (label, value, delta = '') => `<div class="flex items-baseline justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <dt class="shrink-0 text-muted">${label}</dt>
       <dd class="text-right tabular-nums"><span class="font-semibold">${value}</span>${delta ? ` <span class="block text-xs font-medium text-muted">${delta}</span>` : ''}</dd>
     </div>`;
@@ -86,7 +86,7 @@ export function statsBodyMarkup({ kind, summary, previous, goalKcal }) {
     ? `<p class="text-sm text-muted">${summary.elapsedDays === 0 ? 'Il periodo è appena iniziato: le medie arrivano da domani.' : 'Nessun giorno completo e nessuna pesata in questo periodo.'}</p>`
     : '';
   return `${chart}
-    ${rows.length ? `<dl class="flex flex-col gap-2 text-sm">${rows.join('')}</dl>` : ''}
+    ${rows.length ? `<dl class="flex flex-col divide-y divide-[rgb(var(--ink)/.08)] text-sm">${rows.join('')}</dl>` : ''}
     ${empty}${logged}`;
 }
 
