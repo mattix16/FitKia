@@ -42,7 +42,7 @@ test('ripasso: il dizionario perde doppioni, nomi stranieri e polveri, azzera le
   assert.equal(rows[3][1], 'Caffè (preparato)');
   const meta = JSON.parse(readFileSync(join(dir, 'foods-it.meta.json'), 'utf8'));
   assert.deepEqual(meta.counts, { ...META.counts, written: 4, tidied: 3 });
-  assert.deepEqual(meta.tidy, { duplicates: 1, foreign: 1, powders: 1, odd: 0, curated: 0, brandsCleared: 1, labelled: 1, brandsUnified: 0, namesTrimmed: 0 });
+  assert.deepEqual(meta.tidy, { duplicates: 1, foreign: 1, powders: 1, odd: 0, suspicious: 0, curated: 0, hidden: 0, brandsCleared: 1, labelled: 1, brandsUnified: 0, namesTrimmed: 0 });
   assert.equal(meta.counts.unique, meta.counts.written + meta.counts.cut + meta.counts.tidied);
   assert.equal(meta.exportDate, '2026-11-23');                                                     // il resto del rapporto è quello dell'esportazione
 }));
@@ -107,4 +107,27 @@ test('ripasso di un dizionario v1: resta v1, formato e colonne nel rapporto sono
   const meta = JSON.parse(readFileSync(join(dir, 'foods-it.meta.json'), 'utf8'));
   assert.equal(meta.format, 'fitkia-foods v1');
   assert.deepEqual(meta.columns, COLUMNS);
+}));
+
+test('ripasso con --report: il file elenca ogni riga tolta con il motivo; a video il riepilogo per motivo; il dizionario è lo stesso che senza --report', () => inTemp(dir => {
+  const report = join(dir, 'scarti.tsv');
+  const run = spawnSync(process.execPath, [SCRIPT, join(dir, 'foods-it.tsv'), '--out', dir, '--report', report], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const lines = readFileSync(report, 'utf8').trimEnd().split('\n');
+  assert.equal(lines[0].split('\t')[0], 'esito');
+  assert.deepEqual(lines.slice(1).map(line => line.split('\t').slice(0, 2)).sort(), [
+    ['tolto: doppione (stesso nome e stessa marca)', '8013355501537'], ["tolto: nome in un'altra lingua", '8000000000031'], ['tolto: polvere da caffè, tè o cappuccino', '8000000000055']]);
+  assert.match(run.stdout, /valori sospetti tolti: 0/);
+  assert.match(run.stdout, /doppione \(stesso nome e stessa marca\): 1 \(es\. Pavesini · Pavesi \(400 kcal\)\)/);
+  const withReport = readFileSync(join(dir, 'foods-it.tsv'), 'utf8');
+  return inTemp(other => {
+    assert.equal(ripassa(other).status, 0);
+    assert.equal(readFileSync(join(other, 'foods-it.tsv'), 'utf8'), withReport);
+  });
+}));
+
+test('--report senza file: si ferma e lo dice', () => inTemp(dir => {
+  const run = spawnSync(process.execPath, [SCRIPT, join(dir, 'foods-it.tsv'), '--out', dir, '--report'], { encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /--report vuole il percorso di un file/);
 }));

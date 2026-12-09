@@ -9,6 +9,7 @@ import { nutrientsFor } from '../nutrition.js';
 import { escapeHtml as esc } from './forms.js';
 import { formatInt, formatWeekdayDate, formatFoodCount, formatIngredientCount } from './format.js';
 import { toneIcon } from './icons.js';
+import { per100Label } from '../units.js';
 
 const $ = id => document.getElementById(id);
 const TABS = [{ id: 'days', label: 'Giorni' }, { id: 'recipes', label: 'Ricette e pasti' }];
@@ -78,7 +79,7 @@ export function recipesMarkup({ customFoods = [], favorites = [] }) {
   const meals = favorites.map(f => itemRow({ kind: 'favorite', edit: 'edit-favorite', id: f.id, name: f.name,
     subtitle: `${formatFoodCount(f.items.length)} · ${formatInt(favoriteKcal(f))} kcal`, icon: 'favorite' }));
   const own = customFoods.filter(food => !food.recipe).map(food => itemRow({ kind: 'food', edit: 'custom', id: food.id, name: food.name,
-    subtitle: `${formatInt(food.per100g.kcal)} kcal per 100 g`, icon: 'customFood' }));
+    subtitle: `${formatInt(food.per100g.kcal)} kcal per ${per100Label(food)}`, icon: 'customFood' }));
   return group('Ricette', recipes, 'Una ricetta somma gli ingredienti di un piatto fatto in casa: la crei con «Nuova ricetta».')
     + group('Pasti salvati', meals, 'Salva un pasto che ripeti spesso (nel foglio del pasto, «Salva questo pasto come preferito»): poi lo aggiungi con un tocco.')
     + group('Alimenti tuoi', own, 'Gli alimenti che crei tu (quando non trovi qualcosa nella ricerca) compaiono qui.');

@@ -105,8 +105,12 @@
       <!-- Si sta guardando (e modificando) un giorno PASSATO, non oggi: lo dice in modo evidente (dashboard.js) -->
       <section id="day-banner" role="status" class="hidden">
         <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
-          <p id="day-banner-text" class="text-sm font-semibold text-deep"></p>
-          <button id="day-banner-back" type="button" class="btn-soft h-9 shrink-0 px-4 text-sm">Torna a oggi</button>
+          <p id="day-banner-text" class="min-w-0 text-sm font-semibold text-deep"></p>
+          <div class="flex shrink-0 flex-col gap-2">
+            <button id="day-banner-back" type="button" class="btn-soft h-9 shrink-0 px-4 text-sm">Torna a oggi</button>
+            <!-- Copia tutti i pasti di questo giorno su oggi, con «Annulla» (2026-12-08). Solo se il giorno ha qualcosa da copiare. -->
+            <button id="day-banner-copy" type="button" class="btn-soft hidden h-9 shrink-0 px-4 text-sm">Copia su oggi</button>
+          </div>
         </div>
       </section>
       <!-- Prossimo passo: UN suggerimento alla volta, scelto in base all'ora e a cosa manca oggi (dashboard.js) -->
@@ -503,6 +507,8 @@
         <button id="food-scan" type="button" aria-label="Leggi il codice a barre con la fotocamera" class="hidden flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
       </div>
       <p id="food-scan-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
+      <!-- Scansione in serie (vedi scanSeries.js): dopo aver aggiunto il prodotto letto con la fotocamera, un tocco legge il prossimo. Da lì la fotocamera si riapre da sola. -->
+      <button id="scan-next" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-2 text-sm"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Scansiona il prossimo prodotto</button>
       <!-- Viste "Pasto" e "Ricetta" (al posto della ricerca): torna ad aggiungere alimenti. Il testo lo sceglie applyView (ui/foodPanel.js). -->
       <button id="food-meal-back" type="button" class="btn-soft hidden flex h-11 items-center justify-center gap-1.5 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2L4 7l5 5"/></svg><span id="food-meal-back-label">Aggiungi altri alimenti</span></button>
     </div>
@@ -510,6 +516,11 @@
     <div id="food-scroll" class="flex min-h-[6rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
       <!-- Vista "Aggiungi": ricerca, risultati e alimento tuo. L'altra vista, "Pasto", sta dietro la barra in fondo (vedi setView in ui/foodPanel.js). -->
       <div id="food-add-view" class="flex flex-col gap-4">
+        <!-- Scorciatoie (2026-12-08, vedi ui/quickAddPanel.js): solo kcal senza cercare, e copia del pasto da un giorno qualsiasi. Solo a ricerca vuota e non mentre si sceglie un ingrediente. -->
+        <div id="food-shortcuts" class="grid grid-cols-2 gap-2">
+          <button id="quick-add-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L3 8h4l-1 4.5L11 6H7z"/></svg>Solo calorie</button>
+          <button id="copy-day-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="10" height="9" rx="1.5"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Da un altro giorno</button>
+        </div>
         <div id="food-quick" class="hidden flex flex-col gap-3">
           <button id="food-repeat" type="button" class="btn-soft hidden h-11 text-sm"></button>
           <div id="food-favorites-block" class="flex flex-col gap-2">
@@ -517,7 +528,8 @@
             <ul id="food-favorites" aria-labelledby="food-favorites-title" class="flex flex-col gap-2"></ul>
           </div>
           <div id="food-recents-block" class="flex flex-col gap-2">
-            <h3 class="text-sm font-semibold text-muted">Recenti</h3>
+            <!-- «Recenti» = ultimi 30 giorni, prima il pasto aperto; «Più usati» = i più registrati negli ultimi 90 giorni, in qualsiasi pasto (vedi renderQuick) -->
+            <div id="food-recents-tabs" role="radiogroup" aria-label="Alimenti da riproporre" class="segmented"></div>
             <!-- Righe come i risultati: toccare la riga apre il pannello, il "+" a destra aggiunge subito la porzione dell'ultima volta -->
             <ul id="food-recents" class="flex flex-col gap-2"></ul>
           </div>
@@ -548,6 +560,51 @@
 
         <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): una riga se ci sono risultati, una scheda se non c'è nulla. Apre la vista «Alimento tuo». -->
         <button id="custom-food-offer" type="button" class="hidden min-h-11 rounded-2xl bg-canvas px-4 py-3 text-left text-sm font-semibold text-deep"><span id="custom-food-summary">Crea un alimento tuo</span></button>
+      </div>
+
+      <!-- Vista «Solo calorie» (aggiunta rapida, ui/quickAddPanel.js): kcal obbligatorie, macro e nome facoltativi. La stessa vista corregge un'aggiunta rapida già nel pasto. -->
+      <div id="food-quick-view" class="hidden">
+        <form id="quick-form" novalidate class="flex flex-col gap-4">
+          <p class="text-sm text-muted">Per quando non trovi l'alimento o mangi fuori: scrivi le kcal, i macro se li sai.</p>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-sm font-semibold">Kcal</span>
+            <input name="kcal" type="number" inputmode="numeric" min="1" step="1" autocomplete="off" aria-describedby="quick-kcal-error" class="field-input">
+          </label>
+          <p id="quick-kcal-error" data-error-for="kcal" role="alert" class="-mt-3 text-sm text-danger empty:hidden"></p>
+          <fieldset class="flex flex-col gap-1.5">
+            <legend class="text-sm font-semibold">Macro <span class="font-normal text-muted">(facoltativi, in grammi)</span></legend>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Proteine</span><input name="protein" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-protein-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Carboidrati</span><input name="carbs" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-carbs-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Grassi</span><input name="fat" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-fat-error" class="field-input"></label>
+            </div>
+            <p id="quick-protein-error" data-error-for="protein" role="alert" class="text-sm text-danger empty:hidden"></p>
+            <p id="quick-carbs-error" data-error-for="carbs" role="alert" class="text-sm text-danger empty:hidden"></p>
+            <p id="quick-fat-error" data-error-for="fat" role="alert" class="text-sm text-danger empty:hidden"></p>
+          </fieldset>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-sm font-semibold">Nome <span class="font-normal text-muted">(facoltativo)</span></span>
+            <input name="name" type="text" autocomplete="off" placeholder="Aggiunta rapida" aria-describedby="quick-name-error" class="field-input">
+          </label>
+          <p id="quick-name-error" data-error-for="name" role="alert" class="-mt-3 text-sm text-danger empty:hidden"></p>
+        </form>
+      </div>
+
+      <!-- Vista «Da un altro giorno» (ui/quickAddPanel.js): copia nel pasto aperto un pasto di un giorno passato. Prima i giorni recenti con quel pasto, poi una data a scelta. -->
+      <div id="food-copy-view" class="hidden flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <h3 class="text-sm font-semibold text-muted">Quale pasto copiare</h3>
+          <div id="copy-meals" role="radiogroup" aria-label="Quale pasto copiare" class="-m-1 flex gap-2 overflow-x-auto p-1"></div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 id="copy-sources-title" class="text-sm font-semibold text-muted">Giorni recenti</h3>
+          <ul id="copy-sources" aria-labelledby="copy-sources-title" class="flex flex-col gap-2"></ul>
+        </div>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-sm font-semibold text-muted">Un altro giorno</span>
+          <input id="copy-date" type="date" class="field-input">
+        </label>
+        <ul id="copy-picked" aria-live="polite" class="flex flex-col gap-2 empty:hidden"></ul>
       </div>
 
       <!-- Vista "Pasto": la lista del pasto (modifica e rimozione) e il salvataggio come preferito. Ci si arriva dalla barra in fondo, si torna con "indietro". -->
@@ -595,10 +652,20 @@
            Ci si arriva dalla riga «Crea…» sotto i risultati, da «Modifica» o «Copia e correggi» nell'alimento scelto; si torna con «indietro». «Salva» sta nel piede (#food-custom-bar). -->
       <div id="food-custom-view" class="hidden">
           <form id="custom-food-form" novalidate class="flex flex-col gap-2">
-            <p class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
+            <!-- Solo arrivando da un codice letto con la fotocamera e non trovato (vedi notFoundNote in scanSeries.js). -->
+            <p id="custom-food-note" role="status" class="rounded-2xl bg-tint px-4 py-3 text-sm text-deep empty:hidden"></p>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Nome</span>
               <input name="name" type="text" autocomplete="off" class="field-input">
               <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
+            <!-- Valori per 100 g (da mangiare) o per 100 ml (da bere: uno shaker, un succo): cambia come si leggono porzione e voci del diario (vedi units.js). -->
+            <fieldset class="flex flex-col gap-1 pb-2">
+              <legend class="pb-1 text-sm font-medium">I valori dell'etichetta sono per</legend>
+              <div class="segmented">
+                <label class="choice"><input type="radio" name="unit" value="g" class="sr-only" checked><span>100 g · da mangiare</span></label>
+                <label class="choice"><input type="radio" name="unit" value="ml" class="sr-only"><span>100 ml · da bere</span></label>
+              </div>
+              <p id="custom-food-unit-hint" class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
+            </fieldset>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
               <input name="kcal" type="number" inputmode="decimal" class="field-input">
               <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
@@ -634,15 +701,15 @@
                   <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </details>
-            <!-- Porzione propria (facoltativa): «1 barretta» = 35 g diventa un chip nel pannello, come le porzioni del dizionario. Nome e grammi, tutti e due o nessuno. -->
+            <!-- Porzione propria (facoltativa): «1 barretta» = 35 g (o «1 shaker» = 300 ml) diventa un chip nel pannello, come le porzioni del dizionario. Nome e quantità, tutti e due o nessuno. -->
             <fieldset class="flex flex-col gap-2 pt-2">
               <legend class="text-sm font-semibold">Porzione <span class="font-medium text-muted">(facoltativa)</span></legend>
               <div class="flex items-start gap-2">
                 <label class="flex min-w-0 flex-1 flex-col gap-1"><span class="text-xs text-muted">Nome</span>
-                  <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" class="field-input">
+                  <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" data-placeholder-g="es. 1 barretta" data-placeholder-ml="es. 1 shaker" class="field-input">
                   <p data-error-for="portionLabel" role="alert" class="min-h-5 text-sm text-danger"></p></label>
-                <label class="flex w-28 shrink-0 flex-col gap-1"><span class="text-xs text-muted">Grammi</span>
-                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" class="field-input">
+                <label class="flex w-28 shrink-0 flex-col gap-1"><span id="custom-food-portion-unit" class="text-xs text-muted">Grammi</span>
+                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" data-placeholder-g="35" data-placeholder-ml="300" class="field-input">
                   <p data-error-for="portionGrams" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </fieldset>
@@ -705,6 +772,9 @@
     <div id="food-custom-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <button id="custom-food-save" type="submit" form="custom-food-form" class="btn-primary">Salva alimento</button>
     </div>
+    <div id="food-quick-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <button id="quick-save" type="submit" form="quick-form" class="btn-primary">Aggiungi</button>
+    </div>
     <div id="food-favorite-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <button id="favorite-edit-save" type="submit" form="favorite-edit-form" class="btn-primary">Salva le modifiche</button>
     </div>
@@ -727,6 +797,13 @@
       <div id="food-variants" role="radiogroup" aria-label="Tipo" class="-m-1 flex gap-2 overflow-x-auto p-1 empty:hidden"></div>
       <!-- Porzioni a pezzi (1 uovo, 1 fetta...): il tocco imposta i grammi. Vuoto = nascosto. -->
       <div id="food-portions" role="group" aria-label="Porzioni" class="flex gap-2 overflow-x-auto empty:hidden"></div>
+      <!-- Quante porzioni (2026-12-08): «2 × fetta (9 g)» con − e +, così non serve fare il conto dei grammi. Solo per un alimento con porzioni; la quantità
+           scritta sotto resta quella che conta, e si può sempre correggere a mano (vedi portionCount in units.js). -->
+      <div id="food-count" class="hidden items-center gap-2">
+        <button id="food-count-minus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 7h10"/></svg></button>
+        <p id="food-count-text" aria-live="polite" class="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums"></p>
+        <button id="food-count-plus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg></button>
+      </div>
       <!-- Una ricetta scelta: com'è fatta e il modo di correggerla (apre la vista Ricetta). Nascosto per ogni altro alimento e mentre si sceglie un ingrediente. -->
       <!-- Un alimento tuo semplice: «Modifica»; uno del dizionario (curato o di marca): «Copia e correggi», che ne fa un alimento tuo con i valori giusti. Apre la vista «Alimento tuo». -->
       <div id="food-custom-actions" class="hidden flex items-center gap-2">
@@ -739,8 +816,8 @@
       </div>
       <div class="flex items-center gap-2">
         <div class="relative flex-1">
-          <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-9">
-          <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-medium text-muted">g</span>
+          <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-11">
+          <span id="food-grams-unit" aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-medium text-muted">g</span>
         </div>
         <button id="food-add" type="button" class="btn-primary !w-auto px-7 disabled:opacity-40">Aggiungi</button>
       </div>
@@ -860,7 +937,10 @@
         <button id="scan-torch" type="button" aria-pressed="false" aria-label="Torcia" class="hidden flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white transition active:scale-90 aria-pressed:bg-white aria-pressed:text-black"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 6l2 5v9a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-9z"/><path d="M6 2h12v4H6zM12 13v3"/></svg></button>
       </div>
     </div>
-    <div class="flex justify-center px-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+    <!-- In serie (vedi scanSeries.js): quanti prodotti sono stati aggiunti, l'ultimo con «Annulla» (la pagina sotto non si vede) e «Fine» al posto di «Annulla». -->
+    <div class="flex flex-col items-center gap-3 px-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <p id="scan-series" role="status" class="relative z-10 hidden rounded-full bg-black/60 px-4 py-2 text-center text-sm font-semibold"></p>
+      <div id="scan-undo" class="relative z-10 flex w-full max-w-xs items-center gap-3 rounded-2xl bg-white px-4 py-2 text-sm text-black empty:hidden"></div>
       <button id="scan-cancel" type="button" class="h-12 w-full max-w-xs rounded-full bg-white font-semibold text-black transition active:scale-[.97]">Annulla</button>
     </div>
   </dialog>

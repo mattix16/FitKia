@@ -154,6 +154,13 @@ export const MAX_FAVORITES = 20;        // pasti preferiti salvati
 export const MAX_FAVORITE_ITEMS = 30;   // alimenti in un pasto preferito
 export const RECENT_FOODS_SHOWN = 8;  // chip "Recenti" nel pannello
 export const RECENT_DAYS = 30;         // quanti giorni indietro cercare i cibi ricorrenti
+export const FREQUENT_DAYS = 90;       // scheda «Più usati» del pannello: gli alimenti registrati più volte negli ultimi 90 giorni, in qualsiasi pasto
+// «Copia da un altro giorno» (2026-12-08): i giorni proposti sono quelli prima del giorno aperto con quel pasto non vuoto, fino a COPY_SOURCE_DAYS indietro.
+export const COPY_SOURCE_DAYS = 60;
+export const COPY_SOURCES_SHOWN = 7;
+// Aggiunta rapida (2026-12-08): solo kcal (e, se vuoi, i macro) senza cercare un alimento. La voce ha `quick: true` e grammi FINTI (QUICK_ADD.grams) perché ogni voce
+// del diario ha i grammi: così backup e versioni precedenti la leggono come una voce normale. L'app non mostra mai quei grammi.
+export const QUICK_ADD = { grams: 100, kcalMax: 5000, macroMax: 500, nameMax: 40, defaultName: 'Aggiunta rapida' };
 // Acqua: valori INDICATIVI (regola pratica ~35 ml per kg, arrotondata a 250 ml), non una prescrizione medica.
 export const WATER = { stepMl: 250, maxMl: 10000, minGoalMl: 1500, maxGoalMl: 4000, mlPerKg: 35 };
 

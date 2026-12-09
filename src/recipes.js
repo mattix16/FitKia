@@ -8,6 +8,7 @@
 import { LIMITS, EXTENDED_NUTRIENTS } from './config.js';
 import { nutrientsFor, pickExtended, isKnownAmount, roundTo } from './nutrition.js';
 import { sumEntries, sumExtended } from './log.js';
+import { unitField } from './units.js';
 
 /** L'etichetta della porzione di una ricetta (scritta come quelle del dizionario: «1 vasetto», «1 uovo»). */
 export const RECIPE_PORTION_LABEL = '1 porzione';
@@ -25,7 +26,7 @@ const isIngredient = item => isPlainObject(item)
 /** La fotografia di un ingrediente: `grams` grammi di `food`, nella forma di una voce del diario senza id (foodId, nome, grammi e i valori di QUEI grammi).
  *  I nuovi valori compaiono solo se l'alimento li ha: uno sconosciuto resta senza chiave, mai zero. */
 export function makeIngredient(food, grams) {
-  return { foodId: food.id, name: food.name, grams, ...nutrientsFor(food, grams) };
+  return { foodId: food.id, name: food.name, grams, ...unitField(food), ...nutrientsFor(food, grams) };
 }
 
 /** Un alimento «finto» che riproduce la fotografia di un ingrediente: i suoi valori riportati a 100 g, SENZA arrotondare. Serve a cambiare i grammi di un ingrediente già salvato
@@ -37,6 +38,7 @@ export function ingredientAsFood(ingredient) {
   return {
     id: ingredient.foodId,
     name: ingredient.name,
+    ...unitField(ingredient),
     per100g: {
       kcal: per100(ingredient.kcal), protein: per100(ingredient.protein), carbs: per100(ingredient.carbs), fat: per100(ingredient.fat),
       ...Object.fromEntries(Object.entries(known).map(([key, value]) => [key, per100(value)])),
@@ -102,7 +104,7 @@ export function normalizeRecipe(raw) {
     ...(isValidServings(raw.servings) ? { servings: raw.servings } : {}),
     ingredients: ingredients.map(item => ({
       foodId: typeof item.foodId === 'string' ? item.foodId : null,
-      name: item.name, grams: item.grams, kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat,
+      name: item.name, grams: item.grams, ...unitField(item), kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat,
       ...pickExtended(item),
     })),
   };

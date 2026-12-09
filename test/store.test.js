@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { hydrate, getState, setState, saveProfile, createProfile, addWater, persistAll, resetAll, subscribe,
   markBackupDone, snoozeBackupReminder, dismissInstallHint, setWeightRange,
   getViewedDay, isViewingToday, setViewedDay, getDayLog, getPreviousDayLog, previousDayCount,
-  addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay, addCustomFood, updateCustomFood, deleteCustomFood, restoreAll, toggleSupplement, addSupplementItem, logWeight } from '../src/store.js';
+  addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay, addQuickEntry, copyMealFrom, copyDayFrom, addCustomFood, updateCustomFood, deleteCustomFood, restoreAll, toggleSupplement, addSupplementItem, logWeight } from '../src/store.js';
 import { waterOn, isChecked } from '../src/habits.js';
 import { todayKey, shiftDayKey, makeEntry, dayTotals, recentFoods } from '../src/log.js';
 import { makeIngredient } from '../src/recipes.js';
@@ -435,4 +435,27 @@ test('updateFavorite cambia nome e alimenti tenendo id, pasto e posizione; delet
   assert.deepEqual(removed, { favorite: updated, index: 0 });
   restoreFavorite(removed.favorite, removed.index);
   assert.deepEqual(getState().favorites.map(f => f.name), ['Uno grande', 'Due']);
+});
+
+test('aggiunta rapida, copia di un pasto da un giorno qualsiasi e copia di un giorno intero', () => {
+  freshStore();
+  const old = daysAgo(6);
+  addFood('lunch', food, 100, old);
+  const quickEntry = addQuickEntry('dinner', { name: 'Pizza', kcal: 800, protein: 30, carbs: 90, fat: 30 }, old);
+  assert.equal(getDayLog(old).dinner[0].id, quickEntry.id);
+  assert.equal(getDayLog(old).dinner[0].quick, true);
+
+  const copies = copyMealFrom(old, 'lunch', daysAgo(1));
+  assert.equal(copies.length, 1);
+  assert.equal(getDayLog(daysAgo(1)).lunch.length, 1);
+  assert.equal(copyMealFrom('2000-01-01', 'lunch', daysAgo(1)).length, 0);   // giorno senza dati: niente
+
+  addFood('lunch', food, 50, todayKey());
+  const copied = copyDayFrom(old);                                       // di default su oggi
+  assert.deepEqual(Object.fromEntries(Object.entries(copied).map(([k, v]) => [k, v.length])), { breakfast: 0, lunch: 1, dinner: 1, snack: 0 });
+  assert.equal(getDayLog(todayKey()).lunch.length, 2);                   // quello che c'era resta
+  assert.equal(dayTotals(getDayLog(todayKey())).kcal, dayTotals(getDayLog(old)).kcal + makeEntry(food, 50).kcal);
+  Object.entries(copied).forEach(([mealId, entries]) => entries.forEach(entry => removeFood(mealId, entry.id, todayKey())));   // l'annulla
+  assert.equal(getDayLog(todayKey()).lunch.length, 1);
+  assert.equal(getDayLog(todayKey()).dinner.length, 0);
 });

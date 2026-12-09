@@ -46,11 +46,12 @@ test('foods-it.tsv: nomi e marche puliti (lunghezza, spazi, maiuscole, indirizzi
 
 test('foods-it.tsv: ogni riga ha valori plausibili e coerenti (kcal con i macro; alcol, fibre e polioli solo se segnati)', () => {
   for (const row of rows.map(asRow)) {
-    const { code, name, kcal, protein, carbs, fat, serving, flags } = row;
+    const { code, name, kcal, protein, carbs, fat, serving } = row;
+    assert.match(row.flags, /^a?f?d?$/, `${code} ${name}: flag "${row.flags}"`);
+    const flags = row.flags.replace('d', '');                                      // "d" = nascosto dalla ricerca per nome (quasi-doppione): non dice nulla dei valori
     assert.ok([kcal, protein, carbs, fat, serving].every(Number.isFinite), `${code} ${name}: numero non valido`);
     assert.ok(Number.isInteger(kcal) && Number.isInteger(serving) && serving >= 0 && serving <= 600, `${code} ${name}: kcal o porzione`);
     assert.ok((serving * kcal) / 100 <= 800, `${code} ${name}: porzione da ${serving} g = ${Math.round((serving * kcal) / 100)} kcal (un pacco, non una porzione)`);
-    assert.ok(['', 'a', 'f', 'af'].includes(flags), `${code} ${name}: flag "${flags}"`);
     const room = Math.max(0, 100 - protein - carbs - fat);                       // i grammi che restano: lì stanno fibre, polioli e alcol
     if (!flags.includes('f')) {
       const check = evaluateNutrition({ kcal, protein, carbs, fat, allowZero: true, alcohol: flags === 'a' ? 100 : 0 });
@@ -93,13 +94,14 @@ test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiar
   assert.equal(counts.italian, Object.values(rejected).reduce((sum, n) => sum + n, 0) + counts.valid, 'italiani = scartati + validi');
   assert.equal(counts.valid, counts.unique + counts.duplicates, 'validi = unici + doppioni');
   assert.equal(counts.unique, counts.written + counts.cut + counts.tidied, 'unici = scritti + tagliati dal tetto + tolti dalla pulizia');
-  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign + meta.tidy.powders + meta.tidy.odd + meta.tidy.curated,
-    'la pulizia ha tolto doppioni, nomi stranieri, polveri, righe dai valori impossibili e le righe tolte a mano, e il rapporto lo dice');
+  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign + meta.tidy.powders + meta.tidy.odd + meta.tidy.suspicious + meta.tidy.curated,
+    'la pulizia ha tolto doppioni, nomi stranieri, polveri, righe dai valori impossibili o sospetti e le righe tolte a mano, e il rapporto lo dice');
+  assert.equal(meta.tidy.hidden, rows.filter(row => row[8].includes('d')).length, 'il rapporto dice quante righe sono nascoste dalla ricerca');
 });
 
 test('foods-it.tsv: già ripulito (nessun doppione, nome straniero, polvere, marca finta o forma da aggiungere); ripassarlo non toglie e non cambia nulla', () => {
   const again = tidyRows(parseDictionary(text));
-  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0 });
+  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 });
   assert.equal(again.brandsCleared, 0);
   assert.equal(again.labelled, 0);
   assert.equal(formatDictionary(again.rows), text, 'ripassarlo ha cambiato il file');

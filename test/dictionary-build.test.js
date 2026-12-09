@@ -157,14 +157,14 @@ test('tidyRows: toglie i doppioni (stesso nome e marca, kcal entro il 10% più 5
   ];
   const tidy = tidyRows(rows);
   assert.deepEqual(tidy.rows.map(row => row.code), ['1', '3', '4', '6']);
-  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1, powders: 0, odd: 0 });
+  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1, powders: 0, odd: 0, suspicious: 0 });
   assert.equal(tidy.brandsCleared, 1);
   assert.equal(tidy.rows.at(-1).brand, '');
   assert.equal(rows[5].brand, 'Yogurt');                                          // l'originale non cambia
   const chain = tidyRows([100, 108, 116, 125].map((kcal, i) => ({ code: String(i), name: 'Pane', brand: 'Coop', kcal })));
   assert.deepEqual(chain.rows.map(row => row.kcal), [100, 125]);                  // si confronta solo con le righe tenute: 108 e 116 sono vicine a 100, 125 no
   const again = tidyRows(tidy.rows);
-  assert.deepEqual([again.removed, again.brandsCleared, again.rows.length], [{ duplicates: 0, foreign: 0, powders: 0, odd: 0 }, 0, 4]);   // ripassare non cambia nulla
+  assert.deepEqual([again.removed, again.brandsCleared, again.rows.length], [{ duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 }, 0, 4]);   // ripassare non cambia nulla
   assert.deepEqual([...NOT_A_BRAND].sort(), ['bio', 'burro', 'contorno', 'latte', 'miele', 'yogurt']);
 });
 
@@ -211,10 +211,10 @@ test('tidyRows: il preparato prende la forma nel nome, una volta sola; la polver
   const tidy = tidyRows(rows);
   assert.deepEqual(tidy.rows.map(row => row.name), ['Caffè (preparato)', 'Pasta']);
   assert.equal(tidy.labelled, 1);
-  assert.deepEqual(tidy.removed, { duplicates: 0, foreign: 0, powders: 1, odd: 0 });
+  assert.deepEqual(tidy.removed, { duplicates: 0, foreign: 0, powders: 1, odd: 0, suspicious: 0 });
   assert.equal(rows[0].name, 'Caffè');                                                      // l'originale non cambia
   const again = tidyRows(tidy.rows);
-  assert.deepEqual([again.labelled, again.removed, again.rows.map(row => row.name)], [0, { duplicates: 0, foreign: 0, powders: 0, odd: 0 }, ['Caffè (preparato)', 'Pasta']]);   // ripassare non cambia nulla
+  assert.deepEqual([again.labelled, again.removed, again.rows.map(row => row.name)], [0, { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 }, ['Caffè (preparato)', 'Pasta']]);   // ripassare non cambia nulla
   assert.equal(tidyRows([{ code: '9', name: 'Caffè '.repeat(30).trim(), brand: '', kcal: 1 }]).labelled, 0);   // un nome già lungo non si allunga oltre il limite
 });
 
@@ -288,7 +288,7 @@ test('createDictionaryBuilder: tiene i prodotti italiani buoni, in ordine di pop
   assert.deepEqual(lines.slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8000500310427', '8013355501520']);   // vince il Pavesini con più scansioni
   assert.equal(text.endsWith('\n'), true);
   assert.deepEqual(report, { lines: 6, italian: 5, rejected: { 'codice non valido': 1, 'kcal non coerenti con i macro': 1 }, valid: 3, duplicates: 1, unique: 2,
-    tidied: { duplicates: 0, foreign: 0, powders: 0, odd: 0 }, brandsCleared: 0, labelled: 0, brandsUnified: 0, namesTrimmed: 0, cut: 0, written: 2 });
+    tidied: { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 }, brandsCleared: 0, labelled: 0, brandsUnified: 0, namesTrimmed: 0, cut: 0, written: 2, hidden: 0 });
 });
 
 test('createDictionaryBuilder: al preparato dà la forma, la polvere la toglie, e il rapporto conta tutto', () => {
@@ -301,7 +301,7 @@ test('createDictionaryBuilder: al preparato dà la forma, la polvere la toglie, 
   const { text, report } = builder.finish();
   assert.deepEqual(text.split('\n').slice(1).filter(Boolean).map(line => line.split('\t')[1]), ['Caffè (preparato)']);
   assert.equal(report.labelled, 1);
-  assert.deepEqual(report.tidied, { duplicates: 0, foreign: 0, powders: 1, odd: 0 });
+  assert.deepEqual(report.tidied, { duplicates: 0, foreign: 0, powders: 1, odd: 0, suspicious: 0 });
   assert.deepEqual([report.unique, report.cut, report.written], [2, 0, 1]);                // due unici, uno tolto dalla pulizia (la polvere), nessuno dal tetto
 });
 
@@ -323,7 +323,7 @@ test('createDictionaryBuilder: la pulizia sta prima del tetto e il rapporto la c
   ]) builder.addLine(line);
   const { text, report } = builder.finish();
   assert.deepEqual(text.split('\n').slice(1).filter(Boolean).map(line => line.split('\t')[0]), ['8013355501520']);
-  assert.deepEqual(report.tidied, { duplicates: 1, foreign: 1, powders: 0, odd: 0 });
+  assert.deepEqual(report.tidied, { duplicates: 1, foreign: 1, powders: 0, odd: 0, suspicious: 0 });
   assert.equal(report.brandsCleared, 0);
   assert.deepEqual([report.unique, report.cut, report.written], [3, 0, 1]);                // tre unici, due tolti dalla pulizia, nessuno dal tetto di 2
 });

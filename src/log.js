@@ -1,8 +1,9 @@
 // Logica PURA del diario: niente DOM, niente localStorage. Un "giorno" è { breakfast: [...], lunch: [...], ... }
-import { MEALS, EXTENDED_NUTRIENTS } from './config.js';
+import { MEALS, EXTENDED_NUTRIENTS, QUICK_ADD } from './config.js';
 import { nutrientsFor, pickExtended, isKnownAmount, roundTo } from './nutrition.js';
 import { newId } from './id.js';
 import { foldText } from './data/searchText.js';
+import { unitField } from './units.js';
 
 /** Chiave del giorno YYYY-MM-DD in ora LOCALE (toISOString userebbe l'UTC e di notte sbaglierebbe giorno). */
 export const todayKey = () => new Date().toLocaleDateString('sv-SE');
@@ -23,10 +24,20 @@ export function firstEmptyMealId(day) {
   return (MEALS.find(meal => (day[meal.id] ?? []).length === 0) ?? MEALS.at(-1)).id;
 }
 
-/** Una voce salva uno SNAPSHOT dei valori: resta corretta anche se il dizionario o l'API cambiano. */
+/** Una voce salva uno SNAPSHOT dei valori: resta corretta anche se il dizionario o l'API cambiano. Un alimento da bere porta con sé `unit: 'ml'` (vedi units.js):
+ *  la quantità resta in `grams`, l'unità dice solo come mostrarla. */
 export function makeEntry(food, grams) {
-  return { id: newId(), foodId: food.id, name: food.name, grams, ...nutrientsFor(food, grams) };
+  return { id: newId(), foodId: food.id, name: food.name, grams, ...unitField(food), ...nutrientsFor(food, grams) };
 }
+
+/** Aggiunta rapida: una voce con solo kcal e macro (quelli non scritti valgono 0), senza un alimento dietro. `foodId` null (non finisce nei Recenti), `quick: true`
+ *  (l'app non mostra i grammi e non li fa cambiare) e grammi finti QUICK_ADD.grams, perché ogni voce del diario ha i grammi (backup e versioni precedenti). */
+export function makeQuickEntry({ name = QUICK_ADD.defaultName, kcal, protein = 0, carbs = 0, fat = 0 }) {
+  return { id: newId(), foodId: null, quick: true, name, grams: QUICK_ADD.grams, kcal, protein, carbs, fat };
+}
+
+/** Una voce dell'aggiunta rapida (vedi makeQuickEntry). */
+export const isQuickEntry = entry => entry?.quick === true;
 
 /** Restituisce un NUOVO giorno (non modifica l'originale: lo store ragiona per sostituzione). */
 export function addEntry(day, mealId, entry) {
@@ -49,6 +60,7 @@ export function replaceEntry(day, mealId, entry) {
  *  null se i grammi non sono un numero > 0 o se la voce non ha grammi validi (niente divisioni per zero).
  *  Si scala dallo snapshot, non dal dizionario: la voce resta "fotografia" anche se l'alimento cambia o viene eliminato. */
 export function scaleEntry(entry, grams) {
+  if (isQuickEntry(entry)) return null;                  // un'aggiunta rapida non ha grammi veri: si corregge riscrivendo le kcal
   if (!Number.isFinite(grams) || grams <= 0 || !Number.isFinite(entry.grams) || entry.grams <= 0) return null;
   const ratio = grams / entry.grams;
   const round1 = x => Math.round(x * 10) / 10;
@@ -106,6 +118,7 @@ export function recentFoods(logs, limit, today = todayKey(), days = 30, mealId =
     if (!day) continue;
     for (const [dayMealId, entries] of Object.entries(day)) {
       for (const entry of entries) {
+        if (isQuickEntry(entry) || entry.foodId == null) continue;   // un'aggiunta rapida non è un alimento da riproporre
         let found = stats.get(entry.foodId);
         if (!found) {
           found = { foodId: entry.foodId, name: entry.name, grams: entry.grams, count: 0, mealCount: 0, mealGrams: null, order: stats.size };
@@ -125,14 +138,31 @@ export function recentFoods(logs, limit, today = todayKey(), days = 30, mealId =
     .map(({ foodId, name, grams, count, mealGrams }) => ({ foodId, name, grams: mealGrams ?? grams, count }));
 }
 
-/** Aggiunge a `day` una COPIA (con id nuovi) degli alimenti di `mealId` presi da `sourceDay` (es. ieri). */
-export function copyMeal(day, sourceDay, mealId) {
+/** Aggiunge al pasto `toMealId` di `day` (di solito lo stesso pasto) una COPIA (con id nuovi) degli alimenti di `mealId` presi da `sourceDay` (es. ieri). */
+export function copyMeal(day, sourceDay, mealId, toMealId = mealId) {
   const copies = (sourceDay?.[mealId] ?? []).map(entry => ({ ...entry, id: newId() }));
-  return { ...day, [mealId]: [...day[mealId], ...copies] };
+  return { ...day, [toMealId]: [...(day[toMealId] ?? []), ...copies] };
+}
+
+/** Aggiunge a `day` una copia (id nuovi) di TUTTI i pasti di `sourceDay`, ognuno nel suo pasto, dopo quello che c'è già. */
+export function copyDay(day, sourceDay) {
+  return MEALS.reduce((next, meal) => copyMeal(next, sourceDay, meal.id), day);
+}
+
+/** I giorni da cui copiare il pasto `mealId` nel giorno `date`: quelli PRIMA di `date`, fino a `days` indietro, con quel pasto non vuoto; dal più recente, al massimo `limit`.
+ *  Ognuno: { date, count, kcal, names } (names = i nomi degli alimenti, nell'ordine del pasto). */
+export function mealSources(logs, mealId, date, days, limit) {
+  const sources = [];
+  for (let back = 1; back <= days && sources.length < limit; back++) {
+    const key = shiftDayKey(date, -back);
+    const entries = logs[key]?.[mealId] ?? [];
+    if (entries.length > 0) sources.push({ date: key, count: entries.length, kcal: sumEntries(entries).kcal, names: entries.map(entry => entry.name) });
+  }
+  return sources;
 }
 
 // ---------- Pasti preferiti: un nome + gli SNAPSHOT degli alimenti (senza id: gli id nascono quando li rimetti nel diario) ----------
-const snapshot = item => ({ foodId: item.foodId, name: item.name, grams: item.grams, kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
+const snapshot = item => ({ foodId: item.foodId, ...(isQuickEntry(item) ? { quick: true } : {}), name: item.name, grams: item.grams, ...unitField(item), kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
 
 /** Crea un preferito dalle voci di un pasto. favorite = { id, name, mealId, items: [{ foodId, name, grams, kcal, ... }] } */
 export const makeFavorite = (name, mealId, entries) => ({ id: newId(), name, mealId, items: entries.map(snapshot) });
