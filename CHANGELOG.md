@@ -8,6 +8,10 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 - **Nuova barra in basso: Home · Diario · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home) e, nella scheda «Ricette e pasti», ricette, pasti salvati e alimenti tuoi da aggiungere o correggere.
 - **Codice non trovato → alimento tuo**: un codice letto con la fotocamera che non è nel dizionario apre subito «Nuovo alimento tuo» con il codice già scritto e l'invito a copiare i valori (e fotografare) l'etichetta; la volta dopo lo stesso codice trova il tuo alimento. Un codice scritto a mano resta nell'elenco (potrebbe avere una cifra sbagliata).
 - **Scansione in serie**: dopo aver aggiunto un prodotto letto compare «Scansiona il prossimo prodotto»; da lì, a ogni prodotto aggiunto, la fotocamera si riapre da sola con il conto dei prodotti, l'«Annulla» dell'ultimo e «Fine».
+- **Solo calorie**: nel foglio alimenti si registrano kcal (e, se vuoi, proteine, carboidrati e grassi) senza cercare un alimento, per il panino al bar o la cena fuori. Nel pasto la voce dice «solo kcal» e un tocco la riapre per correggerla.
+- **Da un altro giorno**: copia nel pasto aperto un pasto di un giorno passato (i giorni recenti che ce l'hanno, oppure una data a scelta), anche da un pasto diverso (gli avanzi del pranzo a cena).
+- **Copia su oggi**: aprendo un giorno passato, un tocco copia tutti i suoi pasti su oggi, con «Annulla».
+- **Più usati**: accanto ai Recenti (ultimi 30 giorni, prima il pasto aperto) una scheda con gli alimenti registrati più volte negli ultimi 90 giorni, in qualsiasi pasto, con il «+» per aggiungerli in un tocco.
 
 ### Modifiche
 - **Progressi più corta**: solo statistiche e peso. «Ultimi 7 giorni» lascia il posto al Diario; acqua e integratori si segnano dalla Home, nelle loro finestre.

@@ -11,8 +11,8 @@ import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateFavoriteName } from '../validation.js';
-import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites } from '../log.js';
-import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
+import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
+import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, FREQUENT_DAYS } from '../config.js';
 import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
@@ -21,6 +21,7 @@ import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, f
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
+import { mountQuickAddPanel, openQuickAdd, leaveQuickAdd, isEditingQuick, quickTitle, openCopy, copyTitle } from './quickAddPanel.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, updateCustomFood, deleteCustomFood, restoreCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, restoreFavorite, updateFavorite, addFavoriteToMeal } from '../store.js';
 
@@ -51,8 +52,10 @@ let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (ri
 let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
 let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo), 'recipe' (la ricetta in corso, dietro il pulsante in alto),
-                        // 'custom' (un alimento tuo da creare, modificare o copiare) o 'favorite' (un pasto salvato da correggere)
-const EDITOR_VIEWS = ['recipe', 'custom', 'favorite'];   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
+                        // 'custom' (un alimento tuo da creare, modificare o copiare), 'favorite' (un pasto salvato da correggere),
+                        // 'quick' (solo calorie, o la correzione di un'aggiunta rapida) o 'copy' (copia il pasto da un altro giorno)
+const EDITOR_VIEWS = ['recipe', 'custom', 'favorite', 'quick', 'copy'];
+let recentsMode = 'recent';   // la scheda della lista sotto le scorciatoie: 'recent' (Recenti) o 'frequent' (Più usati); resta finché la pagina è aperta   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
 let picking = false;    // la vista 'add' è aperta per scegliere un INGREDIENTE della ricetta: stessa ricerca, ma ogni «aggiungi» va nella ricetta e non nel pasto (vedi startPicking)
 let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal' o 'recipe': tornando si riprende
 
@@ -470,9 +473,19 @@ const sortedFavorites = () => [...getState().favorites].sort((a, b) => Number(b.
 function renderQuick() {
   // I recenti di questo pasto vengono per primi (la colazione propone prima ciò che di solito si mangia a colazione).
   // Contano i giorni a partire da quello aperto all'indietro: su un giorno passato non si vede mai il "futuro".
-  const recents = recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, RECENT_DAYS, currentMeal)
+  // «Più usati»: i più registrati negli ultimi FREQUENT_DAYS giorni in qualsiasi pasto (gli stessi giorni a ritroso). Le schede si vedono solo se le liste sono diverse.
+  const listOf = (days, mealId) => recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, days, mealId)
     .map(item => ({ item, food: foodById(item.foodId) }))
     .filter(({ food }) => food);                                     // un alimento personale eliminato non si propone più
+  const recentList = listOf(RECENT_DAYS, currentMeal);
+  const frequentList = listOf(FREQUENT_DAYS, null);
+  const sameLists = recentList.map(({ item }) => item.foodId).join() === frequentList.map(({ item }) => item.foodId).join();
+  const mode = sameLists || recentList.length === 0 ? 'frequent' : recentsMode;
+  const recents = mode === 'frequent' ? frequentList : recentList;
+  const tabs = $('food-recents-tabs');
+  tabs.classList.toggle('hidden', sameLists || recentList.length === 0);
+  tabs.innerHTML = choiceMarkup('food-recents-mode', [{ id: 'recent', label: 'Recenti' }, { id: 'frequent', label: 'Più usati' }], mode, 'segmented');
+  tabs.setAttribute('aria-label', 'Alimenti da riproporre');
   // Come le righe dei risultati: toccare la riga apre il pannello con la porzione dell'ultima volta, il "+" la aggiunge subito.
   $('food-recents').innerHTML = recents.map(({ item, food }) => {
     const offer = { food, ...defaultServing(food, item.grams) };
@@ -495,6 +508,7 @@ function renderQuick() {
   $('food-recents-block').classList.toggle('hidden', recents.length === 0);
   $('food-favorites-block').classList.toggle('hidden', favorites.length === 0);
   $('food-quick').classList.toggle('hidden', $('food-search').value.trim() !== '' || (recents.length === 0 && count === 0 && favorites.length === 0));
+  $('food-shortcuts').classList.toggle('hidden', picking || $('food-search').value.trim() !== '');   // solo calorie, da un altro giorno: non con una ricetta né cercando
 }
 
 // ---------- Picker: nuova aggiunta (selected) o modifica dei grammi di una voce già aggiunta (editing) ----------
@@ -625,8 +639,11 @@ function startEdit(entryId) {
 function renderEntries() {
   const entries = dayLog()[currentMeal] ?? [];
   $('food-entries').innerHTML = entries.map(e => `<li class="flex items-center gap-3 rounded-xl bg-tint/60 px-4 py-2.5${editing?.entry.id === e.id ? ' ring-2 ring-brand/40' : ''}">
-      <button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
-        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>
+      ${isQuickEntry(e)                                     // un'aggiunta rapida non ha grammi: il tocco apre «Solo calorie» per correggerla
+        ? `<button type="button" data-edit-quick-id="${esc(e.id)}" aria-label="Correggi ${esc(e.name)}, aggiunta rapida"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">solo kcal</span></button>`
+        : `<button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>`}
       <span class="text-sm font-bold">${formatInt(e.kcal)} kcal</span>
       <button type="button" data-entry-id="${esc(e.id)}" aria-label="Rimuovi ${esc(e.name)}" class="h-11 w-11 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('')
     || '<li class="text-sm text-muted">Nessun alimento aggiunto</li>';
@@ -666,12 +683,14 @@ function renderRecipeBars() {
   $('food-recipe-bar').classList.toggle('hidden', view !== 'recipe');
   $('food-custom-bar').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-bar').classList.toggle('hidden', view !== 'favorite');
+  $('food-quick-bar').classList.toggle('hidden', view !== 'quick');
 }
 
 /** Il titolo del foglio: il pasto (e il giorno, se non è oggi); mentre si sceglie un ingrediente o si scrive la ricetta, dice quello. */
 function syncTitle() {
   const label = MEALS.find(meal => meal.id === currentMeal).label;
   $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : view === 'custom' ? customFoodTitle() : view === 'favorite' ? favoriteTitle()
+    : view === 'quick' ? quickTitle() : view === 'copy' ? copyTitle()
     : picking ? 'Scegli un ingrediente'
     : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
 }
@@ -694,6 +713,9 @@ function applyView(next) {
   $('food-recipe-view').classList.toggle('hidden', view !== 'recipe');
   $('food-custom-view').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-view').classList.toggle('hidden', view !== 'favorite');
+  $('food-quick-view').classList.toggle('hidden', view !== 'quick');
+  $('food-copy-view').classList.toggle('hidden', view !== 'copy');
+  $('food-copy-view').classList.toggle('flex', view === 'copy');
   $('food-search').classList.toggle('hidden', !add);
   $('food-search-row').classList.toggle('hidden', !add);
   $('food-scan').classList.toggle('hidden', !canScanBarcodes());   // la fotocamera c'è solo nell'app Android: nel browser il codice si scrive
@@ -726,6 +748,11 @@ function showAddView() {
   if (view === 'recipe') leaveRecipeEditor();
   if (view === 'custom') leaveCustomFoodEditor();       // non salvato: l'alimento (se si modificava) resta com'era
   if (view === 'favorite') leaveFavoriteEditor();       // idem per il pasto salvato
+  if (view === 'quick') {
+    const fromMeal = isEditingQuick();                  // si correggeva una voce del pasto: si torna lì
+    leaveQuickAdd();
+    if (fromMeal) { setView('meal'); return; }
+  }
   setView('add');
 }
 
@@ -1042,6 +1069,18 @@ export function mountFoodPanel() {
     },
     onDeleted: id => { setView('add'); deleteFavoriteWithUndo(id); },
   });
+  // Solo calorie e Da un altro giorno (2026-12-08): le scorciatoie in cima, e la riga di un'aggiunta rapida nel pasto per correggerla.
+  mountQuickAddPanel({
+    mealId: () => currentMeal,
+    date: () => currentDay,
+    onDone: ({ message, undo, back }) => {
+      setView(back);
+      showUndo($('food-undo'), message, undo);
+    },
+  });
+  $('quick-add-open').addEventListener('click', () => { openQuickAdd(); setView('quick'); $('quick-form').elements.kcal.focus(); });
+  $('copy-day-open').addEventListener('click', () => { openCopy(); setView('copy'); });
+  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
   $('recipe-new').addEventListener('click', openNewRecipe);
@@ -1181,6 +1220,12 @@ export function mountFoodPanel() {
   $('food-entries').addEventListener('click', event => {
     const edit = event.target.closest('[data-edit-entry-id]');
     if (edit) { startEdit(edit.dataset.editEntryId); pickerOpener = `[data-edit-entry-id="${CSS.escape(edit.dataset.editEntryId)}"]`; return; }
+    const editQuick = event.target.closest('[data-edit-quick-id]');
+    if (editQuick) {
+      const entry = (dayLog()[currentMeal] ?? []).find(e => e.id === editQuick.dataset.editQuickId);
+      if (entry) { openQuickAdd(entry); setView('quick'); }
+      return;
+    }
     const button = event.target.closest('[data-entry-id]');
     if (!button) return;
     const meal = currentMeal;
@@ -1207,6 +1252,7 @@ export function openFoodPanel(mealId) {
   leaveRecipeEditor();                                   // una modifica di ricetta lasciata a metà si butta; una ricetta nuova resta come bozza (il pulsante «Ricetta» dirà «Riprendi»)
   leaveCustomFoodEditor();                               // un alimento tuo o un pasto salvato lasciati a metà: si riparte da capo
   leaveFavoriteEditor();
+  leaveQuickAdd();
   syncSearchLabels();
   closePicker();
   addScroll = 0;

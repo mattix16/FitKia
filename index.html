@@ -105,8 +105,12 @@
       <!-- Si sta guardando (e modificando) un giorno PASSATO, non oggi: lo dice in modo evidente (dashboard.js) -->
       <section id="day-banner" role="status" class="hidden">
         <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
-          <p id="day-banner-text" class="text-sm font-semibold text-deep"></p>
-          <button id="day-banner-back" type="button" class="btn-soft h-9 shrink-0 px-4 text-sm">Torna a oggi</button>
+          <p id="day-banner-text" class="min-w-0 text-sm font-semibold text-deep"></p>
+          <div class="flex shrink-0 flex-col gap-2">
+            <button id="day-banner-back" type="button" class="btn-soft h-9 shrink-0 px-4 text-sm">Torna a oggi</button>
+            <!-- Copia tutti i pasti di questo giorno su oggi, con «Annulla» (2026-12-08). Solo se il giorno ha qualcosa da copiare. -->
+            <button id="day-banner-copy" type="button" class="btn-soft hidden h-9 shrink-0 px-4 text-sm">Copia su oggi</button>
+          </div>
         </div>
       </section>
       <!-- Prossimo passo: UN suggerimento alla volta, scelto in base all'ora e a cosa manca oggi (dashboard.js) -->
@@ -512,6 +516,11 @@
     <div id="food-scroll" class="flex min-h-[6rem] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
       <!-- Vista "Aggiungi": ricerca, risultati e alimento tuo. L'altra vista, "Pasto", sta dietro la barra in fondo (vedi setView in ui/foodPanel.js). -->
       <div id="food-add-view" class="flex flex-col gap-4">
+        <!-- Scorciatoie (2026-12-08, vedi ui/quickAddPanel.js): solo kcal senza cercare, e copia del pasto da un giorno qualsiasi. Solo a ricerca vuota e non mentre si sceglie un ingrediente. -->
+        <div id="food-shortcuts" class="grid grid-cols-2 gap-2">
+          <button id="quick-add-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L3 8h4l-1 4.5L11 6H7z"/></svg>Solo calorie</button>
+          <button id="copy-day-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="10" height="9" rx="1.5"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Da un altro giorno</button>
+        </div>
         <div id="food-quick" class="hidden flex flex-col gap-3">
           <button id="food-repeat" type="button" class="btn-soft hidden h-11 text-sm"></button>
           <div id="food-favorites-block" class="flex flex-col gap-2">
@@ -519,7 +528,8 @@
             <ul id="food-favorites" aria-labelledby="food-favorites-title" class="flex flex-col gap-2"></ul>
           </div>
           <div id="food-recents-block" class="flex flex-col gap-2">
-            <h3 class="text-sm font-semibold text-muted">Recenti</h3>
+            <!-- «Recenti» = ultimi 30 giorni, prima il pasto aperto; «Più usati» = i più registrati negli ultimi 90 giorni, in qualsiasi pasto (vedi renderQuick) -->
+            <div id="food-recents-tabs" role="radiogroup" aria-label="Alimenti da riproporre" class="segmented"></div>
             <!-- Righe come i risultati: toccare la riga apre il pannello, il "+" a destra aggiunge subito la porzione dell'ultima volta -->
             <ul id="food-recents" class="flex flex-col gap-2"></ul>
           </div>
@@ -550,6 +560,51 @@
 
         <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): una riga se ci sono risultati, una scheda se non c'è nulla. Apre la vista «Alimento tuo». -->
         <button id="custom-food-offer" type="button" class="hidden min-h-11 rounded-2xl bg-canvas px-4 py-3 text-left text-sm font-semibold text-deep"><span id="custom-food-summary">Crea un alimento tuo</span></button>
+      </div>
+
+      <!-- Vista «Solo calorie» (aggiunta rapida, ui/quickAddPanel.js): kcal obbligatorie, macro e nome facoltativi. La stessa vista corregge un'aggiunta rapida già nel pasto. -->
+      <div id="food-quick-view" class="hidden">
+        <form id="quick-form" novalidate class="flex flex-col gap-4">
+          <p class="text-sm text-muted">Per quando non trovi l'alimento o mangi fuori: scrivi le kcal, i macro se li sai.</p>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-sm font-semibold">Kcal</span>
+            <input name="kcal" type="number" inputmode="numeric" min="1" step="1" autocomplete="off" aria-describedby="quick-kcal-error" class="field-input">
+          </label>
+          <p id="quick-kcal-error" data-error-for="kcal" role="alert" class="-mt-3 text-sm text-danger empty:hidden"></p>
+          <fieldset class="flex flex-col gap-1.5">
+            <legend class="text-sm font-semibold">Macro <span class="font-normal text-muted">(facoltativi, in grammi)</span></legend>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Proteine</span><input name="protein" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-protein-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Carboidrati</span><input name="carbs" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-carbs-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Grassi</span><input name="fat" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-fat-error" class="field-input"></label>
+            </div>
+            <p id="quick-protein-error" data-error-for="protein" role="alert" class="text-sm text-danger empty:hidden"></p>
+            <p id="quick-carbs-error" data-error-for="carbs" role="alert" class="text-sm text-danger empty:hidden"></p>
+            <p id="quick-fat-error" data-error-for="fat" role="alert" class="text-sm text-danger empty:hidden"></p>
+          </fieldset>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-sm font-semibold">Nome <span class="font-normal text-muted">(facoltativo)</span></span>
+            <input name="name" type="text" autocomplete="off" placeholder="Aggiunta rapida" aria-describedby="quick-name-error" class="field-input">
+          </label>
+          <p id="quick-name-error" data-error-for="name" role="alert" class="-mt-3 text-sm text-danger empty:hidden"></p>
+        </form>
+      </div>
+
+      <!-- Vista «Da un altro giorno» (ui/quickAddPanel.js): copia nel pasto aperto un pasto di un giorno passato. Prima i giorni recenti con quel pasto, poi una data a scelta. -->
+      <div id="food-copy-view" class="hidden flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <h3 class="text-sm font-semibold text-muted">Quale pasto copiare</h3>
+          <div id="copy-meals" role="radiogroup" aria-label="Quale pasto copiare" class="-m-1 flex gap-2 overflow-x-auto p-1"></div>
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 id="copy-sources-title" class="text-sm font-semibold text-muted">Giorni recenti</h3>
+          <ul id="copy-sources" aria-labelledby="copy-sources-title" class="flex flex-col gap-2"></ul>
+        </div>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-sm font-semibold text-muted">Un altro giorno</span>
+          <input id="copy-date" type="date" class="field-input">
+        </label>
+        <ul id="copy-picked" aria-live="polite" class="flex flex-col gap-2 empty:hidden"></ul>
       </div>
 
       <!-- Vista "Pasto": la lista del pasto (modifica e rimozione) e il salvataggio come preferito. Ci si arriva dalla barra in fondo, si torna con "indietro". -->
@@ -708,6 +763,9 @@
     </button>
     <div id="food-custom-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <button id="custom-food-save" type="submit" form="custom-food-form" class="btn-primary">Salva alimento</button>
+    </div>
+    <div id="food-quick-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <button id="quick-save" type="submit" form="quick-form" class="btn-primary">Aggiungi</button>
     </div>
     <div id="food-favorite-bar" class="hidden flex shrink-0 border-t border-line/10 bg-surface px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <button id="favorite-edit-save" type="submit" form="favorite-edit-form" class="btn-primary">Salva le modifiche</button>
