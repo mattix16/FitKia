@@ -1,0 +1,5 @@
+codice	azione	valore	nota
+# Correzioni approvate a mano al dizionario grande (src/data/foods-it.tsv). Le applica scripts/build-dictionary.mjs a ogni rigenerazione e a ogni ripasso.
+# Una riga per correzione, colonne separate da tabulazione: codice a barre, azione, valore, nota (perché).
+# Azioni: togli (la riga sparisce), nome (nuovo nome), marca (nuova marca, vuota = senza marca), porzione (grammi; 0 = nessuna), nascondi (resta solo per il codice a barre).
+# Le proposte da approvare sono nel rapporto del controllo a tappeto (npm run audit:dataset): si copiano qui solo quelle approvate.

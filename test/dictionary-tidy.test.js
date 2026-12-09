@@ -117,13 +117,13 @@ test('tidyRows: unifica le marche, toglie peso e confezione dai nomi, aggiunge l
   ];
   const tidy = tidyRows(rows);
   assert.deepEqual(tidy.rows.map(row => `${row.name} · ${row.brand}`), ['Tonno al naturale · Rio Mare', 'Riso Basmati (crudo) · Riso Scotti', 'Ceci (secchi) · Esselunga', 'Ceci (lessati) · Despar']);
-  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1, powders: 0, odd: 0, suspicious: 0 });
+  assert.deepEqual(tidy.removed, { duplicates: 1, foreign: 1, powders: 0, odd: 0, suspicious: 0, overrides: 0 });
   assert.equal(tidy.brandsUnified, 1);
   assert.equal(tidy.namesTrimmed, 1);
   assert.equal(tidy.labelled, 3);
   const again = tidyRows(tidy.rows);
   assert.deepEqual(again.rows, tidy.rows);
-  assert.deepEqual([again.removed, again.brandsUnified, again.namesTrimmed, again.labelled], [{ duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 }, 0, 0, 0]);
+  assert.deepEqual([again.removed, again.brandsUnified, again.namesTrimmed, again.labelled], [{ duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0, overrides: 0 }, 0, 0, 0]);
 });
 
 test('stripPackaging: casi limite visti nel file vero', () => {

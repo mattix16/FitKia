@@ -101,7 +101,7 @@ test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiar
 
 test('foods-it.tsv: già ripulito (nessun doppione, nome straniero, polvere, marca finta o forma da aggiungere); ripassarlo non toglie e non cambia nulla', () => {
   const again = tidyRows(parseDictionary(text));
-  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 });
+  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0, overrides: 0 });
   assert.equal(again.brandsCleared, 0);
   assert.equal(again.labelled, 0);
   assert.equal(formatDictionary(again.rows), text, 'ripassarlo ha cambiato il file');

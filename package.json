@@ -12,6 +12,7 @@
     "android:open": "cap open android",
     "icons": "node scripts/make-icons.mjs",
     "build:dictionary": "node scripts/build-dictionary.mjs",
+    "audit:dataset": "node scripts/audit-dataset.mjs",
     "test": "node --test",
     "e2e": "node e2e/browser.cjs"
   },

@@ -8,6 +8,7 @@
 // Con --report file.tsv si scrive anche l'elenco completo, prodotto per prodotto, di ciò che la pulizia toglie (doppioni, valori sospetti...) o nasconde dalla ricerca:
 // si apre con un foglio di calcolo per controllare a occhio. Va FUORI da src/ (non deve finire nell'app): per esempio ../scarti-dizionario.tsv.
 // Le istruzioni per rigenerare o ripassare il dizionario sono nel readme, «Il dizionario grande».
+// Le correzioni approvate a mano (righe da togliere, nomi, marche, porzioni) stanno in scripts/data/dictionary-overrides.tsv e valgono sia qui sia al ripasso (--overrides per un altro file).
 //
 // Ripasso: se al posto dell'esportazione si dà un dizionario GIÀ GENERATO (un file che comincia con #fitkia-foods), lo script non riscarica nulla: lo ripulisce dalla ridondanza
 // (doppioni, nomi in altre lingue, polveri, marche finte), lo riscrive e aggiorna il suo foods-it.meta.json (che deve stare nella cartella di uscita).
@@ -20,19 +21,21 @@ import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { HEADER, HEADER_V2, createDictionaryBuilder, formatDictionary, formatOf, formatReport, parseDictionary, summarizeDiscarded, tidyRows } from './lib/dictionary.mjs';
+import { HEADER, HEADER_V2, createDictionaryBuilder, formatDictionary, formatOf, formatReport, parseDictionary, parseOverrides, summarizeDiscarded, tidyRows } from './lib/dictionary.mjs';
 
-const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella] [--report file.tsv]';
+const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella] [--report file.tsv] [--overrides file.tsv]';
+const DEFAULT_OVERRIDES = fileURLToPath(new URL('./data/dictionary-overrides.tsv', import.meta.url));
 const PROGRESS_EVERY = 500000;
 
 function parseArgs(argv) {
-  const options = { input: null, exportDate: null, max: 100000, out: fileURLToPath(new URL('../src/data/', import.meta.url)), report: null };
+  const options = { input: null, exportDate: null, max: 100000, out: fileURLToPath(new URL('../src/data/', import.meta.url)), report: null, overrides: DEFAULT_OVERRIDES };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--export-date') options.exportDate = argv[++i];
     else if (arg === '--max') options.max = Number(argv[++i]);
     else if (arg === '--out') options.out = argv[++i];
     else if (arg === '--report') options.report = argv[++i];
+    else if (arg === '--overrides') options.overrides = argv[++i];
     else if (arg.startsWith('--') || options.input) throw new Error(`argomento non riconosciuto: ${arg}\n${USAGE}`);
     else options.input = arg;
   }
@@ -57,19 +60,19 @@ async function isDictionary(path) {
 
 /** Ripassa un dizionario già generato: toglie la ridondanza e aggiorna il suo rapporto (cumulativo: ripassarlo di nuovo non cambia nulla).
  *  Le righe che nel file sono meno di quelle del rapporto (`counts.written`) le ha tolte qualcuno a mano dopo l'ultima volta: si contano come «curate». */
-async function retidy(input, out, report) {
+async function retidy(input, out, report, overrides) {
   const metaPath = join(out, 'foods-it.meta.json');
   let meta;
   try { meta = JSON.parse(await readFile(metaPath, 'utf8')); } catch { throw new Error(`manca il rapporto ${metaPath}: per ripassare un dizionario serve il suo foods-it.meta.json nella cartella di uscita (--out)`); }
   const rows = parseDictionary(await readFile(input, 'utf8'));
-  const tidy = tidyRows(rows);
+  const tidy = tidyRows(rows, { overrides });
   const curated = Math.max(0, (meta.counts.written ?? rows.length) - rows.length);
-  const taken = tidy.removed.duplicates + tidy.removed.foreign + tidy.removed.powders + tidy.removed.odd + tidy.removed.suspicious;
+  const taken = tidy.removed.duplicates + tidy.removed.foreign + tidy.removed.powders + tidy.removed.odd + tidy.removed.suspicious + tidy.removed.overrides;
   meta.counts.written = tidy.rows.length;
   meta.counts.tidied = (meta.counts.tidied ?? 0) + taken + curated;
   meta.tidy = { duplicates: (meta.tidy?.duplicates ?? 0) + tidy.removed.duplicates, foreign: (meta.tidy?.foreign ?? 0) + tidy.removed.foreign,
     powders: (meta.tidy?.powders ?? 0) + tidy.removed.powders, odd: (meta.tidy?.odd ?? 0) + tidy.removed.odd, suspicious: (meta.tidy?.suspicious ?? 0) + tidy.removed.suspicious,
-    curated: (meta.tidy?.curated ?? 0) + curated, hidden: tidy.hidden,
+    overrides: (meta.tidy?.overrides ?? 0) + tidy.removed.overrides, curated: (meta.tidy?.curated ?? 0) + curated, hidden: tidy.hidden,
     brandsCleared: (meta.tidy?.brandsCleared ?? 0) + tidy.brandsCleared, labelled: (meta.tidy?.labelled ?? 0) + tidy.labelled,
     brandsUnified: (meta.tidy?.brandsUnified ?? 0) + tidy.brandsUnified, namesTrimmed: (meta.tidy?.namesTrimmed ?? 0) + tidy.namesTrimmed };
   const format = formatOf(tidy.rows);                                                // v2 solo se qualche riga ha fibre, saturi, sale o zuccheri noti
@@ -80,10 +83,22 @@ async function retidy(input, out, report) {
   await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
   const n = value => value.toLocaleString('it-IT');
   console.log(`RIPASSATO ${input}: ${n(rows.length)} righe lette, ${n(tidy.rows.length)} scritte.`);
-  console.log(`  doppioni quasi identici tolti: ${n(tidy.removed.duplicates)} | nomi in francese o tedesco tolti: ${n(tidy.removed.foreign)} | polveri tolte: ${n(tidy.removed.powders)} | nomi da caffè dai valori impossibili tolti: ${n(tidy.removed.odd)} | valori sospetti tolti: ${n(tidy.removed.suspicious)} | marche azzerate: ${n(tidy.brandsCleared)} | marche unificate: ${n(tidy.brandsUnified)} | nomi senza peso o confezione: ${n(tidy.namesTrimmed)} | forme aggiunte ai nomi: ${n(tidy.labelled)}`);
+  console.log(`  doppioni quasi identici tolti: ${n(tidy.removed.duplicates)} | nomi in francese o tedesco tolti: ${n(tidy.removed.foreign)} | polveri tolte: ${n(tidy.removed.powders)} | nomi da caffè dai valori impossibili tolti: ${n(tidy.removed.odd)} | valori sospetti tolti: ${n(tidy.removed.suspicious)} | tolti dalle correzioni approvate: ${n(tidy.removed.overrides)} | marche azzerate: ${n(tidy.brandsCleared)} | marche unificate: ${n(tidy.brandsUnified)} | nomi senza peso o confezione: ${n(tidy.namesTrimmed)} | forme aggiunte ai nomi: ${n(tidy.labelled)}`);
   console.log(`  quasi-doppioni nascosti dalla ricerca (restano per il codice a barre): ${n(tidy.hidden)}`);
   if (curated > 0) console.log(`  righe tolte a mano dall'ultima volta (curate): ${n(curated)}`);
   await writeReport(report, tidy.discarded, tidy.hiddenRows);
+}
+
+/** Le correzioni approvate a mano (scripts/data/dictionary-overrides.tsv, o il file di --overrides). Il file predefinito può mancare; uno dato con --overrides no. */
+async function readOverrides(path) {
+  let text;
+  try { text = await readFile(path, 'utf8'); } catch (error) {
+    if (path === DEFAULT_OVERRIDES && error.code === 'ENOENT') return [];
+    throw new Error(`non riesco a leggere le correzioni ${path}: ${error.message}`);
+  }
+  const overrides = parseOverrides(text);
+  if (overrides.length) console.error(`Correzioni approvate: ${overrides.length} (${path}).`);
+  return overrides;
 }
 
 /** Il riepilogo degli scarti a video (i motivi con qualche esempio) e, con --report, l'elenco completo in un file. */
@@ -95,13 +110,14 @@ async function writeReport(path, discarded, hiddenRows) {
 }
 
 async function main() {
-  const { input, exportDate: givenDate, max, out, report: reportPath } = parseArgs(process.argv.slice(2));
-  if (await isDictionary(input)) return retidy(input, out, reportPath);
+  const { input, exportDate: givenDate, max, out, report: reportPath, overrides: overridesPath } = parseArgs(process.argv.slice(2));
+  const overrides = await readOverrides(overridesPath);
+  if (await isDictionary(input)) return retidy(input, out, reportPath, overrides);
   const info = await stat(input);
   const exportDate = givenDate ?? info.mtime.toISOString().slice(0, 10);
   console.error(`Leggo ${input} (${Math.round(info.size / 1e6)} MB). Data dell'esportazione: ${exportDate}${givenDate ? '' : ' (presa dalla data del file; con --export-date si indica a mano)'}.`);
 
-  const builder = createDictionaryBuilder({ max });
+  const builder = createDictionaryBuilder({ max, overrides });
   const started = Date.now();
   const file = createReadStream(input);
   const stream = input.endsWith('.gz') ? file.pipe(createGunzip({ chunkSize: 1 << 20 })) : file;
@@ -131,9 +147,9 @@ async function main() {
     columns: format.columns,
     max,
     counts: { exportRows: report.lines, italian: report.italian, valid: report.valid, duplicates: report.duplicates, unique: report.unique,
-      tidied: report.tidied.duplicates + report.tidied.foreign + report.tidied.powders + report.tidied.odd + report.tidied.suspicious, cut: report.cut, written: report.written },
+      tidied: report.tidied.duplicates + report.tidied.foreign + report.tidied.powders + report.tidied.odd + report.tidied.suspicious + report.tidied.overrides, cut: report.cut, written: report.written },
     rejected: report.rejected,
-    tidy: { duplicates: report.tidied.duplicates, foreign: report.tidied.foreign, powders: report.tidied.powders, odd: report.tidied.odd, suspicious: report.tidied.suspicious, curated: 0,
+    tidy: { duplicates: report.tidied.duplicates, foreign: report.tidied.foreign, powders: report.tidied.powders, odd: report.tidied.odd, suspicious: report.tidied.suspicious, overrides: report.tidied.overrides, curated: 0,
       hidden: report.hidden, brandsCleared: report.brandsCleared, labelled: report.labelled,
       brandsUnified: report.brandsUnified, namesTrimmed: report.namesTrimmed },
   };
@@ -147,7 +163,7 @@ async function main() {
   for (const [reason, count] of Object.entries(report.rejected)) console.log(`    scartati, ${reason}: ${n(count)}`);
   console.log(`  validi:                       ${n(report.valid)}`);
   console.log(`  doppioni tolti:               ${n(report.duplicates)}`);
-  console.log(`  ripulitura: doppioni quasi identici ${n(report.tidied.duplicates)}, nomi in francese o tedesco ${n(report.tidied.foreign)}, polveri ${n(report.tidied.powders)}, nomi da caffè dai valori impossibili ${n(report.tidied.odd)}, valori sospetti ${n(report.tidied.suspicious)}, marche azzerate ${n(report.brandsCleared)}, marche unificate ${n(report.brandsUnified)}, nomi senza peso o confezione ${n(report.namesTrimmed)}, forme aggiunte ai nomi ${n(report.labelled)}`);
+  console.log(`  ripulitura: doppioni quasi identici ${n(report.tidied.duplicates)}, nomi in francese o tedesco ${n(report.tidied.foreign)}, polveri ${n(report.tidied.powders)}, nomi da caffè dai valori impossibili ${n(report.tidied.odd)}, valori sospetti ${n(report.tidied.suspicious)}, tolti dalle correzioni approvate ${n(report.tidied.overrides)}, marche azzerate ${n(report.brandsCleared)}, marche unificate ${n(report.brandsUnified)}, nomi senza peso o confezione ${n(report.namesTrimmed)}, forme aggiunte ai nomi ${n(report.labelled)}`);
   console.log(`  tagliati dal tetto (${n(max)}):  ${n(report.cut)}`);
   console.log(`  SCRITTI in foods-it.tsv:      ${n(report.written)} (${(text.length / 1048576).toFixed(1)} MB), di cui nascosti dalla ricerca: ${n(report.hidden)}`);
   await writeReport(reportPath, discarded, hiddenRows);
