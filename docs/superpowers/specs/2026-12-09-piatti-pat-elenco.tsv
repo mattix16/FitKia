@@ -1,0 +1,824 @@
+nome	esito	voce	motivo
+Agnolotti piemontesi	nome alternativo	agnolotti-burro-salvia	
+Agnolotti del plin	nome alternativo	agnolotti-burro-salvia	
+Tajarin	nome alternativo	tagliatelle-burro-salvia	
+Bagna cauda	già presente	bagna-cauda	
+Fritto misto alla piemontese	scartato		fatto di tanti pezzi diversi (carni, verdure, dolci): meglio registrare i singoli pezzi
+Bollito misto piemontese	nome alternativo	bollito-misto	
+Brasato al Barolo	già presente	brasato-al-barolo	
+Finanziera	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Panissa vercellese	inserito	panissa-vercellese	
+Paniscia novarese	nome alternativo	panissa-vercellese	
+Vitello tonnato	già presente	vitello-tonnato	
+Carne cruda all'albese	già presente	carne-cruda	
+Acciughe al verde	già presente	acciughe-al-verde	
+Tomini elettrici	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Salsiccia di Bra	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Salame d'la duja	nome alternativo	salame	
+Salame di Turgia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Mocetta piemontese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Prosciutto crudo della Val Vigezzo	nome alternativo	prosciutto-crudo	
+Lardo d'Arnad	nome alternativo	lardo	
+Bresaola della Val d'Ossola	nome alternativo	bresaola	
+Violino di capra della Val Vigezzo	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Castelmagno	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Bra tenero	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Bra duro	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Raschera	scartato		nessuna scheda CREA: valori non verificabili
+Toma piemontese	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Murazzano	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Robiola di Roccaverano	nome alternativo	robiola	
+Gorgonzola	già presente	gorgonzola	
+Bettelmatt	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Maccagno	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Plaisentif	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Saras del Fen	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Seirass del Fen	nome alternativo	ricotta	
+Bruss	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Grissini stirati torinesi	nome alternativo	grissini	
+Grissini rubatà	nome alternativo	grissini	
+Pane di Chieri	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Biova piemontese	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Micca	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Baci di dama di Tortona	nome alternativo	baci-di-dama	
+Baci di Alassio	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Krumiri di Casale Monferrato	inserito	krumiri	
+Canestrelli biellesi	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Paste di meliga	inserito	paste-di-meliga	
+Brutti e buoni di Borgomanero	nome alternativo	brutti-ma-buoni	
+Amaretti di Mombaruzzo	nome alternativo	amaretti	
+Cuneesi al rhum	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Gianduiotti	inserito	gianduiotti	
+Bicciolani di Vercelli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torcetti di Agliè	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Marron glacé di Cuneo	inserito	marron-glace	
+Nocciola Piemonte	nome alternativo	nocciole	
+Mela renetta grigia di Torriana	nome alternativo	mela	
+Peperone di Carmagnola	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Cardo gobbo di Nizza Monferrato	inserito	cardi	
+Porro di Cervere	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Asparago di Santena	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Tartufo bianco d'Alba	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Riso di Baraggia Biellese e Vercellese	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Fonduta valdostana	inserito	fonduta-valdostana	
+Seupa à la vapelenentse	inserito	seupa-valpellinentze	
+Carbonada valdostana	inserito	carbonada-valdostana	
+Polenta concia	già presente	polenta-concia	
+Chnéffléne	nome alternativo	spatzle	
+Costelette alla valdostana	inserito	costoletta-valdostana	
+Civet di camoscio	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Favò	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mécoulin	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pan ner	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Flantze	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Piata	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Tegole valdostane	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torcetti di Saint-Vincent	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Fontina	già presente	fontina	
+Fromadzo	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Toma di Gressoney	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Salignon	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Reblec	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Brossa	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Jambon de Bosses	nome alternativo	prosciutto-crudo	
+Lard d'Arnad	nome alternativo	lardo	
+Motzetta	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Boudin valdostano	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Saouseusse	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Teteun	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Risotto alla milanese	già presente	risotto-milanese	
+Ossobuco alla milanese	già presente	ossobuco-alla-milanese	
+Cotoletta alla milanese	già presente	cotoletta-milanese	
+Cassoeula	già presente	cassoeula	
+Pizzoccheri della Valtellina	già presente	pizzoccheri-valtellinesi	
+Sciatt valtellinesi	inserito	sciatt	
+Taroz	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Polenta taragna	inserito	polenta-taragna	
+Casoncelli alla bergamasca	inserito	casoncelli	
+Scarpinocc di Parre	nome alternativo	casoncelli	
+Tortelli di zucca mantovani	già presente	tortelli-di-zucca	
+Agnoli mantovani	nome alternativo	tortellini-brodo	
+Riso alla pilota	inserito	riso-alla-pilota	
+Bigoli con le sardelle	nome alternativo	bigoli-in-salsa	
+Luccio in salsa	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Stracotto d'asino	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Cotechino vaniglia	nome alternativo	cotechino	
+Salame di Varzi	nome alternativo	salame	
+Salame Brianza	nome alternativo	salame	
+Salame d'oca di Mortara	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Bresaola della Valtellina	nome alternativo	bresaola	
+Slinzega	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Violino di capra della Valchiavenna	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Cacciatori italiani	nome alternativo	salame	
+Salva Cremasco	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Bitto	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Valtellina Casera	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Taleggio	già presente	taleggio	
+Quartirolo Lombardo	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Provolone Valpadana	nome alternativo	provolone	
+Grana Padano	già presente	grana-padano	
+Formai de Mut dell'Alta Valle Brembana	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Strachitunt	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Bagòss di Bagolino	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Nostrano Valtrompia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Silter	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Panettone di Milano	già presente	panettone	
+Torrone di Cremona	nome alternativo	torrone	
+Sbrisolona mantovana	già presente	sbrisolona	
+Anello di Monaco	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torta paradiso	inserito	torta-paradiso	
+Torta Bertolina	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Polenta e osei dolce	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Offelle di Parona	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Bussolà bresciano	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Spongada di Breno	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Bisciola valtellinese	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mostarda di Cremona	inserito	mostarda	
+Mostarda di Mantova	nome alternativo	mostarda	
+Mostarda di Voghera	nome alternativo	mostarda	
+Michetta milanese	già presente	rosetta	
+Pane di pasta dura mantovano	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Canederli in brodo	già presente	canederli-in-brodo	
+Canederli allo speck	nome alternativo	canederli-in-brodo	
+Spätzle agli spinaci	già presente	spatzle	
+Strangolapreti trentini	inserito	strangolapreti	
+Tortel di patate	inserito	tortel-di-patate	
+Polenta di Storo	nome alternativo	polenta-cotta	
+Carne salada del Trentino	scartato		manca un valore affidabile per l'ingrediente principale (nessuna scheda CREA)
+Lucanica trentina	nome alternativo	salsiccia	
+Speck Alto Adige	già presente	speck	
+Kaminwurz	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Bauernspeck	nome alternativo	speck	
+Mortandela della Val di Non	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Ciuiga del Banale	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Lugana trentina	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Puzzone di Moena	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Spressa delle Giudicarie	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Vezzena	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Casolet della Val di Sole	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Nostrano Val di Fassa	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Graukäse della Valle Aurina	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Stelvio	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Zelten trentino	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Strudel di mele	già presente	strudel-di-mele	
+Krapfen	nome alternativo	bombolone-alla-crema	
+Strauben	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torta di grano saraceno	inserito	torta-grano-saraceno	
+Schüttelbrot	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Bretzel	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Vinschger Paarl	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Mela della Val di Non	nome alternativo	mela	
+Asparago bianco di Zambana	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Risi e bisi	già presente	risi-e-bisi	
+Bigoli in salsa	già presente	bigoli-in-salsa	
+Bigoli con l'anatra	inserito	bigoli-anatra	
+Pasta e fasoi alla veneta	nome alternativo	pasta-fagioli	
+Risotto al tastasal	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Risotto con i bruscandoli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Risotto al radicchio rosso di Treviso	già presente	risotto-al-radicchio	
+Baccalà alla vicentina	già presente	baccala-alla-vicentina	
+Baccalà mantecato	già presente	baccala-mantecato	
+Sarde in saor	già presente	sarde-in-saor	
+Fegato alla veneziana	già presente	fegato-alla-veneziana	
+Pastissada de caval	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Bollito con la pearà	nome alternativo	bollito-misto	
+Polenta e osei	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Gallina padovana in canevera	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Oca in onto	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Sopressa Vicentina	nome alternativo	salame	
+Prosciutto Veneto Berico-Euganeo	nome alternativo	prosciutto-crudo	
+Bondiola	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Musetto	nome alternativo	cotechino	
+Figalet	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Lardo di Soave	nome alternativo	lardo	
+Asiago	già presente	asiago	
+Montasio	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Piave	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Monte Veronese	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Morlacco del Grappa	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Bastardo del Grappa	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Casatella Trevigiana	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Schiz	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Tiramisù di Treviso	già presente	tiramisu	
+Pandoro di Verona	già presente	pandoro	
+Fugassa veneta	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Fritole veneziane	inserito	fritole	
+Galani	nome alternativo	chiacchiere-di-carnevale	
+Zaleti	inserito	zaleti	
+Bussolai buranelli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Baicoli veneziani	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mandorlato di Cologna Veneta	nome alternativo	torrone	
+Torta fregolotta	nome alternativo	sbrisolona	
+Pinza veneta	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Radicchio Rosso di Treviso	nome alternativo	radicchio	
+Radicchio Variegato di Castelfranco	nome alternativo	radicchio	
+Asparago bianco di Bassano	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Fagiolo di Lamon	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Riso Vialone Nano Veronese	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Frico friulano	già presente	frico	
+Cjalsons carnici	inserito	cjalsons	
+Brovada e muset	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Jota triestina	già presente	jota	
+Gnocchi di susine	inserito	gnocchi-di-susine	
+Gnocchi di pane	nome alternativo	canederli-al-burro	
+Blecs	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Orzotto alla friulana	inserito	orzotto	
+Polenta e frico	nome alternativo	frico	
+Prosciutto di San Daniele	nome alternativo	prosciutto-crudo	
+Prosciutto di Sauris	nome alternativo	prosciutto-crudo	
+Pitina	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Peta	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Petuccia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Salsiccia friulana	nome alternativo	salsiccia	
+Salame friulano	nome alternativo	salame	
+Pestàt di Fagagna	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Formaggio Montasio	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Formadi Frant	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Asìno	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Latteria turnario	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Ricotta affumicata della Carnia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Gubana delle Valli del Natisone	inserito	gubana	
+Strucchi	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Presnitz	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Putizza	nome alternativo	gubana	
+Pinza triestina	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Favette triestine	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Sardoni in savor	nome alternativo	sarde-in-saor	
+Boreto alla graisana	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Trofie al pesto	nome alternativo	pasta-pesto	
+Trenette al pesto	nome alternativo	pasta-pesto-patate-fagiolini	
+Pansoti con salsa di noci	già presente	pansoti-salsa-di-noci	
+Corzetti stampati	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Testaroli della Lunigiana	inserito	testaroli-al-pesto	
+Piccagge	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Mandilli de saea	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Cima alla genovese	inserito	cima-alla-genovese	
+Cappon magro	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Coniglio alla ligure	inserito	coniglio-alla-ligure	
+Stoccafisso accomodato	inserito	stoccafisso-accomodato	
+Buridda	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Bagnun di acciughe	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Focaccia genovese	nome alternativo	focaccia	
+Focaccia col formaggio di Recco	già presente	focaccia-di-recco	
+Farinata di ceci	già presente	farinata-di-ceci	
+Panissa ligure	nome alternativo	panelle	
+Torta pasqualina	già presente	torta-pasqualina	
+Torta di bietole	nome alternativo	torta-pasqualina	
+Ripieni alla ligure	nome alternativo	zucchine-ripiene	
+Sardenaira	inserito	sardenaira	
+Pissalandrea	nome alternativo	sardenaira	
+Fugassin	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Castagnaccio ligure	nome alternativo	castagnaccio	
+Pandolce genovese	inserito	pandolce	
+Canestrelli di Torriglia	inserito	canestrelli	
+Amaretti di Sassello	nome alternativo	amaretti	
+Cubaita	nome alternativo	torrone	
+Gobeletti	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Basilico Genovese	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Aglio di Vessalico	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Prescinsêua	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Formaggetta della Valle Stura	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Sarasso	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Brusso	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Testa in cassetta di Gavi	scartato		nessuna scheda CREA: valori non verificabili
+Tagliatelle al ragù bolognese	già presente	tagliatelle-ragu	
+Tortellini in brodo	già presente	tortellini-brodo	
+Tortelloni di ricotta	inserito	tortelloni-ricotta	
+Lasagne verdi alla bolognese	nome alternativo	lasagne	
+Passatelli in brodo	già presente	passatelli-in-brodo	
+Cappelletti romagnoli	nome alternativo	tortellini-brodo	
+Anolini in brodo	nome alternativo	tortellini-brodo	
+Cappellacci di zucca ferraresi	già presente	tortelli-di-zucca	
+Pasticcio di maccheroni alla ferrarese	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Gramigna alla salsiccia	nome alternativo	pasta-salsiccia	
+Garganelli	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Strozzapreti romagnoli	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Pisarei e fasò	inserito	pisarei-e-faso	
+Tortelli alla lastra	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Erbazzone reggiano	già presente	erbazzone	
+Gnocco fritto	già presente	gnocco-fritto	
+Crescentine modenesi	nome alternativo	tigella	
+Tigelle	già presente	tigella	
+Piadina romagnola	già presente	piadina	
+Cassoni romagnoli	nome alternativo	crescione-erbe	
+Cotoletta alla bolognese	già presente	cotoletta-bolognese	
+Bollito misto emiliano	nome alternativo	bollito-misto	
+Zampone Modena	già presente	zampone-di-modena	
+Cotechino Modena	già presente	cotechino	
+Salama da sugo	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Castrato romagnolo	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Anguilla marinata di Comacchio	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Prosciutto di Parma	nome alternativo	prosciutto-crudo	
+Prosciutto di Modena	nome alternativo	prosciutto-crudo	
+Culatello di Zibello	già presente	culatello-di-zibello	
+Fiocchetto	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Spalla cotta di San Secondo	nome alternativo	prosciutto-cotto	
+Coppa Piacentina	nome alternativo	coppa	
+Pancetta Piacentina	nome alternativo	pancetta	
+Salame Felino	nome alternativo	salame	
+Mortadella Bologna	nome alternativo	mortadella	
+Ciccioli montanari	inserito	ciccioli	
+Mariola	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Parmigiano Reggiano	già presente	parmigiano	
+Squacquerone di Romagna	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Formaggio di Fossa di Sogliano	scartato		nessuna scheda CREA: valori non verificabili
+Casatella romagnola	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Raviggiolo	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Torta Barozzi	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Zuppa inglese	già presente	zuppa-inglese	
+Tenerina ferrarese	nome alternativo	torta-al-cioccolato	
+Pampapato di Ferrara	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Ciambella romagnola	nome alternativo	ciambellone	
+Bensone modenese	nome alternativo	ciambellone	
+Spongata di Busseto	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Amaretti di Modena	nome alternativo	amaretti	
+Savor	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Saba	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Aceto Balsamico Tradizionale di Modena	nome alternativo	aceto-balsamico	
+Aceto Balsamico Tradizionale di Reggio Emilia	nome alternativo	aceto-balsamico	
+Coppia ferrarese	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pane montanaro	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Patata di Bologna	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Scalogno di Romagna	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Ribollita	già presente	ribollita	
+Pappa al pomodoro	già presente	pappa-al-pomodoro	
+Panzanella	già presente	panzanella	
+Cacciucco alla livornese	già presente	cacciucco	
+Bistecca alla fiorentina	già presente	bistecca-alla-fiorentina	
+Lampredotto	nome alternativo	panino-lampredotto	
+Trippa alla fiorentina	già presente	trippa-alla-fiorentina	
+Peposo dell'Impruneta	inserito	peposo	
+Stracotto alla fiorentina	nome alternativo	brasato-al-barolo	
+Pici all'aglione	già presente	pici-all-aglione	
+Pappardelle al cinghiale	scartato		manca un valore affidabile per l'ingrediente principale (nessuna scheda CREA)
+Tortelli mugellani di patate	inserito	tortelli-di-patate	
+Tordelli lucchesi	nome alternativo	ravioli-al-ragu	
+Gnudi	inserito	gnudi	
+Acquacotta maremmana	già presente	acquacotta	
+Zuppa di farro della Garfagnana	già presente	zuppa-di-farro	
+Bordatino alla livornese	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torta co' bischeri	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Cecina toscana	nome alternativo	farinata-di-ceci	
+Castagnaccio toscano	già presente	castagnaccio	
+Schiacciata all'olio	nome alternativo	focaccia	
+Schiacciata con l'uva	inserito	schiacciata-uva	
+Pane sciocco toscano	nome alternativo	pane-toscano	
+Pane di Altopascio	nome alternativo	pane-toscano	
+Pane di patate della Garfagnana	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Finocchiona	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Sbriciolona	scartato		nessuna scheda CREA: valori non verificabili (si trova già tra i prodotti di marca)
+Lardo di Colonnata	già presente	lardo	
+Prosciutto Toscano	nome alternativo	prosciutto-crudo	
+Cinta Senese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Capocollo toscano	nome alternativo	coppa	
+Soprassata toscana	scartato		nessuna scheda CREA: valori non verificabili
+Biroldo della Garfagnana	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Buristo	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Mallegato	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Rigatino toscano	nome alternativo	pancetta	
+Pecorino Toscano	nome alternativo	pecorino-stagionato	
+Pecorino delle Balze Volterrane	nome alternativo	pecorino-stagionato	
+Pecorino di Pienza	nome alternativo	pecorino-stagionato	
+Marzolino del Chianti	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Raviggiolo del Mugello	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Cantucci di Prato	già presente	cantucci	
+Ricciarelli di Siena	già presente	ricciarelli	
+Panforte di Siena	già presente	panforte	
+Cavallucci	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Copate	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Befanini	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Brigidini di Lamporecchio	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torta della nonna	già presente	torta-della-nonna	
+Zuccotto fiorentino	inserito	zuccotto	
+Necci della Garfagnana	già presente	necci	
+Fagiolo di Sorana	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Fagiolo zolfino	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Cipolla di Certaldo	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Aglione della Valdichiana	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Farro della Garfagnana	nome alternativo	farro	
+Strangozzi al tartufo	nome alternativo	tagliolini-al-tartufo	
+Umbricelli	nome alternativo	pici-all-aglione	
+Ciriole alla ternana	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Pappardelle alla lepre	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Palombacci alla ghiotta	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Porchetta di Costano	nome alternativo	porchetta	
+Torta al testo	inserito	torta-al-testo	
+Crescia di Gubbio	nome alternativo	torta-al-testo	
+Pane di Terni	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Prosciutto di Norcia	nome alternativo	prosciutto-crudo	
+Capocollo umbro	nome alternativo	coppa	
+Salame Corallina	nome alternativo	salame	
+Coglioni di mulo	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Mazzafegati	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Barbozzo	nome alternativo	guanciale	
+Lombetto	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Pecorino di Norcia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Caciotta al tartufo	nome alternativo	caciotta	
+Ravaggiolo umbro	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Rocciata di Assisi	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torciglione	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pampepato di Terni	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Ciaramicola	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pinoccate	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Attorta	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Lenticchia di Castelluccio di Norcia	nome alternativo	lenticchie	
+Cipolla di Cannara	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Sedano nero di Trevi	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Patata rossa di Colfiorito	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Tartufo nero pregiato di Norcia	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Vincisgrassi	nome alternativo	lasagne	
+Olive all'ascolana	già presente	olive-all-ascolana	
+Cremini fritti	inserito	cremini-fritti	
+Maccheroncini di Campofilone	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Passatelli asciutti	nome alternativo	passatelli-in-brodo	
+Brodetto all'anconetana	nome alternativo	cacciucco	
+Brodetto alla fanese	nome alternativo	cacciucco	
+Brodetto alla sambenedettese	nome alternativo	cacciucco	
+Stoccafisso all'anconetana	nome alternativo	stoccafisso-accomodato	
+Coniglio in porchetta	inserito	coniglio-in-porchetta	
+Polenta con le spuntature	inserito	polenta-spuntature	
+Crescia sfogliata di Urbino	nome alternativo	torta-al-testo	
+Crescia brusca	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Ciambellone marchigiano	nome alternativo	ciambellone	
+Bostrengo	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Frustingo	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Calcioni marchigiani	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Cicerchiata	nome alternativo	struffoli	
+Beccute	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Ciauscolo	nome alternativo	salame	
+Prosciutto di Carpegna	nome alternativo	prosciutto-crudo	
+Salame di Fabriano	nome alternativo	salame	
+Mazzafegato di Fabriano	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Coppa di testa	scartato		nessuna scheda CREA: valori non verificabili
+Lonza marchigiana	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Casciotta d'Urbino	nome alternativo	caciotta	
+Pecorino dei Monti Sibillini	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Formaggio di fossa	scartato		nessuna scheda CREA: valori non verificabili
+Amandovolo	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Slanciati	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mela rosa dei Monti Sibillini	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Carciofo di Montelupone	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Spaghetti alla carbonara	già presente	pasta-carbonara	
+Bucatini all'amatriciana	già presente	pasta-amatriciana	
+Spaghetti cacio e pepe	già presente	pasta-cacio-pepe	
+Pasta alla gricia	già presente	pasta-alla-gricia	
+Rigatoni con la pajata	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Gnocchi alla romana	già presente	gnocchi-alla-romana	
+Fettuccine alla papalina	inserito	fettuccine-papalina	
+Saltimbocca alla romana	già presente	saltimbocca-alla-romana	
+Coda alla vaccinara	scartato		manca un valore affidabile per l'ingrediente principale (nessuna scheda CREA)
+Abbacchio alla scottadito	già presente	abbacchio-scottadito	
+Abbacchio alla cacciatora	inserito	abbacchio-cacciatora	
+Trippa alla romana	già presente	trippa-alla-romana	
+Coratella d'abbacchio	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Carciofi alla giudia	già presente	carciofi-alla-giudia	
+Carciofi alla romana	già presente	carciofi-alla-romana	
+Puntarelle con salsa d'alici	già presente	puntarelle-alla-romana	
+Fiori di zucca fritti	inserito	fiori-di-zucca-fritti	
+Supplì al telefono	già presente	suppli	
+Filetti di baccalà	già presente	baccala-fritto	
+Porchetta di Ariccia	nome alternativo	porchetta	
+Coppiette di Ariccia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Mortadella di Amatrice	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Guanciale amatriciano	nome alternativo	guanciale	
+Prosciutto di Bassiano	nome alternativo	prosciutto-crudo	
+Salsiccia di Monte San Biagio	nome alternativo	salsiccia	
+Pecorino Romano	già presente	pecorino-romano	
+Ricotta Romana	nome alternativo	ricotta-di-pecora	
+Caciotta di Amatrice	nome alternativo	caciotta	
+Conciato di San Vittore	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Marzolina	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Pane casareccio di Genzano	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pane di Lariano	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pizza bianca romana	già presente	pizza-bianca	
+Maritozzi con la panna	già presente	maritozzo-con-la-panna	
+Pangiallo romano	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Tozzetti	nome alternativo	cantucci	
+Ciambelline al vino	inserito	ciambelline-al-vino	
+Mostaccioli romani	inserito	mostaccioli	
+Crostata di ricotta e visciole	inserito	crostata-ricotta-visciole	
+Carciofo Romanesco del Lazio	nome alternativo	carciofi	
+Oliva di Gaeta	nome alternativo	olive-nere	
+Nocciola Romana	nome alternativo	nocciole	
+Castagna di Vallerano	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Maccheroni alla chitarra	nome alternativo	pasta-ragu	
+Arrosticini	già presente	arrosticini	
+Timballo abruzzese	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Scrippelle 'mbusse	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Virtù teramane	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Sagne e fagioli	nome alternativo	pasta-fagioli	
+Agnello cacio e ova	inserito	agnello-cacio-e-ova	
+Pecora alla callara	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Brodetto alla vastese	nome alternativo	cacciucco	
+Porchetta abruzzese	nome alternativo	porchetta	
+Mazzarelle teramane	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Pallotte cacio e ova	inserito	pallotte-cacio-e-ova	
+Ventricina del Vastese	nome alternativo	salame	
+Ventricina teramana	nome alternativo	salame	
+Mortadella di Campotosto	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Salame Aquila	nome alternativo	salame	
+Annoia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Pecorino di Farindola	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Canestrato di Castel del Monte	nome alternativo	pecorino-stagionato	
+Caciocavallo abruzzese	nome alternativo	caciocavallo	
+Scamorza abruzzese	nome alternativo	scamorza	
+Giuncata abruzzese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Parrozzo	inserito	parrozzo	
+Bocconotti abruzzesi	inserito	bocconotti	
+Ferratelle	inserito	ferratelle	
+Caggionetti	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Sise delle monache	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mostaccioli abruzzesi	nome alternativo	mostaccioli	
+Confetti di Sulmona	inserito	confetti	
+Torrone tenero al cioccolato aquilano	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Zafferano dell'Aquila	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Aglio rosso di Sulmona	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Lenticchia di Santo Stefano di Sessanio	nome alternativo	lenticchie	
+Ceci di Navelli	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Cavatelli al sugo di maiale	nome alternativo	pasta-ragu-napoletano	
+Crioli	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Taccozze e fagioli	nome alternativo	pasta-fagioli	
+Polenta con salsicce	già presente	polenta-e-salsiccia	
+Pezzata	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Torcinelli	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Pampanella	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Zuppa di cardi	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Brodetto termolese	nome alternativo	cacciucco	
+Ventricina di Montenero di Bisaccia	nome alternativo	salame	
+Salsiccia di Pietracatella	nome alternativo	salsiccia	
+Signora di Conca Casale	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Capocollo molisano	nome alternativo	coppa	
+Soppressata molisana	nome alternativo	soppressata	
+Caciocavallo di Agnone	nome alternativo	caciocavallo	
+Stracciata di Agnone	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Manteca molisana	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Scamorza molisana	nome alternativo	scamorza	
+Pecorino del Matese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Ostie di Agnone	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Cancelle	nome alternativo	ferratelle	
+Cippillati	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pepatelli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Caragnoli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mostaccioli molisani	nome alternativo	mostaccioli	
+Fiadoni	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pizza Margherita	già presente	pizza-margherita	
+Pizza Marinara	già presente	pizza-marinara	
+Pizza fritta	già presente	pizza-fritta	
+Calzone napoletano	già presente	calzone	
+Spaghetti alle vongole	già presente	pasta-alle-vongole	
+Spaghetti alla Nerano	già presente	spaghetti-alla-nerano	
+Pasta e patate con provola	già presente	pasta-e-patate	
+Genovese napoletana	già presente	pasta-alla-genovese	
+Ragù napoletano	già presente	pasta-ragu-napoletano	
+Ziti lardiati	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Scialatielli ai frutti di mare	già presente	pasta-allo-scoglio	
+Gnocchi alla sorrentina	già presente	gnocchi-sorrentina	
+Sartù di riso	già presente	sartu-di-riso	
+Parmigiana di melanzane	già presente	parmigiana-melanzane	
+Gateau di patate	già presente	gateau-di-patate	
+Crocchè di patate	già presente	crocchette-patate	
+Frittatine di pasta	già presente	frittatina-di-pasta	
+Impepata di cozze	già presente	impepata-di-cozze	
+Polpo alla luciana	già presente	polpo-alla-luciana	
+Salsiccia e friarielli	già presente	salsiccia-e-friarielli	
+Braciole al ragù	già presente	braciole-al-sugo	
+Casatiello napoletano	già presente	casatiello	
+Tortano	già presente	casatiello	
+Taralli sugna e pepe	inserito	taralli-sugna-pepe	
+Pane cafone	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Mozzarella di Bufala Campana	già presente	mozzarella-bufala	
+Provolone del Monaco	nome alternativo	provolone	
+Caciocavallo Podolico	nome alternativo	caciocavallo	
+Fior di latte di Agerola	già presente	mozzarella	
+Ricotta di fuscella	nome alternativo	ricotta	
+Conciato Romano	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Salame Napoli	nome alternativo	salame	
+Soppressata di Gioi	nome alternativo	soppressata	
+Capicollo campano	nome alternativo	coppa	
+Lardo di maiale nero casertano	nome alternativo	lardo	
+Sfogliatella riccia	già presente	sfogliatella	
+Sfogliatella frolla	nome alternativo	sfogliatella	
+Babà napoletano	già presente	baba	
+Pastiera napoletana	già presente	pastiera-napoletana	
+Struffoli	già presente	struffoli	
+Zeppole di San Giuseppe	già presente	zeppola-di-san-giuseppe	
+Delizia al limone	già presente	delizia-al-limone	
+Torta caprese	già presente	torta-caprese	
+Roccocò	inserito	roccoco	
+Mustaccioli napoletani	nome alternativo	mostaccioli	
+Susamielli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Chiacchiere	già presente	chiacchiere-di-carnevale	
+Sanguinaccio dolce	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pomodoro San Marzano	nome alternativo	pelati	
+Pomodorino del Piennolo del Vesuvio	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Limone Costa d'Amalfi	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Mela Annurca Campana	nome alternativo	mela	
+Fico Bianco del Cilento	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Nocciola di Giffoni	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Orecchiette alle cime di rapa	già presente	orecchiette-cime-di-rapa	
+Orecchiette al ragù di braciole	nome alternativo	pasta-ragu-napoletano	
+Cavatelli con cozze e fagioli	inserito	cavatelli-cozze-fagioli	
+Tiella barese	già presente	tiella-riso-patate-cozze	
+Fave e cicorie	già presente	fave-e-cicoria	
+Ciceri e tria	già presente	ciceri-e-tria	
+Bombette pugliesi	inserito	bombette	
+Gnummareddi	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Braciole al sugo	già presente	braciole-al-sugo	
+Polpo alla pignata	nome alternativo	polpo-alla-luciana	
+Cozze arraganate	nome alternativo	cozze-gratinate	
+Panzerotti pugliesi	già presente	panzerotto	
+Focaccia barese	già presente	focaccia-barese	
+Puccia salentina	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pitta di patate	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Rustico leccese	già presente	rustico-leccese	
+Taralli pugliesi	già presente	taralli	
+Friselle	inserito	frisella-pomodoro	
+Pane di Altamura	già presente	pane-di-altamura	
+Pane di Laterza	nome alternativo	pane-di-altamura	
+Burrata di Andria	già presente	burrata	
+Stracciatella pugliese	già presente	stracciatella-di-burrata	
+Canestrato Pugliese	nome alternativo	pecorino-stagionato	
+Caciocavallo Silano	nome alternativo	caciocavallo	
+Cacioricotta pugliese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Giuncata pugliese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Capocollo di Martina Franca	nome alternativo	coppa	
+Salsiccia a punta di coltello	nome alternativo	salsiccia	
+Zampina di Sammichele	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Musciska	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Pasticciotto leccese	già presente	pasticciotto	
+Cartellate	già presente	cartellate	
+Purceddhruzzi	nome alternativo	struffoli	
+Sasanelli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Bocconotti pugliesi	nome alternativo	bocconotti	
+Mandorle atterrate	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Tette delle monache di Altamura	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Mustazzoli salentini	nome alternativo	mostaccioli	
+Cipolla rossa di Acquaviva delle Fonti	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Carota di Polignano	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Cima di rapa pugliese	già presente	cime-rapa	
+Pasta con i peperoni cruschi	scartato		manca un valore affidabile per l'ingrediente principale (nessuna scheda CREA)
+Strascinati con mollica e peperoni	scartato		manca un valore affidabile per l'ingrediente principale (nessuna scheda CREA)
+Lagane e ceci	nome alternativo	pasta-ceci	
+Cavatelli con cacioricotta	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Crapiata materana	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Ciaudedda	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Agnello alla pastorale	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Baccalà alla lucana	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Rafanata	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pane di Matera	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Stazzata	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Focaccia lucana	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Peperoni di Senise	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Lucanica di Picerno	nome alternativo	salsiccia	
+Salsiccia pezzente	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Soppressata di Rivello	nome alternativo	soppressata	
+Capocollo lucano	nome alternativo	coppa	
+Caciocavallo Podolico della Basilicata	nome alternativo	caciocavallo	
+Canestrato di Moliterno	nome alternativo	pecorino-stagionato	
+Pecorino di Filiano	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Toma lucana	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Strazzate	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Calzoncelli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Taralli al naspro	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Panzerotti dolci di castagne	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Melanzana Rossa di Rotonda	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Fagiolo di Sarconi	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Fileja alla 'nduja	nome alternativo	pasta-nduja	
+Maccheroni al ferretto	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Mparrettati	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Pasta e patate ara tijeddra	nome alternativo	pasta-e-patate	
+Lagane e cicciari	nome alternativo	pasta-ceci	
+Stroncatura	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Stocco alla mammolese	nome alternativo	stoccafisso-alla-messinese	
+Pesce spada alla ghiotta	inserito	pesce-spada-ghiotta	
+Morzello catanzarese	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Frittule calabresi	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Pipi e patate	inserito	pipi-e-patate	
+Melanzane ripiene alla calabrese	già presente	melanzane-ripiene	
+Pitta 'mpigliata	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pitta china	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pitta di San Martino	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pane di Cerchiara	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+'Nduja di Spilinga	già presente	nduja	
+Soppressata di Calabria	inserito	soppressata	
+Capocollo di Calabria	nome alternativo	coppa	
+Salsiccia di Calabria	nome alternativo	salsiccia	
+Pancetta di Calabria	nome alternativo	pancetta	
+Pecorino Crotonese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Pecorino del Monte Poro	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Butirro calabrese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Ricotta affumicata calabrese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Tartufo di Pizzo	già presente	tartufo-gelato	
+Mostaccioli di Soriano	nome alternativo	mostaccioli	
+Cuddrurieddri cosentini	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Turdilli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Scalille	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Susumelle	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Chinulille	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Nacatole	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Cipolla Rossa di Tropea	nome alternativo	cipolle	
+Bergamotto di Reggio Calabria	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Cedro di Santa Maria del Cedro	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Liquirizia di Calabria	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Fico Dottato di Cosenza	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Patata della Sila	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Pasta alla Norma	già presente	pasta-alla-norma	
+Pasta con le sarde	già presente	pasta-con-le-sarde	
+Anelletti al forno	inserito	anelletti-al-forno	
+Pasta 'ncasciata	già presente	pasta-ncasciata	
+Spaghetti alla carrettiera	inserito	pasta-carrettiera	
+Busiate al pesto trapanese	già presente	pasta-pesto-trapanese	
+Cous cous alla trapanese	inserito	cous-cous-trapanese	
+Arancini al ragù	già presente	arancino	
+Arancine al burro	già presente	arancino-burro	
+Panelle e crocchè	già presente	pane-e-panelle	
+Sfincione palermitano	già presente	sfincione	
+Scaccia ragusana	inserito	scaccia-ragusana	
+Impastata	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Crispelle con la ricotta	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Caponata siciliana	già presente	caponata	
+Parmigiana siciliana	già presente	parmigiana-melanzane	
+Sarde a beccafico	già presente	sarde-a-beccafico	
+Involtini di pesce spada	già presente	involtini-pesce-spada	
+Falsomagro	inserito	falsomagro	
+Stigghiola	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Pani ca meusa	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Frittola palermitana	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Maccu di fave	inserito	maccu-di-fave	
+Pane nero di Castelvetrano	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pane di Monreale	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pagnotta del Dittaino	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Ragusano	scartato		nessuna scheda CREA: valori non verificabili
+Pecorino Siciliano	inserito	pecorino-siciliano	
+Piacentinu Ennese	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Vastedda della Valle del Belìce	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Provola dei Nebrodi	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Maiorchino	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Tuma persa	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Ricotta infornata	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Salame Sant'Angelo	nome alternativo	salame	
+Suino nero dei Nebrodi	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Cannoli siciliani	già presente	cannolo	
+Cassata siciliana	già presente	cassata-siciliana	
+Cassatelle di Agira	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Cassatelle di ricotta	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Granita siciliana con brioche	già presente	granita-e-brioche	
+Frutta Martorana	nome alternativo	paste-di-mandorla	
+Buccellato siciliano	inserito	buccellato	
+Paste di mandorla	già presente	paste-di-mandorla	
+Biancomangiare	inserito	biancomangiare	
+Gelo di mellone	inserito	gelo-di-mellone	
+Iris fritta	inserito	iris-fritta	
+Genovesi ericine	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Minne di Sant'Agata	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Rame di Napoli	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torrone di Caltanissetta	nome alternativo	torrone	
+Pistacchio Verde di Bronte	nome alternativo	pistacchi	
+Mandorla di Avola	nome alternativo	mandorle	
+Arancia Rossa di Sicilia	nome alternativo	arancia	
+Limone Interdonato di Messina	scartato		varietà o zona d'origine di frutta, verdura o legumi: stessi valori dell'alimento generico, che c'è già
+Cappero di Pantelleria	nome alternativo	capperi	
+Pomodoro di Pachino	nome alternativo	pomodori	
+Ficodindia dell'Etna	già presente	fichi-d-india	
+Cioccolato di Modica	nome alternativo	cioccolato-fondente	
+Culurgiones d'Ogliastra	già presente	culurgiones	
+Malloreddus alla campidanese	già presente	malloreddus	
+Fregula con arselle	già presente	fregola-arselle	
+Lorighittas	scartato		è un formato di pasta: si registra il condimento (es. Pasta al ragù)
+Filindeu	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Zuppa gallurese	già presente	zuppa-gallurese	
+Pane frattau	inserito	pane-frattau	
+Porceddu arrosto	scartato		manca un valore affidabile per l'ingrediente principale (nessuna scheda CREA)
+Agnello con carciofi	inserito	agnello-carciofi	
+Sa cordula	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Sa trattalia	scartato		frattaglie o carni che il dizionario non ha (nessun valore affidabile)
+Burrida alla cagliaritana	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Bottarga di muggine	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Pane carasau	già presente	pane-carasau	
+Pane guttiau	nome alternativo	pane-carasau	
+Civraxiu	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Coccoi pintau	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Pistoccu	scartato		pane comune: i valori sono quelli di «Pane», che c'è già
+Panada	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Pecorino Sardo	nome alternativo	pecorino-stagionato	
+Fiore Sardo	nome alternativo	pecorino-stagionato	
+Casizolu	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Casu marzu	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Peretta sarda	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Ricotta mustia	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Prosciutto di Villagrande Strisaili	nome alternativo	prosciutto-crudo	
+Salsiccia sarda	nome alternativo	salsiccia	
+Mustela	scartato		formaggio o salume di piccola produzione, senza scheda CREA
+Seadas	già presente	seadas	
+Pardulas	inserito	pardulas	
+Pabassinas	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Amaretti sardi	nome alternativo	amaretti	
+Gueffus	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Candelaus	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Copulettas	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Bianchini	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Aranzada	scartato		troppo locale: poco conosciuto fuori dalla sua zona
+Torrone di Tonara	nome alternativo	torrone	
+Carciofo Spinoso di Sardegna	nome alternativo	carciofi	
+Zafferano di Sardegna	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo
+Mirto di Sardegna	scartato		ingrediente usato in quantità minime o condimento: non si registra da solo

@@ -1,0 +1,282 @@
+// Prodotti e piatti dall'elenco dei Prodotti Agroalimentari Tradizionali (PAT) di Mattia, 823 nomi regione per regione (terza parte di dishes.js:
+// stesse regole, vedi la sua intestazione e quella di dishesItaly.js). Dell'elenco entrano solo le cose che una persona può davvero trovarsi a
+// registrare; le varianti quasi uguali diventano NOMI ALTERNATIVI di una voce che c'è già (PAT_ALIASES), il resto è scartato con il suo motivo
+// (docs/superpowers/specs/2026-12-09-piatti-pat-design.md).
+//
+//  - PAT_INGREDIENTS: alimenti che mancavano, con i valori misurati dal CREA (alimentinutrizione.it, letti il 9/12/2026; codice in `source`).
+//    Formaggi e salumi senza una scheda CREA (Castelmagno, Montasio, Piave, Squacquerone, Finocchiona…) NON entrano: i loro valori non si
+//    possono verificare, e quasi tutti si trovano già tra i prodotti di marca.
+//  - PAT_DISHES: ricette tipiche calcolate da dishFromRecipe (foods.js), con le stesse stime di cottura di dishesItaly.js. Sostituzioni dichiarate:
+//    il casera è l'asiago (come in dishesItaly.js); la farina di grano saraceno è il grano saraceno CREA (la farina integrale ha la stessa
+//    composizione del chicco); la sugna è il lardo; le visciole sono la marmellata; l'amido dei budini è la farina 00; la ricotta affumicata è la
+//    ricotta; la frisella è semola cotta e seccata (55 g di semola fanno una frisella da 60 g, che si bagna prima di condirla).
+// Gli id non cambiano mai (test/fixtures/food-ids.json).
+import { PASTA_SHAPES } from './dishes.js';
+
+/** I valori per 100 g di una scheda CREA (come in dishes.js): il sodio (mg) diventa sale (g) = sodio × 2,5 / 1000; null = sconosciuto. */
+function crea(code, kcal, protein, carbs, fat, fiberG, sugarsG, sodiumMg) {
+  const per100g = { kcal, protein, carbs, fat };
+  if (fiberG !== null) per100g.fiberG = fiberG;
+  if (sugarsG !== null) per100g.sugarsG = sugarsG;
+  if (sodiumMg !== null) per100g.saltG = Math.round((sodiumMg * 2.5) / 100) / 10;
+  return { source: `CREA ${code}`, per100g };
+}
+
+// codice CREA | kcal, proteine, carboidrati, grassi, fibre, zuccheri, sodio mg
+export const PAT_INGREDIENTS = [
+  { id: 'pecorino-stagionato', name: 'Pecorino stagionato', ...crea('166050', 404, 28.8, 0.2, 32, 0, 0.2, 1800), portions: [{ label: '1 fetta', grams: 30 }, { label: '1 cucchiaio grattugiato', grams: 10 }],
+    aliases: ['pecorino sardo', 'fiore sardo', 'pecorino toscano', 'pecorino di pienza', 'pecorino delle balze volterrane', 'canestrato pugliese', 'canestrato di moliterno', 'canestrato di castel del monte'] },
+  { id: 'pecorino-siciliano', name: 'Pecorino siciliano', ...crea('166070', 427, 28.9, 2.4, 33.6, 0, 2.4, 450), portions: [{ label: '1 fetta', grams: 30 }], aliases: ['pecorino pepato', 'tuma'] },
+  { id: 'soppressata', name: 'Soppressata', ...crea('110740', 377, 34.2, 0.9, 26.3, 0, 0.9, null), portions: [{ label: '1 fetta', grams: 10 }],
+    aliases: ['soppressata calabrese', 'soppressata di calabria', 'soppressata molisana', 'soppressata di gioi', 'soppressata di rivello', 'sopressata'] },
+  { id: 'ciccioli', name: 'Ciccioli', ...crea('110130', 636, 45.2, 0, 50.6, 0, null, 640), portions: [{ label: '1 porzione', grams: 20 }], aliases: ['ciccioli montanari', 'cicciole', 'sfrizzoli'] },
+  { id: 'cardi', name: 'Cardi (lessati)', ...crea('005195', 22, 1, 2.9, 0.2, 2.5, 2.5, 17), aliases: ['cardo', 'cardo gobbo', 'gobbi'] },
+  { id: 'fiori-di-zucca', name: 'Fiori di zucca', ...crea('005330', 18, 1.7, 0.5, 0.4, 2.8, 0.5, null), portions: [{ label: '1 fiore', grams: 5 }], aliases: ['fiori di zucchina'] },
+  { id: 'fave-secche', name: 'Fave secche (crude)', ...crea('004410', 331, 21.3, 52.8, 2.1, 14.7, 4.5, null), aliases: ['fave decorticate', 'fave sgusciate secche'] },
+  { id: 'grano-saraceno', name: 'Grano saraceno', ...crea('000050', 329, 12.4, 61.2, 3.3, 10, null, 1), aliases: ['farina di grano saraceno', 'saraceno'] },
+];
+
+/** Un piatto: id, nome, ricetta per una persona [[ingrediente, grammi]], e facoltativi cooked (peso finito), aliases, portions, course. */
+const d = (id, name, recipe, extra = {}) => ({ id, name, recipe, ...extra });
+const SHAPES = [...PASTA_SHAPES, 'bigoli', 'cavatelli', 'anelletti'];
+// Il sugo di un primo di pasta secca: 180 g di pasta cotta = 80 g di pasta cruda (come in dishesItaly.js).
+const P = ['pasta-cotta', 180];
+// La pasta all'uovo per una persona: 80 g secca + l'acqua che assorbe.
+const PU = [['pasta-uovo', 80], ['acqua', 110]];
+// La pasta frolla: farina, burro, zucchero, uovo (2 : 1 : 0,8 : 0,4), come in dishesItaly.js.
+const frolla = grams => [['farina-00', Math.round(grams * 0.48)], ['burro', Math.round(grams * 0.24)], ['zucchero', Math.round(grams * 0.19)], ['uovo', Math.round(grams * 0.09)]];
+const one = (label, grams) => [{ label, grams }];
+const pieces = (many, manyGrams, single, singleGrams) => [{ label: many, grams: manyGrams }, { label: single, grams: singleGrams }];
+const primo = { course: 'primo' };
+
+export const PAT_DISHES = [
+  // ---------- Primi ----------
+  d('panissa-vercellese', 'Panissa', [['riso-cotto', 180], ['fagioli-scatola', 60], ['salame', 20], ['lardo', 5], ['cipolle', 15]], { ...primo, cooked: 270,
+    aliases: ['panissa vercellese', 'paniscia', 'paniscia novarese', 'risotto con fagioli e salame'] }),
+  d('seupa-valpellinentze', 'Zuppa alla valpellinentze', [['pane-bianco', 60], ['cavolo-cappuccio', 100], ['fontina', 50], ['burro', 15], ['acqua', 150]], { ...primo, cooked: 300,
+    aliases: ['seupa à la vapelenentse', 'seupa valpellinentze', 'zuppa di pane e fontina', 'zuppa valdostana'] }),
+  d('polenta-taragna', 'Polenta taragna', [['grano-saraceno', 30], ['farina-polenta', 50], ['acqua', 300], ['burro', 20], ['asiago', 50]], { ...primo, cooked: 380, aliases: ['taragna'] }),
+  d('casoncelli', 'Casoncelli burro e salvia', [['farina-00', 50], ['uovo', 25], ['salsiccia', 30], ['pangrattato', 10], ['parmigiano', 15], ['amaretti', 3], ['uvetta', 3], ['burro', 20], ['pancetta', 10], ['acqua', 30]],
+    { ...primo, cooked: 190, aliases: ['casoncelli alla bergamasca', 'casonsei', 'casoncelli bresciani', 'scarpinocc'] }),
+  d('riso-alla-pilota', 'Riso alla pilota', [['riso-cotto', 180], ['salsiccia', 50], ['burro', 10], ['parmigiano', 15]], { ...primo, cooked: 245, aliases: ['riso con il pesto', 'riso alla pilota mantovano'] }),
+  d('strangolapreti', 'Strangolapreti', [['pane-bianco', 50], ['spinaci', 100], ['uovo', 20], ['latte-ps', 30], ['farina-00', 10], ['parmigiano', 15], ['burro', 15]], { ...primo, cooked: 200,
+    aliases: ['strangolapreti trentini', 'strozzapreti trentini', 'gnocchi di pane e spinaci'] }),
+  d('bigoli-anatra', "Bigoli con l'anatra", [P, ['anatra', 60], ['cipolle', 15], ['burro', 5], ['olio-evo', 5]], { cooked: 245, related: SHAPES, aliases: ['bigoli al ragù d\'anatra', 'pasta al ragù d\'anatra'] }),
+  d('cjalsons', 'Cjalsons', [['farina-00', 40], ['uovo', 10], ['patate-lesse', 60], ['ricotta', 20], ['uvetta', 5], ['zucchero', 3], ['burro', 20], ['acqua', 20]], { ...primo, cooked: 170,
+    aliases: ['cjarsons', 'cjalsons carnici', 'agnolotti carnici'] }),
+  d('gnocchi-di-susine', 'Gnocchi di susine', [['patate-lesse', 100], ['farina-00', 30], ['uovo', 10], ['prugne', 60], ['zucchero', 5], ['burro', 15], ['pangrattato', 10]], { ...primo, cooked: 225,
+    aliases: ['gnocchi di prugne', 'gnocchi con le susine'] }),
+  d('orzotto', 'Orzotto alle verdure', [['orzo', 70], ['zucchine', 50], ['carote', 30], ['cipolle', 10], ['burro', 10], ['parmigiano', 15], ['acqua', 170]], { ...primo, cooked: 300,
+    aliases: ['orzotto', 'orzotto alla friulana'] }),
+  d('testaroli-al-pesto', 'Testaroli al pesto', [['farina-00', 70], ['acqua', 90], ['pesto', 25], ['parmigiano', 5]], { ...primo, cooked: 230, aliases: ['testaroli', 'testaroli della lunigiana'] }),
+  d('tortelloni-ricotta', 'Tortelloni ricotta e spinaci', [['farina-00', 50], ['uovo', 25], ['ricotta', 60], ['spinaci', 30], ['parmigiano', 15], ['burro', 15], ['acqua', 25]], { ...primo, cooked: 210,
+    aliases: ['tortelloni di ricotta', 'tortelloni burro e salvia', 'ravioli ricotta e spinaci'] }),
+  d('pisarei-e-faso', 'Pisarei e fasò', [['pangrattato', 40], ['farina-00', 40], ['acqua', 100], ['fagioli-scatola', 80], ['pelati', 60], ['pancetta', 15], ['cipolle', 10], ['olio-evo', 5]],
+    { ...primo, cooked: 320, aliases: ['pisarei e fagioli', 'pisarei'] }),
+  d('tortelli-di-patate', 'Tortelli di patate', [['farina-00', 50], ['uovo', 25], ['patate-lesse', 80], ['parmigiano', 10], ['burro', 15], ['acqua', 25]], { ...primo, cooked: 200,
+    aliases: ['tortelli mugellani', 'tortelli mugellani di patate', 'tortelli di patate al burro'] }),
+  d('gnudi', 'Gnudi ricotta e spinaci', [['ricotta', 100], ['spinaci', 100], ['uovo', 20], ['parmigiano', 20], ['farina-00', 10], ['burro', 15]], { ...primo, cooked: 220,
+    aliases: ['gnudi', 'malfatti', 'gnocchi di ricotta e spinaci'] }),
+  d('fettuccine-papalina', 'Fettuccine alla papalina', [...PU, ['prosciutto-cotto', 30], ['piselli-surgelati', 30], ['uovo', 25], ['parmigiano', 15], ['burro', 10]], { ...primo, cooked: 290 }),
+  d('cavatelli-cozze-fagioli', 'Cavatelli cozze e fagioli', [P, ['cozze', 80], ['fagioli-scatola', 60], ['pomodori', 50], ['olio-evo', 10]], { cooked: 360, related: SHAPES,
+    aliases: ['pasta cozze e fagioli', 'pasta fagioli e cozze'] }),
+  d('anelletti-al-forno', 'Anelletti al forno', [['pasta-cotta', 150], ['ragu', 100], ['piselli-surgelati', 20], ['caciocavallo', 15], ['uovo-sodo', 10], ['pangrattato', 5]], { ...primo, cooked: 290,
+    aliases: ['timballo di anelletti', 'pasta al forno siciliana'] }),
+  d('pasta-carrettiera', 'Pasta alla carrettiera', [P, ['pomodori', 100], ['aglio', 3], ['olio-evo', 15], ['pecorino-romano', 10]], { related: SHAPES, aliases: ['spaghetti alla carrettiera'] }),
+  d('cous-cous-trapanese', 'Cous cous alla trapanese', [['couscous-cotto', 150], ['merluzzo', 60], ['gamberi', 40], ['pelati', 60], ['cipolle', 10], ['mandorle', 5], ['olio-evo', 10]],
+    { ...primo, cooked: 320, aliases: ['cuscus trapanese', 'cous cous di pesce'] }),
+  d('maccu-di-fave', 'Maccu di fave', [['fave-secche', 60], ['acqua', 250], ['cipolle', 15], ['olio-evo', 10]], { ...primo, cooked: 280, aliases: ['macco di fave', 'maccu', 'purea di fave secche'] }),
+  d('pane-frattau', 'Pane frattau', [['pane-carasau', 50], ['pelati', 100], ['pecorino-romano', 20], ['uovo', 50], ['acqua', 60]], { cooked: 260, portions: one('1 piatto', 260) }),
+
+  // ---------- Secondi ----------
+  d('carbonada-valdostana', 'Carbonada valdostana', [['manzo-magro', 180], ['cipolle', 80], ['burro', 10], ['farina-00', 5]], { cooked: 220, aliases: ['carbonade', 'carbonata valdostana'] }),
+  d('costoletta-valdostana', 'Costoletta alla valdostana', [['vitello', 150], ['fontina', 30], ['uovo', 15], ['pangrattato', 20], ['burro', 20]], { cooked: 210,
+    aliases: ['cotoletta alla valdostana', 'costolette alla valdostana', 'cotoletta con la fontina'] }),
+  d('fonduta-valdostana', 'Fonduta valdostana', [['fontina', 100], ['latte-intero', 50], ['burro', 10], ['tuorlo', 20]], { cooked: 170, aliases: ['fonduta', 'fondue di fontina'],
+    portions: one('1 porzione (senza pane)', 170) }),
+  d('cima-alla-genovese', 'Cima alla genovese', [['vitello', 80], ['uovo', 25], ['piselli-surgelati', 20], ['parmigiano', 10], ['pane-bianco', 10]], { cooked: 135,
+    aliases: ['cima ripiena', 'cima genovese'] }),
+  d('coniglio-alla-ligure', 'Coniglio alla ligure', [['coniglio', 150], ['olive-nere', 15], ['pinoli', 5], ['olio-evo', 10], ['cipolle', 20]], { cooked: 160,
+    aliases: ['coniglio con olive e pinoli', 'coniglio olive e pinoli'] }),
+  d('stoccafisso-accomodato', 'Stoccafisso accomodato', [['stoccafisso', 150], ['patate', 100], ['pelati', 80], ['olive-nere', 15], ['pinoli', 5], ['olio-evo', 15]], { cooked: 320,
+    aliases: ['stocco accomodato', "stoccafisso all'anconetana", 'stoccafisso con patate'] }),
+  d('peposo', 'Peposo', [['manzo-magro', 200], ['aglio', 3]], { cooked: 150, aliases: ["peposo dell'impruneta", 'spezzatino al pepe'] }),
+  d('coniglio-in-porchetta', 'Coniglio in porchetta', [['coniglio', 150], ['pancetta', 20], ['aglio', 2], ['olio-evo', 10]], { cooked: 140, aliases: ['coniglio ripieno al finocchietto'] }),
+  d('polenta-spuntature', 'Polenta con le spuntature', [['polenta-cotta', 250], ['costine-maiale', 100], ['pelati', 100], ['olio-evo', 5], ['parmigiano', 10]], { cooked: 420,
+    aliases: ['polenta e spuntature', 'polenta con costine al sugo'] }),
+  d('abbacchio-cacciatora', 'Abbacchio alla cacciatora', [['agnello', 180], ['olio-evo', 10], ['acciughe-sottolio', 3], ['aglio', 3]], { cooked: 140, aliases: ['agnello alla cacciatora'] }),
+  d('agnello-cacio-e-ova', 'Agnello cacio e uova', [['agnello', 180], ['uovo', 30], ['pecorino-romano', 15], ['olio-evo', 10]], { cooked: 175, aliases: ['agnello cacio e ova'] }),
+  d('pallotte-cacio-e-ova', 'Pallotte cacio e uova', [['pane-bianco', 40], ['pecorino-romano', 30], ['uovo', 30], ['latte-ps', 20], ['olio-semi', 10], ['passata', 80]], { cooked: 200,
+    aliases: ['pallotte cacio e ova', 'polpette cacio e uova', 'polpette di formaggio al sugo'] }),
+  d('bombette', 'Bombette pugliesi', [['lonza-maiale', 120], ['caciocavallo', 25], ['pancetta', 10]], { cooked: 125, aliases: ['bombette', 'involtini di capocollo'],
+    portions: pieces('4 bombette', 125, '1 bombetta', 31) }),
+  d('pesce-spada-ghiotta', 'Pesce spada alla ghiotta', [['pesce-spada', 150], ['pelati', 100], ['olive-verdi', 15], ['capperi', 5], ['cipolle', 20], ['pinoli', 5], ['uvetta', 5], ['olio-evo', 10]],
+    { cooked: 260, aliases: ['pesce spada alla messinese'] }),
+  d('falsomagro', 'Falsomagro', [['manzo-magro', 120], ['macinato-manzo', 20], ['uovo-sodo', 20], ['salame', 10], ['caciocavallo', 10], ['pelati', 60], ['olio-evo', 5]], { cooked: 200,
+    aliases: ['farsumagru', 'braciolone siciliano', 'rollè di carne ripieno'] }),
+  d('agnello-carciofi', 'Agnello con carciofi', [['agnello', 180], ['carciofi', 150], ['olio-evo', 15], ['cipolle', 20]], { cooked: 260, aliases: ['agnello e carciofi'] }),
+  d('fiori-di-zucca-fritti', 'Fiori di zucca fritti', [['fiori-di-zucca', 20], ['mozzarella', 40], ['acciughe-sottolio', 8], ['farina-00', 25], ['acqua', 30], ['olio-semi', 15]], { cooked: 130,
+    aliases: ['fiori di zucca ripieni', 'fiori di zucchina fritti', 'fiori di zucca in pastella'], portions: pieces('4 fiori', 130, '1 fiore', 33) }),
+
+  // ---------- Contorni, antipasti e street food ----------
+  d('sciatt', 'Sciatt', [['grano-saraceno', 40], ['farina-00', 15], ['acqua', 50], ['asiago', 40], ['olio-semi', 15]], { cooked: 140, aliases: ['sciatt valtellinesi', 'frittelle di grano saraceno'],
+    portions: pieces('8 sciatt', 140, '1 sciatt', 18) }),
+  d('tortel-di-patate', 'Tortel di patate', [['patate', 150], ['farina-00', 15], ['olio-semi', 20]], { cooked: 140, aliases: ['tortel de patate', 'frittella di patate', 'rösti'] }),
+  d('pipi-e-patate', 'Peperoni e patate', [['peperoni', 150], ['patate', 150], ['olio-evo', 20]], { cooked: 200, aliases: ['pipi e patate', 'patate e peperoni in padella'] }),
+  d('frisella-pomodoro', 'Frisella al pomodoro', [['semola', 55], ['acqua', 50], ['pomodori', 100], ['olio-evo', 10]], { aliases: ['friselle', 'frisa', 'frisella condita', 'frisa col pomodoro'],
+    portions: one('1 frisella condita', 215) }),
+  d('sardenaira', 'Sardenaira', [['farina-00', 100], ['acqua', 60], ['olio-evo', 15], ['passata', 60], ['acciughe-sottolio', 10], ['olive-nere', 15], ['cipolle', 20]], { cooked: 250,
+    aliases: ['pissalandrea', "pizza all'andrea", 'piscialandrea', 'pizza ligure'], portions: pieces('1 porzione', 250, '1 trancio', 100) }),
+  d('torta-al-testo', 'Torta al testo', [['farina-00', 100], ['acqua', 55], ['olio-evo', 5]], { cooked: 150, aliases: ['crescia', 'crescia di gubbio', 'torta al testo umbra'],
+    portions: pieces('1 torta intera', 150, '1 spicchio (1/4)', 38) }),
+  d('scaccia-ragusana', 'Scaccia ragusana', [['semola', 80], ['acqua', 45], ['olio-evo', 10], ['pelati', 60], ['caciocavallo', 25]], { cooked: 200, aliases: ['scaccia'],
+    portions: pieces('1 porzione', 200, '1 trancio', 100) }),
+  d('taralli-sugna-pepe', 'Taralli sugna e pepe', [['farina-00', 55], ['lardo', 15], ['mandorle', 12], ['acqua', 25]], { cooked: 95, aliases: ['taralli napoletani', 'tarallo sugna e pepe'],
+    portions: one('1 tarallo', 60) }),
+  d('mostarda', 'Mostarda di frutta', [['pera', 50], ['mela', 50], ['zucchero', 60]], { cooked: 110, aliases: ['mostarda di cremona', 'mostarda di mantova', 'mostarda di voghera', 'mostarda'],
+    portions: one('1 cucchiaio', 15) }),
+
+  // ---------- Dolci ----------
+  d('krumiri', 'Krumiri', [['farina-00', 40], ['burro', 25], ['zucchero', 20], ['uovo', 15]], { cooked: 92, aliases: ['krumiri di casale'], portions: pieces('3 krumiri', 30, '1 krumiro', 10) }),
+  d('paste-di-meliga', 'Paste di meliga', [['farina-00', 25], ['farina-polenta', 20], ['burro', 25], ['zucchero', 20], ['uovo', 10]], { cooked: 93,
+    aliases: ['biscotti di meliga', 'meliga'], portions: pieces('3 biscotti', 30, '1 biscotto', 10) }),
+  d('gianduiotti', 'Gianduiotti', [['cioccolato-latte', 70], ['nocciole', 30]], { aliases: ['gianduiotto', 'cioccolatini gianduia'], portions: pieces('3 gianduiotti', 30, '1 gianduiotto', 10) }),
+  d('marron-glace', 'Marron glacé', [['castagne-lesse', 60], ['zucchero', 40]], { cooked: 85, aliases: ['marroni canditi', 'marron glace'], portions: one('1 marron glacé', 20) }),
+  d('torta-paradiso', 'Torta paradiso', [['farina-00', 30], ['zucchero', 25], ['burro', 25], ['uovo', 25]], { cooked: 95, portions: one('1 fetta', 60) }),
+  d('torta-grano-saraceno', 'Torta di grano saraceno', [['grano-saraceno', 15], ['nocciole', 15], ['zucchero', 15], ['burro', 15], ['uovo', 15], ['marmellata', 15]], { cooked: 85,
+    aliases: ['torta di grano saraceno e mirtilli', 'buchweizentorte'], portions: one('1 fetta', 70) }),
+  d('fritole', 'Fritole veneziane', [['farina-00', 30], ['uovo', 8], ['latte-ps', 15], ['zucchero', 5], ['uvetta', 8], ['pinoli', 2], ['olio-semi', 10]], { cooked: 75,
+    aliases: ['fritole', 'frittelle veneziane', 'frittelle di carnevale veneziane'], portions: pieces('3 fritole', 75, '1 fritola', 25) }),
+  d('zaleti', 'Zaleti', [['farina-polenta', 20], ['farina-00', 15], ['burro', 12], ['zucchero', 12], ['uovo', 6], ['uvetta', 8]], { cooked: 68,
+    aliases: ['zaletti', 'biscotti di mais e uvetta'], portions: pieces('3 zaleti', 45, '1 zaleto', 15) }),
+  d('gubana', 'Gubana', [['farina-00', 25], ['burro', 8], ['zucchero', 10], ['uovo', 8], ['latte-ps', 8], ['noci', 12], ['uvetta', 10], ['pinoli', 3]], { cooked: 80,
+    aliases: ['putizza', 'gubana friulana'], portions: one('1 fetta', 70) }),
+  d('pandolce', 'Pandolce genovese', [['farina-00', 30], ['burro', 10], ['zucchero', 12], ['uvetta', 10], ['canditi', 6], ['pinoli', 4], ['latte-ps', 5]], { cooked: 70,
+    aliases: ['pandolce', 'pan dolce genovese'], portions: one('1 fetta', 60) }),
+  d('canestrelli', 'Canestrelli', [['farina-00', 40], ['burro', 30], ['zucchero', 15], ['tuorlo', 10]], { cooked: 92, aliases: ['canestrelli liguri', 'canestrelli di torriglia'],
+    portions: pieces('3 canestrelli', 30, '1 canestrello', 10) }),
+  d('schiacciata-uva', "Schiacciata con l'uva", [['farina-00', 45], ['acqua', 30], ['uva', 60], ['zucchero', 10], ['olio-evo', 6]], { cooked: 125,
+    aliases: ['schiacciata all\'uva', 'stiacciata con l\'uva', 'focaccia con l\'uva'], portions: one('1 fetta', 100) }),
+  d('zuccotto', 'Zuccotto', [['pan-di-spagna', 40], ['panna-fresca', 40], ['zucchero', 8], ['cioccolato-fondente', 5], ['canditi', 5]], { aliases: ['zuccotto fiorentino'], portions: one('1 fetta', 98) }),
+  d('cremini-fritti', 'Cremini fritti', [['crema-pasticcera', 60], ['farina-00', 5], ['uovo', 10], ['pangrattato', 10], ['olio-semi', 10]], { cooked: 90,
+    aliases: ['crema fritta', 'cremini all\'ascolana'], portions: pieces('4 cremini', 90, '1 cremino', 22) }),
+  d('ciambelline-al-vino', 'Ciambelline al vino', [['farina-00', 50], ['zucchero', 20], ['olio-semi', 12], ['acqua', 12]], { cooked: 85,
+    aliases: ['ciambelline al vino rosso', 'ciambelline al vino bianco'], portions: pieces('3 ciambelline', 30, '1 ciambellina', 10) }),
+  d('mostaccioli', 'Mostaccioli', [['farina-00', 35], ['miele', 20], ['zucchero', 10], ['mandorle', 10], ['cacao-amaro', 3], ['cioccolato-fondente', 15], ['acqua', 5]], { cooked: 90,
+    aliases: ['mustaccioli', 'mostaccioli napoletani', 'mostaccioli romani', 'mustazzoli'], portions: pieces('2 mostaccioli', 50, '1 mostacciolo', 25) }),
+  d('crostata-ricotta-visciole', 'Crostata ricotta e visciole', [...frolla(60), ['ricotta-di-pecora', 40], ['zucchero', 8], ['marmellata', 20], ['uovo', 5]], { cooked: 125,
+    aliases: ['crostata di ricotta e visciole', 'crostata ricotta e amarene'], portions: one('1 fetta', 100) }),
+  d('parrozzo', 'Parrozzo', [['mandorle', 20], ['zucchero', 18], ['uovo', 15], ['farina-polenta', 8], ['farina-00', 5], ['cioccolato-fondente', 10]], { cooked: 70, portions: one('1 fetta', 60) }),
+  d('bocconotti', 'Bocconotti', [...frolla(40), ['marmellata', 10], ['cioccolato-fondente', 5], ['mandorle', 5]], { cooked: 58, aliases: ['bocconotto', 'bocconotti abruzzesi', 'bocconotti pugliesi'],
+    portions: one('1 bocconotto', 55) }),
+  d('ferratelle', 'Ferratelle', [['farina-00', 30], ['uovo', 15], ['zucchero', 12], ['olio-semi', 8]], { cooked: 60, aliases: ['pizzelle', 'neole', 'cancelle'],
+    portions: pieces('2 ferratelle', 25, '1 ferratella', 12) }),
+  d('confetti', 'Confetti alle mandorle', [['mandorle', 35], ['zucchero', 65]], { aliases: ['confetti', 'confetti di sulmona'], portions: pieces('5 confetti', 20, '1 confetto', 4) }),
+  d('roccoco', 'Roccocò', [['farina-00', 30], ['zucchero', 20], ['mandorle', 25], ['canditi', 8], ['acqua', 5]], { cooked: 80, aliases: ['roccocò napoletani', 'roccoco'],
+    portions: one('1 roccocò', 40) }),
+  d('buccellato', 'Buccellato siciliano', [...frolla(50), ['fichi-secchi', 20], ['uvetta', 5], ['mandorle', 5], ['noci', 5], ['marmellata', 5], ['canditi', 3]], { cooked: 88,
+    aliases: ['buccellato', 'cucciddatu', 'cuccidati'], portions: one('1 fetta', 70) }),
+  d('biancomangiare', 'Biancomangiare', [['latte-mandorla', 120], ['zucchero', 15], ['farina-00', 10]], { aliases: ['biancomangiare alle mandorle', 'budino di latte di mandorla'],
+    portions: one('1 coppetta', 120) }),
+  d('gelo-di-mellone', 'Gelo di anguria', [['anguria', 150], ['zucchero', 20], ['farina-00', 8], ['cioccolato-fondente', 5]], { cooked: 160,
+    aliases: ['gelo di mellone', 'gelo di melone', 'budino di anguria'], portions: one('1 coppetta', 120) }),
+  d('iris-fritta', 'Iris fritta', [['farina-00', 40], ['latte-ps', 10], ['zucchero', 12], ['burro', 3], ['uovo', 15], ['ricotta', 40], ['cioccolato-fondente', 6], ['pangrattato', 10], ['olio-semi', 15]],
+    { cooked: 140, aliases: ['iris', 'iris palermitana'], portions: one('1 iris', 140) }),
+  d('pardulas', 'Pardulas', [['semola', 15], ['lardo', 3], ['acqua', 6], ['ricotta-di-pecora', 25], ['zucchero', 8], ['uovo', 5]], { cooked: 55,
+    aliases: ['pardula', 'casadinas', 'formaggelle'], portions: pieces('3 pardulas', 150, '1 pardula', 50) }),
+];
+
+// I nomi dell'elenco che sono una voce che c'è già (stesso prodotto, una zona o un marchio di tutela diversi): si cercano e trovano quella voce.
+// Le varietà di frutta e verdura entrano solo con il nome che si scrive davvero (mela renetta, radicchio di Treviso…).
+export const PAT_ALIASES = {
+  'braciole-al-sugo': ['braciole al ragù'],
+  'agnolotti-burro-salvia': ['agnolotti piemontesi'],
+  'tagliatelle-burro-salvia': ['tajarin'],
+  'bollito-misto': ['bollito misto piemontese', 'bollito con la pearà', 'bollito misto emiliano'],
+  'salame': ['salame d\'la duja', 'salame di varzi', 'salame brianza', 'cacciatorini', 'sopressa vicentina', 'salame friulano', 'salame felino', 'salame corallina', 'ciauscolo', 'salame di fabriano', 'ventricina del vastese', 'ventricina teramana', 'salame aquila', 'ventricina di montenero di bisaccia', 'salame napoli', 'salame sant\'angelo'],
+  'prosciutto-crudo': ['prosciutto crudo della val vigezzo', 'jambon de bosses', 'prosciutto veneto berico-euganeo', 'prosciutto di san daniele', 'prosciutto di sauris', 'prosciutto di parma', 'prosciutto di modena', 'prosciutto toscano', 'prosciutto di norcia', 'prosciutto di carpegna', 'prosciutto di bassiano', 'prosciutto di villagrande strisaili'],
+  'lardo': ['lardo d\'arnad', 'lard d\'arnad', 'lardo di soave', 'lardo di maiale nero casertano'],
+  'bresaola': ['bresaola della val d\'ossola', 'bresaola della valtellina'],
+  'robiola': ['robiola di roccaverano'],
+  'ricotta': ['seirass', 'ricotta di fuscella'],
+  'grissini': ['grissini stirati torinesi', 'grissini rubatà'],
+  'baci-di-dama': ['baci di dama di tortona'],
+  'brutti-ma-buoni': ['brutti e buoni di borgomanero'],
+  'amaretti': ['amaretti di mombaruzzo', 'amaretti di sassello', 'amaretti di modena', 'amaretti sardi'],
+  'nocciole': ['nocciole del piemonte', 'nocciole romane'],
+  'mela': ['mela renetta', 'mela val di non', 'mela annurca'],
+  'spatzle': ['chnéffléne'],
+  'tortellini-brodo': ['agnoli mantovani', 'cappelletti romagnoli', 'anolini in brodo'],
+  'bigoli-in-salsa': ['bigoli con le sardelle'],
+  'cotechino': ['cotechino vaniglia', 'musetto'],
+  'provolone': ['provolone valpadana', 'provolone del monaco'],
+  'torrone': ['torrone di cremona', 'mandorlato di cologna veneta', 'cubaita', 'torrone di caltanissetta', 'torrone di tonara'],
+  'canederli-in-brodo': ['canederli allo speck'],
+  'polenta-cotta': ['polenta di storo'],
+  'salsiccia': ['lucanica', 'salsiccia friulana', 'salsiccia di monte san biagio', 'salsiccia di pietracatella', 'salsiccia a punta di coltello', 'lucanica di picerno', 'salsiccia di calabria', 'salsiccia sarda'],
+  'speck': ['bauernspeck'],
+  'pasta-fagioli': ['sagne e fagioli', 'taccozze e fagioli'],
+  'chiacchiere-di-carnevale': ['galani'],
+  'sbrisolona': ['torta fregolotta'],
+  'radicchio': ['radicchio di treviso', 'radicchio di castelfranco'],
+  'canederli-al-burro': ['gnocchi di pane'],
+  'frico': ['polenta e frico'],
+  'sarde-in-saor': ['sardoni in savor'],
+  'pasta-pesto': ['trofie al pesto'],
+  'pasta-pesto-patate-fagiolini': ['trenette al pesto'],
+  'focaccia': ['schiacciata all\'olio'],
+  'panelle': ['panissa ligure'],
+  'torta-pasqualina': ['torta di bietole'],
+  'zucchine-ripiene': ['ripieni alla ligure'],
+  'castagnaccio': ['castagnaccio ligure'],
+  'lasagne': ['lasagne verdi alla bolognese', 'vincisgrassi'],
+  'pasta-salsiccia': ['gramigna alla salsiccia'],
+  'tigella': ['crescentine modenesi'],
+  'crescione-erbe': ['cassoni romagnoli'],
+  'prosciutto-cotto': ['spalla cotta di san secondo'],
+  'coppa': ['coppa piacentina', 'capocollo toscano', 'capocollo umbro', 'capocollo molisano', 'capicollo campano', 'capocollo di martina franca', 'capocollo lucano', 'capocollo di calabria'],
+  'pancetta': ['pancetta piacentina', 'rigatino toscano', 'pancetta di calabria'],
+  'mortadella': ['mortadella bologna'],
+  'torta-al-cioccolato': ['tenerina ferrarese'],
+  'ciambellone': ['ciambella romagnola', 'bensone modenese', 'ciambellone marchigiano'],
+  'aceto-balsamico': ['aceto balsamico tradizionale di modena', 'aceto balsamico tradizionale di reggio emilia'],
+  'brasato-al-barolo': ['stracotto alla fiorentina'],
+  'ravioli-al-ragu': ['tordelli lucchesi'],
+  'farinata-di-ceci': ['cecina toscana'],
+  'pane-toscano': ['pane sciocco toscano', 'pane di altopascio'],
+  'farro': ['farro della garfagnana'],
+  'tagliolini-al-tartufo': ['strangozzi al tartufo'],
+  'pici-all-aglione': ['umbricelli'],
+  'porchetta': ['porchetta di costano', 'porchetta di ariccia', 'porchetta abruzzese'],
+  'guanciale': ['barbozzo', 'guanciale amatriciano'],
+  'caciotta': ['caciotta al tartufo', 'casciotta d\'urbino', 'caciotta di amatrice'],
+  'lenticchie': ['lenticchie di castelluccio', 'lenticchie di santo stefano'],
+  'passatelli-in-brodo': ['passatelli asciutti'],
+  'cacciucco': ['brodetto all\'anconetana', 'brodetto alla fanese', 'brodetto alla sambenedettese', 'brodetto alla vastese', 'brodetto termolese'],
+  'struffoli': ['cicerchiata', 'purceddhruzzi'],
+  'ricotta-di-pecora': ['ricotta romana'],
+  'cantucci': ['tozzetti'],
+  'carciofi': ['carciofo romanesco', 'carciofo spinoso'],
+  'olive-nere': ['olive di gaeta'],
+  'pasta-ragu': ['spaghetti alla chitarra'],
+  'caciocavallo': ['caciocavallo abruzzese', 'caciocavallo di agnone', 'caciocavallo podolico', 'caciocavallo silano', 'caciocavallo podolico della basilicata'],
+  'scamorza': ['scamorza abruzzese', 'scamorza molisana'],
+  'pasta-ragu-napoletano': ['cavatelli al sugo di maiale', 'orecchiette al ragù di braciole'],
+  'sfogliatella': ['sfogliatella frolla'],
+  'pelati': ['pomodori san marzano'],
+  'polpo-alla-luciana': ['polpo alla pignata'],
+  'cozze-gratinate': ['cozze arraganate'],
+  'pane-di-altamura': ['pane di laterza'],
+  'pasta-ceci': ['lagane e ceci', 'lagane e cicciari'],
+  'pasta-nduja': ['fileja alla \'nduja'],
+  'pasta-e-patate': ['pasta e patate ara tijeddra'],
+  'stoccafisso-alla-messinese': ['stocco alla mammolese'],
+  'cipolle': ['cipolla di tropea'],
+  'pistacchi': ['pistacchi di bronte'],
+  'mandorle': ['mandorle di avola'],
+  'arancia': ['arancia rossa'],
+  'capperi': ['capperi di pantelleria'],
+  'pomodori': ['pomodorini pachino'],
+  'cioccolato-fondente': ['cioccolato di modica'],
+  'pane-carasau': ['pane guttiau'],
+};
