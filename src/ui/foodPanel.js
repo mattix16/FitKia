@@ -14,6 +14,7 @@ import { parseNumber, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
 import { findCustomByBarcode } from '../customFood.js';
+import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, describeExtended, describeMacros } from './format.js';
@@ -149,26 +150,31 @@ const readGrams = () => {
 /** Cosa dice il «+» di una riga (e il suo nome per chi usa un lettore di schermo): mentre si sceglie un ingrediente, che va nella ricetta. */
 const addVerb = () => (picking ? 'Aggiungi alla ricetta' : 'Aggiungi subito');
 
-/** Un ingrediente nella ricetta in corso, con "Annulla" (toglie proprio quella voce). false, con un messaggio, se la ricetta ha già il massimo di ingredienti. */
+/** Un ingrediente nella ricetta in corso. null, con un messaggio, se la ricetta ha già il massimo di ingredienti; altrimenti { message, undo } (toglie proprio quella voce). */
 function addToRecipe(food, grams) {
   const item = addIngredient(food, grams);
   if (!item) {
     flashStatus($('food-undo'), `La ricetta ha già ${LIMITS.recipe.maxIngredients} ingredienti: togline uno per aggiungerne altri.`, 4000);
-    return false;
+    return null;
   }
   renderRecipeBars();                                    // il conteggio della barra «Torna alla ricetta»
-  showUndo($('food-undo'), `${food.name} aggiunto alla ricetta`, () => { removeIngredient(item); renderRecipeBars(); });
-  return true;
+  return { message: `${food.name} aggiunto alla ricetta`, undo: () => { removeIngredient(item); renderRecipeBars(); } };
 }
 
 /** Aggiunge (al pasto, o alla ricetta mentre se ne sceglie un ingrediente) e offre subito "Annulla". `meal` e `day` si leggono ORA: il toast può essere premuto più tardi.
- *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. */
+ *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. Se era il prodotto letto con la fotocamera, la serie va avanti (followScan). */
 function addWithUndo(food, grams) {
-  if (picking) return addToRecipe(food, grams);
-  const meal = currentMeal;
-  const day = currentDay;
-  const entry = addFood(meal, food, grams, day);
-  showUndo($('food-undo'), `${food.name} aggiunto`, () => removeFood(meal, entry.id, day));
+  let added;
+  if (picking) added = addToRecipe(food, grams);
+  else {
+    const meal = currentMeal;
+    const day = currentDay;
+    const entry = addFood(meal, food, grams, day);
+    added = { message: `${food.name} aggiunto`, undo: () => removeFood(meal, entry.id, day) };
+  }
+  if (!added) return false;
+  showUndo($('food-undo'), added.message, added.undo);
+  followScan(food, added);
   return true;
 }
 
@@ -287,6 +293,12 @@ async function showBarcode(token, code) {
   bigTotal = bigResults.length;
   bigState = outcome === 'unavailable' ? 'failed' : 'ready';
   renderResults();
+  // Letto con la fotocamera e non nel dizionario: dritti ad «Alimento tuo» con il codice già scritto (una volta sola: tornando indietro restano l'elenco e la riga «Crea…»).
+  if (view === 'add' && notFoundOpened !== code && scanFollowUp(outcome, series.isFromCamera(code)) === 'create') {
+    notFoundOpened = code;
+    openCustomFoodEditor({ barcode: code, note: notFoundNote(code) });
+    setView('custom');
+  }
 }
 
 /** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto e si avvisa. */
@@ -686,6 +698,7 @@ function applyView(next) {
   $('food-search-row').classList.toggle('hidden', !add);
   $('food-scan').classList.toggle('hidden', !canScanBarcodes());   // la fotocamera c'è solo nell'app Android: nel browser il codice si scrive
   $('food-meal-back').classList.toggle('hidden', add);
+  syncScanNext();
   $('food-meal-back-label').textContent = view === 'meal' ? 'Aggiungi altri alimenti' : 'Torna agli alimenti';
   syncTitle();
   syncRecipeEntry();
@@ -824,6 +837,52 @@ const SCAN_MESSAGES = {
   unknown: 'Questo non è il codice a barre di un prodotto: scrivi il codice nella ricerca.',
 };
 
+// ---------- Scansione in serie (scanSeries.js): dopo il prodotto letto e aggiunto, «Scansiona il prossimo»; poi la fotocamera si riapre da sola fino a «Fine» ----------
+
+const series = createScanSeries();
+let notFoundOpened = null;   // il codice letto e non trovato per cui si è già aperto «Alimento tuo» (non si riapre a ogni ridisegno)
+let seriesUndo = null;       // l'ultimo prodotto aggiunto in serie ({ message, undo }): il suo «Annulla» va nella finestra della fotocamera, perché la pagina sotto non si vede
+const SERIES_REOPEN_MS = 350;   // la spunta sul «+» si vede un attimo prima che la fotocamera copra la pagina
+
+/** «Scansiona il prossimo prodotto»: c'è nella vista Aggiungi dopo aver aggiunto un prodotto letto, e durante la serie. */
+function syncScanNext() {
+  $('scan-next').classList.toggle('hidden', !(canScanBarcodes() && view === 'add' && (series.active || series.count > 0)));
+}
+
+/** Si è aggiunto `food`: se è il prodotto appena letto la serie lo conta, e propone il prossimo (la prima volta) o riapre la fotocamera (serie partita). */
+function followScan(food, added) {
+  const next = series.added(food);
+  if (next === 'offer') syncScanNext();
+  if (next !== 'reopen') return;
+  seriesUndo = added;
+  setTimeout(() => { if ($('food-dialog').open && !isScanning() && series.active) startScan(); }, SERIES_REOPEN_MS);
+}
+
+/** La finestra della fotocamera: in serie dice quanti prodotti sono stati aggiunti, ha l'«Annulla» dell'ultimo e «Fine» al posto di «Annulla». */
+function showScanSeries() {
+  const inSeries = series.active;
+  $('scan-title').textContent = inSeries ? 'Inquadra il prossimo prodotto' : 'Inquadra il codice a barre';
+  $('scan-cancel').textContent = inSeries ? 'Fine' : 'Annulla';
+  $('scan-series').textContent = inSeries ? seriesStatus(series.count) : '';
+  $('scan-series').classList.toggle('hidden', !inSeries);
+  $('scan-undo').textContent = '';
+  const last = seriesUndo;
+  seriesUndo = null;
+  if (inSeries && last) {
+    showUndo($('scan-undo'), last.message, () => {
+      last.undo();
+      series.undone();
+      $('scan-series').textContent = seriesStatus(series.count);
+    });
+  }
+}
+
+/** «Scansiona il prossimo prodotto»: parte la serie (il prodotto appena aggiunto è il primo). */
+function startSeries() {
+  series.start();
+  startScan();
+}
+
 const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
 const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
 const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
@@ -868,11 +927,13 @@ async function flipScanTorch() {
 }
 
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
- *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla». */
+ *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla» («Fine» in serie). */
 async function startScan() {
   if (isScanning()) return;
   const status = $('food-scan-status');
   status.textContent = '';
+  notFoundOpened = null;
+  showScanSeries();
   const scanDialog = $('scan-dialog');
   resetScanControls();
   const slow = setTimeout(() => { $('scan-hint').textContent = SCAN_HINT_SLOW; }, SCAN_SLOW_MS);
@@ -887,10 +948,18 @@ async function startScan() {
   resetScanControls();
   document.documentElement.classList.remove('scanning');
   if (scanDialog.open) scanDialog.close();
+  $('scan-undo').textContent = '';
   if (!$('food-dialog').open) return;                    // il foglio si è chiuso nel frattempo
+  if (result.status !== 'scanned' && series.active) {     // «Fine», indietro, permesso negato: la serie finisce e si dice quanti prodotti sono entrati
+    const summary = seriesSummary(series.end());
+    syncScanNext();
+    status.textContent = SCAN_MESSAGES[result.status] ?? summary;
+    return;
+  }
   if (result.status === 'scanned') {
     const code = scannedBarcode(result.barcode);
     if (!code) { status.textContent = SCAN_MESSAGES.unknown; return; }
+    series.scanned(code);
     if (view !== 'add') applyView('add');
     $('food-search').value = code;
     forceRaw = '';
@@ -923,6 +992,7 @@ export function mountFoodPanel() {
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
+  $('scan-next').addEventListener('click', startSeries);
   $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
   $('scan-zoom').addEventListener('click', pickScanZoom);
   $('scan-torch').addEventListener('click', flipScanTorch);
@@ -1145,6 +1215,10 @@ export function openFoodPanel(mealId) {
   forceRaw = '';                                         // ogni apertura riparte con la correzione attiva
   $('food-undo').textContent = '';
   $('food-scan-status').textContent = '';
+  series.reset();                                        // una serie non sopravvive alla chiusura del foglio
+  seriesUndo = null;
+  notFoundOpened = null;
+  syncScanNext();
   $('favorite-error').textContent = '';
   $('favorite-form').reset();
   // Il dizionario grande si carica ora, in un Worker: quando si scrive è già pronto. Se non riesce (o quando riesce) il suggerimento a ricerca vuota si aggiorna.

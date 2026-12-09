@@ -68,9 +68,10 @@ function freeName(name) {
 
 /**
  * Prepara la vista. `foodId` = un alimento tuo da modificare; `from` = un alimento del dizionario da copiare (i suoi valori già scritti); altrimenti un alimento nuovo con `name`
- * e `barcode` (ciò che si cercava). false se l'alimento da modificare non c'è (più) o è una ricetta (quella ha la sua vista).
+ * e `barcode` (ciò che si cercava). `note` = una riga sopra il modulo (il codice letto e non trovato, vedi notFoundNote in scanSeries.js).
+ * false se l'alimento da modificare non c'è (più) o è una ricetta (quella ha la sua vista).
  */
-export function openCustomFoodEditor({ foodId = null, from = null, name = '', barcode = '' } = {}) {
+export function openCustomFoodEditor({ foodId = null, from = null, name = '', barcode = '', note = '' } = {}) {
   if (foodId !== null) {
     const food = customFoods().find(item => item.id === foodId);
     if (!food || food.recipe) return false;
@@ -90,6 +91,7 @@ export function openCustomFoodEditor({ foodId = null, from = null, name = '', ba
     writeFields({ name, barcode });
   }
   if (mode !== 'edit') showPhoto(null);                                // «Copia e correggi» non porta foto: quella è dell'etichetta che hai tu
+  $('custom-food-note').textContent = mode === 'new' ? note : '';
   showFieldErrors(form(), {});
   $('custom-food-extra').open = EXTENDED_KEYS.some(key => form().elements[key].value !== '');   // valori già scritti si vedono subito
   $('custom-food-save').textContent = mode === 'edit' ? 'Salva le modifiche' : 'Salva alimento';
@@ -102,6 +104,7 @@ export function leaveCustomFoodEditor() {
   mode = 'new';
   editingId = null;
   form().reset();
+  $('custom-food-note').textContent = '';
   showPhoto(null);
   showFieldErrors(form(), {});
   $('custom-food-extra').open = false;

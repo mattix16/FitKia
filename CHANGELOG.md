@@ -6,6 +6,8 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 
 ### Novità
 - **Nuova barra in basso: Home · Diario · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home) e, nella scheda «Ricette e pasti», ricette, pasti salvati e alimenti tuoi da aggiungere o correggere.
+- **Codice non trovato → alimento tuo**: un codice letto con la fotocamera che non è nel dizionario apre subito «Nuovo alimento tuo» con il codice già scritto e l'invito a copiare i valori (e fotografare) l'etichetta; la volta dopo lo stesso codice trova il tuo alimento. Un codice scritto a mano resta nell'elenco (potrebbe avere una cifra sbagliata).
+- **Scansione in serie**: dopo aver aggiunto un prodotto letto compare «Scansiona il prossimo prodotto»; da lì, a ogni prodotto aggiunto, la fotocamera si riapre da sola con il conto dei prodotti, l'«Annulla» dell'ultimo e «Fine».
 
 ### Modifiche
 - **Progressi più corta**: solo statistiche e peso. «Ultimi 7 giorni» lascia il posto al Diario; acqua e integratori si segnano dalla Home, nelle loro finestre.
