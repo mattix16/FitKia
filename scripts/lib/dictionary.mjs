@@ -205,6 +205,20 @@ export function extractExtended(fields, { protein, carbs, fat }) {
   return Object.fromEntries(Object.entries(rounded).filter(([key]) => !wrong.includes(key)));
 }
 
+// Uno zero che non può essere vero: chi compila Open Food Facts a volte scrive 0 per «non lo so» (miele con 0 g di zuccheri, croissant con 0 g di saturi).
+// Con tanti carboidrati gli zuccheri sono quasi sempre più di 0 (tranne nei prodotti senza zuccheri, con i polioli); con tanti grassi lo stesso vale per i saturi.
+// In quei casi lo zero diventa «sconosciuto»: meglio nessun dato che un dato sbagliato. Riso e farine (0,2-1 g veri) perdono il dato, nessuno lo ottiene falso.
+const ZERO_SUGARS_MAX_CARBS = 20, ZERO_SATFAT_MAX_FAT = 5;
+const SUGAR_FREE = /senza zucchero|senza zuccheri|zero zucchero|zero zuccheri|sugar.?free|no sugar|0 ?% zucc/i;
+
+/** I nuovi valori senza gli zeri che non possono essere veri (vedi sopra). `name` è il nome del prodotto, `carbs` e `fat` i suoi macro per 100 g. */
+export function dropPlaceholderZeros(extended, { name = '', carbs, fat }) {
+  const out = { ...extended };
+  if (out.sugarsG === 0 && carbs > ZERO_SUGARS_MAX_CARBS && !SUGAR_FREE.test(name)) delete out.sugarsG;
+  if (out.satFatG === 0 && fat > ZERO_SATFAT_MAX_FAT) delete out.satFatG;
+  return out;
+}
+
 /**
  * Da una riga dell'esportazione (valori testuali con i nomi delle sue colonne) a una voce del dizionario, oppure il motivo dello scarto.
  * @returns {{ ok: true, candidate: object } | { ok: false, reason: string }}
@@ -230,7 +244,7 @@ export function buildCandidate(fields) {
   const brand = cleanBrand(fields.brands);
   const grams = servingOf(fields);
   return { ok: true, candidate: { code, name, brand, kcal, protein, carbs, fat, serving: (grams * kcal) / 100 > MAX_SERVING_KCAL ? 0 : grams,
-    flags: nutrition.flags, ...extractExtended(fields, { protein, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
+    flags: nutrition.flags, ...dropPlaceholderZeros(extractExtended(fields, { protein, carbs, fat }), { name, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
 }
 
 /** Un prodotto con più codici (formati diversi, ristampe) è una voce sola: si tiene la più popolare. Poi ordine per punteggio e tetto. */
@@ -377,6 +391,116 @@ export function isOddName(name, kcal) {
 
 const POWDER_LABEL = /\(in polvere\)$/;                           // una polvere etichettata da un ripasso di prima: nei file già generati se ne trovano ancora
 
+// ---------- Valori sospetti e quasi-doppioni tra marche (2026-12-08) ----------
+// Il controllo delle kcal con i macro (evaluateNutrition) non vede i valori sbagliati ma coerenti tra loro: una «Coca cola» da 5 kcal con 1,1 g di carboidrati torna,
+// ma la Coca-Cola ne ha 42. Qui si confronta ogni riga con le altre che hanno lo stesso nome: è lì che un valore sbagliato si vede.
+
+/** Flag di una riga nascosta dalla ricerca per nome: è lo stesso prodotto di una riga più rilevante con un'altra marca («Nutella · Nutella» e «Nutella · Ferrero»).
+ *  La riga resta nel file perché il suo codice a barre si deve trovare quando lo si scansiona. */
+export const HIDDEN_FLAG = 'd';
+const ALCOHOL_KCAL_MAX = 350;      // kcal per 100 g che l'alcol può spiegare: un superalcolico a 50° ne ha circa 280; il «vino» da 660 kcal è la bottiglia intera
+// Un nome con almeno 8 righe, l'80% vicino alla mediana (±15%): lontana = meno del 40% o più del 160% della mediana, e almeno 50 kcal di differenza.
+// Le soglie vengono dal file vero (2026-12-08): tra 40-50% e 150-160% stanno soprattutto prodotti veri dal nome corto («Filetto di salmone» sott'olio, un pesto fresco).
+const OUTLIERS = { minGroup: 8, nearShare: 0.8, near: 0.15, low: 0.4, high: 1.6, farKcal: 50 };
+const SAME_PRODUCT = { maxBrands: 6, minBrandKey: 4, far: 0.4, farKcal: 20 };          // un prodotto di marca venduto anche da altri: al più 6 marche con quel nome
+/** Il motivo di ogni scarto per valori sospetti, come lo dice il rapporto. */
+export const SUSPICIOUS_REASONS = {
+  alcohol: "kcal che nemmeno l'alcol spiega",
+  outlier: 'kcal lontane da quelle di tutti gli altri prodotti con lo stesso nome',
+  product: 'kcal diverse da quelle dello stesso prodotto di marca',
+};
+
+const closeKcal = (a, b) => Math.abs(a - b) <= 0.1 * Math.max(a, b) + 5;   // la stessa tolleranza dei doppioni (tidyRows)
+const groupKey = name => fold(name).replace(/ /g, '');                      // «Coca cola», «Coca-Cola» e «Cocacola» sono lo stesso nome
+const withoutHidden = flags => String(flags ?? '').replaceAll(HIDDEN_FLAG, '');
+
+/** Le righe con lo stesso nome (groupKey), in ordine di rilevanza: nome -> posizioni. */
+function nameGroups(rows) {
+  const groups = new Map();
+  rows.forEach((row, i) => {
+    const key = groupKey(row.name);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  return groups;
+}
+
+/**
+ * Il gruppo è un prodotto di marca? Sì se almeno una riga ha come marca l'inizio del nome stesso, a parole intere («Nutella» per «Nutella», «Coca-Cola» per «Coca cola»,
+ * «Kinder» per «Kinder Bueno»; non «Pata» per «Patatine») e le marche sono poche (un nome generico come «Mozzarella» ne ha decine: lì le marche sono prodotti diversi).
+ * Restituisce la riga di riferimento (la prima, la più rilevante) o -1.
+ */
+function productReference(rows, positions) {
+  if (positions.length < 2) return -1;
+  const brands = new Set(positions.map(i => brandKey(rows[i].brand)));
+  if (brands.size > SAME_PRODUCT.maxBrands) return -1;
+  const prefixes = new Set();
+  let acc = '';
+  for (const word of fold(rows[positions[0]].name).split(' ')) { acc += word; prefixes.add(acc); }
+  const owned = [...brands].some(key => key.length >= SAME_PRODUCT.minBrandKey && prefixes.has(key));
+  return owned ? positions[0] : -1;
+}
+
+/** La mediana (quella bassa, se sono pari) delle kcal di queste righe. */
+function medianKcal(rows, positions) {
+  const sorted = positions.map(i => rows[i].kcal).sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)];
+}
+
+/**
+ * Le righe dai valori sospetti, con il motivo (chiave di SUSPICIOUS_REASONS): posizione -> motivo. Tre controlli, dal più sicuro:
+ * - alcohol: le kcal che i macro non spiegano e che si attribuiscono all'alcol (flag "a") sono più di ALCOHOL_KCAL_MAX;
+ * - outlier: il nome ha almeno 8 righe, quasi tutte d'accordo (80% entro il 15% dalla mediana), e questa è lontana (sotto il 40% o sopra il 160%, e almeno 50 kcal): «Fette biscottate» da 35 kcal;
+ * - product: è un prodotto di marca (productReference), un'altra riga conferma i valori della prima, e questa se ne scosta di oltre il 40% (e 20 kcal): «Coca cola» da 5 kcal.
+ * Una bibita «zero» con lo stesso nome della normale resta: fra 46 e 1 kcal ci sono meno di 50 kcal.
+ */
+export function suspiciousRows(rows) {
+  const found = new Map();
+  rows.forEach((row, i) => {
+    if (row.flags?.includes('a') && row.kcal - (4 * row.protein + 4 * row.carbs + 9 * row.fat) > ALCOHOL_KCAL_MAX) found.set(i, 'alcohol');
+  });
+  for (const positions of nameGroups(rows).values()) {
+    if (positions.length >= OUTLIERS.minGroup) {
+      const median = medianKcal(rows, positions);
+      const near = positions.filter(i => Math.abs(rows[i].kcal - median) <= OUTLIERS.near * median + 5).length;
+      if (near >= OUTLIERS.nearShare * positions.length) {
+        for (const i of positions) {
+          const kcal = rows[i].kcal;
+          if ((kcal < OUTLIERS.low * median || kcal > OUTLIERS.high * median) && Math.abs(kcal - median) >= OUTLIERS.farKcal && !found.has(i)) found.set(i, 'outlier');
+        }
+      }
+    }
+    const ref = productReference(rows, positions);
+    if (ref < 0) continue;
+    const target = rows[ref].kcal;
+    const confirmed = positions.some(i => i !== ref && closeKcal(rows[i].kcal, target));
+    if (!confirmed) continue;
+    for (const i of positions) if (i !== ref && Math.abs(rows[i].kcal - target) > SAME_PRODUCT.far * target + SAME_PRODUCT.farKcal && !found.has(i)) found.set(i, 'product');
+  }
+  return found;
+}
+
+/**
+ * Nasconde dalla ricerca i quasi-doppioni di un prodotto di marca venduto con altre marche o scritto in altri modi («Nutella · Nutella», «Nutella · Nutella Ferrero»
+ * accanto a «Nutella · Ferrero»): stesso nome (groupKey), kcal entro il 10% (più 5) della riga più rilevante. Non si tolgono: il codice a barre si deve trovare.
+ * Restituisce righe nuove con il flag HIDDEN_FLAG ricalcolato da capo (così ripassare il file non cambia nulla) e, per ognuna nascosta, la riga che resta visibile.
+ * @returns {{ rows: object[], hidden: { row: object, of: object }[] }}
+ */
+export function hideNearDuplicates(rows) {
+  const out = rows.map(row => ({ ...row, flags: withoutHidden(row.flags) }));
+  const hidden = [];
+  for (const positions of nameGroups(out).values()) {
+    const ref = productReference(out, positions);
+    if (ref < 0) continue;
+    for (const i of positions) {
+      if (i === ref || !closeKcal(out[i].kcal, out[ref].kcal)) continue;
+      out[i].flags += HIDDEN_FLAG;
+      hidden.push({ row: out[i], of: out[ref] });
+    }
+  }
+  return { rows: out, hidden };
+}
+
 /**
  * Toglie la ridondanza vera da righe già in ordine di rilevanza (la prima è la più rilevante). Per ogni riga, in quest'ordine: azzera la marca se non è una marca (NOT_A_BRAND);
  * la scarta se il nome è straniero; la scarta se è la polvere di un caffè, un espresso, un tè o un cappuccino (formLabel, o già etichettata «(in polvere)»);
@@ -385,12 +509,16 @@ const POWDER_LABEL = /\(in polvere\)$/;                           // una polvere
  * la scarta se una riga già tenuta ha lo stesso nome, la stessa marca e kcal entro il 10% (più 5): è lo stesso prodotto con un altro codice. Si confronta solo con le righe tenute.
  * L'ordine delle righe tenute non cambia. Restituisce righe nuove: le originali non cambiano.
  * Prima di tutto unifica le marche (unifyBrands) e toglie dal nome peso e confezione (stripPackaging); le forme sono anche quelle di legumi e cereali (formLabel).
- * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number }, brandsCleared: number, labelled: number, namesTrimmed: number, brandsUnified: number }}
+ * Alla fine (2026-12-08) toglie le righe dai valori sospetti (suspiciousRows, finché non ne trova più) e nasconde dalla ricerca i quasi-doppioni dei prodotti di marca (hideNearDuplicates).
+ * `discarded` elenca ogni riga tolta con il motivo e `hidden` ogni riga nascosta con quella che resta: servono al rapporto degli scarti.
+ * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number, suspicious: number }, brandsCleared: number, labelled: number, namesTrimmed: number,
+ *   brandsUnified: number, hidden: number, discarded: { reason: string, row: object }[], hiddenRows: { row: object, of: object }[] }}
  */
 export function tidyRows(rows) {
   const keptKcal = new Map();                                       // "nome|marca" -> kcal delle righe tenute con quel nome e quella marca
   const kept = [];
-  const removed = { duplicates: 0, foreign: 0, powders: 0, odd: 0 };
+  const removed = { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 };
+  const discarded = [];
   let brandsCleared = 0, labelled = 0, namesTrimmed = 0;
   const unified = unifyBrands(rows);
   for (const original of unified.rows) {
@@ -399,20 +527,31 @@ export function tidyRows(rows) {
     const row = clear ? { ...original, brand: '' } : { ...original };
     const trimmed = stripPackaging(row.name);
     if (trimmed !== row.name) { namesTrimmed++; row.name = trimmed; }
-    if (isForeignName(row.name)) { removed.foreign++; continue; }
+    if (isForeignName(row.name)) { removed.foreign++; discarded.push({ reason: 'nome in un\'altra lingua', row }); continue; }
     const form = formLabel(row.name, row.kcal);
-    if (form === 'in polvere' || POWDER_LABEL.test(row.name)) { removed.powders++; continue; }
-    if (isOddName(row.name, row.kcal)) { removed.odd++; continue; }
+    if (form === 'in polvere' || POWDER_LABEL.test(row.name)) { removed.powders++; discarded.push({ reason: 'polvere da caffè, tè o cappuccino', row }); continue; }
+    if (isOddName(row.name, row.kcal)) { removed.odd++; discarded.push({ reason: 'nome da bevanda con valori impossibili', row }); continue; }
     const labelledName = form && `${row.name} (${form})`.length <= MAX_NAME ? `${row.name} (${form})` : null;
     if (labelledName) row.name = labelledName;
     const key = `${fold(row.name)}|${fold(row.brand)}`;
     const same = keptKcal.get(key);
-    if (same?.some(kcal => Math.abs(kcal - row.kcal) <= 0.1 * Math.max(kcal, row.kcal) + 5)) { removed.duplicates++; continue; }
+    if (same?.some(kcal => Math.abs(kcal - row.kcal) <= 0.1 * Math.max(kcal, row.kcal) + 5)) { removed.duplicates++; discarded.push({ reason: 'doppione (stesso nome e stessa marca)', row }); continue; }
     if (same) same.push(row.kcal); else keptKcal.set(key, [row.kcal]);
     if (labelledName) labelled++;
     kept.push(row);
   }
-  return { rows: kept, removed, brandsCleared, labelled, namesTrimmed, brandsUnified: unified.changed };
+  // Valori sospetti: si confronta ogni riga con quelle dallo stesso nome. Togliere una riga sposta la mediana del suo gruppo: si ripete finché non si trova più nulla,
+  // così un secondo ripasso non toglie altro.
+  let rest = kept;
+  for (let round = 0; round < 5; round++) {
+    const suspicious = suspiciousRows(rest);
+    if (suspicious.size === 0) break;
+    for (const [i, reason] of suspicious) discarded.push({ reason: `valori sospetti: ${SUSPICIOUS_REASONS[reason]}`, row: rest[i] });
+    removed.suspicious += suspicious.size;
+    rest = rest.filter((row, i) => !suspicious.has(i));
+  }
+  const near = hideNearDuplicates(rest);
+  return { rows: near.rows, removed, brandsCleared, labelled, namesTrimmed, brandsUnified: unified.changed, hidden: near.hidden.length, discarded, hiddenRows: near.hidden };
 }
 
 /** Il testo di un dizionario già generato (foods-it.tsv, v1 o v2) -> le sue righe, con i numeri come numeri. Un nuovo valore vuoto non ha chiave (sconosciuto, non 0).
@@ -484,11 +623,102 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
       const { rows: sorted, duplicates } = dedupeAndSort(candidates);                // senza tetto: la pulizia viene prima, così il tetto si riempie di prodotti buoni
       const tidy = tidyRows(sorted);
       const rows = tidy.rows.slice(0, max);
+      const written = new Set(rows);
       const valid = candidates.length, unique = valid - duplicates;
       const byCount = [...rejected].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
       return { text: formatDictionary(rows), format: formatOf(rows),
         report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared, labelled: tidy.labelled, brandsUnified: tidy.brandsUnified, namesTrimmed: tidy.namesTrimmed,
-          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - rows.length, written: rows.length } };
+          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - tidy.removed.suspicious - rows.length, written: rows.length,
+          hidden: rows.filter(row => row.flags.includes(HIDDEN_FLAG)).length },
+        discarded: tidy.discarded, hiddenRows: tidy.hiddenRows.filter(entry => written.has(entry.row)) };
     },
   };
+}
+
+/** Il rapporto degli scarti della pulizia, una riga per prodotto (testo con tabulazioni, da aprire con un foglio di calcolo): le righe tolte con il motivo,
+ *  poi quelle nascoste dalla ricerca con il prodotto che resta visibile. Serve a controllare a occhio che la pulizia non tolga prodotti buoni. */
+export function formatReport({ discarded = [], hiddenRows = [] }) {
+  const cell = value => String(value ?? '').replace(/[\t\r\n]+/g, ' ');
+  const line = (what, row, note = '') => [what, row.code, row.name, row.brand, row.kcal, row.protein, row.carbs, row.fat, note].map(cell).join('\t');
+  return `${['esito', 'codice', 'nome', 'marca', 'kcal', 'proteine', 'carboidrati', 'grassi', 'nota'].join('\t')}\n`
+    + discarded.map(({ reason, row }) => line(`tolto: ${reason}`, row)).concat(
+      hiddenRows.map(({ row, of }) => line('nascosto dalla ricerca (resta per il codice a barre)', row, `stesso prodotto di ${of.code} «${of.name}» · ${of.brand || 'senza marca'} (${of.kcal} kcal)`)))
+      .map(text => `${text}\n`).join('');
+}
+
+/** Quante righe per motivo (per il riepilogo a video), dai motivi più frequenti; per ognuno i primi `examples` prodotti, come «nome · marca (kcal)». */
+export function summarizeDiscarded(discarded, examples = 5) {
+  const byReason = new Map();
+  for (const { reason, row } of discarded) {
+    if (!byReason.has(reason)) byReason.set(reason, []);
+    byReason.get(reason).push(row);
+  }
+  return [...byReason].sort((a, b) => b[1].length - a[1].length)
+    .map(([reason, rows]) => ({ reason, count: rows.length, examples: rows.slice(0, examples).map(row => `${row.name}${row.brand ? ` · ${row.brand}` : ''} (${row.kcal} kcal)`) }));
+}
+
+// ---------- Arricchimento: fibre, saturi, sale e zuccheri per un dizionario già fatto ----------
+
+/** Le colonne dell'esportazione che servono ad arricchire: il codice, le kcal e i macro (per controllare che il prodotto sia ancora quello) e i quattro nuovi valori. */
+export const ENRICH_COLUMNS = ['code', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g',
+  'fiber_100g', 'saturated-fat_100g', 'sugars_100g', 'salt_100g', 'sodium_100g'];
+// Oltre questo scarto di kcal (il più grande tra 10 kcal e il 10%) il prodotto nell'esportazione non è più quello del dizionario (ricetta cambiata, dati corretti):
+// i suoi nuovi valori non si mischiano ai vecchi macro e la riga resta com'è.
+const ENRICH_KCAL_TOLERANCE = { abs: 10, share: 0.10 };
+
+/**
+ * L'arricchitore: aggiunge fibre, grassi saturi, sale e zuccheri (vedi extractExtended) alle righe di un dizionario GIÀ GENERATO, prendendoli dall'esportazione
+ * di Open Food Facts per codice a barre. Non cambia nient'altro: stesse righe, stesso ordine, stessi nomi, kcal e macro; così le righe tolte a mano restano tolte
+ * e i controlli già passati restano validi. Un valore si aggiunge solo se torna con i macro della riga e se le kcal dell'esportazione sono ancora quelle della riga;
+ * gli zeri che non possono essere veri restano sconosciuti (dropPlaceholderZeros); un valore che la riga ha già non si tocca. Riceve l'esportazione una riga alla volta (la prima è l'intestazione), come createDictionaryBuilder.
+ */
+export function createDictionaryEnricher(rows) {
+  const byCode = new Map(rows.map(row => [row.code, row]));
+  const found = new Map();                                            // codice -> valori nuovi (il primo che si trova: i codici nell'esportazione sono unici)
+  let position = null, lines = 0, matched = 0, changed = 0;
+  return {
+    addLine(raw) {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      if (line === '') return;
+      if (position === null) {
+        const names = line.split('\t');
+        const missing = ENRICH_COLUMNS.filter(name => !['salt_100g', 'sodium_100g'].includes(name) && !names.includes(name));
+        if (missing.length) throw new Error(`nell'esportazione mancano le colonne: ${missing.join(', ')}`);
+        position = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, names.indexOf(name)]));
+        return;
+      }
+      lines++;
+      // Il codice è quasi sempre la prima colonna: si guarda quella senza dividere la riga (5 milioni di righe, 100.000 che servono).
+      const code = position.code === 0 ? line.slice(0, line.indexOf('\t')) : (line.split('\t')[position.code] ?? '');
+      const row = byCode.get(code.trim());
+      if (!row || found.has(row.code)) return;
+      const cells = line.split('\t');
+      const fields = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, cells[position[name]] ?? '']));
+      matched++;
+      const kcalGiven = num(fields['energy-kcal_100g']);
+      const kj = num(fields['energy-kj_100g']) ?? num(fields.energy_100g);
+      const kcal = kcalGiven ?? (kj !== null ? kj * KCAL_PER_KJ : null);
+      if (kcal === null || Math.abs(kcal - row.kcal) > Math.max(ENRICH_KCAL_TOLERANCE.abs, ENRICH_KCAL_TOLERANCE.share * row.kcal)) { changed++; return; }
+      found.set(row.code, dropPlaceholderZeros(extractExtended(fields, { protein: row.protein, carbs: row.carbs, fat: row.fat }), row));
+    },
+    finish() {
+      if (position === null) throw new Error("esportazione vuota: manca l'intestazione");
+      const added = Object.fromEntries(EXTENDED_KEYS.map(key => [key, 0]));
+      const out = rows.map(row => {
+        const extra = found.get(row.code);
+        if (!extra) return row;
+        const next = { ...row };
+        for (const key of EXTENDED_KEYS) if (!isKnownAmount(row[key]) && isKnownAmount(extra[key])) { next[key] = extra[key]; added[key]++; }
+        return next;
+      });
+      return { rows: out, report: { lines, matched, changed, missing: rows.length - matched, added, coverage: extendedCoverage(out) } };
+    },
+  };
+}
+
+/** Quante righe hanno ciascun nuovo valore: { righe, fiberG, satFatG, saltG, sugarsG } (conteggi). Serve al rapporto e ai test sulla copertura. */
+export function extendedCoverage(rows) {
+  const coverage = { rows: rows.length, ...Object.fromEntries(EXTENDED_KEYS.map(key => [key, 0])) };
+  for (const row of rows) for (const key of EXTENDED_KEYS) if (isKnownAmount(row[key])) coverage[key]++;
+  return coverage;
 }

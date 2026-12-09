@@ -18,6 +18,7 @@ const DEFAULT_LIMIT = 40;
 const MANY_EXACT = 8;           // più di 8 prodotti con il nome uguale a ciò che si è scritto ("Yogurt" x126): è un nome generico e non passa avanti ai prodotti con un nome vero
 const DUPLICATE_KCAL = 0.05;    // stesso nome e stessa marca con le kcal entro il 5%: è un doppione
 const MIN_BRAND_PRODUCTS = 3;   // una marca ha un chip solo con almeno 3 prodotti tra i risultati
+const HIDDEN = 'd';             // flag delle righe che si trovano solo con il codice a barre (HIDDEN_FLAG in scripts/lib/dictionary.mjs: un test controlla che coincidano)
 // Una riga buona: codice a barre, nome, marca, kcal, proteine, carboidrati, grassi, porzione e (facoltativi) i flag e i quattro nuovi valori. Più colonne di così: riga rotta.
 const GOOD_ROW = /^\d{8,14}\t[^\t]+\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*(\t[^\t]*){0,5}$/;
 
@@ -43,6 +44,9 @@ export function createFoodIndex(text) {
     if (GOOD_ROW.test(line)) rows.push(line);                                   // le righe rotte si scartano
   }
   const hay = searchableLines(rows.join('\n')).split('\n');
+  // Una riga col flag "d" è lo stesso prodotto di una più rilevante con un'altra marca («Nutella · Nutella» accanto a «Nutella · Ferrero»; vedi hideNearDuplicates
+  // in scripts/lib/dictionary.mjs): la ricerca per nome non la mostra (la sua riga di ricerca resta vuota), il codice a barre sì (byCode legge `rows`).
+  for (let i = 0; i < rows.length; i++) if ((rows[i].split('\t')[8] ?? '').includes(HIDDEN)) hay[i] = '';
   let codes = null;
 
   /** Le kcal per 100 g della riga (quarta colonna), senza leggere il resto. */

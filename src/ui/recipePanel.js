@@ -17,6 +17,7 @@ import { parseNumber, validateRecipe, readCookedWeight, readServings } from '../
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatInt, formatGrams, noBreak, describeMacros, describeExtended, describeExtendedGaps } from './format.js';
+import { unitOf, unitName } from '../units.js';
 import { getState, addCustomFood, updateCustomFood } from '../store.js';
 
 const $ = id => document.getElementById(id);
@@ -52,8 +53,8 @@ export function ingredientRowMarkup(entry, index) {
       <span class="block text-xs text-muted" data-ingredient-kcal="${index}">${formatInt(entry.kcal)} kcal</span>
     </span>
     <span class="relative w-28 shrink-0">
-      <input type="number" inputmode="decimal" step="0.1" min="${LIMITS.grams.min}" max="${LIMITS.grams.max}" value="${entry.grams}" data-ingredient-grams="${index}" aria-label="Grammi di ${name}" class="field-input !min-h-11 !py-2 pr-8 text-right">
-      <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-muted">g</span>
+      <input type="number" inputmode="decimal" step="0.1" min="${LIMITS.grams.min}" max="${LIMITS.grams.max}" value="${entry.grams}" data-ingredient-grams="${index}" aria-label="${unitName(entry)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
+      <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-muted">${unitOf(entry)}</span>
     </span>
     <button type="button" data-remove-ingredient="${index}" aria-label="Togli ${name} dalla ricetta" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${REMOVE_ICON}</button></li>`;
 }

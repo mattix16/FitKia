@@ -41,7 +41,7 @@ test('bigFood: la marca già nel nome non si ripete; senza marca il nome è quel
 });
 
 test('bigFood: senza porzione dichiarata c\'è la porzione tipica della famiglia, e senza famiglia nessuna porzione (resta 100 g)', () => {
-  assert.deepEqual(bigFood(index.byCode('8076809541234')).portions, [{ label: 'Porzione tipica', grams: 80 }]);       // pasta secca, porzione 0 = manca
+  assert.deepEqual(bigFood(index.byCode('8076809541234')).portions, [{ label: '1 porzione', grams: 80 }]);       // pasta secca, porzione 0 = manca
   assert.deepEqual(bigFood(index.byCode('8002670168631')).portions, [{ label: '1 bicchiere', grams: 200 }]);          // latte
   const unknown = { code: '8000000000017', name: 'Qualcosa di buono', brand: '', per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, serving: 0, alcohol: false };
   assert.equal('portions' in bigFood(unknown), false);
@@ -49,7 +49,7 @@ test('bigFood: senza porzione dichiarata c\'è la porzione tipica della famiglia
 
 test('bigFood: una porzione dichiarata assurda (un pacco da 200 g di pasta secca) si sostituisce con la tipica; una credibile resta', () => {
   const spaghetti = { code: '8000000000024', name: 'De Cecco Spaghetti Nr. 12', brand: 'De Cecco', per100g: { kcal: 351, protein: 12, carbs: 71, fat: 1.5 }, alcohol: false };
-  assert.deepEqual(bigFood({ ...spaghetti, serving: 200 }).portions, [{ label: 'Porzione tipica', grams: 80 }]);
+  assert.deepEqual(bigFood({ ...spaghetti, serving: 200 }).portions, [{ label: '1 porzione', grams: 80 }]);
   assert.deepEqual(bigFood({ ...spaghetti, serving: 80 }).portions, [{ label: '1 porzione', grams: 80 }]);
   assert.deepEqual(bigFood({ ...spaghetti, serving: 100 }).portions, [{ label: '1 porzione', grams: 100 }]);          // fino al doppio resta com'è
 });
