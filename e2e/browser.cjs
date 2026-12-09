@@ -352,6 +352,78 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const dark = await probe({ colorScheme: 'dark' });
   ok('tema automatico: chiaro e scuro seguono il telefono', light !== '' && dark !== '' && light !== dark, `chiaro=${light} scuro=${dark}`);
 
+  // --- codice a barre nell'app Android (fotocamera finta): codice non trovato -> «Alimento tuo», poi scansione in serie
+  {
+    const c = await newContext();
+    await c.addInitScript(b => {
+      if (!localStorage.getItem('fitkia:v1:profile')) localStorage.setItem('fitkia:v1:profile', b);
+      // Il ponte di Capacitor finto: startScan «legge» il prossimo codice di __scanQueue (dopo `delay` ms); se la coda è vuota la fotocamera resta accesa.
+      window.__scanQueue = [];
+      window.__scanStarts = 0;
+      const listeners = {};
+      window.Capacitor = { isNativePlatform: () => true, Plugins: { BarcodeScanner: {
+        checkPermissions: async () => ({ camera: 'granted' }),
+        requestPermissions: async () => ({ camera: 'granted' }),
+        addListener: async (event, fn) => { (listeners[event] ??= []).push(fn); return { remove: async () => { listeners[event] = listeners[event].filter(f => f !== fn); } }; },
+        startScan: async () => {
+          window.__scanStarts += 1;
+          const next = window.__scanQueue.shift();
+          if (next) setTimeout(() => (listeners.barcodesScanned ?? []).forEach(f => f({ barcodes: [{ rawValue: next.code, format: 'EAN_13' }] })), next.delay ?? 50);
+        },
+        stopScan: async () => {},
+      } } };
+    }, JSON.stringify({ v: 1, data: backup.profile }));
+    const p = await c.newPage();
+    p.on('pageerror', e => errors.push('pageerror (scansione): ' + e.message));
+    const q = s => p.locator(s);
+    const txt = async s => ((await q(s).textContent()) ?? '').trim();
+    const lunch = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('fitkia:v1:logs') ?? 'null')?.data ?? {})[0]?.lunch ?? []);
+    const FOUND = '8013355999143';      // Gocciole Pavesi, nel dizionario grande
+    const MISSING = '8009990001235';    // codice valido che il dizionario non ha
+    await p.goto(BASE);
+    await p.waitForSelector('#app-section', { state: 'visible' });
+    await q('[data-meal-id=lunch]').click();
+    ok('scansione: il pulsante della fotocamera c\'è, «Scansiona il prossimo» non ancora', await q('#food-scan').isVisible() && !(await q('#scan-next').isVisible()));
+    await p.evaluate(code => window.__scanQueue.push({ code }), FOUND);
+    await q('#food-scan').click();
+    await p.waitForFunction(() => document.querySelectorAll('#food-results [data-quick-add-id]').length > 0, null, { timeout: 15000 });
+    ok('scansione: il codice letto va nella ricerca e trova il prodotto', (await q('#food-search').inputValue()) === FOUND && /Gocciole/.test(await txt('#food-results')));
+    await q('#food-results [data-quick-add-id]').first().click();
+    await p.waitForSelector('#scan-next', { state: 'visible' });
+    ok('scansione: dopo l\'aggiunta compare «Scansiona il prossimo prodotto»', (await lunch()).length === 1);
+    await p.evaluate(code => window.__scanQueue.push({ code, delay: 400 }), MISSING);
+    await q('#scan-next').click();
+    await p.waitForFunction(() => document.getElementById('scan-dialog').open);
+    ok('serie: la fotocamera dice quanti prodotti e ha «Fine»', (await txt('#scan-cancel')) === 'Fine' && (await txt('#scan-series')) === 'In serie: 1 prodotto aggiunto', await txt('#scan-series'));
+    await p.waitForSelector('#food-custom-view', { state: 'visible', timeout: 15000 });
+    ok('codice non trovato: si apre «Alimento tuo» con il codice già scritto', (await q('#custom-food-form [name=barcode]').inputValue()) === MISSING
+      && (await txt('#custom-food-note')).includes(MISSING) && /etichetta/.test(await txt('#custom-food-note')), await txt('#custom-food-note'));
+    await p.fill('#custom-food-form [name=name]', 'Crackers del forno');
+    await p.fill('#custom-food-form [name=kcal]', '420');
+    await p.fill('#custom-food-form [name=protein]', '10');
+    await p.fill('#custom-food-form [name=carbs]', '70');
+    await p.fill('#custom-food-form [name=fat]', '10');
+    await q('#custom-food-save').click();
+    await p.waitForSelector('#food-add', { state: 'visible' });
+    ok('codice non trovato: salvato con il suo codice, pronto da aggiungere', (await p.evaluate(() => JSON.parse(localStorage.getItem('fitkia:v1:foods') ?? 'null')?.data ?? []))
+      .some(food => food.name === 'Crackers del forno' && food.barcode === MISSING));
+    const starts = await p.evaluate(() => window.__scanStarts);
+    await q('#food-add').click();
+    await p.waitForFunction(n => window.__scanStarts > n && document.getElementById('scan-dialog').open, starts);
+    ok('serie: dopo l\'aggiunta la fotocamera si riapre da sola', (await lunch()).length === 2 && (await txt('#scan-series')) === 'In serie: 2 prodotti aggiunti', await txt('#scan-series'));
+    ok('serie: l\'ultimo aggiunto ha «Annulla» nella finestra della fotocamera', /Crackers del forno aggiunto/.test(await txt('#scan-undo')));
+    await q('#scan-undo [data-undo]').click();
+    ok('serie: «Annulla» toglie l\'ultimo e il conto scende', (await lunch()).length === 1 && (await txt('#scan-series')) === 'In serie: 1 prodotto aggiunto');
+    await q('#scan-cancel').click();
+    await p.waitForFunction(() => !document.getElementById('scan-dialog').open);
+    ok('serie: «Fine» chiude e dice quanti prodotti sono entrati', (await txt('#food-scan-status')) === 'Serie finita: 1 prodotto aggiunto.' && !(await q('#scan-next').isVisible()),
+      await txt('#food-scan-status'));
+    await p.fill('#food-search', MISSING.slice(0, -1) + '0');   // scritto a mano (e sbagliato): si resta nell'elenco, niente modulo
+    await p.waitForFunction(() => /codice/i.test(document.getElementById('food-results').textContent), null, { timeout: 15000 });
+    ok('codice scritto a mano: resta l\'elenco con la riga «Crea…»', await q('#food-add-view').isVisible() && !(await q('#food-custom-view').isVisible()));
+    await c.close();
+  }
+
   ok('nessun errore JavaScript in tutto il percorso', errors.length === 0, errors.join(' | '));
   console.log(`\n${results.filter(Boolean).length}/${results.length} controlli superati`);
   await browser.close();
