@@ -5,9 +5,12 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 ## Non ancora rilasciato
 
 ### Novità
-- **Nuova barra in basso: Home · Diario · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home) e, nella scheda «Ricette e pasti», ricette, pasti salvati e alimenti tuoi da aggiungere o correggere.
+- **Nuova barra in basso: Home · Diario · Aggiungi · Ricette · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home).
+- **Pagina Ricette**: ricette, pasti salvati e alimenti tuoi in un posto solo, divisi in gruppi, con ricerca (anche tra gli ingredienti) e filtri. Ogni scheda dice kcal, proteine, carboidrati e grassi (con la barra della ripartizione) e, quando si conoscono, fibre, grassi saturi, sale e zuccheri, per la porzione della ricetta, per il pasto intero o per 100 g / 100 ml. Da qui si creano ricette e alimenti nuovi, si modificano e si aggiungono a oggi.
 
 ### Modifiche
+- **Barra in basso ridisegnata** nello stile delle schede dell'app (superficie, bordo sottile, angoli ampi) al posto del vetro: la voce attiva ha la pillola tinta dietro l'icona, come i quadratini colorati delle schede, e il pulsante Aggiungi sta al centro, pieno nel colore delle azioni.
+- **Più spazio nelle pagine diverse dalla Home**: titolo con una riga che dice a cosa serve la pagina, più distanza tra le schede e tra i campi delle Impostazioni, righe delle statistiche separate da una linea sottile.
 - **Progressi più corta**: solo statistiche e peso. «Ultimi 7 giorni» lascia il posto al Diario; acqua e integratori si segnano dalla Home, nelle loro finestre.
 - **Impostazioni a elenco**, dall'icona in alto nella Home: tre gruppi di righe con il valore attuale, ogni riga apre la sua sezione.
 - **Note del giorno in una finestra**: in Home resta una riga sola, «Com'è andata oggi?», con l'umore e l'inizio della nota; toccandola si apre la finestra con umore e nota. Le emoji dell'umore diventano 5 volti disegnati nello stile delle altre icone, con la tinta della palette (seguono tema chiaro e scuro).
