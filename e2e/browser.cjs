@@ -146,6 +146,14 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#food-meal-back').click();
   await page.waitForSelector('#food-add-view', { state: 'visible' });
 
+  // --- prodotto di marca: zuccheri e grassi saturi dal dizionario grande (formato v2)
+  await page.fill('#food-search', 'nutella ferrero');
+  await page.waitForFunction(() => document.querySelectorAll('#food-results [data-food-id^="off-"]').length > 0, null, { timeout: 15000 });
+  await $('#food-results [data-food-id^="off-"]').first().click();
+  await page.fill('#food-grams', '15');
+  const extra = await text('#food-preview-extra');
+  ok('prodotto di marca: l\'anteprima mostra zuccheri e grassi saturi', /Zuccheri/.test(extra) && /saturi/i.test(extra), extra);
+
   // --- alimento tuo con la foto dell'etichetta
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForSelector('#custom-food-offer', { state: 'visible' });
