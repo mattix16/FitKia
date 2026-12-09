@@ -2,7 +2,8 @@
 // proponeva 100 g: per le fette biscottate sono circa 11 fette, per la pasta più di una porzione e mezza. Qui, per le famiglie che si riconoscono dal nome (e dalle kcal per 100 g,
 // che distinguono la pasta secca da quella cotta), la porzione che si mangia di solito; per il resto non si indovina nulla e resta 100 g.
 // I valori sono le porzioni comuni (quelle dei LARN, i livelli di assunzione di riferimento italiani, e delle confezioni): una stima per chi non ha di meglio, non una misura:
-// per questo la riga dice «Porzione tipica» e il pannello dei grammi permette di cambiarla.
+// il pannello dei grammi permette di cambiarla. La riga la chiama «1 porzione», come la porzione scritta sulla confezione e quella degli alimenti curati (2026-12-08:
+// prima diceva «Porzione tipica», e tre modi di scrivere la stessa cosa nello stesso elenco confondevano).
 import { wordsOf } from './searchText.js';
 
 // Parole che fanno di un nome un piatto, un dolce o un condimento invece del prodotto cercato ("Pasta sfoglia" non è pasta, "Pizza mozzarella" non è mozzarella).
@@ -11,10 +12,13 @@ const DISH = ['pizza', 'pizze', 'torta', 'torte', 'crostata', 'crostate', 'sfogl
 
 const rule = (terms, grams, options = {}) => ({ terms, grams, ...options });
 
+/** Il nome di una porzione senza un nome suo (non è «1 vasetto» né «1 bicchiere»): lo stesso per la porzione della confezione e per quella tipica. */
+export const PORTION_LABEL = '1 porzione';
+
 /**
  * Le regole, in ordine: la prima che vale decide.
  * `terms`: parole (o frasi di parole di fila) del nome, ne basta una; `first`: deve essere la prima parola; `with`: ne serve anche una di queste;
- * `not`: parole che escludono; `kcal`: intervallo di kcal per 100 g; `label`: il nome della porzione (di norma «Porzione tipica»).
+ * `not`: parole che escludono; `kcal`: intervallo di kcal per 100 g; `label`: il nome della porzione (di norma PORTION_LABEL, «1 porzione»).
  */
 const RULES = [
   // Pasta e cereali: la pasta secca si riconosce dalle kcal (300-400), la cotta o fresca ne ha molte meno.
@@ -93,7 +97,7 @@ export function typicalPortion(name, kcal) {
     if (!candidate.terms.some(term => (candidate.first ? padded.startsWith(` ${term} `) : hasTerm(padded, term)))) continue;
     if (candidate.with && !candidate.with.some(term => hasTerm(padded, term))) continue;
     if (candidate.not?.some(term => hasTerm(padded, term))) continue;
-    return { grams: candidate.grams, label: candidate.label ?? 'Porzione tipica' };
+    return { grams: candidate.grams, label: candidate.label ?? PORTION_LABEL };
   }
   return null;
 }
@@ -105,6 +109,6 @@ export function typicalPortion(name, kcal) {
  */
 export function portionFor({ name, kcal, serving }) {
   const typical = typicalPortion(name, kcal);
-  if (serving > 0 && !(typical && serving > 2 * typical.grams)) return { grams: serving, label: '1 porzione' };
+  if (serving > 0 && !(typical && serving > 2 * typical.grams)) return { grams: serving, label: PORTION_LABEL };
   return typical;
 }

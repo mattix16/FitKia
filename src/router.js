@@ -52,7 +52,7 @@ export function backAction({ hasOpenDialog = false, view = 'home', viewedDay = n
  */
 export function foodSheetBack({ pickerOpen = false, view = 'add', searchText = '', picking = false } = {}) {
   if (pickerOpen) return 'close-picker';
-  if (view === 'meal' || view === 'recipe' || view === 'custom' || view === 'favorite') return 'show-add';
+  if (view !== 'add') return 'show-add';                 // le altre viste (pasto, ricetta, alimento tuo, pasto salvato, solo calorie, da un altro giorno) tornano ad aggiungere
   if (String(searchText ?? '').trim() !== '') return 'clear-search';
   if (picking) return 'show-recipe';
   return 'close-panel';

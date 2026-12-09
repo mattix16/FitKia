@@ -27,6 +27,7 @@ import { foldText, stemWord, wordsOf, queryWords, wordForms } from './searchText
 import { createSpeller, correctQuery } from './spelling.js';
 import { CREA_DISHES, RECIPE_DISHES } from './dishes.js';
 import { CREA_INGREDIENTS, ITALY_DISHES } from './dishesItaly.js';
+import { unitField } from '../units.js';
 
 export const FOODS = [
   // Latticini e uova
@@ -42,7 +43,7 @@ export const FOODS = [
         aliases: ['skyr'] },
       { id: 'yogurt-soia',         label: 'Soia',          per100g: { kcal: 50,  protein: 4,   carbs: 3.5, fat: 2.2 } },
     ] },
-  { id: 'gruppo-latte', name: 'Latte', defaultVariant: 'latte-ps',
+  { id: 'gruppo-latte', unit: 'ml', name: 'Latte', defaultVariant: 'latte-ps',
     portions: [{ label: '1 tazza / bicchiere', grams: 200 }, { label: 'Goccio nel caffè', grams: 30 }],
     variants: [
       { id: 'latte-ps',             label: 'Parzialmente scremato', per100g: { kcal: 46, protein: 3.4, carbs: 4.9, fat: 1.6 } },
@@ -63,7 +64,7 @@ export const FOODS = [
   { id: 'grana-padano',    name: 'Grana padano',               per100g: { kcal: 384, protein: 33,   carbs: 0,   fat: 28 }, portions: [{ label: '1 cucchiaio', grams: 10 }] },
   { id: 'scamorza',        name: 'Scamorza',                   per100g: { kcal: 334, protein: 25,   carbs: 1,   fat: 25 } },
   { id: 'stracchino',      name: 'Stracchino',                 per100g: { kcal: 300, protein: 18,   carbs: 2,   fat: 24 } },
-  { id: 'kefir', name: 'Kefir', per100g: { kcal: 55, protein: 3.5, carbs: 4.5, fat: 3 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
+  { id: 'kefir', unit: 'ml', name: 'Kefir', per100g: { kcal: 55, protein: 3.5, carbs: 4.5, fat: 3 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
   { id: 'budino-cioccolato', name: 'Budino al cioccolato', per100g: { kcal: 130, protein: 3, carbs: 20, fat: 4 }, portions: [{ label: '1 vasetto', grams: 125 }] },
   { id: 'mozzarella-bufala', name: 'Mozzarella di bufala', per100g: { kcal: 288, protein: 16.7, carbs: 0.4, fat: 24.4 }, portions: [{ label: '1 mozzarella', grams: 125 }], aliases: ['bufala'] },
   { id: 'burrata', name: 'Burrata', per100g: { kcal: 330, protein: 14, carbs: 1, fat: 30 }, portions: [{ label: '1 burrata', grams: 125 }] },
@@ -440,44 +441,44 @@ export const FOODS = [
   { id: 'pasta-tonno', name: 'Pasta al tonno', per100g: { kcal: 175, protein: 8, carbs: 24, fat: 5 }, portions: [{ label: '1 piatto', grams: 300 }] },
   { id: 'insalata-pasta', name: 'Insalata di pasta', per100g: { kcal: 160, protein: 5, carbs: 22, fat: 6 }, portions: [{ label: '1 piatto', grams: 250 }], aliases: ['pasta fredda'] },
   { id: 'bruschetta', name: 'Bruschetta al pomodoro', per100g: { kcal: 200, protein: 5, carbs: 28, fat: 7.5 }, portions: [{ label: '1 fetta', grams: 60 }] },
-  // Bevande (per 100 g ≈ 100 ml)
-  { id: 'caffe',           name: 'Caffè (espresso)',           per100g: { kcal: 2,   protein: 0.1,  carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazzina', grams: 30 }],
+  // Bevande: valori per 100 ml e quantità in ml (unit: 'ml', vedi units.js)
+  { id: 'caffe', unit: 'ml',           name: 'Caffè (espresso)',           per100g: { kcal: 2,   protein: 0.1,  carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazzina', grams: 30 }],
     aliases: ['espresso'] },
-  { id: 'cappuccino',      name: 'Cappuccino',                 per100g: { kcal: 40,  protein: 2,    carbs: 3.5, fat: 2 }, portions: [{ label: '1 tazza', grams: 150 }] },
-  { id: 'succo-arancia', aliases: ['succo di arancia', 'spremuta', 'spremuta di arancia'],   name: "Succo d'arancia",            per100g: { kcal: 45,  protein: 0.7,  carbs: 10.4, fat: 0.2 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
-  { id: 'cola',            name: 'Cola',                       per100g: { kcal: 42,  protein: 0,    carbs: 10.6, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }],
+  { id: 'cappuccino', unit: 'ml',      name: 'Cappuccino',                 per100g: { kcal: 40,  protein: 2,    carbs: 3.5, fat: 2 }, portions: [{ label: '1 tazza', grams: 150 }] },
+  { id: 'succo-arancia', unit: 'ml', aliases: ['succo di arancia', 'spremuta', 'spremuta di arancia'],   name: "Succo d'arancia",            per100g: { kcal: 45,  protein: 0.7,  carbs: 10.4, fat: 0.2 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
+  { id: 'cola', unit: 'ml',            name: 'Cola',                       per100g: { kcal: 42,  protein: 0,    carbs: 10.6, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }],
     aliases: ['coca cola'] },
-  { id: 'te', name: 'Tè (senza zucchero)', per100g: { kcal: 1, protein: 0, carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazza', grams: 200 }], aliases: ['tè verde', 'tisana', 'camomilla', 'infuso', 'the', 'thè'] },
-  { id: 'te-freddo', name: 'Tè freddo', per100g: { kcal: 30, protein: 0, carbs: 7.5, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['ice tea', 'the freddo', 'thè freddo'] },
-  { id: 'caffe-macchiato', name: 'Caffè macchiato', per100g: { kcal: 10, protein: 0.6, carbs: 0.8, fat: 0.4 }, portions: [{ label: '1 tazzina', grams: 35 }] },
-  { id: 'caffe-orzo', name: "Caffè d'orzo", per100g: { kcal: 3, protein: 0.2, carbs: 0.5, fat: 0 }, portions: [{ label: '1 tazza', grams: 150 }], aliases: ['caffè di orzo'] },
-  { id: 'latte-macchiato', name: 'Latte macchiato', per100g: { kcal: 55, protein: 3, carbs: 4.5, fat: 2.5 }, portions: [{ label: '1 bicchiere', grams: 250 }] },
-  { id: 'cioccolata-calda', name: 'Cioccolata calda', per100g: { kcal: 105, protein: 3, carbs: 14, fat: 4 }, portions: [{ label: '1 tazza', grams: 200 }] },
-  { id: 'succo-frutta', name: 'Succo di frutta', per100g: { kcal: 48, protein: 0.3, carbs: 11.5, fat: 0.1 }, portions: [{ label: '1 brick', grams: 200 }], aliases: ['succo ace', 'succo di pera', 'succo di pesca'] },
-  { id: 'succo-mela', name: 'Succo di mela', per100g: { kcal: 46, protein: 0.1, carbs: 11, fat: 0.1 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
-  { id: 'aranciata', name: 'Aranciata', per100g: { kcal: 38, protein: 0, carbs: 9.5, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['fanta'] },
-  { id: 'limonata', name: 'Limonata', per100g: { kcal: 40, protein: 0, carbs: 10, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['gassosa', 'sprite'] },
-  { id: 'cola-zero', name: 'Cola zero', per100g: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['coca cola zero', 'pepsi max'] },
-  { id: 'energy-drink', name: 'Energy drink', per100g: { kcal: 45, protein: 0, carbs: 11, fat: 0 }, portions: [{ label: '1 lattina', grams: 250 }], aliases: ['monster'] },
-  { id: 'isotonica', name: 'Bevanda isotonica', per100g: { kcal: 25, protein: 0, carbs: 6, fat: 0 }, portions: [{ label: '1 bottiglia', grams: 500 }], aliases: ['gatorade', 'powerade'] },
-  { id: 'acqua-tonica', name: 'Acqua tonica', per100g: { kcal: 34, protein: 0, carbs: 8.5, fat: 0 }, portions: [{ label: '1 bottiglia', grams: 200 }] },
-  { id: 'smoothie', name: 'Smoothie alla frutta', per100g: { kcal: 60, protein: 0.7, carbs: 14, fat: 0.3 }, portions: [{ label: '1 bicchiere', grams: 250 }], aliases: ['frullato'] },
-  { id: 'birra-analcolica', name: 'Birra analcolica', per100g: { kcal: 25, protein: 0.3, carbs: 5, fat: 0 }, portions: [{ label: '1 bottiglia', grams: 330 }] },
+  { id: 'te', unit: 'ml', name: 'Tè (senza zucchero)', per100g: { kcal: 1, protein: 0, carbs: 0.3, fat: 0 }, portions: [{ label: '1 tazza', grams: 200 }], aliases: ['tè verde', 'tisana', 'camomilla', 'infuso', 'the', 'thè'] },
+  { id: 'te-freddo', unit: 'ml', name: 'Tè freddo', per100g: { kcal: 30, protein: 0, carbs: 7.5, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['ice tea', 'the freddo', 'thè freddo'] },
+  { id: 'caffe-macchiato', unit: 'ml', name: 'Caffè macchiato', per100g: { kcal: 10, protein: 0.6, carbs: 0.8, fat: 0.4 }, portions: [{ label: '1 tazzina', grams: 35 }] },
+  { id: 'caffe-orzo', unit: 'ml', name: "Caffè d'orzo", per100g: { kcal: 3, protein: 0.2, carbs: 0.5, fat: 0 }, portions: [{ label: '1 tazza', grams: 150 }], aliases: ['caffè di orzo'] },
+  { id: 'latte-macchiato', unit: 'ml', name: 'Latte macchiato', per100g: { kcal: 55, protein: 3, carbs: 4.5, fat: 2.5 }, portions: [{ label: '1 bicchiere', grams: 250 }] },
+  { id: 'cioccolata-calda', unit: 'ml', name: 'Cioccolata calda', per100g: { kcal: 105, protein: 3, carbs: 14, fat: 4 }, portions: [{ label: '1 tazza', grams: 200 }] },
+  { id: 'succo-frutta', unit: 'ml', name: 'Succo di frutta', per100g: { kcal: 48, protein: 0.3, carbs: 11.5, fat: 0.1 }, portions: [{ label: '1 brick', grams: 200 }], aliases: ['succo ace', 'succo di pera', 'succo di pesca'] },
+  { id: 'succo-mela', unit: 'ml', name: 'Succo di mela', per100g: { kcal: 46, protein: 0.1, carbs: 11, fat: 0.1 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
+  { id: 'aranciata', unit: 'ml', name: 'Aranciata', per100g: { kcal: 38, protein: 0, carbs: 9.5, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['fanta'] },
+  { id: 'limonata', unit: 'ml', name: 'Limonata', per100g: { kcal: 40, protein: 0, carbs: 10, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['gassosa', 'sprite'] },
+  { id: 'cola-zero', unit: 'ml', name: 'Cola zero', per100g: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, portions: [{ label: '1 lattina', grams: 330 }], aliases: ['coca cola zero', 'pepsi max'] },
+  { id: 'energy-drink', unit: 'ml', name: 'Energy drink', per100g: { kcal: 45, protein: 0, carbs: 11, fat: 0 }, portions: [{ label: '1 lattina', grams: 250 }], aliases: ['monster'] },
+  { id: 'isotonica', unit: 'ml', name: 'Bevanda isotonica', per100g: { kcal: 25, protein: 0, carbs: 6, fat: 0 }, portions: [{ label: '1 bottiglia', grams: 500 }], aliases: ['gatorade', 'powerade'] },
+  { id: 'acqua-tonica', unit: 'ml', name: 'Acqua tonica', per100g: { kcal: 34, protein: 0, carbs: 8.5, fat: 0 }, portions: [{ label: '1 bottiglia', grams: 200 }] },
+  { id: 'smoothie', unit: 'ml', name: 'Smoothie alla frutta', per100g: { kcal: 60, protein: 0.7, carbs: 14, fat: 0.3 }, portions: [{ label: '1 bicchiere', grams: 250 }], aliases: ['frullato'] },
+  { id: 'birra-analcolica', unit: 'ml', name: 'Birra analcolica', per100g: { kcal: 25, protein: 0.3, carbs: 5, fat: 0 }, portions: [{ label: '1 bottiglia', grams: 330 }] },
   // Alcol: le kcal vengono anche dall'alcol (7 kcal/g), che non è tracciato: il test del dizionario li esenta dal controllo 4P+4C+9F.
-  { id: 'birra', alcohol: true,           name: 'Birra',                      per100g: { kcal: 43,  protein: 0.5,  carbs: 3.6, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }, { label: '1 bottiglia', grams: 330 }] },
-  { id: 'vino-rosso', alcohol: true,      name: 'Vino rosso',                 per100g: { kcal: 85,  protein: 0.1,  carbs: 2.6, fat: 0 }, portions: [{ label: '1 calice', grams: 125 }] },
-  { id: 'vino-bianco', alcohol: true,     name: 'Vino bianco',                per100g: { kcal: 80,  protein: 0.1,  carbs: 2.6, fat: 0 }, portions: [{ label: '1 calice', grams: 125 }] },
-  { id: 'prosecco', alcohol: true, name: 'Prosecco', per100g: { kcal: 73, protein: 0.2, carbs: 2, fat: 0 }, portions: [{ label: '1 calice', grams: 125 }], aliases: ['spumante', 'bollicine'] },
-  { id: 'spritz', alcohol: true, name: 'Spritz', per100g: { kcal: 75, protein: 0, carbs: 8, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }], aliases: ['aperol spritz', 'aperol'] },
-  { id: 'gin-tonic', alcohol: true, name: 'Gin tonic', per100g: { kcal: 80, protein: 0, carbs: 5, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
-  { id: 'mojito', alcohol: true, name: 'Mojito', per100g: { kcal: 110, protein: 0, carbs: 11, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
-  { id: 'superalcolici', alcohol: true, name: 'Superalcolici (vodka, whisky, rum, gin)', per100g: { kcal: 240, protein: 0, carbs: 0, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 40 }], aliases: ['whisky', 'vodka', 'rum', 'gin', 'brandy', 'cognac', 'grappa'] },
-  { id: 'amaro', alcohol: true, name: 'Amaro', per100g: { kcal: 200, protein: 0, carbs: 25, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 40 }], aliases: ['digestivo'] },
-  { id: 'limoncello', alcohol: true, name: 'Limoncello', per100g: { kcal: 280, protein: 0, carbs: 30, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 40 }], aliases: ['liquore'] },
+  { id: 'birra', unit: 'ml', alcohol: true,           name: 'Birra',                      per100g: { kcal: 43,  protein: 0.5,  carbs: 3.6, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }, { label: '1 bottiglia', grams: 330 }] },
+  { id: 'vino-rosso', unit: 'ml', alcohol: true,      name: 'Vino rosso',                 per100g: { kcal: 85,  protein: 0.1,  carbs: 2.6, fat: 0 }, portions: [{ label: '1 calice', grams: 125 }] },
+  { id: 'vino-bianco', unit: 'ml', alcohol: true,     name: 'Vino bianco',                per100g: { kcal: 80,  protein: 0.1,  carbs: 2.6, fat: 0 }, portions: [{ label: '1 calice', grams: 125 }] },
+  { id: 'prosecco', unit: 'ml', alcohol: true, name: 'Prosecco', per100g: { kcal: 73, protein: 0.2, carbs: 2, fat: 0 }, portions: [{ label: '1 calice', grams: 125 }], aliases: ['spumante', 'bollicine'] },
+  { id: 'spritz', unit: 'ml', alcohol: true, name: 'Spritz', per100g: { kcal: 75, protein: 0, carbs: 8, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }], aliases: ['aperol spritz', 'aperol'] },
+  { id: 'gin-tonic', unit: 'ml', alcohol: true, name: 'Gin tonic', per100g: { kcal: 80, protein: 0, carbs: 5, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
+  { id: 'mojito', unit: 'ml', alcohol: true, name: 'Mojito', per100g: { kcal: 110, protein: 0, carbs: 11, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }] },
+  { id: 'superalcolici', unit: 'ml', alcohol: true, name: 'Superalcolici (vodka, whisky, rum, gin)', per100g: { kcal: 240, protein: 0, carbs: 0, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 40 }], aliases: ['whisky', 'vodka', 'rum', 'gin', 'brandy', 'cognac', 'grappa'] },
+  { id: 'amaro', unit: 'ml', alcohol: true, name: 'Amaro', per100g: { kcal: 200, protein: 0, carbs: 25, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 40 }], aliases: ['digestivo'] },
+  { id: 'limoncello', unit: 'ml', alcohol: true, name: 'Limoncello', per100g: { kcal: 280, protein: 0, carbs: 30, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 40 }], aliases: ['liquore'] },
   // Sport e integratori
   { id: 'whey', name: 'Proteine whey (polvere)', per100g: { kcal: 390, protein: 78, carbs: 8, fat: 6 }, portions: [{ label: '1 misurino', grams: 30 }], aliases: ['whey', 'proteine', 'integratore proteico'] },
   { id: 'barretta-proteica', name: 'Barretta proteica', per100g: { kcal: 355, protein: 33, carbs: 35, fat: 10 }, portions: [{ label: '1 barretta', grams: 60 }] },
-  { id: 'bevanda-proteica', name: 'Bevanda proteica pronta', per100g: { kcal: 60, protein: 10, carbs: 3.5, fat: 1 }, portions: [{ label: '1 bottiglia', grams: 330 }] },
+  { id: 'bevanda-proteica', unit: 'ml', name: 'Bevanda proteica pronta', per100g: { kcal: 60, protein: 10, carbs: 3.5, fat: 1 }, portions: [{ label: '1 bottiglia', grams: 330 }] },
   { id: 'maltodestrine', name: 'Maltodestrine', per100g: { kcal: 380, protein: 0, carbs: 95, fat: 0 }, portions: [{ label: '1 misurino', grams: 30 }] },
   { id: 'gel-energetico', name: 'Gel energetico', per100g: { kcal: 250, protein: 0, carbs: 62, fat: 0 }, portions: [{ label: '1 gel', grams: 40 }], aliases: ['gel'] },
 
@@ -562,8 +563,8 @@ export const FOODS = [
   { id: 'giardiniera', name: 'Giardiniera', per100g: { kcal: 25, protein: 0.8, carbs: 4.5, fat: 0.2 }, portions: [{ label: '1 porzione', grams: 50 }], aliases: ['sottaceti'] },
   { id: 'melanzane-grigliate', name: 'Melanzane grigliate', per100g: { kcal: 75, protein: 1.5, carbs: 4, fat: 6 }, portions: [{ label: '1 porzione', grams: 150 }] },
   { id: 'farinata-di-ceci', name: 'Farinata di ceci', per100g: { kcal: 195, protein: 8, carbs: 20, fat: 9 }, portions: [{ label: '1 porzione', grams: 120 }], aliases: ['farinata', 'cecina'] },
-  { id: 'vermouth', alcohol: true, name: 'Vermouth', per100g: { kcal: 150, protein: 0, carbs: 15, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 60 }], aliases: ['vermut'] },
-  { id: 'lambrusco', alcohol: true, name: 'Lambrusco', per100g: { kcal: 70, protein: 0.2, carbs: 2, fat: 0 }, portions: [{ label: '1 calice', grams: 150 }] },
+  { id: 'vermouth', unit: 'ml', alcohol: true, name: 'Vermouth', per100g: { kcal: 150, protein: 0, carbs: 15, fat: 0 }, portions: [{ label: '1 bicchierino', grams: 60 }], aliases: ['vermut'] },
+  { id: 'lambrusco', unit: 'ml', alcohol: true, name: 'Lambrusco', per100g: { kcal: 70, protein: 0.2, carbs: 2, fat: 0 }, portions: [{ label: '1 calice', grams: 150 }] },
 
   // Prodotti di marca comuni in Italia: valori per 100 g letti da Open Food Facts (vedi l'intestazione), controllati con il test di plausibilità.
   // Le ricette cambiano da un'edizione all'altra e da un paese all'altro: sono valori indicativi, sull'etichetta c'è quello della tua confezione.
@@ -614,8 +615,8 @@ export const FOODS = [
   { id: 'fonzies', name: 'Fonzies', per100g: { kcal: 553, protein: 7.8, carbs: 51, fat: 35 }, portions: [{ label: '1 sacchetto', grams: 24 }] },
   { id: 'patatine-san-carlo', name: 'Patatine San Carlo', per100g: { kcal: 536, protein: 7.1, carbs: 60.7, fat: 28.6 }, portions: [{ label: '1 sacchetto', grams: 30 }] },
   { id: 'doritos', name: 'Doritos', per100g: { kcal: 529, protein: 7.1, carbs: 63.5, fat: 28.2 }, portions: [{ label: '1 porzione', grams: 30 }] },
-  { id: 'red-bull', name: 'Red Bull', per100g: { kcal: 46, protein: 0.1, carbs: 11, fat: 0 }, portions: [{ label: '1 lattina', grams: 250 }] },
-  { id: 'estathe-limone', name: 'Estathé limone', per100g: { kcal: 31, protein: 0, carbs: 7.7, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }, { label: '1 brick (33 cl)', grams: 330 }], aliases: ['estathe'] },
+  { id: 'red-bull', unit: 'ml', name: 'Red Bull', per100g: { kcal: 46, protein: 0.1, carbs: 11, fat: 0 }, portions: [{ label: '1 lattina', grams: 250 }] },
+  { id: 'estathe-limone', unit: 'ml', name: 'Estathé limone', per100g: { kcal: 31, protein: 0, carbs: 7.7, fat: 0 }, portions: [{ label: '1 bicchiere', grams: 200 }, { label: '1 brick (33 cl)', grams: 330 }], aliases: ['estathe'] },
   { id: 'special-k-barretta', name: 'Special K (barretta)', per100g: { kcal: 395, protein: 7, carbs: 65.1, fat: 9.3 }, portions: [{ label: '1 barretta', grams: 22 }] },
   { id: 'sottilette', name: 'Sottilette', per100g: { kcal: 224, protein: 17, carbs: 4.5, fat: 14 }, portions: [{ label: '2 fette', grams: 29 }, { label: '1 fetta', grams: 14 }] },
 ];
@@ -674,7 +675,7 @@ export function resolveFoodVariant(food, variantId) {
   if (!hasVariants(food)) return null;
   const variant = food.variants.find(v => v.id === variantId) ?? food.variants.find(v => v.id === food.defaultVariant) ?? food.variants[0];
   const portions = variant.portions ?? food.portions;
-  return { variantId: variant.id, label: variant.label, per100g: variant.per100g, ...(portions ? { portions } : {}) };
+  return { variantId: variant.id, label: variant.label, per100g: variant.per100g, ...unitField(variant.unit ? variant : food), ...(portions ? { portions } : {}) };
 }
 
 /** L'alimento da registrare per il tipo scelto: id del tipo, nome "Gruppo (Tipo)", valori e porzioni del tipo. Ha la forma di un alimento
@@ -683,7 +684,7 @@ export function variantFood(food, variantId) {
   const variant = resolveFoodVariant(food, variantId);
   if (!variant) return food;
   const { portions } = variant;
-  return { id: variant.variantId, name: `${food.name} (${variant.label})`, per100g: variant.per100g, ...(portions ? { portions } : {}) };
+  return { id: variant.variantId, name: `${food.name} (${variant.label})`, per100g: variant.per100g, ...unitField(variant), ...(portions ? { portions } : {}) };
 }
 
 /** Il tipo da proporre aprendo un gruppo: quello indicato dalla ricerca, poi il più usato di recente (`recentIds`, dal più usato),
@@ -843,13 +844,15 @@ const copyRecipe = recipe => ({ ...recipe, ingredients: recipe.ingredients.map(i
 
 /**
  * Un alimento personale nuovo: `per100g` = { kcal, protein, carbs, fat } e, solo se noti, fiberG, satFatG, saltG, sugarsG (vedi validateCustomFood).
+ * `unit: 'ml'` = una bevanda: i valori sono per 100 ml e porzioni e voci del diario si leggono in ml (vedi units.js); assente = grammi.
  * Una RICETTA (vedi validateRecipe) è lo stesso alimento con in più `recipe` (gli ingredienti e il peso dopo la cottura, per poterla modificare) e, se dichiarate, le `portions`:
  * per100g è il suo valore calcolato, quello che usano la ricerca, il tasto + e i Recenti senza sapere cosa sia una ricetta. `id` si dà solo per rifare un alimento esistente (modifica).
  */
-export const makeCustomFood = ({ name, per100g, portions, recipe, barcode }, id = `custom-${newId()}`) => {
+export const makeCustomFood = ({ name, per100g, portions, recipe, barcode, unit }, id = `custom-${newId()}`) => {
   const kept = validPortions(portions);
   return {
     id, name, custom: true,
+    ...(recipe ? {} : unitField({ unit })),                             // una ricetta si pesa sempre in grammi
     per100g: { kcal: per100g.kcal, protein: per100g.protein, carbs: per100g.carbs, fat: per100g.fat, ...validExtended(per100g) },
     ...(kept.length > 0 ? { portions: kept } : {}),
     ...(recipe ? { recipe: copyRecipe(recipe) } : {}),
@@ -886,7 +889,7 @@ export function normalizeCustomFoods(raw) {
     .map(f => {
       const portions = validPortions(f.portions);
       const recipe = normalizeRecipe(f.recipe);
-      return { id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true, ...(portions.length > 0 ? { portions } : {}), ...(recipe ? { recipe } : {}),
+      return { id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true, ...(recipe ? {} : unitField(f)), ...(portions.length > 0 ? { portions } : {}), ...(recipe ? { recipe } : {}),
         ...(isStoredBarcode(f.barcode) ? { barcode: f.barcode } : {}) };
     });
 }

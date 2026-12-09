@@ -2,7 +2,7 @@
 import { STORAGE_KEYS } from './config.js';
 import { load, save, remove } from './storage.js';
 import { normalizeProfile } from './profile.js';
-import { emptyDay, addEntry, removeEntry, replaceEntry as replaceEntryIn, scaleEntry, makeEntry, copyMeal, normalizeLogs, shiftDayKey, todayKey,
+import { emptyDay, addEntry, removeEntry, replaceEntry as replaceEntryIn, scaleEntry, makeEntry, makeQuickEntry, copyMeal, copyDay, normalizeLogs, shiftDayKey, todayKey,
   makeFavorite, applyFavorite, normalizeFavorites } from './log.js';
 import { makeCustomFood, normalizeCustomFoods } from './data/foods.js';
 import { emptyHabits, normalizeHabits, addWater as addWaterTo, addWeight, removeWeight, weightOnOr,
@@ -149,12 +149,30 @@ export function updateEntry(mealId, entryId, grams, date = getViewedDay()) {
 /** Rimette una voce com'era (annulla di updateEntry): lo snapshot ESATTO, senza ricalcoli, quindi nessun arrotondamento perso. */
 export const replaceEntry = (mealId, entry, date = getViewedDay()) => setDay(date, replaceEntryIn(getDayLog(date), mealId, entry));
 
-/** Copia nel giorno gli alimenti del GIORNO PRIMA per quel pasto (ieri, se il giorno è oggi). Restituisce le voci create (per l'annulla). */
-export function repeatPreviousDay(mealId, date = getViewedDay()) {
-  const before = getDayLog(date)[mealId];
-  const next = copyMeal(getDayLog(date), getPreviousDayLog(date), mealId);
+/** Aggiunta rapida: registra una voce con solo kcal e macro (`value` = esito di validateQuickAdd). Restituisce la voce creata (per l'annulla). */
+export function addQuickEntry(mealId, value, date = getViewedDay()) {
+  const entry = makeQuickEntry(value);
+  setDay(date, addEntry(getDayLog(date), mealId, entry));
+  return entry;
+}
+
+/** Copia nel pasto `toMealId` (di solito lo stesso) del giorno `date` gli alimenti del pasto `mealId` del giorno `sourceDate`. Restituisce le voci create (per l'annulla). */
+export function copyMealFrom(sourceDate, mealId, date = getViewedDay(), toMealId = mealId) {
+  const before = getDayLog(date)[toMealId];
+  const next = copyMeal(getDayLog(date), state.logs[sourceDate], mealId, toMealId);
   setDay(date, next);
-  return next[mealId].slice(before.length);
+  return next[toMealId].slice(before.length);
+}
+
+/** Copia nel giorno gli alimenti del GIORNO PRIMA per quel pasto (ieri, se il giorno è oggi). Restituisce le voci create (per l'annulla). */
+export const repeatPreviousDay = (mealId, date = getViewedDay()) => copyMealFrom(shiftDayKey(date, -1), mealId, date);
+
+/** Copia TUTTI i pasti del giorno `sourceDate` nel giorno `date` (di solito oggi), dopo quello che c'è già. Restituisce { mealId: [voci create] } (per l'annulla). */
+export function copyDayFrom(sourceDate, date = todayKey()) {
+  const before = getDayLog(date);
+  const next = copyDay(before, state.logs[sourceDate]);
+  setDay(date, next);
+  return Object.fromEntries(Object.entries(next).map(([mealId, entries]) => [mealId, entries.slice((before[mealId] ?? []).length)]));
 }
 
 // ---------- pasti preferiti ----------

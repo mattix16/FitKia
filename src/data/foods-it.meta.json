@@ -33,8 +33,8 @@
     "duplicates": 9553,
     "unique": 119042,
     "cut": 19042,
-    "written": 75333,
-    "tidied": 24667
+    "written": 75282,
+    "tidied": 24718
   },
   "rejected": {
     "senza prove di vita": 71545,
@@ -52,7 +52,9 @@
     "foreign": 1001,
     "powders": 146,
     "odd": 5,
+    "suspicious": 51,
     "curated": 18875,
+    "hidden": 93,
     "brandsCleared": 230,
     "labelled": 1709,
     "brandsUnified": 2548,
