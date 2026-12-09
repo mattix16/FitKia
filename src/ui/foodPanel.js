@@ -17,7 +17,8 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, describeExtended, describeMacros } from './format.js';
+import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros } from './format.js';
+import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
@@ -118,8 +119,8 @@ function proposal(food, use) {
   return { food: flat, ...(typedServing(flat) ?? defaultServing(flat, use.grams.get(flat.id))) };
 }
 
-/** "1 tazza / bicchiere · 200 g · 92 kcal", oppure "150 g · 69 kcal" se i grammi non sono una porzione. */
-const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${formatGrams(grams)} g · ${formatInt(nutrientsFor(food, grams).kcal)} kcal`;
+/** "1 tazza / bicchiere · 200 ml · 92 kcal", oppure "150 g · 69 kcal" se i grammi non sono una porzione: sempre con l'unità dell'alimento (g, o ml per una bevanda). */
+const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${formatAmount(grams, food)} · ${formatInt(nutrientsFor(food, grams).kcal)} kcal`;
 
 // ---------- "+" delle righe: un tocco aggiunge la porzione scritta nella riga (toccare la riga, invece, apre il pannello) ----------
 let justAdded = null;      // id della voce appena aggiunta con "+": il suo "+" resta una spunta per un momento
@@ -433,7 +434,7 @@ function renderResults() {
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? esc(food.label) : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${food.big && food.brand && bigBrand === null ? `<span class="font-semibold">${esc(food.brand)}</span> · ` : ''}${esc(servingText(offer))}</span>
-          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
+          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per ${per100Label(food)}</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
@@ -529,13 +530,24 @@ function revealChosenVariant() {
   row.scrollLeft += offset - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
-/** Chip delle porzioni a pezzi dell'alimento (nessuno = contenitore vuoto = nascosto). Il tocco imposta i grammi. */
-function renderPortions(food) {
-  $('food-portions').innerHTML = (food?.portions ?? []).map(portion => `<button type="button" data-portion-grams="${portion.grams}" aria-pressed="false"
-      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(portion.label)} · ${formatGrams(portion.grams)} g</button>`).join('');
+/** Chip delle porzioni a pezzi dell'alimento (nessuno = contenitore vuoto = nascosto). Il tocco imposta i grammi (o i ml). `unitSource` = chi dice l'unità
+ *  (l'alimento, o in modifica la voce del diario: l'alimento può non esserci più). */
+let portionList = [];        // le porzioni mostrate ora
+let activePortion = null;    // la porzione su cui contano «−» e «+»: l'ultima toccata, o quella di cui la quantità scritta è un multiplo, o la prima
+function renderPortions(food, unitSource = food) {
+  portionList = food?.portions ?? [];
+  activePortion = null;
+  $('food-portions').innerHTML = portionList.map((portion, index) => `<button type="button" data-portion-grams="${portion.grams}" data-portion-index="${index}" aria-pressed="false"
+      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(portion.label)} · ${formatAmount(portion.grams, unitSource)}</button>`).join('');
 }
 
-/** Evidenzia il chip che corrisponde ai grammi scritti. */
+/** La porzione su cui contare: quella scelta col tocco; altrimenti quella di cui la quantità è un multiplo tondo (2 uova = 120 g); altrimenti la prima. */
+function countingPortion(grams) {
+  if (activePortion && portionList.includes(activePortion)) return activePortion;
+  return portionList.find(portion => portionCount(grams, portion.grams).exact) ?? portionList[0] ?? null;
+}
+
+/** Evidenzia il chip che corrisponde ai grammi scritti e aggiorna la riga «2 × fetta (9 g)» con − e +. */
 function markPortions(grams) {
   $('food-portions').querySelectorAll('[data-portion-grams]').forEach(chip => {
     const on = Number(chip.dataset.portionGrams) === grams;
@@ -543,6 +555,47 @@ function markPortions(grams) {
     chip.classList.toggle('!bg-action', on);
     chip.classList.toggle('!text-on-action', on);
   });
+  const portion = countingPortion(grams);
+  $('food-count').classList.toggle('hidden', !portion);
+  $('food-count').classList.toggle('flex', Boolean(portion));
+  if (!portion) return;
+  const { count, exact } = grams ? portionCount(grams, portion.grams) : { count: 0, exact: false };
+  const amount = formatAmount(portion.grams, unitSourceNow());
+  const one = portion.label.replace(/^1 (?=\S)/, '');                  // «3 × fetta», non «3 × 1 fetta»; «2 × 5 cracker» resta com'è
+  $('food-count-text').textContent = grams ? `${exact ? '' : 'circa '}${formatPortionCount(count)} × ${one} (${amount})` : `${portion.label} = ${amount}`;
+  $('food-count-minus').disabled = !grams || count <= 0.5;
+  $('food-count-minus').setAttribute('aria-label', `Mezza porzione o una porzione in meno: ${portion.label}`);
+  $('food-count-plus').setAttribute('aria-label', `Una porzione in più: ${portion.label}`);
+}
+
+/** «½», «1½», «2», «1,3»: il numero di porzioni come si dice. */
+function formatPortionCount(count) {
+  const whole = Math.floor(count);
+  if (count - whole === 0.5) return whole === 0 ? '½' : `${whole}½`;
+  return formatGrams(count);
+}
+
+/** «−» o «+» sulle porzioni: la quantità diventa il nuovo numero di porzioni per i grammi (o ml) di una. */
+function stepPortions(direction) {
+  const grams = readGrams();
+  const portion = countingPortion(grams);
+  if (!portion) return;
+  const { count } = grams ? portionCount(grams, portion.grams) : { count: 0 };
+  const next = Math.round(stepPortionCount(count, direction) * portion.grams * 10) / 10;
+  if (next < LIMITS.grams.min || next > LIMITS.grams.max) return;
+  activePortion = portion;
+  $('food-grams').value = next;
+  showPreview();
+}
+
+/** Chi dice l'unità adesso: la voce in modifica, oppure l'alimento scelto (per un gruppo il tipo scelto). */
+const unitSourceNow = () => (editing ? editing.entry : selected ? chosenFood() : null);
+
+/** Il «g» o «ml» accanto alla quantità, e il suo nome per chi usa un lettore di schermo. */
+function syncUnit() {
+  const source = unitSourceNow();
+  $('food-grams-unit').textContent = unitOf(source);
+  $('food-grams').setAttribute('aria-label', unitName(source));
 }
 
 /** Il pulsante principale dice "Aggiorna" in modifica e «Aggiungi alla ricetta» mentre si sceglie un ingrediente; "Annulla modifica" compare solo in modifica. */
@@ -572,7 +625,8 @@ function showPicker({ title, food, grams }) {
   $('food-selected').textContent = title;
   $('food-grams').value = grams;
   renderVariants(food);
-  renderPortions(variantFood(food, variantId));          // per un gruppo: le porzioni del tipo scelto
+  renderPortions(variantFood(food, variantId), editing ? editing.entry : variantFood(food, variantId));   // per un gruppo: le porzioni del tipo scelto
+  syncUnit();
   syncPicker();
   showRecipeActions(editing || picking ? null : food);   // non si corregge una ricetta mentre si cambiano i grammi di una voce del diario, o mentre se ne sceglie un'altra come ingrediente
   showCustomActions(editing || picking || hasVariants(food) ? null : food);   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
@@ -642,8 +696,8 @@ function renderEntries() {
       ${isQuickEntry(e)                                     // un'aggiunta rapida non ha grammi: il tocco apre «Solo calorie» per correggerla
         ? `<button type="button" data-edit-quick-id="${esc(e.id)}" aria-label="Correggi ${esc(e.name)}, aggiunta rapida"
         class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">solo kcal</span></button>`
-        : `<button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
-        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>`}
+        : `<button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica la quantità di ${esc(e.name)}, ora ${formatAmount(e.grams, e)}"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatAmount(e.grams, e)}</span></button>`}
       <span class="text-sm font-bold">${formatInt(e.kcal)} kcal</span>
       <button type="button" data-entry-id="${esc(e.id)}" aria-label="Rimuovi ${esc(e.name)}" class="h-11 w-11 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('')
     || '<li class="text-sm text-muted">Nessun alimento aggiunto</li>';
@@ -1123,6 +1177,7 @@ export function mountFoodPanel() {
   $('food-variants').addEventListener('change', event => {
     variantId = event.target.value;
     renderPortions(chosenFood());
+    syncUnit();
     showPreview();
   });
 
@@ -1130,9 +1185,12 @@ export function mountFoodPanel() {
   $('food-portions').addEventListener('click', event => {
     const chip = event.target.closest('[data-portion-grams]');
     if (!chip) return;
+    activePortion = portionList[Number(chip.dataset.portionIndex)] ?? null;   // «−» e «+» contano su questa
     $('food-grams').value = chip.dataset.portionGrams;
     showPreview();
   });
+  $('food-count-minus').addEventListener('click', () => stepPortions(-1));
+  $('food-count-plus').addEventListener('click', () => stepPortions(1));
 
   $('food-recents').addEventListener('click', event => {
     const add = event.target.closest('[data-recent-add-id]');
@@ -1170,7 +1228,7 @@ export function mountFoodPanel() {
       closePicker();
       if (grams !== entry.grams) {
         const previous = updateEntry(mealId, entry.id, grams, day);
-        if (previous) showUndo($('food-undo'), `${previous.name}: ${formatGrams(previous.grams)} g → ${formatGrams(grams)} g`, () => replaceEntry(mealId, previous, day));
+        if (previous) showUndo($('food-undo'), `${previous.name}: ${formatAmount(previous.grams, previous)} → ${formatAmount(grams, previous)}`, () => replaceEntry(mealId, previous, day));
       }
       renderEntries();
       return;

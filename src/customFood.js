@@ -3,6 +3,7 @@
 import { EXTENDED_NUTRIENTS } from './config.js';
 import { codeVariants } from './data/barcode.js';
 import { isBigId } from './data/bigDictionary.js';
+import { unitOf } from './units.js';
 
 /** Due codici sono lo stesso prodotto se una delle loro forme coincide (un UPC-A di 12 cifre e il suo EAN-13 con lo 0 davanti, vedi codeVariants). */
 export function sameBarcode(a, b) {
@@ -19,11 +20,12 @@ export const barcodeOfFood = food => (typeof food.barcode === 'string' ? food.ba
 
 const text = value => (Number.isFinite(value) ? String(value) : '');   // uno sconosciuto resta vuoto, mai «0»
 
-/** I campi del modulo «Alimento tuo» (tutti testo, come li darebbe FormData) da un alimento: nome, kcal, macro, i quattro valori facoltativi, la prima porzione e il codice. */
+/** I campi del modulo «Alimento tuo» (tutti testo, come li darebbe FormData) da un alimento: nome, unità (g o ml), kcal, macro, i quattro valori facoltativi, la prima porzione e il codice. */
 export function customFoodFields(food) {
   const [portion] = food.portions ?? [];
   return {
     name: food.name,
+    unit: unitOf(food),
     kcal: text(food.per100g.kcal), protein: text(food.per100g.protein), carbs: text(food.per100g.carbs), fat: text(food.per100g.fat),
     ...Object.fromEntries(EXTENDED_NUTRIENTS.map(({ key }) => [key, text(food.per100g[key])])),
     portionLabel: portion?.label ?? '',

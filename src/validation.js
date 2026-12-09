@@ -11,6 +11,7 @@ import { sameBarcode } from './customFood.js';
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
 import { cleanNutrientGoals } from './nutrientGoals.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
+import { unitField } from './units.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -144,7 +145,7 @@ function checkFoodName(rawName, existingNames, customCount, emptyMessage) {
 }
 
 /**
- * Alimento personale: nome e valori per 100 g. `existingNames` = nomi già presenti (dizionario + tuoi).
+ * Alimento personale: nome e valori per 100 g, o per 100 ml se `unit` è 'ml' (una bevanda: anche la porzione è in ml). `existingNames` = nomi già presenti (dizionario + tuoi).
  * Fibre, grassi saturi, sale e zuccheri (`fiberG`, `satFatG`, `saltG`, `sugarsG`) sono FACOLTATIVI: vuoto o assente = sconosciuto (la chiave non c'è nel risultato,
  * mai uno zero inventato); «0» è un dato. Con la virgola decimale va bene; si arrotondano come in config.js (1 decimale, il sale 2).
  */
@@ -178,7 +179,8 @@ export function validateCustomFood(raw, existingNames = [], customCount = 0, tak
     // I nuovi valori tornano con i macro? Ognuno col suo errore sul suo campo: se i macro non sono validi il confronto non si fa (l'errore giusto è già il loro).
     for (const key of extendedMismatches({ protein, carbs, fat, ...extended })) errors[key] = EXTENDED_MISMATCH_MESSAGE[key];
   }
-  const portion = readPortion(raw);
+  const ml = raw.unit === 'ml';                                        // valori per 100 ml (una bevanda); altrimenti per 100 g
+  const portion = readPortion(raw, ml);
   if (portion.errors) Object.assign(errors, portion.errors);
   const code = readBarcode(raw.barcode, takenBarcodes);
   if (code.error) errors.barcode = code.error;
@@ -188,21 +190,21 @@ export function validateCustomFood(raw, existingNames = [], customCount = 0, tak
   return {
     ok,
     errors,
-    value: { name, per100g: { kcal, protein, carbs, fat, ...extended }, ...(portion.value ? { portions: [portion.value] } : {}), ...(code.value ? { barcode: code.value } : {}) },
+    value: { name, ...(ml ? { unit: 'ml' } : {}), per100g: { kcal, protein, carbs, fat, ...extended }, ...(portion.value ? { portions: [portion.value] } : {}), ...(code.value ? { barcode: code.value } : {}) },
   };
 }
 
 /** La porzione propria di un alimento tuo (facoltativa): nome («1 barretta») e grammi, tutti e due o nessuno. { value } (o value assente se i due campi sono vuoti) oppure { errors }. */
-function readPortion(raw) {
+function readPortion(raw, ml = false) {
   const label = String(raw.portionLabel ?? '').trim().replace(/\s+/g, ' ');
   const typed = String(raw.portionGrams ?? '').trim();
   if (label === '' && typed === '') return {};
   const errors = {};
   const grams = roundTo(parseNumber(typed), 1);
-  if (label === '') errors.portionLabel = 'Dai un nome alla porzione (es. «1 barretta»), o svuota i grammi.';
+  if (label === '') errors.portionLabel = ml ? 'Dai un nome alla porzione (es. «1 shaker»), o svuota i ml.' : 'Dai un nome alla porzione (es. «1 barretta»), o svuota i grammi.';
   else if (label.length > LIMITS.customFood.portionLabelMax) errors.portionLabel = `Massimo ${LIMITS.customFood.portionLabelMax} caratteri.`;
-  if (typed === '') errors.portionGrams = 'Scrivi quanti grammi pesa la porzione.';
-  else if (!inRange(grams, LIMITS.grams)) errors.portionGrams = `La porzione va da ${LIMITS.grams.min} a ${LIMITS.grams.max} grammi.`;
+  if (typed === '') errors.portionGrams = ml ? 'Scrivi quanti ml è la porzione.' : 'Scrivi quanti grammi pesa la porzione.';
+  else if (!inRange(grams, LIMITS.grams)) errors.portionGrams = `La porzione va da ${LIMITS.grams.min} a ${LIMITS.grams.max} ${ml ? 'ml' : 'grammi'}.`;
   return Object.keys(errors).length > 0 ? { errors } : { value: { label, grams } };
 }
 
@@ -401,7 +403,8 @@ function cleanEntry(e, withId = true) {
   if (e.foodId != null && !isText(e.foodId)) return null;
   const extended = cleanExtended(e, MAX_ENTRY_MACRO);
   if (extended === null) return null;
-  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true } : {}), name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
+  if (e.unit != null && e.unit !== 'g' && e.unit !== 'ml') return null;   // l'unità (2026-12-08) è facoltativa: assente = grammi
+  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true } : {}), name: e.name, grams: e.grams, ...unitField(e), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
   return withId ? { id: e.id, ...clean } : clean;
 }
 
@@ -496,6 +499,9 @@ function cleanCustomFoods(raw = []) {
     const extended = cleanExtended(f.per100g, macroMax);
     if (extended === null) return null;
     const clean = { id: f.id, name: f.name, per100g: { ...Object.fromEntries(NUTRIENTS.map(k => [k, f.per100g[k]])), ...extended }, custom: true };
+    // L'unità (2026-12-08) è facoltativa: assente = grammi (i backup di prima), 'ml' = valori per 100 ml; un altro valore = file da rifiutare.
+    if (f.unit != null && f.unit !== 'g' && f.unit !== 'ml') return null;
+    if (f.recipe == null) Object.assign(clean, unitField(f));
     // Il codice a barre (2026-12-06) è facoltativo: assente o null = nessuno; presente ma rovinato = file da rifiutare.
     if (f.barcode != null) {
       if (!isBarcodeText(f.barcode)) return null;

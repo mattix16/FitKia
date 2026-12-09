@@ -82,12 +82,12 @@ test('buildCsv: BOM, ";" e virgola decimale (Excel italiano), una riga per alime
   assert.ok(csv.startsWith('\ufeff'));
   const rows = csv.slice(1).trimEnd().split('\r\n');
   assert.equal(rows[0], CSV_COLUMNS.join(';'));
-  assert.equal(rows[1], '01/12/2026;Alimento;Colazione;Yogurt greco «Fage»;200;118;10,3;20;5;0;;0,12;;;;;');   // fibre 0 = dato, saturi sconosciuti = cella vuota
+  assert.equal(rows[1], '01/12/2026;Alimento;Colazione;Yogurt greco «Fage»;200;g;118;10,3;20;5;0;;0,12;;;;;');   // fibre 0 = dato, saturi sconosciuti = cella vuota
   assert.equal(rows[2].split(';')[3], "'=1+1");
-  assert.match(rows[3], /^01\/12\/2026;Totale giorno;;;;123;20,5;40;10;0;;0,12;;;;;$/);
-  assert.match(rows[4], /^02\/12\/2026;Totale giorno;;;;0;0;0;0;;;;;;79,4;;$/);
-  assert.match(rows[5], /^03\/12\/2026;Totale giorno;;;;0;0;0;0;;;;;1500;;;$/);
-  assert.ok(csv.includes('06/12/2026;Totale giorno;;;;0;0;0;0;;;;;;;Così così;"Pizza; ""con amici""\nsera tardi 😅"'));
+  assert.match(rows[3], /^01\/12\/2026;Totale giorno;;;;;123;20,5;40;10;0;;0,12;;;;;$/);
+  assert.match(rows[4], /^02\/12\/2026;Totale giorno;;;;;0;0;0;0;;;;;;79,4;;$/);
+  assert.match(rows[5], /^03\/12\/2026;Totale giorno;;;;;0;0;0;0;;;;;1500;;;$/);
+  assert.ok(csv.includes('06/12/2026;Totale giorno;;;;;0;0;0;0;;;;;;;Così così;"Pizza; ""con amici""\nsera tardi 😅"'));
   for (const row of rows.slice(1, 4)) assert.equal(row.split(';').length, CSV_COLUMNS.length);
 });
 

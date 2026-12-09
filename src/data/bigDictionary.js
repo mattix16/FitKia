@@ -7,6 +7,7 @@ import { nameKey } from './searchText.js';
 import { portionFor } from './portions.js';
 import { EXTENDED_NUTRIENTS } from '../config.js';
 import { pickExtended, roundTo } from '../nutrition.js';
+import { unitField } from '../units.js';
 
 const DICTIONARY_URL = new URL('./foods-it.tsv', import.meta.url);
 const WORKER_URL = new URL('./foodsWorker.js', import.meta.url);
@@ -16,6 +17,9 @@ const WORKER_URL = new URL('./foodsWorker.js', import.meta.url);
 /** L'id nel diario di un prodotto del dizionario grande: "off-<codice a barre>". Stabile, mai riusato. */
 export const bigId = code => `off-${code}`;
 export const isBigId = id => typeof id === 'string' && id.startsWith('off-');
+
+// Le porzioni tipiche da bere (vedi portions.js): un prodotto riconosciuto come bevanda si legge in ml, come le bevande del dizionario curato.
+const DRINK_PORTIONS = new Set(['1 bicchiere', '1 bottiglia', '1 calice']);
 
 /** Un prodotto dell'indice -> un alimento nel formato dell'app ({ id, name, per100g, portions? }), quindi addFood e makeEntry non cambiano.
  *  `name` è quello che finisce nel diario ("Nutella (Ferrero)": la marca si aggiunge se il nome non la contiene già); `label` e `brand` servono alla riga
@@ -31,6 +35,7 @@ export function bigFood({ code, name, brand, per100g, serving, alcohol }) {
     label: name,
     brand: shownBrand,
     per100g,
+    ...(portion && DRINK_PORTIONS.has(portion.label) ? { unit: 'ml' } : {}),
     ...(portion ? { portions: [portion] } : {}),
     ...(alcohol ? { alcohol: true } : {}),
     big: true,
@@ -48,7 +53,7 @@ export function foodFromEntry(entry) {
   const per100g = { kcal: Math.round(per100(kcal)), protein: round1(per100(protein)), carbs: round1(per100(carbs)), fat: round1(per100(fat)) };
   const known = pickExtended(entry);
   for (const { key, decimals } of EXTENDED_NUTRIENTS) if (key in known) per100g[key] = roundTo(per100(known[key]), decimals);
-  return { id: foodId, name, per100g, big: true };
+  return { id: foodId, name, per100g, ...unitField(entry), big: true };
 }
 
 // ---------- Il protocollo con il Worker ----------

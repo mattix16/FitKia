@@ -5,6 +5,7 @@ import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, is
 import { calculateTargets, calculateMacroTargets, roundTo } from './nutrition.js';
 import { journalOn, moodLabel } from './journal.js';
 import { PdfDocument } from './pdf.js';
+import { unitOf } from './units.js';
 
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 const longDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -50,7 +51,7 @@ export function csvCell(value) {
   return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-export const CSV_COLUMNS = ['Data', 'Tipo', 'Pasto', 'Alimento', 'Grammi', 'kcal', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)',
+export const CSV_COLUMNS = ['Data', 'Tipo', 'Pasto', 'Alimento', 'Quantità', 'Unità', 'kcal', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)',
   ...EXTENDED_NUTRIENTS.map(n => `${n.label} (g)`), 'Acqua (ml)', 'Peso (kg)', 'Umore', 'Note'];
 
 const extendedCells = source => EXTENDED_NUTRIENTS.map(({ key, decimals }) => csvNumber(source[key], decimals));
@@ -66,8 +67,8 @@ export function buildCsv(state, dates) {
     const shownDate = parseKey(date).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
     for (const meal of MEALS) {
       for (const entry of day[meal.id] ?? []) {
-        rows.push([shownDate, 'Alimento', meal.label, entry.name, isQuickEntry(entry) ? '' : csvNumber(entry.grams),   // aggiunta rapida: niente grammi (quelli salvati sono finti)
-           csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
+        rows.push([shownDate, 'Alimento', meal.label, entry.name, ...(isQuickEntry(entry) ? ['', ''] : [csvNumber(entry.grams), unitOf(entry)]),   // aggiunta rapida: niente quantità (i grammi salvati sono finti)
+          csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
           csvNumber(entry.fat), ...extendedCells(entry), '', '', '', '']);
       }
     }
@@ -75,7 +76,7 @@ export function buildCsv(state, dates) {
     const extended = sumExtended(dayEntries(day));
     const { note, mood } = journalOn(state.journal ?? {}, date);
     const water = waterOn(state.habits, date);
-    rows.push([shownDate, 'Totale giorno', '', '', '', csvNumber(totals.kcal, 0), csvNumber(totals.protein), csvNumber(totals.carbs), csvNumber(totals.fat),
+    rows.push([shownDate, 'Totale giorno', '', '', '', '', csvNumber(totals.kcal, 0), csvNumber(totals.protein), csvNumber(totals.carbs), csvNumber(totals.fat),
       ...EXTENDED_NUTRIENTS.map(({ key, decimals }) => (extended[key].knownCount > 0 ? csvNumber(extended[key].value, decimals) : '')),
       water > 0 ? String(water) : '', csvNumber(weightOn(state.habits, date)), moodLabel(mood), note]);
   }
@@ -152,7 +153,7 @@ export function buildPdf(state, dates, now = new Date()) {
       doc.ensure(12 * Math.min(entries.length + 1, 4));             // il nome del pasto non resta da solo in fondo alla pagina
       doc.text(`${meal.label} · ${int.format(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
       for (const entry of entries) {
-        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} g · `}${int.format(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
+        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${int.format(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
           { size: 9, x: 18 });
       }
     }

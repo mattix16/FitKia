@@ -172,6 +172,48 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#custom-food-save').click();
   await page.waitForSelector('#food-custom-view', { state: 'hidden' });
   ok('«Togli la foto» e Salva: la foto sparisce', !(await stored('fitkia:v1:labels'))?.[custom.id]);
+
+  // --- alimento tuo da bere: valori per 100 ml, porzione «1 shaker» = 300 ml, quantità in ml nel diario
+  await page.fill('#food-search', 'Shaker proteico');
+  await page.waitForSelector('#custom-food-offer', { state: 'visible' });
+  await $('#custom-food-offer').click();
+  await page.waitForSelector('#food-custom-view', { state: 'visible' });
+  ok('alimento tuo: si sceglie «100 g» (preselezionato) o «100 ml»', await $('#custom-food-form input[name=unit][value=g]').isChecked());
+  await $('#custom-food-form label:has(input[name=unit][value=ml])').click();
+  ok('«100 ml · da bere»: la frase e la quantità della porzione dicono ml', /100 ml/.test(await text('#custom-food-unit-hint')) && (await text('#custom-food-portion-unit')) === 'Millilitri'
+    && (await $('#custom-food-form [name=portionLabel]').getAttribute('placeholder')) === 'es. 1 shaker', await text('#custom-food-unit-hint'));
+  await page.fill('#custom-food-form [name=kcal]', '60');
+  await page.fill('#custom-food-form [name=protein]', '10');
+  await page.fill('#custom-food-form [name=carbs]', '3.5');
+  await page.fill('#custom-food-form [name=fat]', '1');
+  await page.fill('#custom-food-form [name=portionLabel]', '1 shaker');
+  await page.fill('#custom-food-form [name=portionGrams]', '300');
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'alimento-tuo-ml.png') });
+  await $('#custom-food-save').click();
+  await page.waitForSelector('#food-custom-view', { state: 'hidden' });
+  const shakerFood = (await stored('fitkia:v1:foods'))?.find(food => food.name === 'Shaker proteico');
+  ok('alimento da bere salvato con unit «ml» e porzione da 300', shakerFood?.unit === 'ml' && shakerFood?.portions?.[0]?.grams === 300, JSON.stringify(shakerFood?.portions));
+  await page.fill('#food-search', 'Shaker proteico');
+  await page.waitForFunction(() => /Shaker proteico/.test(document.getElementById('food-results').textContent));
+  ok('la riga dice «1 shaker · 300 ml · 180 kcal»', /1 shaker · 300 ml · 180 kcal/.test(await text('#food-results')), (await text('#food-results')).slice(0, 80));
+  await $('#food-results [data-food-id]').first().click();
+  ok('scelto: quantità in ml, chip «1 shaker · 300 ml», «1 × shaker (300 ml)»', (await text('#food-grams-unit')) === 'ml' && (await $('#food-grams').getAttribute('aria-label')) === 'Millilitri'
+    && /1 shaker · 300 ml/.test(await text('#food-portions')) && (await text('#food-count-text')) === '1 × shaker (300 ml)', await text('#food-count-text'));
+  await $('#food-count-plus').click();
+  ok('«+» porta a 2 shaker = 600 ml', (await $('#food-grams').inputValue()) === '600' && (await text('#food-count-text')) === '2 × shaker (300 ml)', await text('#food-count-text'));
+  await $('#food-count-minus').click();
+  await $('#food-count-minus').click();
+  ok('«−» scende a mezzo shaker (150 ml), non sotto', (await $('#food-grams').inputValue()) === '150' && (await text('#food-count-text')) === '½ × shaker (300 ml)'
+    && await $('#food-count-minus').isDisabled(), await text('#food-count-text'));
+  await page.fill('#food-grams', '400');
+  ok('una quantità scritta a mano: «circa 1,3 × shaker»', (await text('#food-count-text')) === 'circa 1,3 × shaker (300 ml)', await text('#food-count-text'));
+  await page.fill('#food-grams', '300');
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'shaker-scelto.png') });
+  await $('#food-add').click();
+  const shakerEntry = Object.values((await stored('fitkia:v1:logs')) ?? {})[0]?.lunch?.find(entry => entry.name === 'Shaker proteico');
+  ok('nel diario: 300 ml (unit «ml»), 180 kcal', shakerEntry?.unit === 'ml' && shakerEntry.grams === 300 && shakerEntry.kcal === 180, JSON.stringify(shakerEntry));
+  ok('l\'elenco del pasto scrive «300 ml»', /Shaker proteico · 300 ml/.test(await text('#food-entries')), await text('#food-entries'));
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'pasto-con-ml.png') });
   await $('#food-close').click();
   ok('foglio chiuso, pagina di nuovo scorrevole', !(await isOpen('#food-dialog')) && (await page.evaluate(() => getComputedStyle(document.documentElement).overflow)) !== 'hidden');
   ok('Home: consumate aggiornate', (await text('#kcal-eaten')) !== '0', await text('#kcal-eaten'));
@@ -293,7 +335,8 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await download.saveAs(backupFile);
   const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
   ok('backup: file .json con profilo, diario, alimenti tuoi e note', /^fitkia-backup-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()) && backup.app === 'fitkia'
-    && backup.profile.name === 'Mattia' && backup.customFoods.length === 1 && Object.keys(backup.journal).length === 1);
+    && backup.profile.name === 'Mattia' && backup.customFoods.length === 2 && Object.keys(backup.journal).length === 1
+    && backup.customFoods.some(food => food.name === 'Shaker proteico' && food.unit === 'ml'));
 
   // --- aspetto: testo grande e contrasto alto
   await openSettings('appearance');

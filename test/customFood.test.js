@@ -61,7 +61,7 @@ test('customFoodFields: i campi del modulo da un alimento (modifica o «Copia e 
   const big = { id: 'off-8001234567890', name: 'Biscotti (Marca)', per100g: { kcal: 480, protein: 7, carbs: 70, fat: 19, fiberG: 0, saltG: 0.45 },
     portions: [{ label: '3 biscotti', grams: 30 }], big: true };
   assert.deepEqual(customFoodFields(big), {
-    name: 'Biscotti (Marca)', kcal: '480', protein: '7', carbs: '70', fat: '19', fiberG: '0', satFatG: '', saltG: '0.45', sugarsG: '',
+    name: 'Biscotti (Marca)', unit: 'g', kcal: '480', protein: '7', carbs: '70', fat: '19', fiberG: '0', satFatG: '', saltG: '0.45', sugarsG: '',
     portionLabel: '3 biscotti', portionGrams: '30', barcode: '8001234567890',
   });
   const mine = makeCustomFood({ name: 'Mio', per100g: { kcal: 100, protein: 1, carbs: 2, fat: 3 }, barcode: '8001234567890' });
