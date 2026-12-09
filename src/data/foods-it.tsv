@@ -10,7 +10,7 @@
 8076809522533	Cioccolato Fondente e Nocciole	Gran Cereale	454	9	59	19	11	
 8076809544504	MolinettI	Mulino Bianco	467	8	63	19	15	
 8076809572897	Macine mb int. eu	Barilla	482	6	68	20	13	
-80050865	Nutella	Nutella	539	6	57.3	30.7	15	
+80050865	Nutella	Nutella	539	6	57.3	30.7	15	d
 8000550502827	Nesquik	Nesquik	148	7.5	20.7	3.7	100	
 8034066307089	Kefir BIO Bianco Naturale	Milk	44	3.5	4	1.5	240	
 8002590077037	Biscotti Yogurt	Misura	421	8.5	71	15	33	
@@ -96,7 +96,7 @@
 5059319016603	Granola con Avena Dark Chocolate	Kellogg Europe Trading	469	9.3	65	17	0	
 3046920028721	Dark absolute 99% cacao	Lindt & Sprüngli	567	14.2	9	49	2	
 8009750923852	Crema di arachidi	EuroCompany	624	24	13	51	100	
-8000500227848	Nutella B-ready	Nutella	521	7.2	60.7	27	22	
+8000500227848	Nutella B-ready	Nutella	521	7.2	60.7	27	22	d
 5201054017111	Total 0%	Fage	54	10.3	3	0	150	
 3159470000120	Corn Flakes	Kellogg S Produits	377	7	84	0.9	30	
 8076809529433	Whole Wheat Penne Rigate	Barilla	347	13	64	2.5	85	
@@ -140,7 +140,7 @@
 8017596079817	Frillini integrali	Amo Essere Biologico	443	7.5	69	14	30	
 8001250120342	Fusilli	De Cecco	351	14	69	1.5	100	
 5201054015667	Fage Total	Fage	54	10.3	3	0	170	
-8000500267035	Kinder delice	Ferrero	452	5.5	58.3	22.8	39	
+8000500267035	Kinder delice	Ferrero	452	5.5	58.3	22.8	39	d
 80444916	La Crema spalmabile di soia		517	4.2	60	28	0	
 8002190002651	L'integrale Riso su Riso	Galbusera	473	12	66.1	13	8	
 8019730068251	Biscotti integrali	MD	464	8	67	17	100	
@@ -1068,7 +1068,7 @@
 8003170055827	Riso soffiato biologico	Conad	381	7	85.3	1.1	100	
 8017596112040	Sardine all'olio vegetale	Athena	280	20	0	22	100	
 20623067	Biscotti cereali e mirtilli rossi	Lidl	460	8.1	63	18	0	
-8013355501537	Ringo	Pavesi	493	6	66	22	100	
+8013355501537	Ringo	Pavesi	493	6	66	22	100	d
 5059319009872	Nice morning	Kellogg's	358	11	65	2.2	0	
 8000605261006	Semplicissimi cereali	Bauli	453	8.7	69	15	100	
 4019300155491	Formaggio fresco	Exquisa	248	5.4	2.9	23.7	30	
@@ -1954,7 +1954,6 @@
 8052789532496	Paella	Frosta	111	4.2	15.3	3.1	250	
 8076809579605	Piadelle Toast	Mulino Bianco	338	7.3	50.9	11	60	
 8001120448644	Farro soffiato ai mirtilli	Coop	386	9.9	72	5	0	
-8002411102269	PatatinE	Pizzoli	152	2.6	22	5	0	
 8017596071378	Grattugiato italiano	Pascot ITALIANI	386	33	0	28	0	
 8076809577779	Cioccoavena	Barilla	429	7.8	67.9	12.4	0	
 8002590076818	Privolat Cornetti al cioccolato	Misura	405	6	53	18	50	
@@ -2143,7 +2142,7 @@
 8030582006291	Fiocchi di riso con frumento integrale e cioccolato fondente	Primia	402	10.4	73.4	6.5	30	
 8033373931253	Yogood	Yogood	130	5.8	4.2	10	100	
 8053853070166	Mopur delicato biologico	Felsineo	235	30	13	6.3	100	
-8076809568999	Gran cereale	Mulino Bianco	395	9.2	68.7	7.4	0	
+8076809568999	Gran cereale	Mulino Bianco	395	9.2	68.7	7.4	0	d
 8076810500735	Farfalle n°192	Voiello	359	14	69.7	2	0	
 80769804	Pesto Senz'aglio	Giovanni Rana	576	4.7	10	57	0	
 8005153004204	Prosciutto Crudo Stagionato	Aia	242	29	0	14	0	
@@ -2335,7 +2334,7 @@
 8003170082670	Mandorle	Conad	596	21	9.1	50	0	
 8003170100183	Yogurt greco fragola	Piacersi	80	7.9	12	0	170	
 8003495534427	Tris Grigliato	Orogel	90	1.5	6	6	133	
-80051411	Nutella	Nutella Ferrero	539	6.3	57.9	30.9	0	
+80051411	Nutella	Nutella Ferrero	539	6.3	57.9	30.9	0	d
 8005360004912	Salsa di pomodoro dolce dell'Emilia Romagna	Fini	37	1.4	6.8	0	0	
 8005840004449	Barattolino	Sammontana	222	3.6	27	11	63	
 8013399105838	Galatine	Sperlari	396	13	77	4	0	
@@ -2509,7 +2508,7 @@
 8002795000045	Latte	Sterilgarda	48	3.3	5	1.6	0	
 80218128	Senape Dijon Forte Louit	Freres	149	7.2	3.2	11.5	0	
 8001665125758	Gnocchi Classici di Patate	Giovanni Rana	146	3.1	31	0.5	100	
-8013355500103	Gran Pavesi	Gran Pavesi	433	9	67.5	13	100	
+8013355500103	Gran Pavesi	Gran Pavesi	433	9	67.5	13	100	d
 8076809585835	Protein+ Penne Rigate	Barilla	354	20	63	1.7	100	
 87345322	Frisk CleanBreath	Frisk	241	0	96	1	0	f
 5410188019162	Tropicana arancia	Tropicana	48	0.8	10	0	200	
@@ -4357,7 +4356,7 @@
 20053338	Latte alta qualità fresco intero	Lidl	65	3.3	4.8	3.6	125	
 20531546	Crostatine con crema alle nocciole e cacao	Realforno	478	6.5	60	23	40	
 4000417073105	Don choco	Ritter Sport	561	8.1	46	37	0	
-5000159557542	Bounty	Mars	487	3.8	59	26	29	
+5000159557542	Bounty	Mars	487	3.8	59	26	29	d
 20823405	Kebab di Pollo	Pollo Italiano	131	17	2.1	6.1	350	
 8711327340329	Gelanto alla panna	Carte d'Or	190	2.6	25	8.6	400	
 7622210413147	Choc&Choc	Milka	454	5.6	58	22	25	
@@ -4898,7 +4897,7 @@
 80500827	Filetti di Sgombro affumicato	Rizzoli	207	24	0	13	65	
 5600961159158	Billion No.1	Hanuta Snickers	440	26	39	23	65	
 8000430030167	Invernizzina	Galbani	276	13	2	24	0	
-8000500358634	Tic Tac fruity mix	Ferrero	396	0.1	95.5	0.5	0	
+8000500358634	Tic Tac fruity mix	Ferrero	396	0.1	95.5	0.5	0	d
 8001120450357	Fru swing arancia carota pesca mango estratto di zenzero	Coop	53	0.7	12	0	0	
 8001120847850	Vellutata zucca e carote surgelata	Coop	49	0.8	4.4	2.7	300	
 8001505008029	Fior di frutta - Mirtilli	Rigoni di Asiago	157	0	38	0	0	
@@ -5043,7 +5042,7 @@
 8002330092788	Misticanza		22	1.7	2.2	0.3	0	
 8002330095635	Le spremute - Arancia Rossa	Esselunga	47	0.6	10.6	0.1	200	
 8002330109479	Mini Cono Panna e Cioccolato	Esselunga	338	4.5	37	19	40	
-8002330116576	Esselunga	Amica Chips	496	5.9	65.5	23.1	25	
+8002330116576	Esselunga	Amica Chips	496	5.9	65.5	23.1	25	d
 8002330123680	Top Sgombro Fillets	Esselunga Top	127	25	0	3	85	
 8002670160819	Latte magro 0%	Granarolo	37	4	5	0.1	0	
 8002885001570	Riccioli crusca e prugna	Fiorentini	301	14.8	39.2	2.1	100	f
@@ -5563,7 +5562,7 @@
 3083681122992	Coccole	Bonduelle	196	11	12	10	60	
 4017100264610	Pick up	Pick Up!	511	6.9	61	26	28	
 8057018226351	Bistrò Burger di nasello	Findus	116	13	1	5.9	190	
-8001630012601	Actimel	Danone Nutrition	69	2.9	10	1.4	0	
+8001630012601	Actimel	Danone Nutrition	69	2.9	10	1.4	0	d
 8003712008663	Sarchio - Snack Semi Di Zucca	Sarchio	535	24.5	22.5	37	20	
 8007510001505	Patè di olive nere	Arisi	193	1.3	0	19.7	100	
 8008440410016	Peroni	Peroni	39	0.3	2.9	0	0	a
@@ -7400,7 +7399,7 @@
 20824259	Datteln	Alesto	299	2.4	68	0.4	0	
 3276170012595	Bastoncini di Mare	Coraya	112	8.2	10	4.2	100	
 4056489978091	Vegan Slices British Style	Vemondo	275	0.7	18.6	21.3	0	
-7622210138057	Sottilette classiche	Kraft	224	17	4.5	14	29	
+7622210138057	Sottilette classiche	Kraft	224	17	4.5	14	29	d
 8445290416285	Nestle Fitness Darkchoc & Banana Cerealien	Nestlé	385	9.2	71.8	4.9	30	
 8007290335098	Gnocchetti bio intégrales	Bio Granoro	352	11.5	67	2.4	0	
 8024370059149	Soia Drink Cacao	Penny	56	3	6.5	2	0	
@@ -7749,7 +7748,7 @@
 20849085	Vellutata di carote e zucca	Vallericca	49	0.7	4	2.9	310	
 8000015002916	Fattincasa	Di Leo	468	8.1	73.6	15.1	0	
 8000262000031	Latte fresco pastorizzato parzialmente scremato Alta Sabina	Alta Sabina	47	3.2	4.9	1.6	250	
-8000500399859	Estathé Deteinato	Ferrero	33	0.1	8	0	100	
+8000500399859	Estathé Deteinato	Ferrero	33	0.1	8	0	100	d
 8001120891372	Tisana con tigliomelissa e camomilla	Coop	2	0	0	0	0	
 8001120916846	Cioccolato di Modica	Coop	514	8.4	52	28	0	
 8001120928689	Pesto Vegano	Coop	458	3.6	9	45	0	
@@ -8227,7 +8226,7 @@
 8005850251543	Tonno Una Goccia d'olio il Morbido	Nostromo	285	20	1	22	65	
 8010445004565	Olio extravergine di oliva D.O.P. Dauno Gargano	Clemente	824	0	0	91.6	0	
 8023696008428	Ciambelline con gocce di cioccolato	Falcone	471	7.2	69	18	0	
-8076809575607	Mulino bianco	Mulino Bianco	384	12.5	71.5	4	0	
+8076809575607	Mulino bianco	Mulino Bianco	384	12.5	71.5	4	0	d
 8009750937491	Mix di Verdure	Euro Company S.p.A. SB	335	1.9	35.3	19.4	170	
 8000212004003	Latte di capra bio	Lattebusche	56	3	4.1	3	0	
 8000510553067	Preziosi con cacao e nocciole	Lazzaroni	476	7.5	65	20	30	
@@ -9050,7 +9049,7 @@
 8016225352536	Caffè bio 100% arabica per moka (preparato)	Altromercato	1	0.2	0.3	0	0	
 8003240634150	Aglio a fette	Cannamela	111	5.3	18.6	0.3	0	
 8003753972701	Colombia arabica selection	Illy	397	14.4	40.2	15.4	0	
-8004263684474	Semplici e buoni	Semplici e Buoni	351	12	65	3.1	100	
+8004263684474	Semplici e buoni	Semplici e Buoni	351	12	65	3.1	100	d
 8004348148655	Yogurt greco magro	Equilibrio & Piacere	57	9	5.2	0	150	
 8004840110402	Formaggio fuso a fetteCampinelle senza lattosio	Campo dei fiori	225	18	0	17	0	
 8005178100011	Burro sepertino	Caseificio Sepertino	752	0.3	0.5	83.2	0	
@@ -9122,7 +9121,7 @@
 8001120015303	Olio extra vergine di oliva nuovo raccolto	Coop	824	0	0	92	0	
 8001440136047	Ace senza zuccheri aggiunti	Yoga	30	0.2	6.5	0.1	0	
 8001120710840	Mais super sweet - coop - Cottu a vapore - Mais Dolce	Coop	89	2.9	12	2.4	140	
-8001630012274	Actimel +	Danone	73	2.8	11	1.4	100	
+8001630012274	Actimel +	Danone	73	2.8	11	1.4	100	d
 8001665711241	Duetto Funghi Porcini & Asiago DOP	Giovanni Rana	297	12	34	12	100	
 8002330006716	Tè nero (preparato)	Esselunga	1	0	0.3	0	0	
 8002885004342	Fiocchi avena peanut butter	Fiorentini	453	16	44	22	100	
@@ -9425,7 +9424,7 @@
 8028618005554	Mandorle sgusciate con pelle	Ventura	595	21	9.1	50	0	
 4056489892786	Tramezzini Bresaola, Rucola e Grana Padano DOP	Chef Select	262	17.9	13.9	14.1	130	
 4058094300571	Vivi con gusto	NOA	174	4.5	10.3	11.8	0	
-4060800001702	Pepsi	Pepsico	44	0	10.9	0	0	
+4060800001702	Pepsi	Pepsico	44	0	10.9	0	0	d
 8057018222681	Couscous con pollo, ceci, melanzane e zucchine	Findus	144	5.5	17	5.5	350	
 3560070803699	Mozzarella cucina speciale	Carrefour	257	20	1.6	19	0	
 4099200856919	Frollini integrali	Buon'Ora	454	8.5	66	16	0	
@@ -9545,7 +9544,7 @@
 4056489229179	Piadina	Lidl	319	7.4	50	9.5	130	
 3760113765407	Prosciutto di Parma DOP	Parma	252	26	1	16	0	
 4025500205034	Yogurt cremoso nocciola	Müller	121	3.9	18.8	3.1	100	
-7612100054994	Ovomaltine	Ovomaltine	392	3	81	3.9	100	
+7612100054994	Ovomaltine	Ovomaltine	392	3	81	3.9	100	d
 8000250994557	Petto di pollo in gelatina	Dorada	60	11	1.7	1	0	
 8000965412681	Soia drink	Consilia	42	3.8	1.4	2.3	200	
 8008620025023	Sfoglie dorate	Crich	434	8.8	74	11	0	
@@ -9894,7 +9893,7 @@
 8001210502188	Wurstel	Beretta	214	14	0.5	17	100	
 8008110258948	Durango, alette arrosto di pollo	Aia	199	20	5.1	11	0	
 3083680037303	Piselli finissimi	Bonduelle	71	5.6	7	0.9	0	f
-4009267000149	Fonzies	Fonzies	553	7.8	51	32	24	
+4009267000149	Fonzies	Fonzies	553	7.8	51	32	24	d
 8008343709057	Spaghetti integrali	Rummo	348	14.5	65.3	1.9	0	
 8001120673473	Grissoghiotti	Coop	410	11.4	68.6	8.6	11	
 8017596010162	Prodotto per friggere	Eurospin	828	0	0	92	0	
@@ -10074,7 +10073,7 @@
 5059319024837	Coco Pops Chocos	Kellogg's	380	10	77	2.2	0	
 20047870	Agrumi di calabria	Solevita	46	0.2	10.8	0	100	
 4056489892649	Pane proteico	Certossa	284	15.4	31.8	8.8	25	
-5000159366243	Twix	Mars Chocolat	495	4.5	64.6	23.7	0	
+5000159366243	Twix	Mars Chocolat	495	4.5	64.6	23.7	0	d
 8001120000088	Grangrissì	Coop	409	12.4	70	8	0	
 8001120829740	Lingue di gatto	Coop	429	5.7	78	10	0	
 8001630005641	Con probiotico bifidus Fibre	Danone	110	3.4	14.3	3.9	0	
@@ -12230,7 +12229,7 @@
 4255582818420	Crema di nocciole	Koro	699	15	5.4	67	10	
 5902627494253	Ritagli di salmone	The Icelander	174	21	0.5	10	0	
 7622202352447	Philadelphia Milka	Mondelez	283	6.2	34	13	0	
-7622300752163	Cipster	Mondelez	476	4.2	64	22	0	
+7622300752163	Cipster	Mondelez	476	4.2	64	22	0	d
 8018848019339	Anellini di riso e miglio		386	6.8	86	1.2	0	
 8720618280039	Indivia belga	Deli-chic	107	3.2	15.3	3.4	0	
 20047955	Farina 00	Belbake	339	12	70	0.9	100	
@@ -14033,7 +14032,6 @@
 4335619027930	Ricotta dessert	Deluxe	313	5.4	35	16	110	
 8032872977779	Spremuta integrale di mele	Julia	50	0.1	11.7	0	0	
 4099200857558	Novellini	Aldi	446	7.8	75	12	25	
-8001120670045	Crostini integrali	Coop	142	3.3	17	6.3	30	
 8001120927132	Semi di canapa	Coop	592	32	4.7	49	0	
 4056489631897	Involtini primavera	Chef Select	194	3.1	29.2	8	0	
 8033509630036	Le gustosette		367	18	65	3.7	0	
@@ -14459,7 +14457,6 @@
 8052461830711	Ravioli al lavarello	Filosofia naturale	273	14.1	38.2	9.5	125	
 8052536610026	Filetto di orata	Aqua DeMâ	119	20.6	0.5	4	0	
 8052740992567	Saltimbocca senza glutine	Veramore	268	1.4	51	5.4	110	
-8052787301261	Composta di fragole	Orto d'Autore	39	1.2	5.7	0.5	100	
 8053808791511	Base pinsa	Eurospin	115	2.8	19.6	2.6	250	
 8053908880634	Succo di mandarino di Ciaculli	Verum	49	0.4	12	0	250	
 8053908881402	Thé al Bergamotto	Bevi più naturale	40	0	10	0	330	
@@ -15160,7 +15157,6 @@
 8019314000165	Crocchette Tofu Miglio Carote	Compagnia Italiana	151	6	12	7.8	80	
 8019315070341	Wiener	Recla	231	12	0.8	20	100	
 8019514022912	Senape forte (tipo Dijone)	Bennet	149	7.2	3.2	11.5	100	
-8021896014812	Forchir Ribolla gialla	Forchir	660	0	0	0	0	a
 8025916124079	Spaghetti	Cuore Mediterraneo	367	14	73	1.5	80	
 8026042021171	Sandwich PRO salmone affumicato & carote	Alba tramezzini	226	20	14.2	10.8	150	
 8030582008639	Spaghetti integrali	De Matteis	347	12	63	3.2	0	
@@ -15592,10 +15588,9 @@
 8002330015138	Yogurt Greco Mela e Cannella	Esselunga	72	8	8.7	0.1	0	
 8002330017224	Triangoli di mais senza glutine	Esselunga	430	6	75.3	11.2	0	
 8002330024246	Barretta proteica ai cereali e cioccolato	Esselunga	386	25	37	13	0	
-8002330025052	Fette biscottate	Esselunga	35	1.2	6.5	0.4	9	
 8002341062299	Filetti di alici	Baia Blu	449	19	0	42	0	
 8002355534232	Zenzero e limone The nero	Sir Winston Tea	1	0.2	0.1	0.1	0	
-8002411501598	Patate	Pizzoli	72	2	16	0.5	0	
+8002411501598	Patate	Pizzoli	72	2	16	0.5	0	d
 80024835	GranPesto alla Genovese (senz'aglio)	Tigullio	427	5.6	8.3	41	0	
 8002580007495	Latte Oro Parzialmente Scremato	Oro	47	3.4	5	1.6	0	
 8002590075293	Biscotti con cioccolato in pezzi	Colussi	477	7.9	66	19	0	
@@ -16112,7 +16107,7 @@
 8000015004132	Biscotti ripieni	Di Leo	485	5.1	56.6	26.1	0	
 8000050565605	Biscotto granulato	Mellin	415	8.8	76	8	0	
 8000300412277	Fondente Luisa	Nestlé	533	7.1	50	32	0	
-8000340774168	Skipper	Zuegg	20	0	4.4	0	0	
+8000340774168	Skipper	Zuegg	20	0	4.4	0	0	d
 8000430139440	Mozzarella pizza perfetta	Galbani	309	24	1.5	23	0	
 8000430480016	Cubotti cremosi	Salakis	227	14	2.2	18	0	
 8000523000916	Giardiniera	Citres	45	1	8.5	0.4	0	
@@ -16695,7 +16690,7 @@
 8024370052072	Mais per Popcorn	Penny	371	9.4	72.8	4.2	0	
 8024370056162	Cioccolato fondente	Penny	533	6.4	50.3	32.2	0	
 8024370073930	Formaggini	Penny	211	14	4.1	16	0	
-8025579120159	Salati preziosi	Salati Preziosi	485	6.3	66	22	0	
+8025579120159	Salati preziosi	Salati Preziosi	485	6.3	66	22	0	d
 8025579310215	Patatine light	Buongiorno Natura	478	7	59.2	23	0	
 8025916107072	Farina di grano tenero tipo “00”	Todis	347	10	73	1	0	
 8025916203170	Petto di tacchino arrosto	Todis	104	18	3	2	0	
@@ -17892,7 +17887,7 @@
 4008713708554	Fiocchi di Cereali integrali		358	11.2	63.3	2.6	0	
 7610008760009	Ragusa noire	Ragusa	583	9.1	42	40	100	
 20053178	Capperi al sale	Freshona	21	1.8	0.8	0.3	0	
-20532000	Grana padano	Grana Padano	398	32	0	29	0	
+20532000	Grana padano	Grana Padano	398	32	0	29	0	d
 3229820801810	Bevanda a base di mandorla tostata	Bjorg	20	0.7	0.9	1.4	0	
 4056489346685	Capperi all'aceto di vino	Freshona	23	1.8	1.6	0.3	0	
 7622210928900	Oro ciok Barretta	Oro	507	6.6	62	25	0	
@@ -21010,7 +21005,7 @@
 8000193000858	Cereali selezionati	Campanini	363	7.6	79.8	0.7	0	
 8000300419092	Baci classico fondente	Perugina	566	7.1	44.7	37.9	0	
 8000300425307	Cioccomania	Perugina	545	6.1	52.7	33.1	0	
-8000300432978	Baci	Perugina	564	7.3	43.2	38.1	0	
+8000300432978	Baci	Perugina	564	7.3	43.2	38.1	0	d
 8000340560815	Pere italiane	I fruttetti di Oswald	49	0	11	0	0	
 8000352999993	Filetti di limone al cioccolato extra fondente	Stella del Sud	376	2.7	62	12	0	
 8000353003835	Marmellata di arance orange	Luxardo	271	0.7	67	0	0	
@@ -22290,7 +22285,6 @@
 8055510220587	Ceci (lessati)	De Rica	115	6.7	14	2.3	0	
 8055687420063	Crescia con rosmarino	Villa Ugolini	347	8.2	54.1	10.9	0	
 8055687700028	Aranzada di Orgosolo	Dulhes	511	13.4	54.1	26.8	0	
-8055748170050	Passata di pomodoro	Tipica	99	4.2	18	0.5	0	
 8055773611719	Mix esotico disidratato	Bencivenga	428	2.5	56	20	0	
 8056300954934	Ceci (secchi)	Wita	378	20	63	6	0	
 8056300956259	Bastoncini di crusca	Migross	313	14	40	3	0	f
@@ -22420,13 +22414,13 @@
 8410376055146	Cuori di cereale	Gullón	382	8.4	79	2.8	0	
 8712423001619	Clavé Raffinata	Calvé	474	0.8	2.2	52	0	
 9002975320313	Mango	Haribo	343	3.5	81	0.5	0	
-9008700204804	Bravo	RAUCH bravo	32	0.5	7	0.5	100	
+9008700204804	Bravo	RAUCH bravo	32	0.5	7	0.5	100	d
 4056489309000	The verde freeway	Freeway	25	0	6.2	0	0	
 4056489545798	Hummus light	Chef Select	166	7.4	12.5	8	0	
 4056489632603	Gyoza	Chef Select	158	4.1	25.7	4.8	0	
 4056489632740	Prosciutto crudo light	Lidl	169	32	0	4.5	100	
 4304493267435	Tè alla pesca	Freeway	44	0.1	10.6	0	0	
-5060337504447	Monster	Monster Beverage	47	0	12	0	0	
+5060337504447	Monster	Monster Beverage	47	0	12	0	0	d
 5201054055458	Trublend	Fage	76	8	4.7	1.6	0	
 5310345005826	Balance	Balance	376	5.2	75	5.1	0	
 5449000266576	Sprite zero	Sprite	1	0	0	0.1	0	
@@ -22817,7 +22811,7 @@
 8008660160777	Marmellata di pesche	Fantasy	241	0.1	59	0.1	0	
 8008696025699	Panfette ai Cerrali	Nutri Free	253	3.9	38	8.4	80	
 8008696032222	Biscotti del mattino senza glutine	Nutri Free	443	7.1	69.3	14.3	14	
-8008719000665	Alpiyo Valtellina	Latteria sociale	95	3.4	13	3.4	0	
+8008719000665	Alpiyo Valtellina	Latteria sociale	95	3.4	13	3.4	0	d
 8008857541204	Spaghettini n.3	Novella	360	12.5	73	1.3	0	
 8008857543383	Mezze penne rigate	Novella	360	12.5	73	1.3	0	
 8008857545240	Rigatoni trafilata al bronzo	Pasta Reggia	366	14	73	1.3	0	
@@ -23188,7 +23182,7 @@
 8054242542066	Ciliegine	Centrale del latte	253	19	0.7	19	100	
 8054242543599	Mozzarella centrale del latte del Frusinate	Centrale del latte	253	19	0.7	19	0	
 8054317330161	Wanderfuse guayusa, menta, limone	Wami	11	0.4	2.3	0	0	
-8054377870256	Mole Cola	Molecola	35	0	8.5	0	0	
+8054377870256	Mole Cola	Molecola	35	0	8.5	0	0	d
 8054701910016	Ravioli con carne	Asiamama	238	7.5	22.4	13.2	0	
 8054956152445	Batuffoli	ARD Discount	468	3	67	20	0	
 8054956157778	Ciliegine di mozzarella	ARD Discount	220	16	0.7	17	0	
@@ -23309,7 +23303,6 @@
 8002330033040	Esselunga — Bevanda di avena		44	0.7	7.6	1.1	0	
 8003100011763	Buon cereale		446	8	62	16	100	
 8004263931219	Tofu Al Naturale Biologico		151	14.7	1	9.3	0	
-8019010072466	Fette biscottate integrali		141	4.7	24	2.5	36	
 8034097877209	Mottino		387	7.6	52	16	45	
 8410628463736	Filetti di tonno al naturale	Consorcio	105	24	0	1	100	
 8721201903557	Ketchup Calve 0	Calvé	54	1.6	10	0.5	20	
@@ -23689,7 +23682,6 @@
 3831029509444	Prebranec	Natureta	114	4.9	13.7	4	0	
 20160265	Fave	Freshona	81	6.7	10	0.5	0	
 3872242000011	Frutti di pace lamponi	Coop agricola insieme	184	0.6	44	0.2	0	
-4069366000112	Olio extra vergine di oliva	Aldi	164	1.4	0	16.7	0	
 4335619027497	Lingue di gatto	Lidl	487	6.9	63	22	0	
 8017596041975	Paella	Eurospin	96	3.4	16	1.6	0	
 8017870000209	Aranciata	Plose	50	0.1	12.1	0	0	
@@ -23849,7 +23841,6 @@
 8006922080658	Gelato Lavorato a Mano		215	4	26	10	0	
 8410376076561	Gallette Di Mais	Gullón	434	7	66	18	100	
 4056489042549	Salsa tonnata	Lidl	653	4.1	1.7	70	0	
-42298779	Nocciolato	Müller	165	4.3	21.6	6.4	150	
 8011770218870	Lenticchie della tradizione (secche)		309	25	37	1.6	0	f
 9100000994338	Bio Haferbrei	Free from Spar	378	14	58	8.1	0	
 0643435328563	Fitness cioccolato fondente	Nestlé	401	9.2	68.5	8.1	30	
@@ -24044,7 +24035,7 @@
 80585206	Giardiniera	Selex	9	0	0.6	0	0	
 9005300007132	Linzer Schnitte	Ölz	432	5.6	56	20	75	
 7610900205165	Caffé Latte Balance	Emmi	34	2.9	4.3	0.6	230	
-8013355997187	Ringo	Barilla	492	6	68.3	21	0	
+8013355997187	Ringo	Barilla	492	6	68.3	21	0	d
 8018699011506	Crema Di Mandorle Bianca	Probios	634	23.2	7.3	54.7	0	
 0048050021286	Filetti di Sgombro	Delicious	205	24.1	0	12.1	90	
 01041576	Frollini	Galbusera	473	7.6	66.9	18.5	0	
@@ -24148,7 +24139,7 @@
 8000430134537	Mozzarella Santa Lucia	Galbani	238	17	2	18	0	
 8000430919769	Bresaola	Galbani	157	32	0.5	3	0	
 8000439102438	Farina di riso	Molino Favero	356	7.3	79	0.8	0	
-8000500301609	Nutella & Go!	Ferrero	509	7.4	62	25	0	
+8000500301609	Nutella & Go!	Ferrero	509	7.4	62	25	0	d
 8000500387788	Estathe' Ice limone	Ferrero	79	0.1	18.7	0	0	
 8000500387825	EstaThe’ ice	Ferrero	93	0	22.8	0	0	
 8000633029869	Ricotta	Unes	101	7	3.7	6.5	0	
@@ -24522,7 +24513,7 @@
 8017596030528	Le croccanti, insalata mista	Eurospin	14	1.1	2	0.2	0	
 8017596031358	Zen Zero	Eurospin	46	0.5	9.4	0.1	0	
 8017596040237	Anelli di Totano alla Romana	Eurospin	203	6.5	22	10	100	
-8017596053787	Coca cola	Eurospin	43	0	11	0	0	
+8017596053787	Coca cola	Eurospin	43	0	11	0	0	d
 8017596066145	Pinoli sgusciati	Eurospin	715	14	9.4	68	0	
 8017596073655	Omogenizzato pollo	Eurospin	95	6.5	8.1	4	0	
 8017596076335	Grattugiato italiano	Eurospin	392	33	0	28	0	
@@ -24621,7 +24612,6 @@
 8023797501552	Pasta di semola grano duro Gigante	Il Gigante	357	12	72	1.4	0	
 8024077001793	Olio extravergine di oliva Franci Bio	Frantoio Franci	824	0	0	91.6	0	
 8024370063160	Frollini farina integrale di grano saraceno e gocce di cioc	Penny	490	7	62	23	0	
-8024370110987	Farina	Penny	666	8.8	14	61	0	
 8024370111489	Merluzzo sud africano	Penny	74	16	0	1.1	0	
 8024370114565	Gelato al caramello salato	Penny	181	3.2	25	7.6	0	
 8024555010323	Grissini torinesi stirati al mais	Grissinificio Derby	417	10	68	11	0	
@@ -24869,7 +24859,7 @@
 8003100959133	Saper di sapori	Selex	273	9	55	1.3	0	
 8003100992611	Pasticciotto crema e amarena	Selex	334	4.8	49	13	0	
 8003160050092	Fagioli corona (lessati)	Conad	103	6.9	14	0.6	0	
-8003170012998	Patate	Conad	92	2.1	18	1	0	
+8003170012998	Patate	Conad	92	2.1	18	1	0	d
 8003170016255	Cipolla Dorata	Conad	30	1	5.7	0.1	0	
 8003170016989	Limoni	Conad	15	0.6	2.3	0	0	
 8003170027190	Arachidi gusto paprika	Conad	517	12	53.8	33	0	
@@ -25373,7 +25363,7 @@
 8019730077086	Orzo & Caffè	MD	356	11	74	0	0	
 6971867974183	Tè verde (preparato)	Green tea	0	0	1.1	0	0	
 8033976481063	Cornetti	Decò	393	7.6	57.4	14.3	0	
-8000300432718	Baci	Baci	546	5.3	51.6	33.5	0	
+8000300432718	Baci	Baci	546	5.3	51.6	33.5	0	d
 8002333021235	Stiratini corti 3 semi	Panealba	480	16	52	22	0	
 8002895067795	Ceci Crai (lessati)	Crai	98	6.1	9	2.4	0	f
 8004494320271	Bevanda alla mandorla condorelli	Condorelli	33	1	0.6	2.8	0	
@@ -25547,7 +25537,6 @@
 8003495534540	Le Campagnole	Orogel	121	1.5	15	5.4	0	
 8003561955095	Cous Cous Con Ceci E Lenticchie Alla Mediterranea	Zerbinati	216	5.3	25	9.7	200	
 8003600004821	Gli scoppiati	F.lli Rebecchi	337	9.3	59	4.2	0	
-80037927	Vongole del pacifico	Conad	121	16	1.3	5.6	0	
 8003896012067	Croissant crema di cioccolato	Santangelo	436	6.5	41	27	60	
 8003980020114	Cuki Pellicola superaderente 25m	La Molisana	351	14	70	1	0	
 8004030281059	Tonno olio di oliva	Palmera	410	17	0	38	0	
@@ -26487,7 +26476,6 @@
 8002330131081	Cozze cilene sgusciate e congelate	Esselunga	78	14	0	2.4	0	
 8002330131241	Minipiadina con olio extravergine di oliva	Esselunga	304	8.1	48.9	8	0	
 8002330132606	Minipiadina di grano kamut	Esselunga	305	9.8	43.2	9.6	0	
-8002330134020	Cioccolato	Esselunga Gelateria	195	3.2	24	8.9	0	
 8002330134051	Gelato alla Nocciola	Esselunga	233	3.7	23	14	0	
 8002330134136	Esselunga gelateria	Esselunga	200	3.5	24	9.6	0	
 8002330134464	Orecchiette integrali	Esselunga	255	9.9	47.8	1.3	0	
@@ -27874,7 +27862,7 @@
 8026329550011	Prosciutto crudo stagionato affettato	La fattoria	377	29	0.5	28	0	
 8026434405237	Crostini Tozzapane	i Buoni Prodotti	433	11.4	64.2	13.9	0	
 8026451000569	Hamburger	Salumi Cinque Stelle	230	16	1	18	0	
-8026736010122	Patate	Patate	92	2.1	17.9	0.1	0	
+8026736010122	Patate	Patate	92	2.1	17.9	0.1	0	d
 8026861047406	Chacao	Chacao	620	11.5	20.5	52	0	
 8026924041716	Carciofi rustici	Metro	71	1.5	1.1	5.9	0	
 8027200864791	Crostino piccantina	Gastronomia Paci	240	0.8	12	21	0	
@@ -27885,7 +27873,6 @@
 8027349101610	Olio exravergine	Piccardo & Savoré	824	0	0	91.6	10	
 8027547000111	Tortelloni con ricotta e spinaci	Soverini	244	12.3	32.6	6.9	0	
 8027547000128	Raviolacci con zucca	Soverini	239	10.5	37.6	4.7	0	
-8027815501036	Farina	Molino Quaglia	100	4	20	0	0	
 8027890008512	Burgers Vegetali	Kioene	236	18	14	11	0	
 8027890011062	Goccie ai funghi	Kioene	180	10	11	9.3	0	
 8028143971843	Tartare Bovino	Meat For Fit	94	20	0.1	1.5	0	
@@ -28750,7 +28737,6 @@
 8012386100146	Salvia foglie	Noi&Voi	37	4	1	0.2	0	f
 8012488006506	Gramigna alla salsiccia	Artica	303	11	32	14	0	
 8012666048397	Carrefour Parmiggiano Reggiano Dop	Carrefour	402	32	0	30	0	
-8012666064274	Aceto di vino rosso	Carrefour Classic	647	0	0	0	0	a
 8012666068326	Piadina al farro	Carrefour BIO	303	11	47	6.8	100	
 8012666074082	Focaccia cipolle	Carrefour	301	7.7	44	9.6	155	
 8012666505661	Penne Rigate	Terra d’Italia	353	14	70	1.2	125	
@@ -28831,7 +28817,7 @@
 24102544	Crema alle cime di rapa	Amo Essere	199	1.8	1.9	20	0	
 3870128035966	Feigen Strudel	Schmid	396	5.4	68	12	15	
 4009233002801	Bella Napoli Prosciutto E Funghi Champignon	Buitoni	199	9.4	30	4.3	0	
-4017100284632	Pick up	Bahlsen	502	6.1	64	24	28	
+4017100284632	Pick up	Bahlsen	502	6.1	64	24	28	d
 4056489098850	Mini ricotta dolce al limone	Lidl	182	8.7	21	7	180	
 4056489160588	Soyo mirtilli	Centrale del latte	91	3.5	13.9	2.2	0	
 4099200859231	Strudelini	Cucina Nobile	443	2.9	50	25	0	
@@ -29199,8 +29185,8 @@
 8004963014021	Ghiaccioli senza zucchero		39	0	9	0.2	0	
 8005045011815	Lusiadas tonno		188	24.3	0	10.1	0	
 8005647100047	Tortine con carote e mandorle a tasso ridotto di zuccheri		363	8.5	50	18	0	
-8010053030703	Pro up		39	8	1.5	0	0	
-8010053030710	Proup		37	8	1	0	0	
+8010053030703	Pro up		39	8	1.5	0	0	d
+8010053030710	Proup		37	8	1	0	0	d
 8016323384057	Farina integrale di avena bio		401	13	68	7.2	0	
 8016748040040	Asiago		370	25	0	30	0	
 8018031000472	Barretta cereali e cioccolato		375	25	46	9	0	
@@ -29288,7 +29274,6 @@
 8002330033996	Mozzarella Julienne	Esselunga	300	22	2.1	23	100	
 8002330111809	Crema Fondente	Esselunga	112	3	19	2.4	125	
 8002548001398	Plum-cake integrale	Valdiporro	385	7.5	54	15	35	
-8002590081874	Plumcake	Misura	128	2.4	15	5	32	
 8003100005182	Patatine	Saper Di Sapori Selex	484	8	59	23	100	
 8003100007568	Sofficini pomodoro e mozzarella	Selex	251	7	28	12	63	
 8003100013606	Crocchette Di Patate	Selex	180	2.4	24	7.5	19	
@@ -30207,7 +30192,7 @@
 2000000049023	Latte di mandorla Isola Bio	Isola Bio	39	0.8	3	2.5	0	
 2000000049024	Latte di mandorla Valdibella	Valdibella	75	1.8	4.8	5.2	0	
 2000000049775	Latte di Mandorla Probios	Probios	65	1.5	6	3.7	0	
-2000000074045	Sottilette classiche	Mondelez	221	18	4.2	14	0	
+2000000074045	Sottilette classiche	Mondelez	221	18	4.2	14	0	d
 2008063005848	Salsiccia Calabrese Piccante	Eurospin	179	14	1.5	13	0	
 2669710006269	Prosciutto arrosto	Rosa dell'Angelo	217	22	0.9	14	100	
 4056489469964	Pizza margherita	Chef Select	246	12	34	6.6	300	
@@ -30304,7 +30289,6 @@
 8004263662960	Ananas allo sciroppo	Pam & Panorama	62	0	15	0.8	0	
 8004263687765	Fagioli rossi cotti a vapore	Pam & Panorama	109	8.3	14	0.6	0	
 8004275086211	Viviamo	Pietro Coricelli	824	0	3	92	0	
-8004348120347	Wafer	Sigma	183	1.9	21	10	0	
 8005028150029	Sfumature Fondente 70% gusto deciso	Leone	564	7	34	42	0	
 8005028150050	Cioccolato fondente 80%	Leone	584	8.1	25	48	0	
 8005457640009	Saltimbocca di sorrento	Le Vie Del Grano	272	7.2	52.2	3.9	0	
@@ -30426,7 +30410,6 @@
 9756759271635	Viviland pesca	Viviland	58	0	14	0	200	
 6970576200088	Matcha		383	18.2	70.7	2.5	0	
 3560071483388	Kaonuts	Carrefour	549	5.9	54	34	0	
-4006824999908	Senape	Develey	233	5.8	35.3	6	0	
 20628864	Spremuta d'arancia		44	0.7	9.1	0.2	0	
 2210440005987	Tagliata di scottona		109	22	0	3.5	0	
 9020200023327	Joya aveia zero 02/09	Dream & Joya	25	0.4	4	0.8	0	
@@ -30479,7 +30462,6 @@
 4056489796619	High protein cous cous con manzo e tofu	Chef Select	172	10	9.6	10	0	
 4099200873541	Tagliata marinata di bovino adulto	Aldi	114	20	0.5	3.9	0	
 5201083346404	Mikonos	Mevgal	68	6	11	0	0	
-5449000035592	Cocacola	Coca-Cola	3	0	0	0	0	
 8000270011821	Grattugiato		390	11.5	70.9	5.5	0	
 8001440135293	Ananas mela zero zuccheri		16	0.1	3.4	0	0	
 8001703101324	Plmcake		441	5.4	48.3	22.3	0	
@@ -30520,7 +30502,7 @@
 8000005350225	Budino alla vaniglia	Latte Reggiano	109	3.5	17	3	0	
 8000015002015	I dorati	Buon Mattino	459	7.4	75.2	13.8	0	
 8000015002688	Spigotti	Di Leo	475	7.4	73.6	16.2	0	
-8000015002749	Buon mattino	Buon Mattino	451	8.1	70.2	14.3	0	
+8000015002749	Buon mattino	Buon Mattino	451	8.1	70.2	14.3	0	d
 8000015003487	Come fattiincasa arancia di Sicilia	Di Leo	466	7.7	73.9	15	0	
 8000015004231	Biscotti caserecci lune nuove	Di Leo	453	8.1	73	14	0	
 8000015004347	Friselle integrali	Di Leo	390	11	77.7	1.9	0	
@@ -30626,7 +30608,7 @@
 8000491000468	Biscotti di Fonni	Tipico	343	5.9	78	0.6	0	
 8000500316931	Ferrero collectiin	Ferrero Rocher	559	6.2	52.5	35	0	
 8000500340370	Fondente doppio gusto cioccolato fondente fuori e cacao	Ferrero Rocher	559	6.2	52.5	35	0	
-8000500367384	EstaTHEIce	Ferrero	79	0.1	18.7	0	0	
+8000500367384	EstaTHEIce	Ferrero	79	0.1	18.7	0	0	d
 8000500398678	Kinder dedicalza	Kinder	561	8.6	54.9	33.8	0	
 8000510552312	Wafers nocciola	Lazzaroni	466	2	66	27	0	
 8000523000695	Verdure miste in agrodolce	Citres	47	0.8	9.6	0.3	0	
@@ -31096,7 +31078,6 @@
 8001120992031	Prezzemolo tritato e surgelato	Coop	52	3.6	0.3	3.1	0	
 8001120992048	Basilico tritato e surgelato	Coop	62	2	2.1	4.2	0	
 8001120999535	Mini mix cioccolato e mandorle	Coop	343	4.9	28	23	0	
-8001122001052	Biscotti con gocce di cioccolato	D'Onofrio	168	2	22	8	0	
 8001122004084	Mini frollini al cocco	D'Onofrio	260	4	37	10	0	
 8001122004275	Biscotti tradizionali light	D'Onofrio	483	7.1	68	20	0	
 8001122004282	Biscotti integrali ad alto contenuto di fibre	D'Onofrio	473	8.6	59	21	0	
@@ -32428,7 +32409,7 @@
 8005221301624	Il filone 8 cereali affettato	Il Buon Pane	262	9.7	43	5.4	0	
 8005221301785	Il filone fior di lino	Il Buon Pane	278	11	37	7.9	0	
 8005221302058	Grissini schiacciatelli	Il Buon Pane	405	12	77	4.9	0	
-8005221302119	American Sandwich bianco	Il Buon Pane	250	6.5	47	3.1	0	
+8005221302119	American Sandwich bianco	Il Buon Pane	250	6.5	47	3.1	0	d
 8005324009366	Albicocche secche	Manuzzi	287	1.7	66.7	0.3	0	
 8005324020071	Anacardi Crudi	Manuzzi	569	18.3	29.7	40.3	0	
 8005324020477	Granella di pistacchi	Manuzzi	592	21.4	12.7	48.9	0	
@@ -32798,7 +32779,6 @@
 8009320038306	Salsa di Fichi	Biffi	318	0	78.4	0	0	
 8009320038320	Maionese con una nota di olio d’oliva	Biffi	728	1.4	0.6	80	0	
 8009320040064	Salsa cocktail	Biffi	642	1.5	3.6	69	0	
-8009320042006	Sugo all’arrabbiata	Biffi	222	1.4	8.3	20	0	
 8009320043119	Salsa chili per tortillas	Biffi	68	0.9	15	0.3	0	
 8009320043492	Salsa di cipolle per formaggi	Biffi	267	0	65.5	0	0	
 8009344100973	Gnocchi ripieni con speck e brie	Mamma Emma	159	5.9	25	3.4	0	
@@ -33066,7 +33046,7 @@
 8013108622892	Classic Fondente Mandorle	Caffarel	589	8.8	43	38	0	
 8013108628047	Piemonte classico	Caffarel	610	9	40	44	0	
 8013266901402	Tagliatelle di farro dicocco bio	Le Farrette	347	13.8	65.1	3.5	0	
-8013355501698	Ringo	St-Hubert	496	6	67	22	0	
+8013355501698	Ringo	St-Hubert	496	6	67	22	0	d
 8013399124693	Tartufi Assortiti	Sperlari	507	6.2	66	24	0	
 8013399126963	Torrone tenero con pistacchi e mandorle	Sperlari	450	8.2	65	17	0	
 8013399163494	Sperlari torrone	Sperlari	502	9.4	54	26	0	
@@ -35425,7 +35405,6 @@
 8007640825545	Protein Snack	Enervating Protein	382	25	31	18	27	
 8007640891007	Enervit power time	Enervit	451	9.4	43	26	100	
 8007660506219	Paciocotti Hamburger di Prosciutto Cotto	Fratelli Beretta	192	16	2.8	13	100	
-8008110016586	Albume d uovo	Aia	140	12.7	0.3	9.8	0	
 8008295002404	Brodo di carne	IN's	1	0.2	0.1	0	100	
 8008645016228	Tagliatelle ragù	Viva La Mamma	199	8.1	29	5.4	0	
 8011242002129	Tortellini	Avesani	330	13.9	44.6	10.7	150	
@@ -35610,7 +35589,7 @@
 8006837000178	Bruschelle	Morato	258	7.7	49	2.8	0	
 8007066010341	Pasta Gnocchi Sardi N 34	Poiatti	354	11	72.8	1.4	0	
 8007660185926	Prosciutto cotto brace	Beretta	128	20	0.8	5	0	
-80084501	Galatine	Galatine	369	13	77	4	0	
+80084501	Galatine	Galatine	369	13	77	4	0	d
 8009004812208	Spaghetti Khorasan	Alce nero	346	13	68	1.4	0	
 8009730900408	La tartufata	Turci	176	0.9	42.8	0.2	0	
 8009915000954	Le Veneziane Tubetti Mais Glutenfrei	Molino di Ferro	355	6.4	79.1	0.9	0	
@@ -35649,7 +35628,7 @@
 8029324001311	Salmone scozzese affumicato	Dal ScaFood	139	24.5	0	4.5	0	
 8057717890150	Fettarustica		220	27	5.1	9.4	0	
 8711327417380	Gelato	Carte d'Or	206	2.7	27	9.6	0	
-8711327494077	Carte d’or	Unilever	200	2.7	27	8.7	0	
+8711327494077	Carte d’or	Unilever	200	2.7	27	8.7	0	d
 8001020110009	Tortellini al Prosciutto di Parma	Bertagni	285	16	34	9.4	100	
 4056489043218	Uove	Lidl	126	12	0	8.7	0	
 8000276168253	Salsa Tartara Tusce'vetr	Righetti	641	1.3	1.4	70	0	
@@ -36171,7 +36150,7 @@
 2000000088910	Prosciutto cotto Alta qualità Esselunga	Esselunga	109	21	0.7	2.5	0	
 2000000088914	Bene sì Coop prosciutto cotto alta qualità	Coop	102	20	1	2	0	
 2000000110919	Digestive Integral	McVitie's	467	8.3	58.1	20.8	0	
-2000000111269	Gran Cereale, croccante con riso	Mulino Bianco	447	7	65.3	16	0	
+2000000111269	Gran Cereale, croccante con riso	Mulino Bianco	447	7	65.3	16	0	d
 2000000113286	Patatine Amica Chips la trasparente	Amica Chips	555	6.5	54	34	0	
 2017841004027	Asiago DOP pressato	Cheestà	381	22	1.3	32	0	
 20426668	Gelato al pistacchio con granella di pistacchio	Deluxe	208	3.9	23.3	10.9	0	
@@ -36524,7 +36503,7 @@
 24131018	Girasoli pomodoro e mozzarella		286	11	37	10	0	
 2539818005580	Macinato di carne vitello		228	17.2	0	17.7	0	
 3023290410455	Nestle KitKat ball	Nestlé	180	4.7	22	8	115	
-3175681250697	Orzo Bimbo		354	6.5	76	0	0	
+3175681250697	Orzo Bimbo		354	6.5	76	0	0	d
 3560070825998	6 Cuori di Nasello Sudafricano	Carrefour Extra	74	16	2.1	1.1	0	
 4006402030283	Cremosissimo		447	12.3	0.1	44.1	0	
 4006496014213	Alpinetta		325	23	0.7	25	0	
@@ -37286,8 +37265,6 @@
 8000070199736	Lavazza in Black Orzo	Lavazza	358	5.6	78	0.5	0	
 8000105000839	Sfogliatine ricoperte	Asolo Dolce	546	6.9	57	32	0	
 8000105001270	Bonboncini	Asolo Dolce	540	8.5	55	32	0	
-8000105001300	Strudel di mele	Asolo Dolce	452	5.4	55.9	26.3	0	
-8000121701147	Dolcificante	Eridania	117	0	0	1.1	0	f
 8000121702250	Torta subito banana e cocco	Eridania	315	7	37	15	0	
 8000121915100	Tropical mini zollette	Eridania	400	0	100	0	0	
 8000139000300	Gigantoni	Garofalo	351	14	70	1	0	
@@ -38134,7 +38111,7 @@
 8005360004943	La pomodora al basilico	Fini	54	1.6	6	2.3	0	
 8005360006459	Le conserve della nonna alla mora	Le conserve della nonna	189	0.8	45	0	0	
 8005370560903	Orzo Bar	3 Gobbetti	378	17	68	1.8	0	
-8005410002134	LatteMilano	Latte Milano	66	3.4	5.1	3.6	0	
+8005410002134	LatteMilano	Latte Milano	66	3.4	5.1	3.6	0	d
 8005454000707	Feudo Daragona	Coppini	824	0	0	91.6	0	
 8005476512257	Amido di mais	Auchan	355	0.4	88	0.1	0	
 8005476512271	Cioccolata extra fondente in gocce	Auchan	499	6.3	55.8	26	0	
@@ -39841,7 +39818,6 @@
 8033520543575	Pollo al forno	MaxiDì	104	18	4	1.8	0	
 8033706188149	Frollini ai frutti di bosco e melograno	Natisani	405	3.2	60	12	0	
 8033837720713	Datterini gialli di Puglia	Rosso Gargano	23	1.4	3.3	0.2	0	
-8051763003670	Coca cola	Italy-D	5	0	1.1	0	0	
 8054395001854	Mozzarella	La Fattoria delle cose	249	18.1	1.7	18.9	0	
 8056734463347	Trofie bio	Terre e Tradizioni	353	13	71	1	0	
 8056736320105	Tenute Arena Olio EVO Fruttato	Tenute Arena	899	0	0	99.9	0	
@@ -41016,7 +40992,7 @@
 4056489347071	Insalatona con straccetti di pollo	Chef Select	220	9.1	3.2	19	0	
 4056489347217	Pizza 4 formaggi	Italiamo	255	12	26	11	0	
 4056489347439	Vellutata Bio di Broccoli e Zucchine	Lidl	36	1.4	4.7	0.9	0	
-4056489347859	Sondey	Lidl	539	6.6	56	31	0	
+4056489347859	Sondey	Lidl	539	6.6	56	31	0	d
 4056489348085	Ditali rigati	Combino	356	12.5	72	1.3	120	
 4056489348115	Mezze maniche rigate	Combino	356	12.5	72	1.3	0	
 4056489348122	Fusilli di semola di grano duro	Combino	358	12.5	72	1.3	0	
@@ -41894,7 +41870,7 @@
 8022197000030	Taralli integrali di San Lorenzello		464	11.6	77.4	11	0	
 8022351000449	Veli morbidi		336	5.1	69	4.4	0	
 8025916114476	Fusilloni		351	13.5	70	1.4	0	
-80281528	Bella vita		63	9	5.4	0.5	0	
+80281528	Bella vita		63	9	5.4	0.5	0	d
 80288497	Robiolina		326	6.4	3.1	32	0	
 8031241688483	Filetto di Merluzzo D'Alaska congelato con acqua aggiunta		76	17.2	0	0.8	0	
 8032578271003	Marroni I Golosoni		157	2.7	28.7	2.1	0	
@@ -42057,7 +42033,7 @@
 8033726785021	Dolcetti all arancia di Sicilia	Siciliatentazioni	533	4.3	58.3	30.9	0	
 8034028331534	Nobile n	Borbone	1	0.2	0.3	0	0	
 8004800002877	Lago poker cacao	Gastone Lago	517	5.8	61.7	26.8	0	
-8005821031914	Grana padano	Lidl	394	33	0	29	30	
+8005821031914	Grana padano	Lidl	394	33	0	29	30	d
 8028000138402	Passata gialla	Tenuta Fragassi	15	1	3	0.3	0	
 3245412738289	Lasagne	Carrefour	356	13	71	1.8	68	
 8008755006034	Pinsa integrale	Orva	265	9.3	44	4.9	0	
@@ -42472,7 +42448,7 @@
 8001060031975	Bevanda frutta verdura bio		50	0	12	0	0	
 8001121913035	Torta di fregoloti		467	10	53.6	27.5	0	
 8001135025656	Taleggio dop		319	19	0.5	27	0	
-8001160005340	Gatorade		24	0	5.8	0	0	
+8001160005340	Gatorade		24	0	5.8	0	0	d
 8001186028620	Gamberi indopacifici sgusciati		75	14.8	1.8	1.8	0	
 8001205235190	Caramelle anice		388	0	97	0	0	
 8001247000770	Tonno surgelato		112	26	0.5	0.8	0	
@@ -42484,7 +42460,6 @@
 8001625807168	Salsiccia con pollo		155	13	3	10	0	
 8001630010591	Hipro		52	7.6	5	0.2	0	
 8001630011871	Pouch cremosa		68	12.5	3.6	0.4	0	
-8001703101423	Plumcake		145	1.9	16.9	7.8	0	
 8001865030494	Crostatina con crema al cacao		469	5	64	21	0	
 8001975150013	Croccantino		519	5.4	52	30	0	
 8002028400178	Pane rustico a fette		277	9.5	52	3.4	0	
@@ -42728,7 +42703,7 @@
 8013664000295	Sfogliatine di Grani		523	9.2	53.5	28.9	0	
 8013790000022	Ravioli di ricotta e spinaci		236	10.7	36	7.4	0	
 8013832311994	Bio noccio e ciocco		537	11	42	34	0	
-8014311100412	La sfoglia		365	15	66	4.5	0	
+8014311100412	La sfoglia		365	15	66	4.5	0	d
 8014397056788	Crema mou		302	5.5	56.7	5.9	0	
 8014769000012	Piadina la classica		338	7.2	47.3	12.9	0	
 8014770053120	Miele biologico Acacia del Piemonte		320	0.2	82	0	0	
@@ -43367,7 +43342,7 @@
 5900983012777	Gelatina al gusto di amarena	Delecta	46	1.6	10	0	0	
 8000038017539	Dolciaria cidneo caramelle		335	3.8	80	0	0	
 8001563000379	Cereal Soia		353	16.9	66.4	1.1	0	
-8003440136744	Fruittella		338	3.1	74	2.4	0	
+8003440136744	Fruittella		338	3.1	74	2.4	0	d
 8006123533717	Filone ceciotto		319	16.6	32.5	12	0	
 8008151123458	La regina di San Daniele		150	23	0.5	6.2	0	
 8012666501625	Casarecce	Carrefour	356	12	73	1.3	0	
@@ -43496,7 +43471,7 @@
 4061462780820	Salmone		225	23	4.5	14	125	
 8004690610572	Conchigliette	Granoro	353	15	65	2	0	
 8019730009261	Yogourt intero	MD	102	3.1	15	3.3	0	
-5449000226259	Schweppes	Coca-Cola	41	0	10	0	0	
+5449000226259	Schweppes	Coca-Cola	41	0	10	0	0	d
 5055950600423	Matcha	Bulk	296	22	33	0.4	0	f
 8004263520109	Insalata Pam	PAM	22	0	3	0.5	0	
 8004263925089	Patate gialle	PAM	76	2	16	0.1	0	
@@ -43553,13 +43528,12 @@
 8003046000166	Burro di Capra	Fattorie Girau	752	0.5	0.5	82	0	
 8005476608981	Ricotta Auchan	Auchan	136	8.4	4.3	9.5	0	
 8014447008248	Pasta freesca all’uovo	Tort Uovo	290	12	56	2	0	
-8015674131860	Toscania 2017	Banfi	660	0	0	0	0	a
 8076810500612	Penne lisce	Voiello	359	14	69.7	2	85	
 8711200399581	Zucca	Knorr	53	0.6	4.8	3.2	0	
 3270160830190	Pizza Royale	Picard	229	9.7	33	6.3	200	
 3560070606931	Burger maxi nature	Carrefour	281	9.7	48	5.9	83	
 0767787916114	Iso Ehey 104		364	84.8	2	2.4	33	
-09210097	20+Pro		497	29	24	29	0	
+09210097	20+Pro		497	29	24	29	0	d
 3256540003040	Panini al latte con gocce di cioccolato		369	8.5	51	14	0	
 4099200869650	Crescenza		258	15	2.3	21	0	
 4099200873862	Asiago formaggio dop		377	24	0.6	31	0	
@@ -43948,7 +43922,7 @@
 0281569152724	Paella Mucho Gusto	Bofrost	123	6.5	16.2	3.4	0	
 04295884	Crema di nocciole	Rapunzel	715	15	3.2	69	0	
 10025918	Olio oliva	Barbera	820	0	0	92	0	
-10032558	Cornetto classico	Casalini	422	7.3	50.3	20.8	0	
+10032558	Cornetto classico	Casalini	422	7.3	50.3	20.8	0	d
 13222107	Sottilette le originali senza lattosio	Philadelphia	241	19	0.1	18	0	
 20102203	Seafood Mix	Ocean Sea	97	14.5	3.4	2.7	0	
 20164218	Bio bergamotto aloe	Lidl	50	0.5	12	0.5	0	
@@ -44305,7 +44279,6 @@
 8002548001633	Ciambella gocce di cioccolato		429	7.4	55	19	0	
 8002633711003	Savoiardi		380	11	68	7.1	0	
 8002688063027	Tonno pinna gialla in olio di oliva		350	22	0.2	29	0	
-8002730130028	Orzo		11	0.2	2.4	0	0	
 8002734500186	Anello senza canditi		390	6.8	54	16	0	
 8002741232094	Crostini con semi all'olio di oliva		395	10.2	49.8	17	0	
 8002741232292	Taralli cacio e pepe all'olio d'oliva		430	7.2	38.9	26	0	
@@ -44606,7 +44579,7 @@
 8013299006860	Liquirizia in polvere		336	7.1	73.6	0.2	0	
 8013307207258	Pizza alla Pala - Provola Radicchio e Speck		282	12	29	13	0	
 8013355500516	Pavesini al cacao		384	2	79.1	3.1	0	
-8013355500622	Ringo		495	5.5	67.2	22	0	
+8013355500622	Ringo		495	5.5	67.2	22	0	d
 8013355501438	LE Sfoglie (Mais) cotte al forno		421	4.3	71.2	11.3	0	
 8013355501483	Ringo limited edition		489	5.5	67.2	22	0	
 8013399109096	Cioccolato fondente con pistacchi		531	6.3	47	33	0	
@@ -45325,7 +45298,7 @@
 8058368981211	Fichi ricoperti di cioccolato		321	4.7	70.6	3.8	0	
 80584407	La frutta Italiana		150	0.7	36	0.5	0	
 8058481630010	Pinsa romana		244	9.8	48.9	1.1	0	
-8058481630034	Pinsa Cesare		244	9.8	48.9	1.1	0	
+8058481630034	Pinsa Cesare		244	9.8	48.9	1.1	0	d
 8058481630119	La mini pinsa romana		244	9.8	48.9	1.1	0	
 8058640050130	Biscotti artigianali		424	8.5	67	13	0	
 8058640640362	Fruit loops - rotelle di pura frutta		350	2.8	83	0.7	0	
@@ -45431,7 +45404,7 @@
 9002975325783	Haribo mix friz	Haribo	351	5.9	80	0.5	0	
 9002975841047	Osternest	Haribo	333	0.5	82	0.5	0	
 9006900224967	Arancia senza zuccheri aggiunti	Pfanner	22	0.5	4.5	0.5	0	
-9008700215671	Bravo	Bravo	32	0.5	7.1	0.5	0	
+9008700215671	Bravo	Bravo	32	0.5	7.1	0.5	0	d
 90167430	Gourmet	Pfanner	67	0	16	0.5	0	
 90167508	Heidelbeere mirtillo	Pfanner	45	0.5	11	0.5	0	
 90167676	Succo alla fragola	Pfanner	58	0.5	13	0.5	0	
@@ -45448,7 +45421,6 @@
 8003170060425	Nodini di mozzarella	Conad	238	16	0.8	19	0	
 8005476963905	Farino di grano Tenero tipo 0	Auchan	366	10	71	1	0	
 8006704002816	Lasagna di semola trafilata al bronzo		309	9.3	64	1.3	0	
-8011510008075	Sangiovese-Merlot Rubicone	Assieml	660	0	0	0	0	a
 8024370005252	Bontanova yogurt intero pesca,maracuja	Bontanova	96	2.6	14.9	2.8	0	
 8031346000395	Gnocchetti di patate		220	4.7	50.1	0	0	
 8032591538626	Pomodorini secchi di Puglia		212	4	3.7	20	0	
@@ -46191,10 +46163,10 @@
 8002267002270	Polaretti Popsicle	Dolfin	84	0.1	21	0	40	
 8004362001400	Gelato Coupes Cafe	Gelato d'Italia	213	2.5	28	10	0	
 8023696000491	Cantucci d'Abruzzo alla mandorla	Falcone	459	12.3	67.5	15.3	0	
-8056459023475	Il pagnotto	Il Pagnotto	219	8.3	23	10	0	
+8056459023475	Il pagnotto	Il Pagnotto	219	8.3	23	10	0	d
 8710800119094	Perfetti Fruitella Limone Fragola Arancia		400	0.8	83	6.8	0	
 8000430680485	Prosciutto di Parma	Galbani	252	27	0.5	16	0	
-8000500373606	Ferrero rocher	Ferrero Rocher	569	5.4	49.2	38.1	100	
+8000500373606	Ferrero rocher	Ferrero Rocher	569	5.4	49.2	38.1	100	d
 8012666014330	Carrefour Ace	Carrefour	25	0.5	6	0	0	
 8018759003304	Peperoni grigliati	Laselva	118	2	12	5.8	0	
 8032649972259	Castagno bio miele	Il Pungiglione	330	0.3	82.1	0.1	0	
@@ -46881,7 +46853,7 @@
 4337256333474	BBQ Marshmallows		326	4.5	77	0.5	0	
 8710522882276	Same real mayonnaise	Hellmann's	724	1.1	1.4	79	15	
 20002404	Misto funghi con porcini	Pepsi	18	1.4	1.2	0.3	0	
-3800020493878	Kit kat	Kit Kat	521	7.3	57.2	28.3	0	
+3800020493878	Kit kat	Kit Kat	521	7.3	57.2	28.3	0	d
 4006824999106	Salsa dip cheese	Develey	364	1.3	6.7	36.6	0	
 8002058000713	Frina		341	12	69	1.2	0	
 8006763003670	Provola		275	21	0.5	21	0	
@@ -47829,7 +47801,7 @@
 4006265000089	Emmental		377	29	0.1	29	0	
 4006824407052	Salsa nduja		297	1.6	10.1	27.1	0	
 4012713016236	Muesli Land muesli alla frutta		359	9.8	64.6	4.6	0	
-4017100259517	Pick up		492	6.6	61	24	0	
+4017100259517	Pick up		492	6.6	61	24	0	d
 4026584222214	Bio mini involtini primavera thai		172	5.1	25	5.2	0	
 4033634062508	Classico 3-semi		445	16	47	19	0	
 4041973000389	Condimento Pollo Tandori		294	6	52.4	4.4	0	
@@ -48197,7 +48169,7 @@
 8000276305344	Ketchup	Righetti	105	1.1	25	0.3	0	
 8000300408140	Bella Pinsa prosciutto e funghi	Nestlé	199	9.1	29.3	4.9	193	
 8000300420715	Baci perugina caffè avvolgente	Perugina	558	7	44.5	37.1	0	
-8000500370766	Estathe ice	Estathé	79	0.1	18.7	0	0	
+8000500370766	Estathe ice	Estathé	79	0.1	18.7	0	0	d
 8000500407066	Triple experience caramello	Ferrero	400	4.9	32.7	27.5	0	
 8000571005949	Amaretti morbidi	Brezzo	479	11	49	25	0	
 8000633006655	Colomba con frutti esorici	Unes	375	6.5	50	16	0	
@@ -48316,7 +48288,7 @@
 8003170082809	Peperoncini ripieni al tonno	Conad	64	6.9	1.3	2.4	0	
 8003255206250	8 quadrò	Bauli	389	7.7	53.1	15.7	0	
 8003267890614	Pesto vegano	Campo d'oro	480	3.6	7.4	48	0	
-8003340000107	Lindt lindor	Lindt	623	5	44	47	100	
+8003340000107	Lindt lindor	Lindt	623	5	44	47	100	d
 8003383001109	Funghi porcini secchi	Pagnan	312	30	28	4.7	0	
 8003477500013	Capellini	Fratelli Gallo	355	1.3	77.5	1.2	0	
 8003495106891	Fagiolini surgelati	Orogel	33	2	5	0	0	
@@ -48332,7 +48304,7 @@
 8003937030104	Arista alla griglia	Salumificio Toscano	149	23.6	0.4	4.9	0	
 8003970016035	Pappardelle di Farro e uova biologiche	Le Mantovanelle	359	16	65	3.4	0	
 8003979006150	Salsa con melanzane parmigiano reggiano e basilico	Monti	161	3.9	4.2	14	0	
-8004030014008	Manzotin	Manzotin	60	11	0.5	1.5	0	
+8004030014008	Manzotin	Manzotin	60	11	0.5	1.5	0	d
 8004263501856	Tonno all’olio d’oliva	Pam & Panorama	388	17	0	36	0	
 8004263672860	Aceto Balsamico di Modena IGP	Pam & Panorama	127	0.1	27	0	0	
 8004263689264	Miglio decorticato	Pam & Panorama	385	11	74	4.2	0	
@@ -49584,7 +49556,7 @@
 5900020037602	Cherrios Havre Eple/Kanel	Nestlé	390	10.5	66.8	6.7	0	
 5902837738796	F**king delicious	Allnutrition	464	4.9	31	34	0	
 8023637000245	Petali al cacao		388	13	72	4	0	
-7622210657978	Oreo		482	5.2	71	19	0	
+7622210657978	Oreo		482	5.2	71	19	0	d
 3245413487063	4 Coquilles Saint-Jacques	Carrefour	102	5.3	7.4	5.6	0	
 3245414671133	Cheeseburgers	Carrefour	258	12	22	13	125	
 3560071098025	Pistachos tostados	Carrefour	611	24	13	49	0	
@@ -49931,7 +49903,6 @@
 8000050027981	Sogni d'oro plus digest pro	Sognid'oro	10	0	2.4	0	0	
 8000050531402	Omogeneizzato mela agrumi	Mellin	58	0.3	13	0.1	0	
 8000070035362	Caffè macinato Lavazza-Qualitá Rossa	Lavazza	1	0.2	0.3	0	0	
-8000105001638	Savoiardi	Asolo Dolce	120	2	26	1	0	
 8000133001259	Pasta con sarde		70	4.8	3.9	4.9	0	
 8000139001116	Pepe bucato	Garofalo	351	14	70	1	0	
 8000139927683	Mezzelune Burrata e Nduja	Garofalo	317	11	29	17	0	
@@ -50044,7 +50015,6 @@
 8001300652397	Mozzarella senza lattosio	Despar	229	18	0.9	17	0	
 8001300674733	Sugo allo scoglio con pomodoro	Despar	114	6.7	2.2	8.7	0	
 8001300741534	Ripiene menta - senza coloranti	Despar	379	0	95	0	0	
-8001300802174	PanCarrè	Despar	49	1.4	8.7	0.8	0	
 8001300804017	Panettone senza canditi	Despar	375	7	54	14	0	
 8001302002503	Olio extravergine di oliva Redoro	Redoro	824	0	0	91.6	0	
 8001311222176	Amaretti fichi e noci	Virginia	372	11	65	6.9	0	
@@ -50146,7 +50116,7 @@
 8002895031208	Composta di albicocche bio	Crai	167	1.9	39	0	0	
 8002895074533	Wafer alla nocciola	Crai	515	6	62.2	26.3	0	
 8002895076957	Grissini Rubatà	Crai	430	10	69	12	0	
-8002895081753	Pesoforma	Crai	378	24	47	11	0	
+8002895081753	Pesoforma	Crai	378	24	47	11	0	d
 8002920005822	Succo	La Doria	58	0.4	14	0	0	
 8002920011090	Pesto alla genovese	Bella Parma	515	4.6	5.5	52	0	
 8002960020540	Sugo con funghi porcini	Cucina Antica	50	1.5	4.7	2.4	0	
@@ -50170,7 +50140,7 @@
 8003100001627	Semi di zucca biologici	Selex	592	30	4.7	49	0	
 8003100865281	Confettura Albicocca	Selex	221	0.3	54	0.1	100	
 8003100988409	Mozzarelle Ciliegine	Selex	218	18	0.4	16	0	
-8003130145834	Lays	San Carlo	498	7.3	56	26	0	
+8003130145834	Lays	San Carlo	498	7.3	56	26	0	d
 8003130744310	Croissant	San Carlo	410	5.6	57.7	17.1	0	
 8003144150435	Slurp crema fondente	Ki	532	7.3	31	42	0	
 8003170080294	Panettone basso gocce di cioccolato	Conad	410	6.6	56	17	0	
@@ -50918,7 +50888,7 @@
 8000810100022	Calvé Maionese classica		618	0.8	0.6	68	0	
 8011780009413	Cocciolette Riscossa	Riscossa	159	6	32.5	0.8	100	
 8111857002184	American sandwich		283	7.4	47	6	39	
-2000000055185	Kinder Bueno	Ferrero	568	8.6	49.5	37.3	100	
+2000000055185	Kinder Bueno	Ferrero	568	8.6	49.5	37.3	100	d
 2000000145726	Galantina di Pollo "RustiKella 100% carni bianche"	Picena Gastronomia	134	18	2.7	5.7	0	
 2300720005346	Filetto pollo a fette surgelato	Aia	213	28.9	2.1	9.9	0	
 7613034141521	Buitoni Lasagne alla Bolognese surgelate	Buitoni	140	4.9	14	7.2	250	
@@ -53755,7 +53725,6 @@
 8032715243030	Preparato frutta pere italiane	Orto d'Autore	160	0.5	38	0.5	0	
 8032715380292	Melighe di pasticceria	Farmo	474	4.7	70	19	0	
 8032715380650	Choco brownie	Farmo	464	5.1	52	26	0	
-8032715380919	Grissini al sesamo	Farmo	130	1	24	3.5	0	
 8032755322665	Biscotti ripieni	Il Borgo del Biscotto	488	5.8	63	23	0	
 8032755325307	Tuorlini Frollini con uova fresche da galline allevate	Il Borgo del Biscotto	461	8.5	72	15	0	
 8032993000523	Sugo al basilico	Filotea	82	1.1	4.6	6.4	0	
@@ -53813,7 +53782,7 @@
 8009079242047	Te alla pesca nägele		33	0	8.2	0	0	
 8904063210937	Tandoori naan	Haldiram	255	6.7	47.6	4.2	0	
 3270160871728	Caponatina di Melanzane con Uvetta e Pinoli	Picard	173	1.6	7.8	14.4	133	
-8000500241554	Tic tac	Ferrero	382	0.2	88.3	0.9	72	
+8000500241554	Tic tac	Ferrero	382	0.2	88.3	0.9	72	d
 8001645001140	Longevimix arachidi tostati	Mister Nuit	571	18	26	42	30	
 8001665724111	Gnocchi	Rana	154	3.6	33	0.4	100	
 8001790443314	Yogurt senza lattosio - caffè	Mila	107	3.2	15	3.8	0	
@@ -54254,7 +54223,7 @@
 8076809585767	Sfilatini	Mulino Bianco	295	10	48	6	60	
 8079330011040	Toasts Nature	Jacquet	297	7.3	51	6.3	100	
 8209970805246	Bibeleskaes	Alsace Lait	116	6.5	4.6	8	30	
-8229840005606	La Brioche	La brioche	346	8.6	49	13	15	
+8229840005606	La Brioche	La brioche	346	8.6	49	13	15	d
 9015810000141	Feinste Eiswaffeln	Manner	487	4.3	65	23	0	
 3560070942640	Maíz dulce	Carrefour	89	2.9	12	2.4	0	
 8001431002221	Prosciutto di Parma	Furlotti	361	24	1	29	0	
@@ -54554,7 +54523,7 @@
 8008315601143	Biscotti al cacao	Muzzi	568	5.9	56	35	0	
 8008315700709	Colombina gocce di cioccolato	Muzzi	431	7.9	54	20	0	
 8008350900041	Confettura extra di pesche	F.lli Chiaverini	273	0.5	65	0.1	0	
-8008696028447	Buon mattino	Nutri Free	466	2.1	78	16	0	
+8008696028447	Buon mattino	Nutri Free	466	2.1	78	16	0	d
 8008698007532	Pan carré mevalia	Schär	217	0.4	39	3.7	0	
 8008698017128	Ciabattina gluen free	Schär	231	4.6	42	3.3	0	
 8008703159010	Lenticchie verdi giganti (secche)	Pedon	334	23	52.6	1.7	0	
@@ -54617,7 +54586,6 @@
 8017596103161	Caramelle frizzanti -gusto arancia e limone	Dolciando	382	0	94	0	0	
 8017596108326	Torroncini alle mandorle	Eurospin	502	9.1	55	26	0	
 8017596110084	Sugo con melenzane e pesce spada	Eurospin	57	2.1	6.5	2	0	
-8017596110725	Pasta all'uovo	Eurospin	115	4.3	21.3	1.1	0	
 8017596112965	Torta cacao e albicocche	Dolciando	336	6	49.9	12.4	0	
 8017596113047	Torta Mimosa	Eurospin	369	6	52	15	0	
 8017596115102	Choco dragées mix	Eurospin	523	6.7	50	32	0	
@@ -54635,7 +54603,6 @@
 8018848010053	Purè di patate	Baule Volante	58	2.1	11	0.6	0	
 8018848017120	Grano saraceno soffiato	Baule Volante	358	11	70	2.5	0	
 8018872001461	Pesto al basilico con basilico della piana del Sele	La Reinese	448	4.4	8.5	43	0	
-8019010350939	Sugo alle olive	Ecor	118	1	4.2	10	0	
 8019514018281	Olive denocciolate	Bennet	127	1.4	0	13	0	
 8019514067968	Pomodoro marzanino	Bennet	25	1.5	4	0.7	0	
 8019514071873	Cornetti integrali bennet	Bennet	416	8.6	47	21	0	
@@ -54703,7 +54670,7 @@
 8032891769058	Pasta penne rigate semola di grano duro biologico	Girolomoni	358	11	73.2	1.6	0	
 8032974013313	Cioccolato al latte con nocciole	Prix	580	7.8	48.1	39.2	0	
 8033055600705	Aceto Balsamico di Modena IGP Biologico	ReModena	339	0	78	0	0	
-8033196754381	Fonzies	Piccolo	508	6.6	64.8	24	0	
+8033196754381	Fonzies	Piccolo	508	6.6	64.8	24	0	d
 8033196756354	Muesli croccante mix di frutta	Piccolo	409	6.8	65	12.3	0	
 8033210740727	Pasta fresca strangozzi	M'Assapora	276	9	55	1.3	0	
 8033267890192	Gnocchi di Patata	Doria	124	2	28	0.2	0	
@@ -55948,7 +55915,6 @@
 8001300501879	Crostata alla ciliegia	Despar	398	5.5	66	12	0	
 8001300551829	Guanciale	Despar	632	18	0.6	62	0	
 8001300552918	Il regno dei salumi	Despar	338	28	0	25	0	
-8001300610410	Gnocchi di patate	Despar	306	2.9	67	0.6	100	
 8001300610519	Tofu bio al naturale	Despar	133	14	0.7	7.8	0	
 8001300610571	Burger bio con seitan	Despar	267	18.4	12.1	14.8	0	
 8001300610700	Tortellini con carne	Despar	289	14	39	8.2	0	
@@ -56216,7 +56182,6 @@
 8001790443567	Yougurt zero grassi con zenzero Té verde	Mila	71	3.4	14	0.1	0	
 8001809000392	Bocconcino	Cuomo	221	16.9	0.4	16.9	0	
 8001809001214	Fiordilatte Agro Pontino	Cuomo	221	16.9	0.4	16.9	0	
-8001813204007	Uova	Preti	567	6.4	46	39	0	
 8001820016747	Filetti di merluzzo alla pizzaiola	Maruzzella	241	11	1.2	21	0	
 8001820180202	Tonno all'olio di girasole	Capri	410	17	0	38	0	
 8001820249114	Tonnno all’olio di oliva	Maruzzella	410	17	0	38	0	
@@ -56620,7 +56585,7 @@
 8002630100527	Il biscotto	Melegatti	489	7.9	63	21	0	
 8002630100954	La ciambellina	Melegatti	463	5.7	65.3	19.9	0	
 8002630101470	Brio’ croissant classico	Brio	380	7	41	19	0	
-8002630101715	Cornetto classico	Melegatti	380	7	41	19	0	
+8002630101715	Cornetto classico	Melegatti	380	7	41	19	0	d
 8002630101852	Colomba al caffè	Melegatti	372	5.2	37	18	0	
 8002630101876	Colomba Zabaione	Melegatti	373	5.5	52	11	0	
 8002630102408	Panettone Melegari	Melegatti	394	7.3	44	20	0	
@@ -56882,7 +56847,7 @@
 8003007816508	Gnocchetti alla barese	Di Bari	364	12	75.5	1.5	0	
 8003007820512	Pennotri caserecci	Tarall'Oro	367	12	75.5	1.5	0	
 8003007821328	Tagliolina agli spinaci	Tarall'Oro	358	12	73.6	1.2	0	
-8003007823315	Tarall'oro	I Buonaccioni	455	9.7	68	15.6	0	
+8003007823315	Tarall'oro	I Buonaccioni	455	9.7	68	15.6	0	d
 8003007824985	Pennotti caserecci	Tarall'Oro	367	12	75.5	1.5	0	
 8003007825425	Tarallini al rosmarino	Tarall'Oro	442	9.6	72.6	12.2	0	
 8003007826149	Taralli integrali	Tarall'Oro	432	10.8	62.1	14.3	0	
@@ -57307,7 +57272,6 @@
 8003979003685	Pesto con basilico genovese dop	Nord Salse	656	5.9	9.2	66	0	
 8003979006082	Pesto alla genovese senza aglio	Monti	476	5.2	4.6	48	0	
 8003979006099	Sugo al basilico	Monti	95	1.4	4.4	7.7	0	
-8003979006105	Sugo all’arrabbiata	Monti	118	1.1	5.2	10	0	
 8003979006129	Sugo alle verdure	Monti	106	1.2	4.1	9.1	0	
 8003979006136	Sugo ai funghi	Monti	78	1.3	5.7	5.2	0	
 8003979006433	Sugo al pomodoro giallo	Nord Salse	91	1.5	6.9	6	0	
@@ -57970,7 +57934,6 @@
 8006423222571	Happy halloween al latte	Sorini	542	4.7	60.3	31	0	
 8006423313194	Praline assortite ripiene	Sorini	521	5.3	61.6	27.7	0	
 8006423460386	Praline al cioccolato	Sorini	535	4.2	61.2	29.9	0	
-8006429104673	Mortadella	Motta Barlassina	512	20	0	48.3	60	
 8006429105885	Salame Milano	Motta Barlassina	370	25.5	0	26.5	0	
 8006429106110	Arrosto di tacchino	Motta Barlassina	102	18.8	2.5	1.9	0	
 8006429106233	Spianata Piccante	Motta Barlassina	361	28	0.7	27	0	
@@ -58177,7 +58140,6 @@
 8007380002404	Rulade latte	Gusparo	388	3.6	48	20	0	
 8007406004061	Fregola alla mediterranea	Fratelli Rossi	199	4.6	23	9.5	0	
 8007406004399	Insalata capriciosa	Fratelli Rossi	151	0.8	4.6	14	0	
-8007419030026	Cannellini	Dolci delizie	367	5.5	88.5	0.1	0	
 8007419030040	Ciliegie candite	Dolci delizie	302	0	74.5	0	0	
 8007419030064	Codette Mista	Dolci delizie	376	3	92.9	0.2	0	
 8007419030118	Gocce	Dolci delizie	547	3.7	52	34	0	
@@ -60172,7 +60134,7 @@
 8021423003463	Sugo all’amatriciana	A Però	60	1.9	4.7	3.5	0	
 8021423004378	Misto funghi porcini	A Però	111	2.1	4.7	8.9	0	
 8021423011055	A però	A Però	41	1.7	5.4	1	0	
-8021423012175	Aperó	A Però	46	1.3	1	4.7	0	
+8021423012175	Aperó	A Però	46	1.3	1	4.7	0	d
 8021423014582	Olive verdi siciliane	A Però	18	0.1	0.6	1.8	0	
 8021423014605	Olive baresane	A Però	144	3.1	5	14	0	
 8021423014988	Pomodori ciliegini semisecchi	A Però	230	3	22	13	0	
@@ -61421,7 +61383,7 @@
 8032644870550	Pane tipo pugliese multi cereali	La Sfoglia	330	8.8	49	10	0	
 8032644870567	Schiacciata pomodoro e origano	La Sfoglia	417	11	75	9	0	
 8032644870796	Pane artigianale curcuma	La Sfoglia	323	9.2	50	8.6	0	
-8032644870871	La sfoglia	La Sfoglia	330	6.8	49	10	0	
+8032644870871	La sfoglia	La Sfoglia	330	6.8	49	10	0	d
 8032644875050	Croissant	La Sfoglia	423	6	47	23	0	
 8032644875081	Croissant Ciliegia	La Sfoglia	409	7.8	47.4	20.5	0	
 8032644875173	Croissant cioccolato	La Sfoglia	404	7.9	46.3	20.5	0	
@@ -61556,7 +61518,6 @@
 8032836310024	Fettuccine De Carlonis	De Carlonis	374	15	66	4.5	0	
 8032836310031	Tagliatelle	De Carlonis	374	15	66	4.5	0	
 8032836310055	Maccheroncini	De Carlonis	371	16	67	3.8	0	
-8032836310741	Cremini	De Carlonis	212	7.2	45	0.3	0	
 8032836312349	Pappardelle	De Carlonis	372	15	66	4.5	0	
 8032836312400	Olive ripiene all'ascolana	De Carlonis	243	11	25	11	0	
 8032836930024	Agnolotti al plin di magro	Pastificio Vallebelbo	223	11	30	6.3	0	
@@ -63354,7 +63315,6 @@
 8004365103873	Bubble mella	Incap	392	0.7	91	2.8	0	
 8004690050804	Ziti campani	La Molisana	351	14	70	1	0	
 8005110002465	Sugo semplice	Mutti	50	1.8	5.8	1.9	0	
-8005190404159	Stracciatella	Maina	408	7.5	50	19	0	
 8005190405033	Torta Pasticciera	Maina	385	6.5	48	18	0	
 8005190405088	Torta Limone	Maina	385	6.5	48	18	0	
 8005190405095	Forta Ciocolato	Maina	385	6.5	48	18	0	
@@ -63510,7 +63470,6 @@
 8003100002624	Pinoli siberiani sgusciati	Selex	676	14	7.7	64	0	
 8003100844286	Fiocchi di riso e frumenti	Vale	378	12.5	76.3	1.8	100	
 8003100911278	Tramezzini farciti tonno e pomodoro	Vale	261	11	23	13	150	
-8003130686320	Grissini	San Carlo	60	2	12	1.5	16	
 8003170098190	Faraona pinoli e uvetta	Sapori & Idee Conad	295	9.8	31	14	250	
 8003180007410	Nose	OraSì	38	0.5	3.8	2.2	125	
 8003315713001	Funghi porcini tagliati	Valfunghi	43	3.4	3.2	0.2	100	f
@@ -63698,7 +63657,6 @@
 8001735014265	Life Fico Morbido	Life	253	5	51	1	0	
 8002085004777	Plus paprika	Crik Crok	517	5	54	32	0	
 8002130100010	Riso Arborio Vignola (crudo)	Riseria Vignola Giovanni	354	6.7	80.4	0.4	0	
-8002459901169	Rigatoni	Pastificio G. Di Martino	126	4.9	25	0.5	80	
 8002960020205	Pomodorina	Menù	92	1.5	4.6	6.7	0	
 8004775000601	Papaya a fette confezione	Mainardi	357	0	87	0	0	
 8004970142342	Panettone _ Gocce di Cioccolato	Dal Colle	464	7.6	48	26	0	
@@ -63963,7 +63921,6 @@
 8008660608187	Prima Frutta Hagebutte	Menz & Gasser	244	0.2	59	0.1	0	
 8008745027025	Pesto alla genovese	Valbona	425	4.8	6.2	42	0	
 8008845052033	Maltagliati Spaghetti No. 3	Maltagliati	362	12.5	74.7	1.5	0	
-8008845073403	Penne rigate	Maltagliati	71	5.6	11.8	0.1	0	
 8008857704234	Elicoidali	NutriBio	380	12	75	1.7	0	
 8009140023551	Bruschetta al pomodoro	Zuccato	154	1.5	5.9	14	0	
 8009140513601	Olive denocciolate in salamoia	Conta	176	1.9	3.8	17	0	
@@ -64425,7 +64382,7 @@
 3560071463526	Kit maki sushi	Carrefour	265	7.2	56	0	0	
 3560071467319	Boules cacao praliné	Carrefour	558	2.9	59	34	0	
 3560071486907	Crokster's	Carrefour	505	13	59	23	0	
-7613037078282	Kit Kat	Nestlé	540	9.4	54.8	31.1	0	
+7613037078282	Kit Kat	Nestlé	540	9.4	54.8	31.1	0	d
 8006922080733	Panna con frutti di bosco con fragoline e frutti di bosco		195	2.2	28	8	0	
 8006922081303	Cioccolatissimo		224	3.2	28	10	0	
 8009280003635	Mini grissini pizza		469	11.5	65	17.4	2	
@@ -65056,7 +65013,6 @@
 8000430410037	Lasagne fresche all'uovo	Galbani	255	11	45	2.9	0	
 8000430410051	Gnocchi di patate	Galbani	161	3	36	0.5	0	
 8000430680614	Mix perfetto	Galbani	293	24	2	21	0	
-8000438104761	Miele millefiori	Comaro	42	0	10.6	0	0	
 8000438165786	Miele millefiori e cannella	Comaro	303	0.3	82	0	0	
 8000438166257	Mille fiori e curcuma	Comaro	305	0.4	82	0	0	
 8000439101363	Le radici farina integrale	Molino Favero	324	10.5	61.4	1.6	0	
@@ -65110,7 +65066,6 @@
 8000523001135	Insalata per riso leggera	Citres	44	1.6	4.9	1.5	0	
 8000523001371	Golosi e Sfiziosi Antipastissimo	Citres	127	1.7	4.1	11	0	
 8000523001708	Cetrioli all'aceto di vino	Citres	18	1.2	2.6	0.5	0	
-8000523001746	Pomodorini	Citres	214	8.1	12	12	0	
 8000523001760	Grigliati melanzane	Citres	101	0.9	12	4.9	0	
 8000523001777	Grigliati carciofini	Citres	88	2.5	2.8	6.7	0	
 8000523001784	Peperoni grigliati	Citres	85	0.9	7.3	5.6	0	
@@ -65726,7 +65681,6 @@
 8000965280587	Gelato stecco	Selex	285	2.8	25	19	0	
 8000965280594	Stecco granella	Consilia	294	3.1	29	18	0	
 8000965280778	Tartufo nero	Consilia	246	4.6	28	12	0	
-8000965280860	Nocciolato	Consilia	213	3.5	28	9.5	0	
 8000965280914	Gelato limone,pesca, fragola	Consilia	122	0.7	26	1.8	0	
 8000965280952	Mini biscotti granellati	Consilia	302	4.7	34	16	0	
 8000965280976	8 mini biscotti gusto vaniglia	Consilia	294	5.9	45.3	9.7	0	
@@ -67160,7 +67114,7 @@
 8002114014401	Colomba Biologica Vergani	Vergani	373	7.5	60	11	0	
 8002114014883	Panettone pistacchio e cioccolato	Vergani	381	7.4	49	17	0	
 8002114015156	Panettone Dolce Vita	Vergani	383	7.1	52	16	0	
-8002114015163	DolceVita	Vergani	402	7.9	49	19	0	
+8002114015163	DolceVita	Vergani	402	7.9	49	19	0	d
 8002114015514	Colomba Artigianale	Vergani	454	7.9	55	21	0	
 8002114017440	Dolce di Pasqua vegano	Vergani	328	6.4	61	6.4	0	
 8002114017822	Colomba al caramello e cioccolato bianco	Vergani	454	7.9	55	21	0	
@@ -67417,7 +67371,7 @@
 8002285103041	Tortino con crema alla nocciola senza glutine	Bononia	412	6.5	47	21.3	0	
 8002285103140	Plumcake integrale	Bononia	375	7.1	46.5	16.5	0	
 8002285103515	Dolce vita Tortino albicocca	Bononia	408	5	56	18	0	
-8002285103676	Dolce vita	Bononia	405	5.4	48	20	0	
+8002285103676	Dolce vita	Bononia	405	5.4	48	20	0	d
 8002325010407	Torrone	Vergani	480	9.2	60.3	21.2	0	
 8002325013620	Torrone morbido ||Alle mandorle e arancia candita	Vergani	435	6.5	69	14	0	
 8002325017406	Torrone Ricoperto di Cioccolato	Vergani	493	8.8	55.7	24.8	0	
@@ -67583,7 +67537,6 @@
 8002411102429	Patasnella tocchetti	Pizzoli	130	2.4	20	3.9	0	
 8002411102702	Pata snella	Pizzoli	132	2.6	17.9	5	0	
 8002411103310	Patatine fritte surgelate	Pizzoli	134	2.9	19.6	4.4	0	
-8002411103358	Patatine	Prezzo OK	134	2.9	19.6	4.4	0	
 8002411170244	We love con buccia	Pizzoli	131	2.4	19	4.5	0	
 8002411170251	We love gustose	Pizzoli	173	2.9	25	6.5	0	
 8002411501239	Novelle di Sicilia	Pizzoli	84	2.1	17.9	0.1	0	
@@ -67592,7 +67545,7 @@
 8002411501734	Pizzoli patate iodí	Pizzoli	72	2	16	0.5	0	
 8002411505053	Patate iodi novelle	Pizzoli	72	2	16	0.5	0	
 8002411505084	Rossana	Pizzoli	72	2	16	0.5	0	
-8002411506012	Patata della sila	Pizzoli	72	2	16	0.5	0	
+8002411506012	Patata della sila	Pizzoli	72	2	16	0.5	0	d
 8002411507026	Patate di Bologna D.O.P	Pizzoli	72	2	16	0.5	0	
 8002411507033	Patata di Bologna D.O.P.	Pizzoli	72	2	16	0.5	0	
 8002411509044	Rizzoli - Rossana la varietà cherie a buccia rossa	Pizzoli	72	2	16	0.5	0	
@@ -67750,7 +67703,7 @@
 8002580254424	Yogurt intero bio Fragola	Berna	92	3.5	12	3.3	0	
 8002580255322	Crescenza	Lactis	272	13	2	23.5	0	
 8002580255346	Stracchino	Oro	272	13	2	23.5	0	
-8002583009113	Le conserve del trentino	Le Conserve del Trentino	168	0	40	0.2	0	
+8002583009113	Le conserve del trentino	Le Conserve del Trentino	168	0	40	0.2	0	d
 8002590019310	Biscotti	Colussi	480	8.2	63	20	0	
 8002590031183	Cremoso pistacchio	Misura	140	2.8	16.5	5.8	0	
 8002590035242	Colussi oswego	Colussi	433	6.5	76	10	0	
@@ -68114,7 +68067,7 @@
 8002895004622	Tagliata	Crai	103	21	1.9	1.3	0	
 8002895005100	Latte Alta qualità	Crai	65	3.2	4.9	3.6	0	
 8002895005698	Coppa caffè	Crai	194	3	26	8.5	0	
-8002895006497	Grana padano	Crai	398	0	33	29	0	
+8002895006497	Grana padano	Crai	398	0	33	29	0	d
 8002895006619	Asiago	Crai	368	24	0.5	30	0	
 8002895007333	Cotoletta di soia	Crai	259	15	16	15	0	
 8002895007531	Spremuta arance bionde	Crai	43	0.6	9.9	0	0	
@@ -69145,7 +69098,7 @@
 8003802012181	Pasta senza glutine con farina di lenticchie	Dialcos	348	19.8	63	0.5	0	
 8003802015519	Besciamella senza glutine senza lattosio	Dialcos	422	21	50	15	0	
 8003802020018	Pasta di riso indica e quinoa	Dialcos	347	6	73	2.1	0	
-8003802020100	Dialbrodo	Dialbrodo	3	0.4	0.3	0	0	
+8003802020100	Dialbrodo	Dialbrodo	3	0.4	0.3	0	0	d
 8003802025358	Dislbrodo verdure	Dialbrodo	10	0.3	0.3	0	0	
 8003802025402	Dialbrodo verdure dell'orto	Dialbrodo	2	0.3	0.3	0	0	
 8003802030208	Dado	Dialcos	2	0.2	0.3	0	0	
@@ -69610,7 +69563,7 @@
 8004348909584	Glassa a base di "aceto balsamico di Modena"	Coal	173	1.5	39	0	0	
 8004348909744	Confettura extra fragole 55%	Coal	214	0.5	52	0.2	0	
 8004348910337	Coalizione gelato	Coal	204	2.7	29	8.3	0	
-8004350000323	PastaZARA	Pasta Zara	350	12	71	1.2	0	
+8004350000323	PastaZARA	Pasta Zara	350	12	71	1.2	0	d
 8004350003867	Mezzi rigatoni	Pasta Zara	354	13	71	1.2	0	
 8004355100509	Crema di marroni	Plattner	237	0.7	60	0.5	0	
 8004355101186	Delikat	Delikat	376	6.3	81.4	1.8	0	
@@ -71888,7 +71841,7 @@
 8009750893865	Cocktail piccante	EuroCompany	541	16	48	30	0	
 8009750901300	Noci	EuroCompany	697	16	6.3	66	0	
 8009750901775	Bacche del benessere mix di mirtilli rossi e blu	Bacche del benessere	332	0.6	76.8	1.3	0	
-8009750902093	Bacche del benessere	EuroCompany	332	0.5	78	0.9	0	
+8009750902093	Bacche del benessere	EuroCompany	332	0.5	78	0.9	0	d
 8009750903182	Noci macadamia	EuroCompany	747	7.6	8.6	74	0	
 8009750905940	Cocktail extra	EuroCompany	642	18.8	10.8	56.3	0	
 8009750907081	Mandorle sgusciate bio	EuroCompany	614	27	7	51	0	
@@ -73646,7 +73599,6 @@
 8017977016813	Biofibre	La Finestra sul Cielo	361	8	72	2.8	0	
 8017977016820	Farina integrale di segale biologica	La Finestra sul Cielo	309	6.9	68	1.1	0	
 8017977016950	Penne integrali di farro bio	La Finestra sul Cielo	354	11	67	3	0	
-8017977017995	Orzo	La Finestra sul Cielo	43	1	8.6	0.3	0	
 8017977019364	Composta di Rosa Canina	La Finestra sul Cielo	156	0.9	35	0.5	0	
 8017977019500	Pane di segale integrale	La Finestra sul Cielo	212	5.3	34	3.8	0	
 8017977025938	Fette biscottate integrali con uvetta	La Finestra sul Cielo	355	11	71	2.2	0	
@@ -73850,7 +73802,6 @@
 8018699017898	Dolce di natale Farro Vegan	Probios	360	5.9	49	15	0	
 8018699018024	Cereali Quinoa Rossa	Probios	402	12.1	66.1	7.6	0	
 8018699018031	Probios mix di quinoa fonte di fibre e proteine	Probios	354	14.1	57.2	6.1	0	
-8018699018376	Polpa di pomodoro	Probios	89	15	3.5	1	0	
 8018699018499	Uovo con cacao e bevanda di soia	Probios	613	10	39	45	0	
 8018699018512	Uovo bianco vegan	Probios	628	12	39	47	0	
 8018699018581	Piadina senza glutine	Probios	252	2.1	48	5.1	0	
@@ -74092,7 +74043,6 @@
 8019010405684	Sedani rigati turanicum	Naturasì	336	11	67	1.9	0	
 8019010407770	Crescenza biologica	Naturasì	254	16	2	20	0	
 8019010409927	Pane a fette toast	Naturasì	274	8.6	52	2.9	0	
-8019010416208	Mais per pop corn	Naturasì	131	9.2	15	3.8	0	
 8019010416314	Fagioli neri	Naturasì	237	20	28	1.1	0	
 8019010416642	Farro dicocco perlato (crudo)	Naturasì	345	12	67	2.4	0	
 8019010417069	Farfalle Integrali	Naturasì	348	12	66	2	0	
@@ -74372,7 +74322,7 @@
 8019730048543	Gianduiotti	MD	566	4.5	54	36	0	
 8019730049052	Dragees	MD	515	7	63	27	0	
 8019730049236	Torrone Classico friabile alle Mandorle	MD	485	8.8	68	19	0	
-8019730050416	Doritos	MD	497	6.6	56.9	25.8	0	
+8019730050416	Doritos	MD	497	6.6	56.9	25.8	0	d
 8019730050584	Pandoro classico	MD	418	8.7	48	21	0	
 8019730050706	Carote alla julienne	MD	43	1.1	7.6	0.2	0	
 8019730050775	Mix allegro	MD	42	0.2	6.5	0.5	0	
@@ -74559,7 +74509,6 @@
 8020053507624	Grana padano dop a cubetti	Mondo Natura	398	33	0	29	0	
 8020141100058	Bevanda al collagene con zinco	Sant'Anna	11	0.6	2	0	0	
 8020177001091	Riso nano vialone igp (crudo)	Riso Melotti	353	7.9	77	1.2	0	
-8020204321901	Funghi porcini secchi	Terra e Sole	29	2.5	4.3	0.1	0	
 8020204322304	Bulgur	Terra e Sole	352	12.1	69.3	2	0	
 8020204322366	Selezione di cereali e legumi	Buoni di Natura	304	23.4	40.6	1.6	0	
 8020204322373	Zuppa della nonna	Terra e Sole	322	19.5	49.2	2.5	0	
@@ -74596,7 +74545,7 @@
 8020439006611	Confettura extra di fragola	Lunica	269	1.4	63	0.6	0	
 8020439006833	Confettura exra di uva fragola	Lunica	330	0.5	81	0	0	
 8020439006901	Nettare di Prugna	Lunica	49	0.7	10	0	0	
-8020439007007	Lunica del mugello	Lunica	55	0.7	12	0	0	
+8020439007007	Lunica del mugello	Lunica	55	0.7	12	0	0	d
 8020449100286	Prsto rosso	Riolfi	379	3.8	15.3	32.8	0	
 8020449200269	Salsa rubra	Riolfi	119	1	25.4	0.9	0	
 8020449400287	Pomodori essiccati in olio extravergine di oliva	Riolfi	489	9.2	36.1	32.5	0	
@@ -74787,7 +74736,7 @@
 8021995014096	Caramello salato	Casa del Gelato	213	1.9	31	8.9	0	
 8021995014294	Cuor di pistacchio	Casa del Gelato	247	5.6	23	14	0	
 8021995014317	Gelato Stracciatella al caffè	Casa del Gelato	281	3.6	25	18	0	
-8022174007274	Saporosa di puglia	Saporosa di Puglia	242	18	0.5	19	0	
+8022174007274	Saporosa di puglia	Saporosa di Puglia	242	18	0.5	19	0	d
 8022216001109	Tramezzino farcito prosciutto funghi	Intrapan	296	11	26	16	0	
 8022216001147	Speck rucola gran moravia	Intrapan	306	15	21	18	0	
 8022216010057	Latartaruga salame	Intrapan	274	10	33	11	0	
@@ -75017,7 +74966,7 @@
 8023492004297	Cioccolatini	Di Gennaro	544	5	59	32	0	
 8023492004372	Arachidi tostate ricoperte di cioccolato	Cav. Nicola Di Gennaro	551	17	34	41	0	
 8023492004624	Cioccolato	Cav. Nicola Di Gennaro	530	8.3	44	34	0	
-8023498291080	Patate	L'orto di Eleonora	72	2	16	0.1	0	
+8023498291080	Patate	L'orto di Eleonora	72	2	16	0.1	0	d
 8023542770202	Sudtiroler speck	Merano Speck	290	24	0.3	19.6	0	
 8023592000014	Pesce spada affumicato	Altamarea	187	21.7	0.4	11	0	
 8023696003331	Plumcake	Falcone	414	6.4	43	22.3	0	

@@ -16,7 +16,7 @@ export function sameBarcode(a, b) {
 export const findCustomByBarcode = (code, customFoods = []) => customFoods.find(food => sameBarcode(food.barcode, code)) ?? null;
 
 /** Il codice a barre di un alimento: il suo, se è tuo; per un prodotto del dizionario grande quello del suo id («off-<codice>»); altrimenti ''. */
-const barcodeOfFood = food => (typeof food.barcode === 'string' ? food.barcode : isBigId(food.id) ? food.id.slice(4) : '');
+export const barcodeOfFood = food => (typeof food.barcode === 'string' ? food.barcode : isBigId(food.id) ? food.id.slice(4) : '');
 
 const text = value => (Number.isFinite(value) ? String(value) : '');   // uno sconosciuto resta vuoto, mai «0»
 

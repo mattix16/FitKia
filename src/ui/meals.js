@@ -1,7 +1,7 @@
 // Elenco dei pasti nella home. Ogni pasto: card che apre il pannello + (se il giorno è vuoto e quello prima no) "Come ieri" con un tocco.
 // Su un giorno passato "ieri" diventa "il giorno prima" (si copia dal giorno precedente a quello mostrato).
 import { MEALS } from '../config.js';
-import { mealTotals } from '../log.js';
+import { mealTotals, isQuickEntry } from '../log.js';
 import { repeatPreviousDay, removeFood, getViewedDay, isViewingToday } from '../store.js';
 import { showUndo } from './toast.js';
 import { formatFoodCount, formatAmount } from './format.js';
@@ -36,7 +36,7 @@ export function renderMeals(container, day, yesterday = {}, { isToday = true } =
   MEALS.forEach(meal => {
     const entries = day[meal.id] ?? [];
     container.querySelector(`[data-summary-for="${meal.id}"]`).textContent = entries.length > 0
-      ? entries.map(entry => `${entry.name} (${formatAmount(entry.grams, entry)})`).join(', ')   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
+      ? entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${fmt.format(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', ')   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
       : meal.empty;                                            // es. "Aggiungi il pranzo": invita invece di dire "vuoto"
   });
 }

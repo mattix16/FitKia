@@ -85,12 +85,12 @@ test('typicalPortion: niente famiglia o fuori dalle soglie di kcal = nessuna por
 });
 
 test('portionFor: la porzione dichiarata se è credibile, altrimenti la tipica, altrimenti niente', () => {
-  assert.deepEqual(portionFor({ name: 'De Cecco Spaghetti Nr. 12', kcal: 351, serving: 200 }), { grams: 80, label: 'Porzione tipica' });   // 200 g di pasta secca non sono una porzione
-  assert.deepEqual(portionFor({ name: 'Penne Rigate N°73', kcal: 359, serving: 175 }), { grams: 80, label: 'Porzione tipica' });
+  assert.deepEqual(portionFor({ name: 'De Cecco Spaghetti Nr. 12', kcal: 351, serving: 200 }), { grams: 80, label: '1 porzione' });   // 200 g di pasta secca non sono una porzione
+  assert.deepEqual(portionFor({ name: 'Penne Rigate N°73', kcal: 359, serving: 175 }), { grams: 80, label: '1 porzione' });
   assert.deepEqual(portionFor({ name: 'Spaghetti', kcal: 356, serving: 100 }), { grams: 100, label: '1 porzione' });                       // fino al doppio resta com'è
-  assert.deepEqual(portionFor({ name: 'Pesto Rosso', kcal: 329, serving: 200 }), { grams: 30, label: 'Porzione tipica' });                // il vasetto non è una porzione
+  assert.deepEqual(portionFor({ name: 'Pesto Rosso', kcal: 329, serving: 200 }), { grams: 30, label: '1 porzione' });                // il vasetto non è una porzione
   assert.deepEqual(portionFor({ name: 'Eldorada', kcal: 479, serving: 130 }), { grams: 130, label: '1 porzione' });                       // nessuna famiglia: ci si fida della confezione
-  assert.deepEqual(portionFor({ name: 'Mozzarella', kcal: 250, serving: 0 }), { grams: 125, label: 'Porzione tipica' });
+  assert.deepEqual(portionFor({ name: 'Mozzarella', kcal: 250, serving: 0 }), { grams: 125, label: '1 porzione' });
   assert.equal(portionFor({ name: 'Qualcosa', kcal: 100, serving: 0 }), null);
 });
 

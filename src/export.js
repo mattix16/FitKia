@@ -1,7 +1,7 @@
 // Esportazione del diario per il nutrizionista: CSV (per Excel) e PDF (da leggere). Logica PURA: riceve lo stato e restituisce il contenuto del file.
 // Scaricare o condividere il file è compito della UI (ui/export.js). Nessuna rete: tutto si genera sul dispositivo.
 import { MEALS, EXTENDED_NUTRIENTS, EXPORT_RANGES } from './config.js';
-import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey } from './log.js';
+import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, isQuickEntry } from './log.js';
 import { calculateTargets, calculateMacroTargets, roundTo } from './nutrition.js';
 import { journalOn, moodLabel } from './journal.js';
 import { PdfDocument } from './pdf.js';
@@ -67,7 +67,8 @@ export function buildCsv(state, dates) {
     const shownDate = parseKey(date).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
     for (const meal of MEALS) {
       for (const entry of day[meal.id] ?? []) {
-        rows.push([shownDate, 'Alimento', meal.label, entry.name, csvNumber(entry.grams), unitOf(entry), csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
+        rows.push([shownDate, 'Alimento', meal.label, entry.name, ...(isQuickEntry(entry) ? ['', ''] : [csvNumber(entry.grams), unitOf(entry)]),   // aggiunta rapida: niente quantità (i grammi salvati sono finti)
+          csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
           csvNumber(entry.fat), ...extendedCells(entry), '', '', '', '']);
       }
     }
@@ -152,7 +153,7 @@ export function buildPdf(state, dates, now = new Date()) {
       doc.ensure(12 * Math.min(entries.length + 1, 4));             // il nome del pasto non resta da solo in fondo alla pagina
       doc.text(`${meal.label} · ${int.format(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
       for (const entry of entries) {
-        doc.text(`${entry.name} — ${one.format(entry.grams)} ${unitOf(entry)} · ${int.format(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
+        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${int.format(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
           { size: 9, x: 18 });
       }
     }

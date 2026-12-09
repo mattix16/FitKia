@@ -2,7 +2,7 @@
 // di adesso», elimina. Come ui/recipePanel.js vive dentro il foglio: ui/foodPanel.js la apre con openFavoriteEditor e riceve `onSaved` / `onDeleted`.
 // Le regole sono pure (validateFavorite in validation.js, scaleEntry e makeFavorite in log.js); qui c'è solo il DOM, più la riga (favoriteItemMarkup) che si prova senza DOM.
 import { LIMITS } from '../config.js';
-import { makeFavorite, scaleEntry, sumEntries } from '../log.js';
+import { makeFavorite, scaleEntry, sumEntries, isQuickEntry } from '../log.js';
 import { parseNumber, validateFavorite } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors } from './forms.js';
 import { showUndo } from './toast.js';
@@ -25,15 +25,16 @@ export function favoriteItemMarkup(item, index, invalid = false) {
       <span class="block truncate text-sm font-semibold">${name}</span>
       <span class="block text-xs text-muted" data-favorite-item-kcal="${index}">${formatInt(item.kcal)} kcal</span>
     </span>
-    <span class="relative w-28 shrink-0">
+    ${isQuickEntry(item) ? '<span class="w-28 shrink-0 text-right text-xs text-muted">solo kcal</span>' : `<span class="relative w-28 shrink-0">
       <input type="number" inputmode="decimal" step="0.1" min="${LIMITS.grams.min}" max="${LIMITS.grams.max}" value="${item.grams}" data-favorite-item-grams="${index}" aria-invalid="${invalid}" aria-label="${unitName(item)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
       <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-muted">${unitOf(item)}</span>
-    </span>
+    </span>`}
     <button type="button" data-remove-favorite-item="${index}" aria-label="Togli ${name} dal pasto salvato" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${REMOVE_ICON}</button></li>`;
 }
 
 /** Lo snapshot di una riga con i grammi scritti ora (valori riscalati), o null se i grammi non sono validi. */
 function rowNow({ item, grams }) {
+  if (isQuickEntry(item)) return item;                   // un'aggiunta rapida non ha grammi da cambiare
   const value = parseNumber(grams);
   if (!(value >= LIMITS.grams.min && value <= LIMITS.grams.max)) return null;
   return value === item.grams ? item : scaleEntry(item, value);
