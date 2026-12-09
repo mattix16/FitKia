@@ -3,7 +3,7 @@ import { calculateTargets, calculateMacroTargets, ringDashArray, toPercent } fro
 import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
-import { addWater, repeatPreviousDay, removeFood, setViewedDay } from '../store.js';
+import { addWater, repeatPreviousDay, removeFood, setViewedDay, copyDayFrom, getViewedDay, isViewingToday } from '../store.js';
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
 import { showUndo } from './toast.js';
@@ -59,6 +59,18 @@ export function mountDashboard(onOpenMeal) {
       () => copies.forEach(copy => removeFood(mealId, copy.id, date)));
   });
   $('day-banner-back').addEventListener('click', () => setViewedDay(null));
+  // «Copia su oggi»: tutti i pasti del giorno passato aperto finiscono in quelli di oggi (dopo ciò che c'è già); poi si torna a oggi, con «Annulla».
+  $('day-banner-copy').addEventListener('click', () => {
+    if (isViewingToday()) return;
+    const source = getViewedDay();
+    const today = todayKey();                            // fissato ORA: l'annulla agisce su questo giorno anche dopo la mezzanotte
+    const copies = copyDayFrom(source, today);
+    const count = Object.values(copies).flat().length;
+    if (count === 0) return;
+    setViewedDay(null);
+    showUndo($('app-toast'), `Copiati su oggi ${formatFoodCount(count)} di ${formatLongDate(source)}`,
+      () => Object.entries(copies).forEach(([mealId, entries]) => entries.forEach(entry => removeFood(mealId, entry.id, today))));
+  });
 }
 
 export function renderDashboard(state) {
@@ -77,6 +89,7 @@ export function renderDashboard(state) {
   // Giorno passato: striscia ben visibile ("Stai modificando...") e si nasconde ciò che riguarda solo OGGI (suggerimento, acqua, integratori, peso).
   $('day-banner').classList.toggle('hidden', isToday);
   if (!isToday) setText('day-banner-text', formatEditingDay(viewed));
+  $('day-banner-copy').classList.toggle('hidden', isToday || Object.values(day).every(entries => entries.length === 0));
   $('today-brief').classList.toggle('hidden', !isToday);
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
   setText('kcal-goal', fmt.format(goal));

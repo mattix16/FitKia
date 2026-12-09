@@ -1,6 +1,7 @@
 // Formattazione per la UI (numeri e date in italiano). I formattatori si creano UNA volta: costruirli costa.
 import { EXTENDED_NUTRIENTS } from '../config.js';
 import { calculateTargets, calculateMacroTargets, pickExtended } from '../nutrition.js';
+import { unitOf } from '../units.js';
 
 const int = new Intl.NumberFormat('it-IT');
 const one = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -16,6 +17,8 @@ const grams1 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 /** "6,8", "3", "120": grammi (e macro) con la virgola e al massimo un decimale, senza ",0" sugli interi. */
 export const formatGrams = n => grams1.format(n);
 export const formatDecimal = n => one.format(n);
+/** «200 g» o «300 ml»: una quantità con la sua unità, quella dell'alimento, della voce o della porzione `item` (vedi units.js). */
+export const formatAmount = (n, item) => `${grams1.format(n)} ${unitOf(item)}`;
 export const formatLiters = ml => `${liters.format(ml / 1000)} L`;
 export const formatShortDate = key => shortDate.format(parseKey(key));
 const longDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });

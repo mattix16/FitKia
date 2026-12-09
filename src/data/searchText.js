@@ -62,12 +62,16 @@ export function wordForms(word) {
 
 const UNIT_GRAMS = { g: 1, gr: 1, grammo: 1, grammi: 1, kg: 1000, hg: 100, etto: 100, etti: 100, ml: 1, cl: 10, dl: 100, l: 1000, litro: 1000, litri: 1000 };   // ml come grammi: bevande, non olio
 const QUANTITY = /(^| )(\d+(?:[.,]\d+)?) ?(kg|hg|grammi|grammo|gr|g|etti|etto|ml|cl|dl|litri|litro|l)(?= |$)/;
+// «un piatto di carbonara», «2 fette di torta», «una porzione di lasagne»: il contenitore non è il cibo (si cerca «carbonara»). Solo se segue «di».
+// `serving` = le prime 4 lettere del contenitore («fett»): il pannello sceglie la porzione con quel nome («2 fette di pizza» = 2 fette, non 2 pizze).
+const SERVING_OF = /^(piatt[oi]|porzion[ei]|fett[ae]|tranci|trancio|pezz[oi]|tazz[ae]|bicchier[ei]|ciotol[ae]|scodell[ae]|coppett[ae]) di (?=\S)/;
 const MAX_COUNT = 20;                                         // oltre i 20 non sono i pezzi di una porzione ("25 uova"): il numero resta nel testo
 
 /**
  * Ciò che si è scritto, senza le parole che sono solo modo di dire: gli articoli iniziali ("una mela" -> mela), numero e unità ("100g di pasta" -> pasta, 100 g;
  * "2 etti" = 200 g; "1,5 l" = 1500 g, i ml contano come grammi) e un numero davanti alle parole ("2 uova" -> uova, 2 pezzi; "un/uno/una" = 1 pezzo).
- * Restituisce { text (piegato: minuscolo, senza accenti), grams (da 1 a LIMITS.grams.max, o null), count (pezzi, o null) }.
+ * Restituisce { text (piegato: minuscolo, senza accenti), grams (da 1 a LIMITS.grams.max, o null), count (pezzi, o null) } e, se c'era un contenitore
+ * («un piatto di…», «2 fette di…»), serving: le sue prime 4 lettere.
  * I numeri dentro un nome ("rigatoni no 24", "spaghetti n 5", "7up"), i codici a barre e un numero da solo non sono quantità: il testo resta com'è.
  */
 export function parseQuery(query) {
@@ -89,7 +93,9 @@ export function parseQuery(query) {
   while (skip < words.length - 1 && FILLER_WORDS.has(words[skip])) skip++;   // le parole di servizio iniziali; almeno una parola resta
   if (skip > 0 && ['un', 'uno', 'una'].includes(words[0])) article = true;
   rest = words.slice(skip).join(' ');
+  const container = SERVING_OF.exec(rest);
+  if (container) rest = rest.slice(container[0].length);
   if (!/[a-z]/.test(rest)) return { text: original, grams: null, count: null };   // rimasti solo numeri: era un codice o un nome, non una quantità
   if (article && count === null && grams === null) count = 1;
-  return { text: rest, grams, count };
+  return { text: rest, grams, count, ...(container ? { serving: container[1].slice(0, 4) } : {}) };
 }
