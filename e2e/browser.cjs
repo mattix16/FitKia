@@ -296,17 +296,31 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
   // --- Diario: cosa ho mangiato giorno per giorno
   await goTo('diary');
-  ok('Diario: voce del menu attiva, scheda «Giorni» scelta', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page'
-    && (await $('[data-diary-tab=days]').getAttribute('aria-pressed')) === 'true');
+  ok('Diario: voce del menu attiva, solo i giorni (le ricette hanno la loro pagina)', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page'
+    && !(await $('[data-view=diary] [data-library-add]').count()));
   const todayCard = $('#diary-days [data-open-day]').first();
   ok('Diario: oggi per primo, con il pranzo, l\'umore e la nota', /^Oggi/.test(((await todayCard.textContent()) ?? '').trim()) && /Pranzo/.test(await todayCard.textContent())
     && /Pranzo fuori con i colleghi/.test(await todayCard.textContent()) && (await todayCard.locator('.tone-icon').count()) === 1, ((await todayCard.textContent()) ?? '').replace(/\s+/g, ' ').trim());
-  await $('[data-diary-tab=recipes]').click();
-  ok('Diario, Ricette e pasti: l\'alimento tuo c\'è', /Barretta di Chiara/.test(await text('#diary-recipes')), await text('#diary-recipes'));
-  await $('#diary-recipes [data-diary-add=food]').first().click();
-  ok('Ricette e pasti: «Aggiungi» apre il foglio con l\'alimento già scelto', await isOpen('#food-dialog') && (await text('#food-selected')) === 'Barretta di Chiara', await text('#food-selected'));
+
+  // --- Ricette: ricette, pasti salvati e alimenti tuoi con i loro valori
+  await goTo('recipes');
+  ok('Ricette: voce del menu attiva (e solo quella)', (await $('[data-nav=recipes]').getAttribute('aria-current')) === 'page'
+    && (await $('[data-nav][aria-current]').count()) === 1);
+  ok('Ricette: l\'alimento tuo c\'è, con kcal e macro', /Barretta di Chiara/.test(await text('#recipes-list')) && /Proteine/.test(await text('#recipes-list')), await text('#recipes-list'));
+  await $('[data-library-filter=recipe]').click();
+  ok('Ricette: il filtro «Ricette» nasconde gli alimenti tuoi', (await $('[data-library-filter=recipe]').getAttribute('aria-pressed')) === 'true'
+    && !/Barretta di Chiara/.test(await text('#recipes-list')));
+  await $('[data-library-filter=all]').click();
+  await page.fill('#recipes-search', 'barretta chiara');
+  ok('Ricette: la ricerca trova l\'alimento per parole', (await $('#recipes-list [data-library-add]').count()) === 1 && /1 risultato/.test(await text('#recipes-status')), await text('#recipes-status'));
+  await $('#recipes-list [data-library-add=food]').first().click();
+  ok('Ricette: «Aggiungi» apre il foglio con l\'alimento già scelto', await isOpen('#food-dialog') && (await text('#food-selected')) === 'Barretta di Chiara', await text('#food-selected'));
   await $('#food-close').click();
-  await $('[data-diary-tab=days]').click();
+  await page.fill('#recipes-search', '');
+  await $('#recipes-new-recipe').click();
+  ok('Ricette: «Nuova ricetta» apre l\'editor della ricetta', await isOpen('#food-dialog') && await $('#recipe-form').isVisible());
+  await $('#food-close').click();
+  await goTo('diary');
   await todayCard.click();
   await page.waitForSelector('[data-view=home]', { state: 'visible' });
   ok('Diario: toccare un giorno apre la Home su quel giorno', /^#home$/.test(await page.evaluate(() => location.hash)));

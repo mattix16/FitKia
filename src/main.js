@@ -7,6 +7,7 @@ import { renderNav } from './ui/nav.js';
 import { mountSettings, renderSettings } from './ui/settings.js';
 import { mountDiary, renderDiary } from './ui/diary.js';
 import { mountProgress, renderProgress } from './ui/progress.js';
+import { mountRecipesPage, renderRecipesPage } from './ui/recipesPage.js';
 import { mountWater, renderWater } from './ui/water.js';
 import { mountSupplements, renderSupplements } from './ui/supplements.js';
 import { viewFromHash, backAction, settingsSectionFromHash } from './router.js';
@@ -26,7 +27,7 @@ const $ = id => document.getElementById(id);
 
 let shownDay = todayKey(); // il giorno che la schermata sta mostrando
 let onboardingShown = false; // l'onboarding era la schermata visibile all'ultimo disegno
-let shownView = null;        // la vista (home, diary, progress, settings) mostrata all'ultimo disegno
+let shownView = null;        // la vista (home, diary, recipes, progress, settings) mostrata all'ultimo disegno
 let shownSection = null;     // la sezione delle Impostazioni aperta all'ultimo disegno (null = l'elenco)
 
 function render(state) {
@@ -53,6 +54,7 @@ function render(state) {
   renderWater(state);                                    // finestre Acqua e Integratori: si aprono dalla Home, ma restano aggiornate anche se aperte
   renderSupplements(state);
   if (state.view === 'diary') renderDiary(state);
+  if (state.view === 'recipes') renderRecipesPage(state);
   if (state.view === 'progress') renderProgress(state);
   if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state); renderReminders(state); }
 }
@@ -91,7 +93,8 @@ function init() {
   mountFoodPanel();
   mountSettings();
   mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
-  mountDiary({ onRender: () => render(getState()), openFoodPanelOn });   // le schede del Diario e «Mostra altri giorni» non cambiano i dati: si ridisegna e basta
+  mountDiary({ onRender: () => render(getState()) });   // «Mostra altri giorni» non cambia i dati: si ridisegna e basta
+  mountRecipesPage({ onRender: () => render(getState()), openFoodPanelOn });   // filtri e ricerca della pagina Ricette: idem
   mountProgress();
   mountWater();
   mountSupplements();
