@@ -33,8 +33,8 @@
     "duplicates": 9553,
     "unique": 119042,
     "cut": 19042,
-    "written": 75192,
-    "tidied": 24808
+    "written": 74932,
+    "tidied": 25068
   },
   "rejected": {
     "senza prove di vita": 71545,
@@ -48,15 +48,15 @@
     "codice non valido": 577
   },
   "tidy": {
-    "duplicates": 4730,
+    "duplicates": 4742,
     "foreign": 1001,
     "powders": 146,
     "odd": 5,
     "suspicious": 51,
-    "overrides": 0,
+    "overrides": 248,
     "curated": 18875,
-    "hidden": 86,
-    "brandsCleared": 230,
+    "hidden": 1947,
+    "brandsCleared": 237,
     "labelled": 1709,
     "brandsUnified": 2548,
     "namesTrimmed": 274

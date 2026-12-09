@@ -217,6 +217,7 @@ const distanceAtMostOne = (a, b) => {
 
 const finding = (check, row, detail, extra = {}) => ({ check, code: row.code, name: row.name, brand: row.brand, kcal: row.kcal, protein: row.protein, carbs: row.carbs, fat: row.fat, detail, proposal: '', auto: false, ...extra });
 const median = values => { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.floor((sorted.length - 1) / 2)]; };
+const isHidden = row => String(row.flags ?? '').includes('d');
 const closeKcal = (a, b) => Math.abs(a - b) <= 0.1 * Math.max(a, b) + 5;
 
 /**
@@ -266,10 +267,11 @@ export function auditDictionary(rows, { portionFor = null } = {}) {
   rows.forEach((row, i) => { const key = squash(row.name); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(i); });
   for (const positions of groups.values()) {
     if (positions.length < 5) continue;
+    const visible = i => !isHidden(rows[i]);                                    // una riga già nascosta (resta solo per il codice a barre) non si segnala di nuovo
     const mid = median(positions.map(i => rows[i].kcal));
     for (const i of positions) {
       const { kcal } = rows[i];
-      if ((kcal < 0.5 * mid || kcal > 1.5 * mid) && Math.abs(kcal - mid) >= 60 && !/\b(?:light|zero|leggero|leggera|magro|magra|proteic|protein)/i.test(rows[i].name)) {
+      if (visible(i) && (kcal < 0.5 * mid || kcal > 1.5 * mid) && Math.abs(kcal - mid) >= 60 && !/\b(?:light|zero|leggero|leggera|magro|magra|proteic|protein)/i.test(rows[i].name)) {
         out.push(finding('valori-gruppo-lontani', rows[i], `${kcal} kcal, mediana di ${positions.length} righe con questo nome: ${mid}`));
       }
     }
@@ -311,7 +313,7 @@ export function auditDictionary(rows, { portionFor = null } = {}) {
     const ref = rows[positions[0]];
     for (const i of positions.slice(1)) {
       const r = rows[i];
-      if (!closeKcal(r.kcal, ref.kcal) && Math.abs(r.kcal - ref.kcal) > 0.4 * Math.max(r.kcal, ref.kcal)) out.push(finding('doppione-valori-diversi', r, `${r.kcal} kcal; ${ref.code} con lo stesso nome e marca ne ha ${ref.kcal}`));
+      if (!isHidden(r) && !closeKcal(r.kcal, ref.kcal) && Math.abs(r.kcal - ref.kcal) > 0.4 * Math.max(r.kcal, ref.kcal)) out.push(finding('doppione-valori-diversi', r, `${r.kcal} kcal; ${ref.code} con lo stesso nome e marca ne ha ${ref.kcal}`));
     }
   }
   // Nomi e marche
@@ -323,7 +325,7 @@ export function auditDictionary(rows, { portionFor = null } = {}) {
     const dirty = dirtyNameReason(row.name, row.brand);
     if (dirty) out.push(finding('nome-sporco', row, dirty));
     if (englishName(row.name)) out.push(finding('nome-straniero', row, 'parole inglesi'));
-    if (row.brand && squash(row.name) === squash(row.brand) && (brandCounts.get(row.brand) ?? 0) >= 3) out.push(finding('nome-uguale-marca', row, `nome = marca, che ha ${brandCounts.get(row.brand)} prodotti`));
+    if (!isHidden(row) && row.brand && squash(row.name) === squash(row.brand) && (brandCounts.get(row.brand) ?? 0) >= 3) out.push(finding('nome-uguale-marca', row, `nome = marca, che ha ${brandCounts.get(row.brand)} prodotti`));
     if (row.brand.length >= 22 && /(?:^|\s)(?:\S{1,2}|di|del|della|dei|e|con|per)$/i.test(row.brand)) out.push(finding('marca-troncata', row, `«${row.brand}»`));
     if (row.brand && GENERIC_BRANDS.has(fold(row.brand))) out.push(finding('marca-generica', row, `«${row.brand}»`));
   }

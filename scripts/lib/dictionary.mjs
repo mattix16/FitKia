@@ -317,7 +317,7 @@ export function unifyBrands(rows) {
 
 /** Parole che nei dati compaiono come "marca" ma sono un tipo di prodotto o un'etichetta ("Yogurt" x112, "Bio" x78...), come le legge `fold`: la marca si azzera.
  *  Lista esplicita e corta: una parola ambigua ("Pan", "Panna", che è anche un'acqua) resta com'è. */
-export const NOT_A_BRAND = new Set(['yogurt', 'bio', 'burro', 'latte', 'miele', 'contorno']);
+export const NOT_A_BRAND = new Set(['yogurt', 'bio', 'burro', 'latte', 'miele', 'contorno', 'pasta', 'italia', 'italy', 'vegan', 'vegano', 'mozzarella']);   // le ultime sei dal controllo a tappeto del 2026-12-09
 
 // Solo parole francesi e tedesche che in italiano non esistono. Niente lettere con la dieresi o l'accento circonflesso: "würstel", "crêpes" e "müsli" si usano in Italia.
 const FOREIGN_WORDS = new RegExp(String.raw`(?<![\p{L}\d])(?:aux?|avec|sans|pour|des|du|goût|saveur|yaourt|fromage|jambon|poulet|beurre|lait|sucre|fraise|pâtes?|mit|und|ohne|für|käse|joghurt|zucker`

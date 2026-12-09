@@ -165,7 +165,7 @@ test('tidyRows: toglie i doppioni (stesso nome e marca, kcal entro il 10% più 5
   assert.deepEqual(chain.rows.map(row => row.kcal), [100, 125]);                  // si confronta solo con le righe tenute: 108 e 116 sono vicine a 100, 125 no
   const again = tidyRows(tidy.rows);
   assert.deepEqual([again.removed, again.brandsCleared, again.rows.length], [{ duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0, overrides: 0 }, 0, 4]);   // ripassare non cambia nulla
-  assert.deepEqual([...NOT_A_BRAND].sort(), ['bio', 'burro', 'contorno', 'latte', 'miele', 'yogurt']);
+  assert.deepEqual([...NOT_A_BRAND].sort(), ['bio', 'burro', 'contorno', 'italia', 'italy', 'latte', 'miele', 'mozzarella', 'pasta', 'vegan', 'vegano', 'yogurt']);
 });
 
 // ---- le due forme di uno stesso nome (Beta Testing Report, S2): «Caffè» da 1 a 397 kcal per 100 g ----

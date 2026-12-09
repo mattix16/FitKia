@@ -108,8 +108,9 @@ test('auditDictionary: marche quasi uguali (una lettera) solo se una è molto pi
 test('looksLikeDrink e auditDrinks: kefir, nettari e latte di marca senza porzione da bere; non il «Fior di latte» o una provola', () => {
   for (const name of ['Kefir', 'Nettare albicocca', 'Bontal latte intero', 'Spremuta arancia rossa', 'Kombucha al tè verde']) assert.ok(looksLikeDrink(name, 50), name);
   for (const name of ['Fior di latte', 'Provola di latte', 'Caramelle al succo di arancia', 'Sciroppo alla menta']) assert.equal(looksLikeDrink(name, 300), false, name);
-  const rows = [row('1', 'Kefir', 'Zymil', 67), row('2', 'Succo di arancia', 'Zuegg', 45), row('3', 'Bevanda di soia', 'Valsoia', 40)];
-  assert.deepEqual(auditDrinks(rows, typicalPortion).map(item => item.code), ['1'], 'succo e bevanda di soia sono già in ml');
+  const rows = [row('1', 'Kefir mousse al mirtillo', 'Milk', 101), row('2', 'Succo di arancia', 'Zuegg', 45), row('3', 'Bevanda di soia', 'Valsoia', 40), row('4', 'Kefir', 'Zymil', 67),
+    row('5', 'Coca Cola zero zuccheri', 'Coca-Cola', 0), row('6', 'Nettare albicocca', 'Coop', 61)];
+  assert.deepEqual(auditDrinks(rows, typicalPortion).map(item => item.code), ['1'], 'succo, bevande, kefir, bibite zero e nettari sono già in ml (portions.js)');
 });
 
 // ---------- Dizionario curato ----------
@@ -209,4 +210,29 @@ test('build:dictionary --overrides: il ripasso applica le correzioni di un file 
     const missing = spawnSync(process.execPath, [script, join(dir, 'foods-it.tsv'), '--out', dir, '--overrides', join(dir, 'non-esiste.tsv')], { encoding: 'utf8' });
     assert.notEqual(missing.status, 0, 'un file di correzioni dato e mancante è un errore');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---------- Le correzioni approvate il 2026-12-09 (dopo il controllo) ----------
+
+test('foodIndex.byCode: un codice da negozio (EAN-13 con prefisso 2) non trova nulla; la riga si trova ancora per nome', async () => {
+  const { createFoodIndex } = await import('../src/data/foodIndex.js');
+  const index = createFoodIndex(`${HEADER}\n2221160003016\tPrimosale con pistacchio\tLidl\t311\t21\t1.3\t25\t0\t\n20047238\tNussmix\tAlesto\t648\t20.4\t6.4\t58\t0\t\n`);
+  assert.equal(index.byCode('2221160003016'), null);
+  assert.equal(index.byCode('20047238')?.name, 'Nussmix', 'gli EAN-8 Lidl restano codici veri');
+  assert.equal(index.search('primosale', { limit: 5 }).items[0]?.name, 'Primosale con pistacchio');
+});
+
+test('portions: le bevande che prima andavano a grammi ora hanno il bicchiere (quindi ml): kefir, nettari, spremute, latte di marca, bibite zero, energy drink', () => {
+  for (const [name, kcal] of [['Kefir', 67], ['Nettare albicocca', 61], ['Spremuta arancia rossa', 35], ['Bontal latte intero', 64], ['Coca Cola zero zuccheri', 0], ['Gatorade', 24],
+    ['Bevanda alla melagrana', 62], ['Kombucha al tè verde', 13]]) assert.equal(typicalPortion(name, kcal)?.label, '1 bicchiere', name);
+  for (const [name, kcal] of [['Kefir mousse al mirtillo', 101], ['Yogurt alla fragola', 95], ['Acqua e farina', 284]]) assert.notEqual(typicalPortion(name, kcal)?.label, '1 bicchiere', name);
+});
+
+test('foods-it.tsv con le correzioni approvate: via il «Sale» da 397 kcal e le porzioni da 100 g delle creme; la Coca-Cola e la Nutella si trovano ancora', async () => {
+  const { createFoodIndex } = await import('../src/data/foodIndex.js');
+  const index = createFoodIndex(readFileSync(new URL('../src/data/foods-it.tsv', import.meta.url), 'utf8'));
+  assert.equal(index.byCode('8017596062932'), null, '«Sale» Eurospin da 397 kcal');
+  assert.equal(realRows.find(r => r.code === '8006380226001')?.serving, 0, '«Crema Novi» non propone più 100 g');
+  assert.ok(index.search('coca cola', { limit: 20 }).items.some(item => item.per100g.kcal === 42), 'la Coca-Cola vera resta nella ricerca');
+  assert.ok(index.search('nutella', { limit: 20 }).items.some(item => item.name === 'Nutella'));
 });
