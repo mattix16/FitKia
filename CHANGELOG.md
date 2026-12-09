@@ -8,6 +8,7 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 - **Nuova barra in basso: Home · Diario · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home) e, nella scheda «Ricette e pasti», ricette, pasti salvati e alimenti tuoi da aggiungere o correggere.
 
 ### Modifiche
+- **Zuccheri, grassi saturi, sale e fibre per i prodotti di marca**: il dizionario grande ora li ha per 100 g, presi dall'etichetta su Open Food Facts (esportazione dell'8/12/2026): zuccheri e saturi per il 98% dei 75.282 prodotti, sale per l'88%, fibre per il 49%. Compaiono sotto l'anteprima dell'alimento, nei «Dettagli» della Home e nelle statistiche. Nomi, kcal e macro non cambiano; un valore che non torna con i macro, o uno zero messo per «non lo so», resta «—».
 - **Progressi più corta**: solo statistiche e peso. «Ultimi 7 giorni» lascia il posto al Diario; acqua e integratori si segnano dalla Home, nelle loro finestre.
 - **Impostazioni a elenco**, dall'icona in alto nella Home: tre gruppi di righe con il valore attuale, ogni riga apre la sua sezione.
 - **Note del giorno in una finestra**: in Home resta una riga sola, «Com'è andata oggi?», con l'umore e l'inizio della nota; toccandola si apre la finestra con umore e nota. Le emoji dell'umore diventano 5 volti disegnati nello stile delle altre icone, con la tinta della palette (seguono tema chiaro e scuro).

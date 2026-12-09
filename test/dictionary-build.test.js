@@ -443,7 +443,10 @@ test('buildCandidate: fibre, grassi saturi, sale e zuccheri per 100 g, arrotonda
   const { candidate } = buildCandidate(fields({ fiber_100g: '3.14', 'saturated-fat_100g': '1.26', sugars_100g: '5.44', salt_100g: '0.957' }));
   assert.deepEqual([candidate.fiberG, candidate.satFatG, candidate.sugarsG, candidate.saltG], [3.1, 1.3, 5.4, 0.96]);
   const zero = buildCandidate(fields({ fiber_100g: '0', 'saturated-fat_100g': '0', sugars_100g: '0', salt_100g: '0' })).candidate;
-  assert.deepEqual([zero.fiberG, zero.satFatG, zero.sugarsG, zero.saltG], [0, 0, 0, 0]);                           // «0 g di fibre» è un dato
+  assert.deepEqual([zero.fiberG, zero.satFatG, zero.saltG], [0, 0, 0]);                                           // «0 g di fibre» è un dato
+  assert.equal('sugarsG' in zero, false);                    // ma 0 g di zuccheri su 83 g di carboidrati è un «non lo so» (dropPlaceholderZeros): sconosciuto
+  const sugarFree = buildCandidate(fields({ product_name: 'Pavesini senza zuccheri', sugars_100g: '0' })).candidate;
+  assert.equal(sugarFree.sugarsG, 0);                                                                                     // senza zuccheri: lo zero è vero
   assert.equal(buildCandidate(fields({ fiber_100g: '3,14' })).candidate.fiberG, 3.1);                              // la virgola decimale, come nel resto dell'esportazione
 });
 

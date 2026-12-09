@@ -1,5 +1,5 @@
 {
-  "format": "fitkia-foods v1",
+  "format": "fitkia-foods v2",
   "generatedBy": "scripts/build-dictionary.mjs",
   "source": {
     "name": "Open Food Facts",
@@ -23,7 +23,11 @@
     "carbs",
     "fat",
     "serving",
-    "flags"
+    "flags",
+    "fiberG",
+    "satFatG",
+    "saltG",
+    "sugarsG"
   ],
   "max": 100000,
   "counts": {
@@ -59,5 +63,25 @@
     "labelled": 1709,
     "brandsUnified": 2548,
     "namesTrimmed": 200
+  },
+  "extended": {
+    "source": "https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz",
+    "exportDate": "2026-12-08",
+    "matched": 75281,
+    "changed": 20,
+    "missing": 1,
+    "added": {
+      "fiberG": 36670,
+      "satFatG": 74339,
+      "saltG": 65975,
+      "sugarsG": 73951
+    },
+    "coverage": {
+      "rows": 75282,
+      "fiberG": 36670,
+      "satFatG": 74339,
+      "saltG": 65975,
+      "sugarsG": 73951
+    }
   }
 }
