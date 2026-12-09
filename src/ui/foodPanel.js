@@ -11,15 +11,17 @@ import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateFavoriteName } from '../validation.js';
-import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites } from '../log.js';
-import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
+import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
+import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, FREQUENT_DAYS } from '../config.js';
 import { findCustomByBarcode } from '../customFood.js';
+import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, describeExtended, describeMacros } from './format.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
+import { mountQuickAddPanel, openQuickAdd, leaveQuickAdd, isEditingQuick, quickTitle, openCopy, copyTitle } from './quickAddPanel.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, updateCustomFood, deleteCustomFood, restoreCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, restoreFavorite, updateFavorite, addFavoriteToMeal } from '../store.js';
 
@@ -50,8 +52,10 @@ let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (ri
 let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
 let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo), 'recipe' (la ricetta in corso, dietro il pulsante in alto),
-                        // 'custom' (un alimento tuo da creare, modificare o copiare) o 'favorite' (un pasto salvato da correggere)
-const EDITOR_VIEWS = ['recipe', 'custom', 'favorite'];   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
+                        // 'custom' (un alimento tuo da creare, modificare o copiare), 'favorite' (un pasto salvato da correggere),
+                        // 'quick' (solo calorie, o la correzione di un'aggiunta rapida) o 'copy' (copia il pasto da un altro giorno)
+const EDITOR_VIEWS = ['recipe', 'custom', 'favorite', 'quick', 'copy'];
+let recentsMode = 'recent';   // la scheda della lista sotto le scorciatoie: 'recent' (Recenti) o 'frequent' (Più usati); resta finché la pagina è aperta   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
 let picking = false;    // la vista 'add' è aperta per scegliere un INGREDIENTE della ricetta: stessa ricerca, ma ogni «aggiungi» va nella ricetta e non nel pasto (vedi startPicking)
 let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal' o 'recipe': tornando si riprende
 
@@ -149,26 +153,31 @@ const readGrams = () => {
 /** Cosa dice il «+» di una riga (e il suo nome per chi usa un lettore di schermo): mentre si sceglie un ingrediente, che va nella ricetta. */
 const addVerb = () => (picking ? 'Aggiungi alla ricetta' : 'Aggiungi subito');
 
-/** Un ingrediente nella ricetta in corso, con "Annulla" (toglie proprio quella voce). false, con un messaggio, se la ricetta ha già il massimo di ingredienti. */
+/** Un ingrediente nella ricetta in corso. null, con un messaggio, se la ricetta ha già il massimo di ingredienti; altrimenti { message, undo } (toglie proprio quella voce). */
 function addToRecipe(food, grams) {
   const item = addIngredient(food, grams);
   if (!item) {
     flashStatus($('food-undo'), `La ricetta ha già ${LIMITS.recipe.maxIngredients} ingredienti: togline uno per aggiungerne altri.`, 4000);
-    return false;
+    return null;
   }
   renderRecipeBars();                                    // il conteggio della barra «Torna alla ricetta»
-  showUndo($('food-undo'), `${food.name} aggiunto alla ricetta`, () => { removeIngredient(item); renderRecipeBars(); });
-  return true;
+  return { message: `${food.name} aggiunto alla ricetta`, undo: () => { removeIngredient(item); renderRecipeBars(); } };
 }
 
 /** Aggiunge (al pasto, o alla ricetta mentre se ne sceglie un ingrediente) e offre subito "Annulla". `meal` e `day` si leggono ORA: il toast può essere premuto più tardi.
- *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. */
+ *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. Se era il prodotto letto con la fotocamera, la serie va avanti (followScan). */
 function addWithUndo(food, grams) {
-  if (picking) return addToRecipe(food, grams);
-  const meal = currentMeal;
-  const day = currentDay;
-  const entry = addFood(meal, food, grams, day);
-  showUndo($('food-undo'), `${food.name} aggiunto`, () => removeFood(meal, entry.id, day));
+  let added;
+  if (picking) added = addToRecipe(food, grams);
+  else {
+    const meal = currentMeal;
+    const day = currentDay;
+    const entry = addFood(meal, food, grams, day);
+    added = { message: `${food.name} aggiunto`, undo: () => removeFood(meal, entry.id, day) };
+  }
+  if (!added) return false;
+  showUndo($('food-undo'), added.message, added.undo);
+  followScan(food, added);
   return true;
 }
 
@@ -287,6 +296,12 @@ async function showBarcode(token, code) {
   bigTotal = bigResults.length;
   bigState = outcome === 'unavailable' ? 'failed' : 'ready';
   renderResults();
+  // Letto con la fotocamera e non nel dizionario: dritti ad «Alimento tuo» con il codice già scritto (una volta sola: tornando indietro restano l'elenco e la riga «Crea…»).
+  if (view === 'add' && notFoundOpened !== code && scanFollowUp(outcome, series.isFromCamera(code)) === 'create') {
+    notFoundOpened = code;
+    openCustomFoodEditor({ barcode: code, note: notFoundNote(code) });
+    setView('custom');
+  }
 }
 
 /** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto e si avvisa. */
@@ -458,9 +473,19 @@ const sortedFavorites = () => [...getState().favorites].sort((a, b) => Number(b.
 function renderQuick() {
   // I recenti di questo pasto vengono per primi (la colazione propone prima ciò che di solito si mangia a colazione).
   // Contano i giorni a partire da quello aperto all'indietro: su un giorno passato non si vede mai il "futuro".
-  const recents = recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, RECENT_DAYS, currentMeal)
+  // «Più usati»: i più registrati negli ultimi FREQUENT_DAYS giorni in qualsiasi pasto (gli stessi giorni a ritroso). Le schede si vedono solo se le liste sono diverse.
+  const listOf = (days, mealId) => recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, days, mealId)
     .map(item => ({ item, food: foodById(item.foodId) }))
     .filter(({ food }) => food);                                     // un alimento personale eliminato non si propone più
+  const recentList = listOf(RECENT_DAYS, currentMeal);
+  const frequentList = listOf(FREQUENT_DAYS, null);
+  const sameLists = recentList.map(({ item }) => item.foodId).join() === frequentList.map(({ item }) => item.foodId).join();
+  const mode = sameLists || recentList.length === 0 ? 'frequent' : recentsMode;
+  const recents = mode === 'frequent' ? frequentList : recentList;
+  const tabs = $('food-recents-tabs');
+  tabs.classList.toggle('hidden', sameLists || recentList.length === 0);
+  tabs.innerHTML = choiceMarkup('food-recents-mode', [{ id: 'recent', label: 'Recenti' }, { id: 'frequent', label: 'Più usati' }], mode, 'segmented');
+  tabs.setAttribute('aria-label', 'Alimenti da riproporre');
   // Come le righe dei risultati: toccare la riga apre il pannello con la porzione dell'ultima volta, il "+" la aggiunge subito.
   $('food-recents').innerHTML = recents.map(({ item, food }) => {
     const offer = { food, ...defaultServing(food, item.grams) };
@@ -483,6 +508,7 @@ function renderQuick() {
   $('food-recents-block').classList.toggle('hidden', recents.length === 0);
   $('food-favorites-block').classList.toggle('hidden', favorites.length === 0);
   $('food-quick').classList.toggle('hidden', $('food-search').value.trim() !== '' || (recents.length === 0 && count === 0 && favorites.length === 0));
+  $('food-shortcuts').classList.toggle('hidden', picking || $('food-search').value.trim() !== '');   // solo calorie, da un altro giorno: non con una ricetta né cercando
 }
 
 // ---------- Picker: nuova aggiunta (selected) o modifica dei grammi di una voce già aggiunta (editing) ----------
@@ -613,8 +639,11 @@ function startEdit(entryId) {
 function renderEntries() {
   const entries = dayLog()[currentMeal] ?? [];
   $('food-entries').innerHTML = entries.map(e => `<li class="flex items-center gap-3 rounded-xl bg-tint/60 px-4 py-2.5${editing?.entry.id === e.id ? ' ring-2 ring-brand/40' : ''}">
-      <button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
-        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>
+      ${isQuickEntry(e)                                     // un'aggiunta rapida non ha grammi: il tocco apre «Solo calorie» per correggerla
+        ? `<button type="button" data-edit-quick-id="${esc(e.id)}" aria-label="Correggi ${esc(e.name)}, aggiunta rapida"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">solo kcal</span></button>`
+        : `<button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>`}
       <span class="text-sm font-bold">${formatInt(e.kcal)} kcal</span>
       <button type="button" data-entry-id="${esc(e.id)}" aria-label="Rimuovi ${esc(e.name)}" class="h-11 w-11 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('')
     || '<li class="text-sm text-muted">Nessun alimento aggiunto</li>';
@@ -654,12 +683,14 @@ function renderRecipeBars() {
   $('food-recipe-bar').classList.toggle('hidden', view !== 'recipe');
   $('food-custom-bar').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-bar').classList.toggle('hidden', view !== 'favorite');
+  $('food-quick-bar').classList.toggle('hidden', view !== 'quick');
 }
 
 /** Il titolo del foglio: il pasto (e il giorno, se non è oggi); mentre si sceglie un ingrediente o si scrive la ricetta, dice quello. */
 function syncTitle() {
   const label = MEALS.find(meal => meal.id === currentMeal).label;
   $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : view === 'custom' ? customFoodTitle() : view === 'favorite' ? favoriteTitle()
+    : view === 'quick' ? quickTitle() : view === 'copy' ? copyTitle()
     : picking ? 'Scegli un ingrediente'
     : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
 }
@@ -682,10 +713,14 @@ function applyView(next) {
   $('food-recipe-view').classList.toggle('hidden', view !== 'recipe');
   $('food-custom-view').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-view').classList.toggle('hidden', view !== 'favorite');
+  $('food-quick-view').classList.toggle('hidden', view !== 'quick');
+  $('food-copy-view').classList.toggle('hidden', view !== 'copy');
+  $('food-copy-view').classList.toggle('flex', view === 'copy');
   $('food-search').classList.toggle('hidden', !add);
   $('food-search-row').classList.toggle('hidden', !add);
   $('food-scan').classList.toggle('hidden', !canScanBarcodes());   // la fotocamera c'è solo nell'app Android: nel browser il codice si scrive
   $('food-meal-back').classList.toggle('hidden', add);
+  syncScanNext();
   $('food-meal-back-label').textContent = view === 'meal' ? 'Aggiungi altri alimenti' : 'Torna agli alimenti';
   syncTitle();
   syncRecipeEntry();
@@ -713,6 +748,11 @@ function showAddView() {
   if (view === 'recipe') leaveRecipeEditor();
   if (view === 'custom') leaveCustomFoodEditor();       // non salvato: l'alimento (se si modificava) resta com'era
   if (view === 'favorite') leaveFavoriteEditor();       // idem per il pasto salvato
+  if (view === 'quick') {
+    const fromMeal = isEditingQuick();                  // si correggeva una voce del pasto: si torna lì
+    leaveQuickAdd();
+    if (fromMeal) { setView('meal'); return; }
+  }
   setView('add');
 }
 
@@ -824,6 +864,52 @@ const SCAN_MESSAGES = {
   unknown: 'Questo non è il codice a barre di un prodotto: scrivi il codice nella ricerca.',
 };
 
+// ---------- Scansione in serie (scanSeries.js): dopo il prodotto letto e aggiunto, «Scansiona il prossimo»; poi la fotocamera si riapre da sola fino a «Fine» ----------
+
+const series = createScanSeries();
+let notFoundOpened = null;   // il codice letto e non trovato per cui si è già aperto «Alimento tuo» (non si riapre a ogni ridisegno)
+let seriesUndo = null;       // l'ultimo prodotto aggiunto in serie ({ message, undo }): il suo «Annulla» va nella finestra della fotocamera, perché la pagina sotto non si vede
+const SERIES_REOPEN_MS = 350;   // la spunta sul «+» si vede un attimo prima che la fotocamera copra la pagina
+
+/** «Scansiona il prossimo prodotto»: c'è nella vista Aggiungi dopo aver aggiunto un prodotto letto, e durante la serie. */
+function syncScanNext() {
+  $('scan-next').classList.toggle('hidden', !(canScanBarcodes() && view === 'add' && (series.active || series.count > 0)));
+}
+
+/** Si è aggiunto `food`: se è il prodotto appena letto la serie lo conta, e propone il prossimo (la prima volta) o riapre la fotocamera (serie partita). */
+function followScan(food, added) {
+  const next = series.added(food);
+  if (next === 'offer') syncScanNext();
+  if (next !== 'reopen') return;
+  seriesUndo = added;
+  setTimeout(() => { if ($('food-dialog').open && !isScanning() && series.active) startScan(); }, SERIES_REOPEN_MS);
+}
+
+/** La finestra della fotocamera: in serie dice quanti prodotti sono stati aggiunti, ha l'«Annulla» dell'ultimo e «Fine» al posto di «Annulla». */
+function showScanSeries() {
+  const inSeries = series.active;
+  $('scan-title').textContent = inSeries ? 'Inquadra il prossimo prodotto' : 'Inquadra il codice a barre';
+  $('scan-cancel').textContent = inSeries ? 'Fine' : 'Annulla';
+  $('scan-series').textContent = inSeries ? seriesStatus(series.count) : '';
+  $('scan-series').classList.toggle('hidden', !inSeries);
+  $('scan-undo').textContent = '';
+  const last = seriesUndo;
+  seriesUndo = null;
+  if (inSeries && last) {
+    showUndo($('scan-undo'), last.message, () => {
+      last.undo();
+      series.undone();
+      $('scan-series').textContent = seriesStatus(series.count);
+    });
+  }
+}
+
+/** «Scansiona il prossimo prodotto»: parte la serie (il prodotto appena aggiunto è il primo). */
+function startSeries() {
+  series.start();
+  startScan();
+}
+
 const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
 const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
 const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
@@ -868,11 +954,13 @@ async function flipScanTorch() {
 }
 
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
- *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla». */
+ *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla» («Fine» in serie). */
 async function startScan() {
   if (isScanning()) return;
   const status = $('food-scan-status');
   status.textContent = '';
+  notFoundOpened = null;
+  showScanSeries();
   const scanDialog = $('scan-dialog');
   resetScanControls();
   const slow = setTimeout(() => { $('scan-hint').textContent = SCAN_HINT_SLOW; }, SCAN_SLOW_MS);
@@ -887,10 +975,18 @@ async function startScan() {
   resetScanControls();
   document.documentElement.classList.remove('scanning');
   if (scanDialog.open) scanDialog.close();
+  $('scan-undo').textContent = '';
   if (!$('food-dialog').open) return;                    // il foglio si è chiuso nel frattempo
+  if (result.status !== 'scanned' && series.active) {     // «Fine», indietro, permesso negato: la serie finisce e si dice quanti prodotti sono entrati
+    const summary = seriesSummary(series.end());
+    syncScanNext();
+    status.textContent = SCAN_MESSAGES[result.status] ?? summary;
+    return;
+  }
   if (result.status === 'scanned') {
     const code = scannedBarcode(result.barcode);
     if (!code) { status.textContent = SCAN_MESSAGES.unknown; return; }
+    series.scanned(code);
     if (view !== 'add') applyView('add');
     $('food-search').value = code;
     forceRaw = '';
@@ -923,6 +1019,7 @@ export function mountFoodPanel() {
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
+  $('scan-next').addEventListener('click', startSeries);
   $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
   $('scan-zoom').addEventListener('click', pickScanZoom);
   $('scan-torch').addEventListener('click', flipScanTorch);
@@ -972,6 +1069,18 @@ export function mountFoodPanel() {
     },
     onDeleted: id => { setView('add'); deleteFavoriteWithUndo(id); },
   });
+  // Solo calorie e Da un altro giorno (2026-12-08): le scorciatoie in cima, e la riga di un'aggiunta rapida nel pasto per correggerla.
+  mountQuickAddPanel({
+    mealId: () => currentMeal,
+    date: () => currentDay,
+    onDone: ({ message, undo, back }) => {
+      setView(back);
+      showUndo($('food-undo'), message, undo);
+    },
+  });
+  $('quick-add-open').addEventListener('click', () => { openQuickAdd(); setView('quick'); $('quick-form').elements.kcal.focus(); });
+  $('copy-day-open').addEventListener('click', () => { openCopy(); setView('copy'); });
+  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
   $('recipe-new').addEventListener('click', openNewRecipe);
@@ -1111,6 +1220,12 @@ export function mountFoodPanel() {
   $('food-entries').addEventListener('click', event => {
     const edit = event.target.closest('[data-edit-entry-id]');
     if (edit) { startEdit(edit.dataset.editEntryId); pickerOpener = `[data-edit-entry-id="${CSS.escape(edit.dataset.editEntryId)}"]`; return; }
+    const editQuick = event.target.closest('[data-edit-quick-id]');
+    if (editQuick) {
+      const entry = (dayLog()[currentMeal] ?? []).find(e => e.id === editQuick.dataset.editQuickId);
+      if (entry) { openQuickAdd(entry); setView('quick'); }
+      return;
+    }
     const button = event.target.closest('[data-entry-id]');
     if (!button) return;
     const meal = currentMeal;
@@ -1137,6 +1252,7 @@ export function openFoodPanel(mealId) {
   leaveRecipeEditor();                                   // una modifica di ricetta lasciata a metà si butta; una ricetta nuova resta come bozza (il pulsante «Ricetta» dirà «Riprendi»)
   leaveCustomFoodEditor();                               // un alimento tuo o un pasto salvato lasciati a metà: si riparte da capo
   leaveFavoriteEditor();
+  leaveQuickAdd();
   syncSearchLabels();
   closePicker();
   addScroll = 0;
@@ -1145,6 +1261,10 @@ export function openFoodPanel(mealId) {
   forceRaw = '';                                         // ogni apertura riparte con la correzione attiva
   $('food-undo').textContent = '';
   $('food-scan-status').textContent = '';
+  series.reset();                                        // una serie non sopravvive alla chiusura del foglio
+  seriesUndo = null;
+  notFoundOpened = null;
+  syncScanNext();
   $('favorite-error').textContent = '';
   $('favorite-form').reset();
   // Il dizionario grande si carica ora, in un Worker: quando si scrive è già pronto. Se non riesce (o quando riesce) il suggerimento a ricerca vuota si aggiorna.

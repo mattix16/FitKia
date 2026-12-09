@@ -1,10 +1,10 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD } from './config.js';
 import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
-import { scaleEntry } from './log.js';
+import { scaleEntry, isQuickEntry } from './log.js';
 import { sameBarcode } from './customFood.js';
 
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
@@ -301,6 +301,31 @@ export function validateRecipe(raw, existingNames = [], customCount = 0) {
   };
 }
 
+/**
+ * Aggiunta rapida (2026-12-08): `raw` = { name, kcal, protein, carbs, fat } come scritti nel modulo. Le kcal servono (intere, da 1 a QUICK_ADD.kcalMax); i macro sono
+ * facoltativi (vuoti = 0, da 0 a QUICK_ADD.macroMax, 1 decimale); il nome è facoltativo (vuoto = «Aggiunta rapida»). `value` = { name, kcal, protein, carbs, fat },
+ * pronto per makeQuickEntry. Pura.
+ */
+export function validateQuickAdd(raw) {
+  const errors = {};
+  const name = String(raw.name ?? '').trim().replace(/\s+/g, ' ') || QUICK_ADD.defaultName;
+  if (name.length > QUICK_ADD.nameMax) errors.name = `Massimo ${QUICK_ADD.nameMax} caratteri.`;
+  const typedKcal = String(raw.kcal ?? '').trim();
+  const kcal = Math.round(parseNumber(typedKcal));
+  if (typedKcal === '') errors.kcal = 'Scrivi le kcal.';
+  else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatLimit(QUICK_ADD.kcalMax)}.`;
+  const macros = {};
+  for (const key of ['protein', 'carbs', 'fat']) {
+    const typed = String(raw[key] ?? '').trim();
+    const value = typed === '' ? 0 : roundTo(parseNumber(typed), 1);
+    if (!inRange(value, { min: 0, max: QUICK_ADD.macroMax })) errors[key] = `Da 0 a ${QUICK_ADD.macroMax} g.`;
+    macros[key] = value;
+  }
+  const ok = Object.keys(errors).length === 0;
+  return { ok, errors, value: ok ? { name, kcal, ...macros } : null };
+}
+const formatLimit = n => n.toLocaleString('it-IT');
+
 /** Nome di un pasto preferito: ripulito, non vuoto, non troppo lungo, senza doppioni; il pasto non deve essere vuoto. */
 export function validateFavoriteName(raw, existingNames = [], itemCount = 0) {
   const name = String(raw.name ?? '').trim().replace(/\s+/g, ' ');
@@ -327,6 +352,7 @@ export function validateFavorite(raw, existingNames = []) {
   const errors = { ...named.errors };
   const itemErrors = [];
   const items = rows.map(({ item, grams: typed }, index) => {
+    if (isQuickEntry(item)) { const { id, ...snapshot } = item; return snapshot; }   // un'aggiunta rapida non ha grammi da cambiare: resta com'è
     const grams = roundTo(parseNumber(typed), 1);
     if (String(typed ?? '').trim() === '' || !inRange(grams, LIMITS.grams)) { itemErrors.push(index); return null; }
     const { id, ...snapshot } = grams === item.grams ? item : scaleEntry(item, grams);
@@ -375,7 +401,7 @@ function cleanEntry(e, withId = true) {
   if (e.foodId != null && !isText(e.foodId)) return null;
   const extended = cleanExtended(e, MAX_ENTRY_MACRO);
   if (extended === null) return null;
-  const clean = { foodId: e.foodId ?? null, name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
+  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true } : {}), name: e.name, grams: e.grams, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
   return withId ? { id: e.id, ...clean } : clean;
 }
 
