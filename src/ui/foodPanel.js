@@ -1157,7 +1157,7 @@ export function openFoodPanel(mealId) {
 }
 
 /**
- * Apre il foglio (sul pasto `mealId` del giorno mostrato) già su una cosa precisa: è come la usa la scheda «Ricette e pasti» del Diario.
+ * Apre il foglio (sul pasto `mealId` del giorno mostrato) già su una cosa precisa: è come la usa la pagina Ricette (ui/recipesPage.js).
  *   { kind: 'food', id }           = l'alimento (una ricetta o un alimento tuo) scelto, con la sua porzione: si correggono i grammi e si aggiunge
  *   { kind: 'favorite', id }       = il pasto salvato aggiunto tutto, con «Annulla» (come toccarlo nel foglio)
  *   { kind: 'recipe', id }         = la ricetta da correggere; senza id una ricetta nuova

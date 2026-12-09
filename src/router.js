@@ -1,10 +1,11 @@
 // Logica PURA del "router": da un hash (es. '#diary') al nome della vista, e cosa fa il tasto "indietro" di Android.
 // Niente DOM: si testa con node:test.
 //   #home      = Home (oggi, o il giorno passato aperto)
-//   #diary     = Diario: i giorni passati e le ricette (barra in basso)
+//   #diary     = Diario: i giorni, dal più recente (barra in basso)
+//   #recipes   = Ricette: ricette, pasti salvati e alimenti tuoi, con i loro valori (barra in basso)
 //   #progress  = Progressi: statistiche e peso (barra in basso)
 //   #settings  = Impostazioni (dall'icona in alto nella Home); #settings/<sezione> = una sezione aperta da sola (vedi SETTINGS_SECTIONS)
-export const VIEWS = ['home', 'diary', 'progress', 'settings'];
+export const VIEWS = ['home', 'diary', 'recipes', 'progress', 'settings'];
 export const SETTINGS_SECTIONS = ['goal', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'];
 
 const parts = hash => String(hash ?? '').replace(/^#/, '').split('/');
@@ -24,7 +25,7 @@ export function settingsSectionFromHash(hash) {
  * Che cosa deve fare il tasto "indietro" di Android? Riceve solo valori semplici (il DOM lo legge main.js).
  *   'close-dialog' = c'è una finestra aperta: si chiude (mai tornare indietro "sotto" una finestra)
  *   'go-settings'  = in una sezione delle Impostazioni: si torna all'elenco
- *   'go-home'      = in un'altra pagina (Diario, Progressi, Impostazioni): si torna alla Home
+ *   'go-home'      = in un'altra pagina (Diario, Ricette, Progressi, Impostazioni): si torna alla Home
  *   'go-today'     = in Home su un giorno passato: si torna a oggi
  *   'exit'         = in Home, su oggi, senza finestre: si esce dall'app
  * @param {{ hasOpenDialog?: boolean, view?: string, viewedDay?: string | null, section?: string | null }} [state]
