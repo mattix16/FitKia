@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, existsSync } from 'node:fs';
-import { HEADER_V2, COLUMNS_V2, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, formatDictionary, tidyRows } from '../scripts/lib/dictionary.mjs';
+import { HEADER_V2, COLUMNS_V2, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, formatDictionary, parseOverrides, tidyRows } from '../scripts/lib/dictionary.mjs';
 import { nameKey, foldText } from '../src/data/searchText.js';
 import { EXTENDED_KEYS } from '../src/config.js';
 import { extendedMismatches, isPer100Amount } from '../src/nutrition.js';
+const OVERRIDES = parseOverrides(readFileSync(new URL('../scripts/data/dictionary-overrides.tsv', import.meta.url), 'utf8'));
 
 const dataUrl = name => new URL(`../src/data/${name}`, import.meta.url);
 const text = readFileSync(dataUrl('foods-it.tsv'), 'utf8');
@@ -97,14 +98,14 @@ test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiar
   assert.equal(counts.italian, Object.values(rejected).reduce((sum, n) => sum + n, 0) + counts.valid, 'italiani = scartati + validi');
   assert.equal(counts.valid, counts.unique + counts.duplicates, 'validi = unici + doppioni');
   assert.equal(counts.unique, counts.written + counts.cut + counts.tidied, 'unici = scritti + tagliati dal tetto + tolti dalla pulizia');
-  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign + meta.tidy.powders + meta.tidy.odd + meta.tidy.suspicious + meta.tidy.curated,
-    'la pulizia ha tolto doppioni, nomi stranieri, polveri, righe dai valori impossibili o sospetti e le righe tolte a mano, e il rapporto lo dice');
+  assert.equal(counts.tidied, meta.tidy.duplicates + meta.tidy.foreign + meta.tidy.powders + meta.tidy.odd + meta.tidy.suspicious + (meta.tidy.overrides ?? 0) + meta.tidy.curated,
+    'la pulizia ha tolto doppioni, nomi stranieri, polveri, righe dai valori impossibili o sospetti, le correzioni approvate e le righe tolte a mano, e il rapporto lo dice');
   assert.equal(meta.tidy.hidden, rows.filter(row => row[8].includes('d')).length, 'il rapporto dice quante righe sono nascoste dalla ricerca');
 });
 
 test('foods-it.tsv: già ripulito (nessun doppione, nome straniero, polvere, marca finta o forma da aggiungere); ripassarlo non toglie e non cambia nulla', () => {
-  const again = tidyRows(parseDictionary(text));
-  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 });
+  const again = tidyRows(parseDictionary(text), { overrides: OVERRIDES });     // con le correzioni approvate: le righe che nascondono restano nascoste
+  assert.deepEqual(again.removed, { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0, overrides: 0 });
   assert.equal(again.brandsCleared, 0);
   assert.equal(again.labelled, 0);
   assert.equal(formatDictionary(again.rows), text, 'ripassarlo ha cambiato il file');

@@ -80,7 +80,7 @@ export const CREA_DISHES = [
   { id: 'spezzatino', name: 'Spezzatino di manzo', ...crea('PC0012', 161, 18.1, 3, 8.6, 0.2, 1.5, 419), portions: secondo(140), aliases: ['spezzatino'] },
   { id: 'brasato-al-barolo', name: 'Brasato al Barolo', ...crea('PC0003', 108, 13.8, 0.3, 5.6, 0.6, 0.2, 505), portions: secondo(130), aliases: ['brasato'] },
   { id: 'scaloppine-al-limone', name: 'Scaloppine al limone', ...crea('PC0013', 170, 20.5, 11.5, 4.9, 0.3, 0.6, 234), portions: secondo(150),
-    aliases: ['scaloppina', 'scaloppine di tacchino'] },
+    aliases: ['scaloppine di tacchino'] },
   { id: 'frittata', name: 'Frittata', ...crea('PC0011', 185, 16.1, 0, 13.4, 0, 0, 329), portions: [{ label: '1 frittata di 2 uova', grams: 110 }, { label: '1 fetta', grams: 80 }] },
   { id: 'frittata-prosciutto-formaggio', name: 'Frittata con prosciutto e formaggio', ...crea('PC0032', 205, 16.2, 0.3, 15.4, 0, 0.3, 556),
     portions: [{ label: '1 fetta', grams: 80 }, { label: '1 frittata di 2 uova', grams: 150 }], aliases: ['omelette prosciutto e formaggio'] },
@@ -145,7 +145,7 @@ export const CREA_DISHES = [
     aliases: ['kebab al piatto', 'carne del kebab'] },
   // Nachos: la fibra della scheda (5,7 g) con i carboidrati come monosaccaridi supera i 100 g: si lascia sconosciuta.
   { id: 'nachos', name: 'Nachos', ...crea('PE0002', 512, 6.5, 63.8, 26.1, null, 0, 462), portions: [{ label: '1 manciata', grams: 20 }, { label: '1 porzione', grams: 60 }] },
-  { id: 'tabule', name: 'Tabulè', ...crea('PE0017', 95, 3, 14, 2.4, 4.6, 1.6, 115), portions: primo(300), aliases: ['tabbouleh', 'tabule'] },
+  { id: 'tabule', name: 'Tabulè', ...crea('PE0017', 95, 3, 14, 2.4, 4.6, 1.6, 115), portions: primo(300), aliases: ['tabbouleh'] },
 ];
 
 // [id ingrediente del dizionario, grammi] per UNA persona; 'acqua' = acqua o brodo (0 kcal). `cooked` = peso del piatto finito, se diverso dalla somma.
@@ -240,7 +240,7 @@ export const RECIPE_DISHES = [
     portions: [{ label: '1 antipasto', grams: 120 }, { label: '1 porzione', grams: 165 }] },
   { id: 'seppie-con-piselli', name: 'Seppie con piselli', aliases: ['seppie e piselli'],
     recipe: [['seppie', 150], ['piselli-surgelati', 80], ['passata', 50], ['olio-evo', 10]], cooked: 230 },
-  { id: 'impepata-di-cozze', name: 'Impepata di cozze', aliases: ['cozze alla marinara', 'sautè di cozze', 'cozze'],
+  { id: 'impepata-di-cozze', name: 'Impepata di cozze', aliases: ['cozze alla marinara', 'sautè di cozze'],
     recipe: [['cozze', 200], ['olio-evo', 10], ['aglio', 2]], cooked: 150, portions: [{ label: '1 porzione (sgusciate)', grams: 150 }] },
   { id: 'insalata-tonno-fagioli', name: 'Insalata di tonno, fagioli e cipolla', aliases: ['tonno e fagioli', 'fagioli e tonno'],
     recipe: [['tonno-olio', 60], ['fagioli-scatola', 100], ['cipolle', 20], ['olio-evo', 10]] },
@@ -312,7 +312,7 @@ export const RECIPE_DISHES = [
     portions: [{ label: '1 club sandwich', grams: 205 }] },
   { id: 'piadina-crudo-squacquerone', name: 'Piadina crudo, squacquerone e rucola', aliases: ['piadina squacquerone', 'piadina crudo e rucola'],
     recipe: [['piadina', 100], ['prosciutto-crudo', 40], ['stracchino', 40], ['rucola', 10]], portions: [{ label: '1 piadina', grams: 190 }] },
-  { id: 'wrap-pollo', name: 'Wrap di pollo', aliases: ['wrap', 'piadina con il pollo'],
+  { id: 'wrap-pollo', name: 'Wrap di pollo', aliases: ['piadina con il pollo'],
     recipe: [['tortilla', 60], ['petto-pollo-cotto', 60], ['lattuga', 15], ['pomodori', 20], ['maionese', 10]], portions: [{ label: '1 wrap', grams: 165 }] },
   { id: 'focaccia-farcita', name: 'Focaccia farcita', aliases: ['focaccia prosciutto e formaggio', 'focaccia ripiena'],
     recipe: [['focaccia', 100], ['prosciutto-cotto', 30], ['emmental', 20]], portions: [{ label: '1 focaccia', grams: 150 }] },
@@ -325,7 +325,7 @@ export const RECIPE_DISHES = [
     recipe: [['yogurt-intero', 125], ['muesli', 30]], portions: [{ label: '1 vasetto con muesli', grams: 155 }] },
   { id: 'fette-biscottate-marmellata', name: 'Fette biscottate con marmellata', aliases: ['fette biscottate e marmellata'],
     recipe: [['fette-biscottate', 18], ['marmellata', 20]], portions: [{ label: '2 fette', grams: 38 }, { label: '4 fette', grams: 76 }] },
-  { id: 'pane-burro-marmellata', name: 'Pane, burro e marmellata', aliases: ['pane burro e marmellata', 'pane e marmellata'],
+  { id: 'pane-burro-marmellata', name: 'Pane, burro e marmellata', aliases: ['pane e marmellata'],
     recipe: [['pane-bianco', 50], ['burro', 10], ['marmellata', 20]], portions: [{ label: '1 fetta grande', grams: 80 }] },
   { id: 'pane-e-nutella', name: 'Pane e crema di nocciole', aliases: ['pane e nutella', 'fetta di pane e nutella'],
     recipe: [['pane-bianco', 50], ['crema-nocciole', 20]], portions: [{ label: '1 fetta', grams: 70 }] },
@@ -336,7 +336,7 @@ export const RECIPE_DISHES = [
   // Dolci
   { id: 'profiteroles', name: 'Profiteroles',
     recipe: [['bigne-alla-crema', 100], ['cioccolato-fondente', 20], ['panna-fresca', 20]], portions: [{ label: '1 porzione', grams: 140 }] },
-  { id: 'creme-caramel', name: 'Crème caramel', aliases: ['creme caramel', 'latte alla portoghese'],
+  { id: 'creme-caramel', name: 'Crème caramel', aliases: ['latte alla portoghese'],
     recipe: [['latte-ps', 100], ['uovo', 30], ['zucchero', 20]], cooked: 135, portions: [{ label: '1 coppetta', grams: 120 }] },
   { id: 'salame-di-cioccolato', name: 'Salame di cioccolato', aliases: ['salame dolce', 'salame al cioccolato'],
     recipe: [['biscotti-secchi', 40], ['burro', 20], ['zucchero', 15], ['cacao-amaro', 8], ['uovo', 10]], portions: [{ label: '1 fetta', grams: 40 }] },
