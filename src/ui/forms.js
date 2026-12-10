@@ -8,15 +8,17 @@ export const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;
  * Sono radio VERI (stesso `name`): FormData, validazione e tastiera restano quelli di sempre; il radio è nascosto con sr-only (non con hidden:
  * resterebbe fuori dal Tab) dentro un'etichetta che fa da scheda. Restituisce il markup come testo: pura, quindi si prova senza DOM.
  * @param {string} name nome del campo (es. "activity")
- * @param {{ id: string | number, label: string, hint?: string }[]} options come GOAL_OPTIONS, ACTIVITY_OPTIONS...
+ * @param {{ id: string | number, label: string, hint?: string, swatch?: string }[]} options come GOAL_OPTIONS, ACTIVITY_OPTIONS...
  * @param {string | number | undefined} selectedId l'opzione scelta (undefined = nessuna)
  * @param {'list' | 'segmented' | 'chips'} [variant] 'list' = schede in colonna con la descrizione; 'segmented' = pulsanti affiancati, solo
  *   l'etichetta; 'chips' = pillole in fila che scorrono, solo l'etichetta (i tipi di un alimento nel pannello: Latte -> Intero, Scremato...)
  */
 export function choiceMarkup(name, options, selectedId, variant = 'list') {
-  return options.map(({ id, label, hint }) => {
+  return options.map(({ id, label, hint, swatch }) => {
     const input = `<input type="radio" name="${escapeHtml(name)}" value="${escapeHtml(id)}" class="sr-only"${id === selectedId ? ' checked' : ''}>`;
-    if (variant === 'segmented') return `<label class="choice">${input}<span>${escapeHtml(label)}</span></label>`;
+    // swatch (facoltativo, es. '236 120 170'): un pallino del colore prima del nome (Aspetto › Colore). Solo cifre e spazi: non serve altro escape.
+    const dot = swatch && /^[\d ]+$/.test(swatch) ? `<span aria-hidden="true" class="swatch" style="--swatch: ${swatch}"></span>` : '';
+    if (variant === 'segmented') return `<label class="choice">${input}${dot}<span>${escapeHtml(label)}</span></label>`;
     // relative: il radio sr-only è assoluto e deve restare dentro il chip (e la fila che scorre), altrimenti allarga il foglio che lo contiene.
     if (variant === 'chips') return `<label class="chip relative cursor-pointer shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${input}<span>${escapeHtml(label)}</span></label>`;
     return `<label class="choice">${input}<span class="min-w-0 flex-1"><span class="block text-[0.9375rem] font-semibold">${escapeHtml(label)}</span>`
