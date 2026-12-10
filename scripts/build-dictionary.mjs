@@ -16,25 +16,31 @@
 // rispetto al rapporto si contano come «curate», così il rapporto resta coerente:
 //
 //   npm run build:dictionary -- src/data/foods-it.tsv
+//
+// Arricchimento: con --enrich <esportazione.csv.gz> il dizionario già generato non si rifà e non si ripulisce: si aggiungono soltanto fibre, grassi saturi, sale e zuccheri
+// (formato v2) alle sue righe, prendendoli per codice a barre dall'esportazione (vedi createDictionaryEnricher). Le righe tolte a mano restano tolte, nomi, kcal e macro non cambiano:
+//
+//   npm run build:dictionary -- src/data/foods-it.tsv --enrich <percorso/en.openfoodfacts.org.products.csv.gz> [--export-date AAAA-MM-GG]
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { HEADER, HEADER_V2, createDictionaryBuilder, formatDictionary, formatOf, formatReport, parseDictionary, parseOverrides, summarizeDiscarded, tidyRows } from './lib/dictionary.mjs';
+import { HEADER, HEADER_V2, createDictionaryBuilder, createDictionaryEnricher, extendedCoverage, formatDictionary, formatOf, formatReport, parseDictionary, parseOverrides, summarizeDiscarded, tidyRows } from './lib/dictionary.mjs';
 
-const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella] [--report file.tsv] [--overrides file.tsv]';
+const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato [--enrich esportazione.csv.gz]> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella] [--report file.tsv] [--overrides file.tsv]';
 const DEFAULT_OVERRIDES = fileURLToPath(new URL('./data/dictionary-overrides.tsv', import.meta.url));
 const PROGRESS_EVERY = 500000;
 
 function parseArgs(argv) {
-  const options = { input: null, exportDate: null, max: 100000, out: fileURLToPath(new URL('../src/data/', import.meta.url)), report: null, overrides: DEFAULT_OVERRIDES };
+  const options = { input: null, exportDate: null, max: 100000, out: fileURLToPath(new URL('../src/data/', import.meta.url)), report: null, enrich: null, overrides: DEFAULT_OVERRIDES };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--export-date') options.exportDate = argv[++i];
     else if (arg === '--max') options.max = Number(argv[++i]);
     else if (arg === '--out') options.out = argv[++i];
     else if (arg === '--report') options.report = argv[++i];
+    else if (arg === '--enrich') options.enrich = argv[++i];
     else if (arg === '--overrides') options.overrides = argv[++i];
     else if (arg.startsWith('--') || options.input) throw new Error(`argomento non riconosciuto: ${arg}\n${USAGE}`);
     else options.input = arg;
@@ -43,6 +49,7 @@ function parseArgs(argv) {
   if (!Number.isInteger(options.max) || options.max < 1) throw new Error(`--max deve essere un numero intero positivo\n${USAGE}`);
   if (options.exportDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(options.exportDate)) throw new Error(`--export-date deve essere nella forma AAAA-MM-GG\n${USAGE}`);
   if (!options.out) throw new Error(`--out vuole una cartella\n${USAGE}`);
+  if (options.enrich !== null && !options.enrich) throw new Error(`--enrich vuole il percorso dell'esportazione\n${USAGE}`);
   if (options.report !== null && !options.report) throw new Error(`--report vuole il percorso di un file\n${USAGE}`);
   return options;
 }
@@ -78,6 +85,7 @@ async function retidy(input, out, report, overrides) {
   const format = formatOf(tidy.rows);                                                // v2 solo se qualche riga ha fibre, saturi, sale o zuccheri noti
   meta.format = format.header.slice(1);
   meta.columns = format.columns;
+  if (meta.extended) meta.extended.coverage = extendedCoverage(tidy.rows);              // il ripasso toglie righe: la copertura di fibre, saturi, sale e zuccheri va ricontata
   await mkdir(out, { recursive: true });
   await writeFile(join(out, 'foods-it.tsv'), formatDictionary(tidy.rows));
   await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
@@ -87,6 +95,51 @@ async function retidy(input, out, report, overrides) {
   console.log(`  quasi-doppioni nascosti dalla ricerca (restano per il codice a barre): ${n(tidy.hidden)}`);
   if (curated > 0) console.log(`  righe tolte a mano dall'ultima volta (curate): ${n(curated)}`);
   await writeReport(report, tidy.discarded, tidy.hiddenRows);
+}
+
+/** Legge l'esportazione (.csv.gz o .csv) in streaming, una riga alla volta, senza decomprimerla su disco. */
+async function readLines(input, onLine) {
+  const started = Date.now();
+  const file = createReadStream(input);
+  const stream = input.endsWith('.gz') ? file.pipe(createGunzip({ chunkSize: 1 << 20 })) : file;
+  file.on('error', error => stream.destroy(error));
+  stream.setEncoding('utf8');
+  let carry = '', lines = 0, nextProgress = PROGRESS_EVERY;
+  for await (const chunk of stream) {
+    const parts = (carry + chunk).split('\n');
+    carry = parts.pop();
+    for (const line of parts) onLine(line);
+    lines += parts.length;
+    if (lines >= nextProgress) { console.error(`  ${lines} righe lette, ${Math.round((Date.now() - started) / 1000)} s, memoria ${Math.round(process.memoryUsage().rss / 1048576)} MB`); nextProgress += PROGRESS_EVERY; }
+  }
+  if (carry) onLine(carry);
+}
+
+/** Arricchisce un dizionario già generato con fibre, saturi, sale e zuccheri dell'esportazione e aggiorna il rapporto (foods-it.meta.json, sezione `extended`). */
+async function enrich(input, exportPath, out, givenDate) {
+  const metaPath = join(out, 'foods-it.meta.json');
+  let meta;
+  try { meta = JSON.parse(await readFile(metaPath, 'utf8')); } catch { throw new Error(`manca il rapporto ${metaPath}: per arricchire un dizionario serve il suo foods-it.meta.json nella cartella di uscita (--out)`); }
+  const rows = parseDictionary(await readFile(input, 'utf8'));
+  const info = await stat(exportPath);
+  const exportDate = givenDate ?? info.mtime.toISOString().slice(0, 10);
+  console.error(`Arricchisco ${input} (${rows.length} righe) da ${exportPath} (${Math.round(info.size / 1e6)} MB, esportazione del ${exportDate}).`);
+  const enricher = createDictionaryEnricher(rows);
+  await readLines(exportPath, line => enricher.addLine(line));
+  const { rows: enriched, report } = enricher.finish();
+  const format = formatOf(enriched);
+  meta.format = format.header.slice(1);
+  meta.columns = format.columns;
+  meta.extended = { source: meta.source?.export ?? 'Open Food Facts', exportDate, matched: report.matched, changed: report.changed, missing: report.missing,
+    added: report.added, coverage: report.coverage };
+  await mkdir(out, { recursive: true });
+  await writeFile(join(out, 'foods-it.tsv'), formatDictionary(enriched));
+  await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
+  const n = value => value.toLocaleString('it-IT');
+  const pct = count => `${((100 * count) / report.coverage.rows).toFixed(1).replace('.', ',')}%`;
+  console.log(`ARRICCHITO ${input}: ${n(report.matched)} righe trovate nell'esportazione, ${n(report.missing)} non trovate, ${n(report.changed)} lasciate com'erano (kcal cambiate).`);
+  for (const [key, label] of [['sugarsG', 'zuccheri'], ['satFatG', 'grassi saturi'], ['fiberG', 'fibre'], ['saltG', 'sale']])
+    console.log(`  ${label}: +${n(report.added[key])}, ora ${n(report.coverage[key])} righe su ${n(report.coverage.rows)} (${pct(report.coverage[key])})`);
 }
 
 /** Le correzioni approvate a mano (scripts/data/dictionary-overrides.tsv, o il file di --overrides). Il file predefinito può mancare; uno dato con --overrides no. */
@@ -110,28 +163,19 @@ async function writeReport(path, discarded, hiddenRows) {
 }
 
 async function main() {
-  const { input, exportDate: givenDate, max, out, report: reportPath, overrides: overridesPath } = parseArgs(process.argv.slice(2));
+  const { input, exportDate: givenDate, max, out, report: reportPath, enrich: enrichFrom, overrides: overridesPath } = parseArgs(process.argv.slice(2));
+  const dictionary = await isDictionary(input);
+  if (enrichFrom && !dictionary) throw new Error(`--enrich arricchisce un dizionario già generato (un file che comincia con #fitkia-foods), non un'esportazione\n${USAGE}`);
+  if (enrichFrom) return enrich(input, enrichFrom, out, givenDate);
   const overrides = await readOverrides(overridesPath);
-  if (await isDictionary(input)) return retidy(input, out, reportPath, overrides);
+  if (dictionary) return retidy(input, out, reportPath, overrides);
   const info = await stat(input);
   const exportDate = givenDate ?? info.mtime.toISOString().slice(0, 10);
   console.error(`Leggo ${input} (${Math.round(info.size / 1e6)} MB). Data dell'esportazione: ${exportDate}${givenDate ? '' : ' (presa dalla data del file; con --export-date si indica a mano)'}.`);
 
   const builder = createDictionaryBuilder({ max, overrides });
   const started = Date.now();
-  const file = createReadStream(input);
-  const stream = input.endsWith('.gz') ? file.pipe(createGunzip({ chunkSize: 1 << 20 })) : file;
-  file.on('error', error => stream.destroy(error));
-  stream.setEncoding('utf8');
-  let carry = '', lines = 0, nextProgress = PROGRESS_EVERY;
-  for await (const chunk of stream) {
-    const parts = (carry + chunk).split('\n');
-    carry = parts.pop();
-    for (const line of parts) builder.addLine(line);
-    lines += parts.length;
-    if (lines >= nextProgress) { console.error(`  ${lines} righe lette, ${Math.round((Date.now() - started) / 1000)} s, memoria ${Math.round(process.memoryUsage().rss / 1048576)} MB`); nextProgress += PROGRESS_EVERY; }
-  }
-  if (carry) builder.addLine(carry);
+  await readLines(input, line => builder.addLine(line));
 
   const { text, report, format, discarded, hiddenRows } = builder.finish();
   const meta = {

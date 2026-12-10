@@ -1,4 +1,4 @@
-// La vista «Alimento tuo» del foglio alimenti (2026-12-06): crea, modifica o copia e corregge un alimento (valori per 100 g, i quattro facoltativi, porzione propria,
+// La vista «Alimento tuo» del foglio alimenti (2026-12-06): crea, modifica o copia e corregge un alimento (valori per 100 g o per 100 ml, i quattro facoltativi, porzione propria,
 // codice a barre). Come ui/recipePanel.js vive dentro il foglio: chi sceglie la vista è ui/foodPanel.js, che qui entra con openCustomFoodEditor e riceve `onSaved` / `onDeleted`.
 // Le regole sono pure (validateCustomFood in validation.js, customFoodFields in customFood.js); qui c'è solo il DOM.
 import { FOODS } from '../data/foods.js';
@@ -12,7 +12,7 @@ import { shrinkLabelPhoto } from './labelPhoto.js';
 
 const $ = id => document.getElementById(id);
 
-const FIELDS = ['name', 'kcal', 'protein', 'carbs', 'fat', ...EXTENDED_KEYS, 'portionLabel', 'portionGrams', 'barcode'];
+const FIELDS = ['name', 'unit', 'kcal', 'protein', 'carbs', 'fat', ...EXTENDED_KEYS, 'portionLabel', 'portionGrams', 'barcode'];
 let mode = 'new';        // 'new' (alimento nuovo), 'edit' (un alimento tuo: si riscrive lo stesso), 'copy' (un alimento del dizionario: ne nasce uno tuo)
 let editingId = null;    // l'id dell'alimento tuo che si modifica (solo in 'edit')
 let hooks = { onSaved: () => {}, onDeleted: () => {} };
@@ -26,7 +26,18 @@ const barcodesInUse = () => others().map(food => food.barcode).filter(Boolean);
 const validate = raw => validateCustomFood(raw, namesInUse(), others().length, barcodesInUse());
 
 const form = () => $('custom-food-form');
-const writeFields = (fields = {}) => FIELDS.forEach(field => { form().elements[field].value = fields[field] ?? ''; });
+const writeFields = (fields = {}) => {
+  FIELDS.forEach(field => { form().elements[field].value = field === 'unit' ? (fields.unit === 'ml' ? 'ml' : 'g') : fields[field] ?? ''; });
+  syncUnit();
+};
+
+/** Valori per 100 g o per 100 ml: la frase sopra i valori, il nome della quantità della porzione e gli esempi seguono la scelta. */
+function syncUnit() {
+  const ml = form().elements.unit.value === 'ml';
+  $('custom-food-unit-hint').textContent = ml ? 'Scrivi i valori per 100 ml, come sull\'etichetta di una bevanda (shaker, latte, succo).' : 'Scrivi i valori per 100 g, come sull\'etichetta.';
+  $('custom-food-portion-unit').textContent = ml ? 'Millilitri' : 'Grammi';
+  for (const field of [form().elements.portionLabel, form().elements.portionGrams]) field.placeholder = field.dataset[ml ? 'placeholderMl' : 'placeholderG'];
+}
 
 /** Mostra la foto (o nessuna) e i pulsanti giusti. */
 function showPhoto(next, changed = false) {
@@ -68,9 +79,10 @@ function freeName(name) {
 
 /**
  * Prepara la vista. `foodId` = un alimento tuo da modificare; `from` = un alimento del dizionario da copiare (i suoi valori già scritti); altrimenti un alimento nuovo con `name`
- * e `barcode` (ciò che si cercava). false se l'alimento da modificare non c'è (più) o è una ricetta (quella ha la sua vista).
+ * e `barcode` (ciò che si cercava). `note` = una riga sopra il modulo (il codice letto e non trovato, vedi notFoundNote in scanSeries.js).
+ * false se l'alimento da modificare non c'è (più) o è una ricetta (quella ha la sua vista).
  */
-export function openCustomFoodEditor({ foodId = null, from = null, name = '', barcode = '' } = {}) {
+export function openCustomFoodEditor({ foodId = null, from = null, name = '', barcode = '', note = '' } = {}) {
   if (foodId !== null) {
     const food = customFoods().find(item => item.id === foodId);
     if (!food || food.recipe) return false;
@@ -90,6 +102,7 @@ export function openCustomFoodEditor({ foodId = null, from = null, name = '', ba
     writeFields({ name, barcode });
   }
   if (mode !== 'edit') showPhoto(null);                                // «Copia e correggi» non porta foto: quella è dell'etichetta che hai tu
+  $('custom-food-note').textContent = mode === 'new' ? note : '';
   showFieldErrors(form(), {});
   $('custom-food-extra').open = EXTENDED_KEYS.some(key => form().elements[key].value !== '');   // valori già scritti si vedono subito
   $('custom-food-save').textContent = mode === 'edit' ? 'Salva le modifiche' : 'Salva alimento';
@@ -102,6 +115,8 @@ export function leaveCustomFoodEditor() {
   mode = 'new';
   editingId = null;
   form().reset();
+  syncUnit();
+  $('custom-food-note').textContent = '';
   showPhoto(null);
   showFieldErrors(form(), {});
   $('custom-food-extra').open = false;
@@ -112,7 +127,8 @@ export function mountCustomFoodPanel(callbacks) {
   hooks = { ...hooks, ...callbacks };
   form().elements.name.maxLength = LIMITS.customFood.nameMax;
   form().elements.portionLabel.maxLength = LIMITS.customFood.portionLabelMax;
-  watchFieldErrors(form(), validate);                                  // l'errore sparisce appena il campo torna valido
+  watchFieldErrors(form(), validate);
+  form().querySelectorAll('input[name="unit"]').forEach(radio => radio.addEventListener('change', syncUnit));                                  // l'errore sparisce appena il campo torna valido
 
   form().addEventListener('submit', event => {
     event.preventDefault();

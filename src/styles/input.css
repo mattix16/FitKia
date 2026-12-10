@@ -13,7 +13,7 @@
    ink e muted restano >= 4,5:1 su card, sfondo e campi (WCAG AA; contrasto alto: >= 7:1, AAA). faint solo per dettagli NON essenziali.
    brand = accento grafico pastello (anello, punti, icone); deep = accento come TESTO (abbastanza scuro/chiaro per l'AA);
    action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe).
-   glass-* / lens-bg / wash = vetro della barra in basso e velature dello sfondo (diversi alla luce e al buio).
+   glass-* / lens-bg = vetro della vecchia barra (non più usati, restano per i temi); wash = velature dello sfondo (diverse alla luce e al buio).
    I valori del tema scuro compaiono DUE volte (tema automatico al buio e tema scuro scelto): test/contrast.test.js controlla che coincidano. */
 :root {
   color-scheme: light;
@@ -109,6 +109,19 @@ html[data-text="xlarge"] { font-size: 130%; }
   /* Pillola "Aggiungi" (sostituisce il vecchio cerchio con il "+" testuale) */
   .pill-add { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep transition-colors; }
   .card { @apply hairline rounded-3xl bg-surface p-5; }
+  /* Pagine diverse dalla Home (Diario, Ricette, Progressi, Impostazioni): stesso respiro ovunque. Titolo grande con una riga che dice a cosa serve la pagina,
+     poi 28 px prima del contenuto e 24 px tra una scheda e l'altra (prima erano 16: le schede sembravano un blocco unico). */
+  .page { @apply px-4 pb-8 pt-14; }
+  .page-header { @apply px-1; }
+  .page-title { @apply px-1 text-[2.125rem] font-bold leading-tight tracking-tight; }
+  .page-header .page-title { @apply px-0; }
+  .page-lede { @apply mt-1.5 max-w-[34ch] text-[0.9375rem] leading-snug text-muted; }
+  .section-label { @apply px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted; }
+  /* Pagina Ricette: i due riquadri «Nuova ricetta» / «Nuovo alimento» e i filtri (pulsanti con aria-pressed, affiancati come Settimana / Mese delle statistiche) */
+  .create-tile { @apply hairline flex flex-col items-start gap-1.5 rounded-3xl bg-surface p-4 text-left transition-transform duration-150 ease-spring active:scale-[.97]; }
+  .create-tile .tone-icon { @apply mb-1.5; }
+  .filter-chip { @apply min-h-10 flex-1 whitespace-nowrap rounded-full px-2 text-sm font-semibold text-muted transition duration-150 ease-spring; }
+  .filter-chip[aria-pressed="true"] { @apply bg-surface text-ink shadow-sm; }
   /* Umore del giorno (ui/journal.js): 5 pulsanti con un volto SVG ed etichetta. Grigi finché non si sceglie; quello scelto (aria-pressed) prende la sua tinta
      (--tone, da MOODS in config.js) come le icone tinte (.tone-icon): sfondo pastello, glifo mescolato col colore del testo e un anello. */
   .mood { @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-spring active:scale-95; }
@@ -180,41 +193,42 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
 .chart-dot:hover, .chart-dot:focus-visible, .chart-dot[aria-pressed="true"] { r: 6; }
 .chart-dot:focus-visible { outline: none; stroke: rgb(var(--ink)); stroke-width: 2; }
 
-/* ---------- Liquid Glass (ispirato a iOS 26) ----------
-   Vetro molto trasparente e sfocato, bordo luminoso, riflesso speculare in alto a sinistra e ombra morbida:
-   il contenuto che scorre sotto resta visibile e "colora" la barra. */
-.liquid-glass {
-  position: relative; isolation: isolate;
-  background: rgb(var(--glass-bg));
-  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-          backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-  border: 1px solid rgb(var(--glass-border));
-  box-shadow: var(--glass-shadow);
+/* ---------- Barra in basso ----------
+   Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida e un velo sfocato.
+   Ogni voce: icona dentro una «pillola» e nome sotto. La voce attiva (aria-current, lo mette ui/nav.js) colora la pillola come le icone tinte delle schede
+   e riempie l'icona; al centro il pulsante Aggiungi, pieno nel colore delle azioni (come «Salva» o «Nuova ricetta»). */
+.tab-bar {
+  border-radius: 1.75rem;
+  background: rgb(var(--surface) / .88);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+          backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgb(var(--line) / calc(var(--line-alpha) + .03));
+  box-shadow: 0 10px 30px -12px rgb(20 20 50 / .28), 0 1px 3px rgb(20 20 50 / .06);
 }
-.liquid-glass::before {           /* riflesso: una "goccia" di luce che scivola sul bordo superiore */
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(180deg, rgb(var(--glass-shine)), transparent 45%);
-}
-/* Browser senza backdrop-filter: vetro più opaco, così il testo resta leggibile */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .liquid-glass { background: rgb(var(--surface) / .96); }
+  .tab-bar { background: rgb(var(--surface)); }
 }
-
-/* Lente della voce attiva: scivola con un rimbalzo "liquido" (--nav-index lo imposta ui/nav.js) e si allunga mentre si muove */
-.nav-lens {
-  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 9999px; z-index: 0;
-  transform: translateX(calc(var(--nav-index, 0) * 100%));
-  transition: transform 520ms cubic-bezier(.34, 1.56, .64, 1);
-  background: rgb(var(--lens-bg));
+.nav-link {
+  position: relative; display: flex; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+  border-radius: 1.25rem; font-size: 0.6875rem; font-weight: 500; color: rgb(var(--muted)); -webkit-tap-highlight-color: transparent;
 }
-.nav-lens.is-moving { animation: lens-stretch 480ms cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes lens-stretch { 35% { scale: 1.08 .96; } }
-.nav-link svg { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
-.nav-link:active svg { transform: scale(.86); }
-.nav-link[aria-current="page"] svg .fill-when-active { fill: currentColor; fill-opacity: .2; }
-/* Pulsante "Aggiungi": bolla di vetro separata (come il pulsante accessorio della tab bar di iOS 26) */
-.add-action { transition: transform 200ms cubic-bezier(.34, 1.56, .64, 1); }
-.add-action:active { transform: scale(.9); }
+.nav-pill {
+  display: flex; height: 1.875rem; width: 3.25rem; align-items: center; justify-content: center; border-radius: 9999px;
+  transition: background-color 200ms cubic-bezier(.2,.8,.2,1), transform 200ms cubic-bezier(.2,.8,.2,1);
+}
+.nav-link:active .nav-pill { transform: scale(.9); }
+.nav-link[aria-current="page"] { color: rgb(var(--deep)); font-weight: 600; }
+.nav-link[aria-current="page"] .nav-pill { background: rgb(var(--brand) / .2); }
+.nav-link[aria-current="page"] svg .fill-when-active { fill: currentColor; fill-opacity: .22; }
+.nav-add {
+  margin-inline: auto; display: flex; height: 3rem; width: 3rem; align-items: center; justify-content: center; border-radius: 1.125rem;
+  background: rgb(var(--action)); color: rgb(var(--on-action));
+  box-shadow: 0 6px 16px -6px rgb(var(--brand) / .7);
+  transition: transform 200ms cubic-bezier(.34, 1.56, .64, 1), background-color 150ms;
+}
+.nav-add:hover { background: rgb(var(--brand-hover)); }
+.nav-add:active { transform: scale(.9); }
+[data-contrast="high"] .tab-bar { border-color: rgb(var(--muted) / .6); background: rgb(var(--surface)); }
 /* Con la tastiera aperta (ui/keyboard.js imposta data-keyboard su html) la barra sparisce SUBITO (nello stesso fotogramma in cui la pagina si
    restringe: così non si vede mai saltare sopra la tastiera) e non riceve tocchi; quando la tastiera si chiude risale con una breve animazione. */
 #main-nav { transition: transform 240ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease-out; }

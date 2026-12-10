@@ -54,23 +54,3 @@ test('scheda del giorno: titolo Oggi/Ieri/giorno, nomi e nota dell\'utente sempr
   assert.doesNotMatch(dayCardMarkup({ ...day, kcal: 1500, mood: null }, 1780, TODAY), /bg-danger|tone-icon/);
   assert.match(dayCardMarkup({ date: TODAY, kcal: 0, meals: [], mood: null, note: '' }, 1780, TODAY), /Ancora niente oggi/);
 });
-
-test('Ricette e pasti: tre gruppi (ricette, pasti salvati, alimenti tuoi), nomi escapati, gruppo vuoto con una spiegazione', async () => {
-  const { recipesMarkup } = await import('../src/ui/diary.js');
-  const recipe = { id: 'r1', name: 'Pesto <della> nonna', custom: true, per100g: { kcal: 200, protein: 5, carbs: 30, fat: 7 }, portions: [{ label: '1 porzione', grams: 250 }],
-    recipe: { cookedWeightG: 1000, servings: 4, ingredients: [{}, {}, {}] } };
-  const own = { id: 'c1', name: 'Torta della nonna', custom: true, per100g: { kcal: 380, protein: 6, carbs: 50, fat: 17 } };
-  const favorite = { id: 'f1', name: 'Colazione solita', mealId: 'breakfast', items: [{ kcal: 200, protein: 1, carbs: 1, fat: 1 }, { kcal: 140, protein: 1, carbs: 1, fat: 1 }] };
-  const html = recipesMarkup({ customFoods: [recipe, own], favorites: [favorite] });
-  assert.match(html, /Ricette · 1/);
-  assert.match(html, /Pesto &lt;della&gt; nonna/);
-  assert.match(html, /3 ingredienti · 500 kcal a porzione/);
-  assert.match(html, /2 alimenti · 340 kcal/);
-  assert.match(html, /380 kcal per 100 g/);
-  assert.match(html, /data-diary-edit="recipe" data-id="r1"/);
-  assert.match(html, /data-diary-add="favorite" data-id="f1"/);
-  assert.match(html, /data-diary-edit="custom" data-id="c1"/);
-  const empty = recipesMarkup({ customFoods: [], favorites: [] });
-  assert.equal((empty.match(/data-diary-add/g) ?? []).length, 0);
-  assert.match(empty, /«Nuova ricetta»/);
-});

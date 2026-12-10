@@ -3,7 +3,7 @@
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
-import { nameKey, parseQuery } from '../data/searchText.js';
+import { nameKey, parseQuery, wordsOf } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
 import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
@@ -11,15 +11,18 @@ import { foodSheetBack } from '../router.js';
 import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateFavoriteName } from '../validation.js';
-import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites } from '../log.js';
-import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS } from '../config.js';
+import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
+import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, FREQUENT_DAYS } from '../config.js';
 import { findCustomByBarcode } from '../customFood.js';
+import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, describeExtended, describeMacros } from './format.js';
+import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros } from './format.js';
+import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
+import { mountQuickAddPanel, openQuickAdd, leaveQuickAdd, isEditingQuick, quickTitle, openCopy, copyTitle } from './quickAddPanel.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, updateCustomFood, deleteCustomFood, restoreCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, restoreFavorite, updateFavorite, addFavoriteToMeal } from '../store.js';
 
@@ -50,8 +53,10 @@ let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (ri
 let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
 let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo), 'recipe' (la ricetta in corso, dietro il pulsante in alto),
-                        // 'custom' (un alimento tuo da creare, modificare o copiare) o 'favorite' (un pasto salvato da correggere)
-const EDITOR_VIEWS = ['recipe', 'custom', 'favorite'];   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
+                        // 'custom' (un alimento tuo da creare, modificare o copiare), 'favorite' (un pasto salvato da correggere),
+                        // 'quick' (solo calorie, o la correzione di un'aggiunta rapida) o 'copy' (copia il pasto da un altro giorno)
+const EDITOR_VIEWS = ['recipe', 'custom', 'favorite', 'quick', 'copy'];
+let recentsMode = 'recent';   // la scheda della lista sotto le scorciatoie: 'recent' (Recenti) o 'frequent' (Più usati); resta finché la pagina è aperta   // le viste che scrivono qualcosa: entrandoci si chiude un alimento scelto
 let picking = false;    // la vista 'add' è aperta per scegliere un INGREDIENTE della ricetta: stessa ricerca, ma ogni «aggiungi» va nella ricetta e non nel pasto (vedi startPicking)
 let addScroll = 0;      // lo scorrimento della vista 'add' mentre si guarda 'meal' o 'recipe': tornando si riprende
 
@@ -92,15 +97,16 @@ function usage() {
   return { ids: recent.map(item => item.foodId), grams: new Map(recent.map(item => [item.foodId, item.grams])) };
 }
 
-let typedQuantity = { grams: null, count: null };   // la quantità scritta nella ricerca ("100g di pasta", "2 uova"), se c'è
+let typedQuantity = { grams: null, count: null, serving: null };   // la quantità scritta nella ricerca ("100g di pasta", "2 uova"), se c'è
 
 /** I grammi che la ricerca ha scritto per questo alimento: "100g di pasta" = 100 g; "2 uova" = 2 volte la porzione di un uovo (se l'alimento ha una porzione a pezzi).
  *  null se non si è scritta nessuna quantità o non si applica. */
 function typedServing(food) {
-  const { grams, count } = typedQuantity;
+  const { grams, count, serving } = typedQuantity;
   if (grams) return { grams, label: null };
   if (count && food.portions?.length) {
-    const [first] = food.portions;
+    // «2 fette di pizza»: la porzione che si chiama come il contenitore scritto (la fetta, non la pizza intera); se non c'è, la prima.
+    const first = (serving && food.portions.find(portion => wordsOf(portion.label).some(word => word.startsWith(serving)))) || food.portions[0];
     const unit = first.grams / (Number(/^\d+/.exec(first.label)?.[0]) || 1);          // "2 fette · 29 g" = 14,5 g a fetta
     const total = Math.round(count * unit * 10) / 10;
     if (total >= LIMITS.grams.min && total <= LIMITS.grams.max) return { grams: total, label: null };
@@ -114,8 +120,8 @@ function proposal(food, use) {
   return { food: flat, ...(typedServing(flat) ?? defaultServing(flat, use.grams.get(flat.id))) };
 }
 
-/** "1 tazza / bicchiere · 200 g · 92 kcal", oppure "150 g · 69 kcal" se i grammi non sono una porzione. */
-const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${formatGrams(grams)} g · ${formatInt(nutrientsFor(food, grams).kcal)} kcal`;
+/** "1 tazza / bicchiere · 200 ml · 92 kcal", oppure "150 g · 69 kcal" se i grammi non sono una porzione: sempre con l'unità dell'alimento (g, o ml per una bevanda). */
+const servingText = ({ food, grams, label }) => `${label ? `${label} · ` : ''}${formatAmount(grams, food)} · ${formatInt(nutrientsFor(food, grams).kcal)} kcal`;
 
 // ---------- "+" delle righe: un tocco aggiunge la porzione scritta nella riga (toccare la riga, invece, apre il pannello) ----------
 let justAdded = null;      // id della voce appena aggiunta con "+": il suo "+" resta una spunta per un momento
@@ -149,26 +155,31 @@ const readGrams = () => {
 /** Cosa dice il «+» di una riga (e il suo nome per chi usa un lettore di schermo): mentre si sceglie un ingrediente, che va nella ricetta. */
 const addVerb = () => (picking ? 'Aggiungi alla ricetta' : 'Aggiungi subito');
 
-/** Un ingrediente nella ricetta in corso, con "Annulla" (toglie proprio quella voce). false, con un messaggio, se la ricetta ha già il massimo di ingredienti. */
+/** Un ingrediente nella ricetta in corso. null, con un messaggio, se la ricetta ha già il massimo di ingredienti; altrimenti { message, undo } (toglie proprio quella voce). */
 function addToRecipe(food, grams) {
   const item = addIngredient(food, grams);
   if (!item) {
     flashStatus($('food-undo'), `La ricetta ha già ${LIMITS.recipe.maxIngredients} ingredienti: togline uno per aggiungerne altri.`, 4000);
-    return false;
+    return null;
   }
   renderRecipeBars();                                    // il conteggio della barra «Torna alla ricetta»
-  showUndo($('food-undo'), `${food.name} aggiunto alla ricetta`, () => { removeIngredient(item); renderRecipeBars(); });
-  return true;
+  return { message: `${food.name} aggiunto alla ricetta`, undo: () => { removeIngredient(item); renderRecipeBars(); } };
 }
 
 /** Aggiunge (al pasto, o alla ricetta mentre se ne sceglie un ingrediente) e offre subito "Annulla". `meal` e `day` si leggono ORA: il toast può essere premuto più tardi.
- *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. */
+ *  true se ha aggiunto: i chiamanti mettono la spunta sul «+» e chiudono il picker solo allora. Se era il prodotto letto con la fotocamera, la serie va avanti (followScan). */
 function addWithUndo(food, grams) {
-  if (picking) return addToRecipe(food, grams);
-  const meal = currentMeal;
-  const day = currentDay;
-  const entry = addFood(meal, food, grams, day);
-  showUndo($('food-undo'), `${food.name} aggiunto`, () => removeFood(meal, entry.id, day));
+  let added;
+  if (picking) added = addToRecipe(food, grams);
+  else {
+    const meal = currentMeal;
+    const day = currentDay;
+    const entry = addFood(meal, food, grams, day);
+    added = { message: `${food.name} aggiunto`, undo: () => removeFood(meal, entry.id, day) };
+  }
+  if (!added) return false;
+  showUndo($('food-undo'), added.message, added.undo);
+  followScan(food, added);
   return true;
 }
 
@@ -222,7 +233,7 @@ async function showResults() {
   barcodeNote = '';
   if (barcodeCode) return showBarcode(token, barcodeCode);   // un codice a barre scritto o incollato: niente ricerca per nome
   const parsed = parseQuery(text);                       // "una mela" -> mela; "100g di pasta" -> pasta e 100 g; "2 uova" -> uova e 2 pezzi
-  typedQuantity = { grams: parsed.grams, count: parsed.count };
+  typedQuantity = { grams: parsed.grams, count: parsed.count, serving: parsed.serving ?? null };
   let query = parsed.text;                               // ciò che si cerca davvero: il testo ripulito, o il suo refuso corretto
   const used = new Set(usage().ids);                     // gli alimenti registrati di recente: a parità vengono prima
   let curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
@@ -261,7 +272,7 @@ async function showResults() {
  *  trovato = una riga come le altre (con il «+»); non trovato = una riga che dice perché (cifra sbagliata, prodotto che non c'è, dizionario non disponibile) e, sotto,
  *  l'alimento tuo da creare. Il «null» di bigDictionary.find vale «non c'è» solo se il dizionario è pronto: barcodeOutcome guarda lo stato. */
 async function showBarcode(token, code) {
-  typedQuantity = { grams: null, count: null };
+  typedQuantity = { grams: null, count: null, serving: null };
   results = [];
   bigResults = [];
   bigTotal = 0;
@@ -287,6 +298,12 @@ async function showBarcode(token, code) {
   bigTotal = bigResults.length;
   bigState = outcome === 'unavailable' ? 'failed' : 'ready';
   renderResults();
+  // Letto con la fotocamera e non nel dizionario: dritti ad «Alimento tuo» con il codice già scritto (una volta sola: tornando indietro restano l'elenco e la riga «Crea…»).
+  if (view === 'add' && notFoundOpened !== code && scanFollowUp(outcome, series.isFromCamera(code)) === 'create') {
+    notFoundOpened = code;
+    openCustomFoodEditor({ barcode: code, note: notFoundNote(code) });
+    setView('custom');
+  }
 }
 
 /** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto e si avvisa. */
@@ -418,7 +435,7 @@ function renderResults() {
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-2"><span class="min-w-0 truncate">${food.big ? esc(food.label) : esc(food.name)}${matched ? `<span class="text-muted"> · ${esc(matched.label)}</span>` : ''}${food.matchedAlias && !matched ? `<span class="text-muted"> · ${esc(food.matchedAlias)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
           <span class="block truncate text-xs text-muted">${food.big && food.brand && bigBrand === null ? `<span class="font-semibold">${esc(food.brand)}</span> · ` : ''}${esc(servingText(offer))}</span>
-          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per 100 g</span>` : ''}
+          ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per ${per100Label(food)}</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
       ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
@@ -458,9 +475,19 @@ const sortedFavorites = () => [...getState().favorites].sort((a, b) => Number(b.
 function renderQuick() {
   // I recenti di questo pasto vengono per primi (la colazione propone prima ciò che di solito si mangia a colazione).
   // Contano i giorni a partire da quello aperto all'indietro: su un giorno passato non si vede mai il "futuro".
-  const recents = recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, RECENT_DAYS, currentMeal)
+  // «Più usati»: i più registrati negli ultimi FREQUENT_DAYS giorni in qualsiasi pasto (gli stessi giorni a ritroso). Le schede si vedono solo se le liste sono diverse.
+  const listOf = (days, mealId) => recentFoods(getState().logs, RECENT_FOODS_SHOWN, currentDay, days, mealId)
     .map(item => ({ item, food: foodById(item.foodId) }))
     .filter(({ food }) => food);                                     // un alimento personale eliminato non si propone più
+  const recentList = listOf(RECENT_DAYS, currentMeal);
+  const frequentList = listOf(FREQUENT_DAYS, null);
+  const sameLists = recentList.map(({ item }) => item.foodId).join() === frequentList.map(({ item }) => item.foodId).join();
+  const mode = sameLists || recentList.length === 0 ? 'frequent' : recentsMode;
+  const recents = mode === 'frequent' ? frequentList : recentList;
+  const tabs = $('food-recents-tabs');
+  tabs.classList.toggle('hidden', sameLists || recentList.length === 0);
+  tabs.innerHTML = choiceMarkup('food-recents-mode', [{ id: 'recent', label: 'Recenti' }, { id: 'frequent', label: 'Più usati' }], mode, 'segmented');
+  tabs.setAttribute('aria-label', 'Alimenti da riproporre');
   // Come le righe dei risultati: toccare la riga apre il pannello con la porzione dell'ultima volta, il "+" la aggiunge subito.
   $('food-recents').innerHTML = recents.map(({ item, food }) => {
     const offer = { food, ...defaultServing(food, item.grams) };
@@ -483,6 +510,7 @@ function renderQuick() {
   $('food-recents-block').classList.toggle('hidden', recents.length === 0);
   $('food-favorites-block').classList.toggle('hidden', favorites.length === 0);
   $('food-quick').classList.toggle('hidden', $('food-search').value.trim() !== '' || (recents.length === 0 && count === 0 && favorites.length === 0));
+  $('food-shortcuts').classList.toggle('hidden', picking || $('food-search').value.trim() !== '');   // solo calorie, da un altro giorno: non con una ricetta né cercando
 }
 
 // ---------- Picker: nuova aggiunta (selected) o modifica dei grammi di una voce già aggiunta (editing) ----------
@@ -503,13 +531,24 @@ function revealChosenVariant() {
   row.scrollLeft += offset - (row.clientWidth - chip.offsetWidth) / 2;
 }
 
-/** Chip delle porzioni a pezzi dell'alimento (nessuno = contenitore vuoto = nascosto). Il tocco imposta i grammi. */
-function renderPortions(food) {
-  $('food-portions').innerHTML = (food?.portions ?? []).map(portion => `<button type="button" data-portion-grams="${portion.grams}" aria-pressed="false"
-      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(portion.label)} · ${formatGrams(portion.grams)} g</button>`).join('');
+/** Chip delle porzioni a pezzi dell'alimento (nessuno = contenitore vuoto = nascosto). Il tocco imposta i grammi (o i ml). `unitSource` = chi dice l'unità
+ *  (l'alimento, o in modifica la voce del diario: l'alimento può non esserci più). */
+let portionList = [];        // le porzioni mostrate ora
+let activePortion = null;    // la porzione su cui contano «−» e «+»: l'ultima toccata, o quella di cui la quantità scritta è un multiplo, o la prima
+function renderPortions(food, unitSource = food) {
+  portionList = food?.portions ?? [];
+  activePortion = null;
+  $('food-portions').innerHTML = portionList.map((portion, index) => `<button type="button" data-portion-grams="${portion.grams}" data-portion-index="${index}" aria-pressed="false"
+      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(portion.label)} · ${formatAmount(portion.grams, unitSource)}</button>`).join('');
 }
 
-/** Evidenzia il chip che corrisponde ai grammi scritti. */
+/** La porzione su cui contare: quella scelta col tocco; altrimenti quella di cui la quantità è un multiplo tondo (2 uova = 120 g); altrimenti la prima. */
+function countingPortion(grams) {
+  if (activePortion && portionList.includes(activePortion)) return activePortion;
+  return portionList.find(portion => portionCount(grams, portion.grams).exact) ?? portionList[0] ?? null;
+}
+
+/** Evidenzia il chip che corrisponde ai grammi scritti e aggiorna la riga «2 × fetta (9 g)» con − e +. */
 function markPortions(grams) {
   $('food-portions').querySelectorAll('[data-portion-grams]').forEach(chip => {
     const on = Number(chip.dataset.portionGrams) === grams;
@@ -517,6 +556,47 @@ function markPortions(grams) {
     chip.classList.toggle('!bg-action', on);
     chip.classList.toggle('!text-on-action', on);
   });
+  const portion = countingPortion(grams);
+  $('food-count').classList.toggle('hidden', !portion);
+  $('food-count').classList.toggle('flex', Boolean(portion));
+  if (!portion) return;
+  const { count, exact } = grams ? portionCount(grams, portion.grams) : { count: 0, exact: false };
+  const amount = formatAmount(portion.grams, unitSourceNow());
+  const one = portion.label.replace(/^1 (?=\S)/, '');                  // «3 × fetta», non «3 × 1 fetta»; «2 × 5 cracker» resta com'è
+  $('food-count-text').textContent = grams ? `${exact ? '' : 'circa '}${formatPortionCount(count)} × ${one} (${amount})` : `${portion.label} = ${amount}`;
+  $('food-count-minus').disabled = !grams || count <= 0.5;
+  $('food-count-minus').setAttribute('aria-label', `Mezza porzione o una porzione in meno: ${portion.label}`);
+  $('food-count-plus').setAttribute('aria-label', `Una porzione in più: ${portion.label}`);
+}
+
+/** «½», «1½», «2», «1,3»: il numero di porzioni come si dice. */
+function formatPortionCount(count) {
+  const whole = Math.floor(count);
+  if (count - whole === 0.5) return whole === 0 ? '½' : `${whole}½`;
+  return formatGrams(count);
+}
+
+/** «−» o «+» sulle porzioni: la quantità diventa il nuovo numero di porzioni per i grammi (o ml) di una. */
+function stepPortions(direction) {
+  const grams = readGrams();
+  const portion = countingPortion(grams);
+  if (!portion) return;
+  const { count } = grams ? portionCount(grams, portion.grams) : { count: 0 };
+  const next = Math.round(stepPortionCount(count, direction) * portion.grams * 10) / 10;
+  if (next < LIMITS.grams.min || next > LIMITS.grams.max) return;
+  activePortion = portion;
+  $('food-grams').value = next;
+  showPreview();
+}
+
+/** Chi dice l'unità adesso: la voce in modifica, oppure l'alimento scelto (per un gruppo il tipo scelto). */
+const unitSourceNow = () => (editing ? editing.entry : selected ? chosenFood() : null);
+
+/** Il «g» o «ml» accanto alla quantità, e il suo nome per chi usa un lettore di schermo. */
+function syncUnit() {
+  const source = unitSourceNow();
+  $('food-grams-unit').textContent = unitOf(source);
+  $('food-grams').setAttribute('aria-label', unitName(source));
 }
 
 /** Il pulsante principale dice "Aggiorna" in modifica e «Aggiungi alla ricetta» mentre si sceglie un ingrediente; "Annulla modifica" compare solo in modifica. */
@@ -537,7 +617,9 @@ function showCustomActions(food) {
   const show = Boolean(food) && !food.recipe;
   $('food-custom-actions').classList.toggle('hidden', !show);
   if (!show) return;
-  $('food-custom-note').textContent = !food.custom ? 'Valori sbagliati?' : getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo';
+  // Un piatto comune dice da dove vengono i suoi valori (dishes.js): misurati dal CREA o stimati da una ricetta tipica. «Copia e correggi» resta accanto.
+  $('food-custom-note').textContent = food.custom ? (getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo')
+    : food.source?.startsWith('CREA') ? 'Valori misurati (tabelle CREA)' : food.source === 'ricetta' ? 'Stima da una ricetta tipica' : 'Valori sbagliati?';
   $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
   $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
 }
@@ -546,7 +628,8 @@ function showPicker({ title, food, grams }) {
   $('food-selected').textContent = title;
   $('food-grams').value = grams;
   renderVariants(food);
-  renderPortions(variantFood(food, variantId));          // per un gruppo: le porzioni del tipo scelto
+  renderPortions(variantFood(food, variantId), editing ? editing.entry : variantFood(food, variantId));   // per un gruppo: le porzioni del tipo scelto
+  syncUnit();
   syncPicker();
   showRecipeActions(editing || picking ? null : food);   // non si corregge una ricetta mentre si cambiano i grammi di una voce del diario, o mentre se ne sceglie un'altra come ingrediente
   showCustomActions(editing || picking || hasVariants(food) ? null : food);   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
@@ -613,8 +696,11 @@ function startEdit(entryId) {
 function renderEntries() {
   const entries = dayLog()[currentMeal] ?? [];
   $('food-entries').innerHTML = entries.map(e => `<li class="flex items-center gap-3 rounded-xl bg-tint/60 px-4 py-2.5${editing?.entry.id === e.id ? ' ring-2 ring-brand/40' : ''}">
-      <button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica i grammi di ${esc(e.name)}, ora ${formatGrams(e.grams)} g"
-        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatGrams(e.grams)} g</span></button>
+      ${isQuickEntry(e)                                     // un'aggiunta rapida non ha grammi: il tocco apre «Solo calorie» per correggerla
+        ? `<button type="button" data-edit-quick-id="${esc(e.id)}" aria-label="Correggi ${esc(e.name)}, aggiunta rapida"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">solo kcal</span></button>`
+        : `<button type="button" data-edit-entry-id="${esc(e.id)}" aria-label="Modifica la quantità di ${esc(e.name)}, ora ${formatAmount(e.grams, e)}"
+        class="min-h-11 min-w-0 flex-1 truncate text-left text-sm">${esc(e.name)} · <span class="font-semibold text-deep">${formatAmount(e.grams, e)}</span></button>`}
       <span class="text-sm font-bold">${formatInt(e.kcal)} kcal</span>
       <button type="button" data-entry-id="${esc(e.id)}" aria-label="Rimuovi ${esc(e.name)}" class="h-11 w-11 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></li>`).join('')
     || '<li class="text-sm text-muted">Nessun alimento aggiunto</li>';
@@ -654,12 +740,14 @@ function renderRecipeBars() {
   $('food-recipe-bar').classList.toggle('hidden', view !== 'recipe');
   $('food-custom-bar').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-bar').classList.toggle('hidden', view !== 'favorite');
+  $('food-quick-bar').classList.toggle('hidden', view !== 'quick');
 }
 
 /** Il titolo del foglio: il pasto (e il giorno, se non è oggi); mentre si sceglie un ingrediente o si scrive la ricetta, dice quello. */
 function syncTitle() {
   const label = MEALS.find(meal => meal.id === currentMeal).label;
   $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : view === 'custom' ? customFoodTitle() : view === 'favorite' ? favoriteTitle()
+    : view === 'quick' ? quickTitle() : view === 'copy' ? copyTitle()
     : picking ? 'Scegli un ingrediente'
     : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
 }
@@ -682,10 +770,14 @@ function applyView(next) {
   $('food-recipe-view').classList.toggle('hidden', view !== 'recipe');
   $('food-custom-view').classList.toggle('hidden', view !== 'custom');
   $('food-favorite-view').classList.toggle('hidden', view !== 'favorite');
+  $('food-quick-view').classList.toggle('hidden', view !== 'quick');
+  $('food-copy-view').classList.toggle('hidden', view !== 'copy');
+  $('food-copy-view').classList.toggle('flex', view === 'copy');
   $('food-search').classList.toggle('hidden', !add);
   $('food-search-row').classList.toggle('hidden', !add);
   $('food-scan').classList.toggle('hidden', !canScanBarcodes());   // la fotocamera c'è solo nell'app Android: nel browser il codice si scrive
   $('food-meal-back').classList.toggle('hidden', add);
+  syncScanNext();
   $('food-meal-back-label').textContent = view === 'meal' ? 'Aggiungi altri alimenti' : 'Torna agli alimenti';
   syncTitle();
   syncRecipeEntry();
@@ -713,6 +805,11 @@ function showAddView() {
   if (view === 'recipe') leaveRecipeEditor();
   if (view === 'custom') leaveCustomFoodEditor();       // non salvato: l'alimento (se si modificava) resta com'era
   if (view === 'favorite') leaveFavoriteEditor();       // idem per il pasto salvato
+  if (view === 'quick') {
+    const fromMeal = isEditingQuick();                  // si correggeva una voce del pasto: si torna lì
+    leaveQuickAdd();
+    if (fromMeal) { setView('meal'); return; }
+  }
   setView('add');
 }
 
@@ -824,6 +921,52 @@ const SCAN_MESSAGES = {
   unknown: 'Questo non è il codice a barre di un prodotto: scrivi il codice nella ricerca.',
 };
 
+// ---------- Scansione in serie (scanSeries.js): dopo il prodotto letto e aggiunto, «Scansiona il prossimo»; poi la fotocamera si riapre da sola fino a «Fine» ----------
+
+const series = createScanSeries();
+let notFoundOpened = null;   // il codice letto e non trovato per cui si è già aperto «Alimento tuo» (non si riapre a ogni ridisegno)
+let seriesUndo = null;       // l'ultimo prodotto aggiunto in serie ({ message, undo }): il suo «Annulla» va nella finestra della fotocamera, perché la pagina sotto non si vede
+const SERIES_REOPEN_MS = 350;   // la spunta sul «+» si vede un attimo prima che la fotocamera copra la pagina
+
+/** «Scansiona il prossimo prodotto»: c'è nella vista Aggiungi dopo aver aggiunto un prodotto letto, e durante la serie. */
+function syncScanNext() {
+  $('scan-next').classList.toggle('hidden', !(canScanBarcodes() && view === 'add' && (series.active || series.count > 0)));
+}
+
+/** Si è aggiunto `food`: se è il prodotto appena letto la serie lo conta, e propone il prossimo (la prima volta) o riapre la fotocamera (serie partita). */
+function followScan(food, added) {
+  const next = series.added(food);
+  if (next === 'offer') syncScanNext();
+  if (next !== 'reopen') return;
+  seriesUndo = added;
+  setTimeout(() => { if ($('food-dialog').open && !isScanning() && series.active) startScan(); }, SERIES_REOPEN_MS);
+}
+
+/** La finestra della fotocamera: in serie dice quanti prodotti sono stati aggiunti, ha l'«Annulla» dell'ultimo e «Fine» al posto di «Annulla». */
+function showScanSeries() {
+  const inSeries = series.active;
+  $('scan-title').textContent = inSeries ? 'Inquadra il prossimo prodotto' : 'Inquadra il codice a barre';
+  $('scan-cancel').textContent = inSeries ? 'Fine' : 'Annulla';
+  $('scan-series').textContent = inSeries ? seriesStatus(series.count) : '';
+  $('scan-series').classList.toggle('hidden', !inSeries);
+  $('scan-undo').textContent = '';
+  const last = seriesUndo;
+  seriesUndo = null;
+  if (inSeries && last) {
+    showUndo($('scan-undo'), last.message, () => {
+      last.undo();
+      series.undone();
+      $('scan-series').textContent = seriesStatus(series.count);
+    });
+  }
+}
+
+/** «Scansiona il prossimo prodotto»: parte la serie (il prodotto appena aggiunto è il primo). */
+function startSeries() {
+  series.start();
+  startScan();
+}
+
 const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
 const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
 const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
@@ -868,11 +1011,13 @@ async function flipScanTorch() {
 }
 
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
- *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla». */
+ *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla» («Fine» in serie). */
 async function startScan() {
   if (isScanning()) return;
   const status = $('food-scan-status');
   status.textContent = '';
+  notFoundOpened = null;
+  showScanSeries();
   const scanDialog = $('scan-dialog');
   resetScanControls();
   const slow = setTimeout(() => { $('scan-hint').textContent = SCAN_HINT_SLOW; }, SCAN_SLOW_MS);
@@ -887,10 +1032,18 @@ async function startScan() {
   resetScanControls();
   document.documentElement.classList.remove('scanning');
   if (scanDialog.open) scanDialog.close();
+  $('scan-undo').textContent = '';
   if (!$('food-dialog').open) return;                    // il foglio si è chiuso nel frattempo
+  if (result.status !== 'scanned' && series.active) {     // «Fine», indietro, permesso negato: la serie finisce e si dice quanti prodotti sono entrati
+    const summary = seriesSummary(series.end());
+    syncScanNext();
+    status.textContent = SCAN_MESSAGES[result.status] ?? summary;
+    return;
+  }
   if (result.status === 'scanned') {
     const code = scannedBarcode(result.barcode);
     if (!code) { status.textContent = SCAN_MESSAGES.unknown; return; }
+    series.scanned(code);
     if (view !== 'add') applyView('add');
     $('food-search').value = code;
     forceRaw = '';
@@ -923,6 +1076,7 @@ export function mountFoodPanel() {
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
+  $('scan-next').addEventListener('click', startSeries);
   $('scan-cancel').addEventListener('click', () => cancelBarcodeScan());
   $('scan-zoom').addEventListener('click', pickScanZoom);
   $('scan-torch').addEventListener('click', flipScanTorch);
@@ -972,6 +1126,18 @@ export function mountFoodPanel() {
     },
     onDeleted: id => { setView('add'); deleteFavoriteWithUndo(id); },
   });
+  // Solo calorie e Da un altro giorno (2026-12-08): le scorciatoie in cima, e la riga di un'aggiunta rapida nel pasto per correggerla.
+  mountQuickAddPanel({
+    mealId: () => currentMeal,
+    date: () => currentDay,
+    onDone: ({ message, undo, back }) => {
+      setView(back);
+      showUndo($('food-undo'), message, undo);
+    },
+  });
+  $('quick-add-open').addEventListener('click', () => { openQuickAdd(); setView('quick'); $('quick-form').elements.kcal.focus(); });
+  $('copy-day-open').addEventListener('click', () => { openCopy(); setView('copy'); });
+  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
   $('recipe-new').addEventListener('click', openNewRecipe);
@@ -1014,6 +1180,7 @@ export function mountFoodPanel() {
   $('food-variants').addEventListener('change', event => {
     variantId = event.target.value;
     renderPortions(chosenFood());
+    syncUnit();
     showPreview();
   });
 
@@ -1021,9 +1188,12 @@ export function mountFoodPanel() {
   $('food-portions').addEventListener('click', event => {
     const chip = event.target.closest('[data-portion-grams]');
     if (!chip) return;
+    activePortion = portionList[Number(chip.dataset.portionIndex)] ?? null;   // «−» e «+» contano su questa
     $('food-grams').value = chip.dataset.portionGrams;
     showPreview();
   });
+  $('food-count-minus').addEventListener('click', () => stepPortions(-1));
+  $('food-count-plus').addEventListener('click', () => stepPortions(1));
 
   $('food-recents').addEventListener('click', event => {
     const add = event.target.closest('[data-recent-add-id]');
@@ -1061,7 +1231,7 @@ export function mountFoodPanel() {
       closePicker();
       if (grams !== entry.grams) {
         const previous = updateEntry(mealId, entry.id, grams, day);
-        if (previous) showUndo($('food-undo'), `${previous.name}: ${formatGrams(previous.grams)} g → ${formatGrams(grams)} g`, () => replaceEntry(mealId, previous, day));
+        if (previous) showUndo($('food-undo'), `${previous.name}: ${formatAmount(previous.grams, previous)} → ${formatAmount(grams, previous)}`, () => replaceEntry(mealId, previous, day));
       }
       renderEntries();
       return;
@@ -1111,6 +1281,12 @@ export function mountFoodPanel() {
   $('food-entries').addEventListener('click', event => {
     const edit = event.target.closest('[data-edit-entry-id]');
     if (edit) { startEdit(edit.dataset.editEntryId); pickerOpener = `[data-edit-entry-id="${CSS.escape(edit.dataset.editEntryId)}"]`; return; }
+    const editQuick = event.target.closest('[data-edit-quick-id]');
+    if (editQuick) {
+      const entry = (dayLog()[currentMeal] ?? []).find(e => e.id === editQuick.dataset.editQuickId);
+      if (entry) { openQuickAdd(entry); setView('quick'); }
+      return;
+    }
     const button = event.target.closest('[data-entry-id]');
     if (!button) return;
     const meal = currentMeal;
@@ -1137,6 +1313,7 @@ export function openFoodPanel(mealId) {
   leaveRecipeEditor();                                   // una modifica di ricetta lasciata a metà si butta; una ricetta nuova resta come bozza (il pulsante «Ricetta» dirà «Riprendi»)
   leaveCustomFoodEditor();                               // un alimento tuo o un pasto salvato lasciati a metà: si riparte da capo
   leaveFavoriteEditor();
+  leaveQuickAdd();
   syncSearchLabels();
   closePicker();
   addScroll = 0;
@@ -1145,6 +1322,10 @@ export function openFoodPanel(mealId) {
   forceRaw = '';                                         // ogni apertura riparte con la correzione attiva
   $('food-undo').textContent = '';
   $('food-scan-status').textContent = '';
+  series.reset();                                        // una serie non sopravvive alla chiusura del foglio
+  seriesUndo = null;
+  notFoundOpened = null;
+  syncScanNext();
   $('favorite-error').textContent = '';
   $('favorite-form').reset();
   // Il dizionario grande si carica ora, in un Worker: quando si scrive è già pronto. Se non riesce (o quando riesce) il suggerimento a ricerca vuota si aggiorna.
@@ -1157,7 +1338,7 @@ export function openFoodPanel(mealId) {
 }
 
 /**
- * Apre il foglio (sul pasto `mealId` del giorno mostrato) già su una cosa precisa: è come la usa la scheda «Ricette e pasti» del Diario.
+ * Apre il foglio (sul pasto `mealId` del giorno mostrato) già su una cosa precisa: è come la usa la pagina Ricette (ui/recipesPage.js).
  *   { kind: 'food', id }           = l'alimento (una ricetta o un alimento tuo) scelto, con la sua porzione: si correggono i grammi e si aggiunge
  *   { kind: 'favorite', id }       = il pasto salvato aggiunto tutto, con «Annulla» (come toccarlo nel foglio)
  *   { kind: 'recipe', id }         = la ricetta da correggere; senza id una ricetta nuova

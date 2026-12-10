@@ -10,6 +10,12 @@ test('parseQuery: gli articoli iniziali si tolgono; «un», «uno» e «una» va
   assert.deepEqual(parseQuery('Un uovo'), { text: 'uovo', grams: null, count: 1 });
   assert.deepEqual(parseQuery('uno yogurt'), { text: 'yogurt', grams: null, count: 1 });
   assert.deepEqual(parseQuery('il pane'), { text: 'pane', grams: null, count: null });
+  // il contenitore davanti a «di» non è il cibo: «un piatto di carbonara» cerca la carbonara; «fette biscottate» resta com'è
+  assert.deepEqual(parseQuery('un piatto di carbonara'), { text: 'carbonara', grams: null, count: 1, serving: 'piat' });
+  assert.deepEqual(parseQuery('2 fette di torta di mele'), { text: 'torta di mele', grams: null, count: 2, serving: 'fett' });
+  assert.deepEqual(parseQuery('una porzione di lasagne'), { text: 'lasagne', grams: null, count: 1, serving: 'porz' });
+  assert.deepEqual(parseQuery('fette biscottate'), { text: 'fette biscottate', grams: null, count: null });
+  assert.deepEqual(parseQuery('bicchiere di vino rosso'), { text: 'vino rosso', grams: null, count: null, serving: 'bicc' });
   assert.deepEqual(parseQuery("l'acqua"), { text: 'acqua', grams: null, count: null });
   assert.deepEqual(parseQuery('la molisana'), { text: 'molisana', grams: null, count: null });
   assert.deepEqual(parseQuery('gli spaghetti'), { text: 'spaghetti', grams: null, count: null });

@@ -1,15 +1,15 @@
 // Service Worker di Fitkia. Cambia VERSION a ogni release: è ciò che fa arrivare gli aggiornamenti agli utenti.
-const VERSION = 'v37';
+const VERSION = 'v43';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './app.css', './privacy.html',
   './src/main.js', './src/config.js', './src/nutrition.js', './src/validation.js',
-  './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/recipes.js', './src/customFood.js', './src/backup.js','./src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/progress.js', './src/diaryDays.js', './src/ui/settingsNav.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js', './src/data/searchText.js', './src/data/spelling.js', './src/data/portions.js', './src/data/barcode.js','./src/data/foodIndex.js', './src/data/bigDictionary.js', './src/data/foodsWorker.js',
-  './src/ui/onboarding.js', './src/ui/dashboard.js', './src/ui/meals.js', './src/ui/foodPanel.js', './src/ui/recipePanel.js', './src/ui/customFoodPanel.js', './src/ui/favoritePanel.js', './src/ui/backGuard.js','./src/meta.js', './src/ui/notices.js', './src/native.js', './src/keyboard.js', './src/ui/keyboard.js', './src/reminders.js', './src/ui/reminders.js',
+  './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/recipes.js', './src/customFood.js', './src/units.js', './src/backup.js','./src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/progress.js', './src/diaryDays.js', './src/ui/settingsNav.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js', './src/data/dishes.js', './src/data/dishesItaly.js', './src/data/searchText.js', './src/data/spelling.js', './src/data/portions.js', './src/data/barcode.js','./src/data/foodIndex.js', './src/data/bigDictionary.js', './src/data/foodsWorker.js',
+  './src/ui/onboarding.js', './src/ui/dashboard.js', './src/ui/meals.js', './src/ui/foodPanel.js', './src/ui/recipePanel.js', './src/ui/customFoodPanel.js', './src/ui/favoritePanel.js', './src/ui/quickAddPanel.js', './src/ui/backGuard.js','./src/meta.js', './src/ui/notices.js', './src/native.js', './src/keyboard.js', './src/ui/keyboard.js', './src/reminders.js', './src/ui/reminders.js',
   './src/journal.js', './src/export.js', './src/pdf.js', './src/ui/journal.js', './src/ui/export.js', './src/ui/appearance.js', './src/labelPhoto.js', './src/ui/labelPhoto.js',
-  './src/nutrientGoals.js', './src/stats.js', './src/ui/stats.js',
+  './src/nutrientGoals.js', './src/stats.js', './src/ui/stats.js', './src/scanSeries.js', './src/library.js', './src/ui/recipesPage.js',
   './assets/icon-192.png', './assets/icon-512.png', './assets/apple-touch-icon.png', './assets/favicon-32x32.png',
 ];
 

@@ -225,6 +225,20 @@ export function extractExtended(fields, { protein, carbs, fat }) {
   return Object.fromEntries(Object.entries(rounded).filter(([key]) => !wrong.includes(key)));
 }
 
+// Uno zero che non può essere vero: chi compila Open Food Facts a volte scrive 0 per «non lo so» (miele con 0 g di zuccheri, croissant con 0 g di saturi).
+// Con tanti carboidrati gli zuccheri sono quasi sempre più di 0 (tranne nei prodotti senza zuccheri, con i polioli); con tanti grassi lo stesso vale per i saturi.
+// In quei casi lo zero diventa «sconosciuto»: meglio nessun dato che un dato sbagliato. Riso e farine (0,2-1 g veri) perdono il dato, nessuno lo ottiene falso.
+const ZERO_SUGARS_MAX_CARBS = 20, ZERO_SATFAT_MAX_FAT = 5;
+const SUGAR_FREE = /senza zucchero|senza zuccheri|zero zucchero|zero zuccheri|sugar.?free|no sugar|0 ?% zucc/i;
+
+/** I nuovi valori senza gli zeri che non possono essere veri (vedi sopra). `name` è il nome del prodotto, `carbs` e `fat` i suoi macro per 100 g. */
+export function dropPlaceholderZeros(extended, { name = '', carbs, fat }) {
+  const out = { ...extended };
+  if (out.sugarsG === 0 && carbs > ZERO_SUGARS_MAX_CARBS && !SUGAR_FREE.test(name)) delete out.sugarsG;
+  if (out.satFatG === 0 && fat > ZERO_SATFAT_MAX_FAT) delete out.satFatG;
+  return out;
+}
+
 /**
  * Da una riga dell'esportazione (valori testuali con i nomi delle sue colonne) a una voce del dizionario, oppure il motivo dello scarto.
  * @returns {{ ok: true, candidate: object } | { ok: false, reason: string }}
@@ -250,7 +264,7 @@ export function buildCandidate(fields) {
   const brand = cleanBrand(fields.brands);
   const grams = servingOf(fields);
   return { ok: true, candidate: { code, name, brand, kcal, protein, carbs, fat, serving: (grams * kcal) / 100 > MAX_SERVING_KCAL ? 0 : grams,
-    flags: nutrition.flags, ...extractExtended(fields, { protein, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
+    flags: nutrition.flags, ...dropPlaceholderZeros(extractExtended(fields, { protein, carbs, fat }), { name, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
 }
 
 /** Un prodotto con più codici (formati diversi, ristampe) è una voce sola: si tiene la più popolare. Poi ordine per punteggio e tetto. */
@@ -712,4 +726,70 @@ export function summarizeDiscarded(discarded, examples = 5) {
   }
   return [...byReason].sort((a, b) => b[1].length - a[1].length)
     .map(([reason, rows]) => ({ reason, count: rows.length, examples: rows.slice(0, examples).map(row => `${row.name}${row.brand ? ` · ${row.brand}` : ''} (${row.kcal} kcal)`) }));
+}
+
+// ---------- Arricchimento: fibre, saturi, sale e zuccheri per un dizionario già fatto ----------
+
+/** Le colonne dell'esportazione che servono ad arricchire: il codice, le kcal e i macro (per controllare che il prodotto sia ancora quello) e i quattro nuovi valori. */
+export const ENRICH_COLUMNS = ['code', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g',
+  'fiber_100g', 'saturated-fat_100g', 'sugars_100g', 'salt_100g', 'sodium_100g'];
+// Oltre questo scarto di kcal (il più grande tra 10 kcal e il 10%) il prodotto nell'esportazione non è più quello del dizionario (ricetta cambiata, dati corretti):
+// i suoi nuovi valori non si mischiano ai vecchi macro e la riga resta com'è.
+const ENRICH_KCAL_TOLERANCE = { abs: 10, share: 0.10 };
+
+/**
+ * L'arricchitore: aggiunge fibre, grassi saturi, sale e zuccheri (vedi extractExtended) alle righe di un dizionario GIÀ GENERATO, prendendoli dall'esportazione
+ * di Open Food Facts per codice a barre. Non cambia nient'altro: stesse righe, stesso ordine, stessi nomi, kcal e macro; così le righe tolte a mano restano tolte
+ * e i controlli già passati restano validi. Un valore si aggiunge solo se torna con i macro della riga e se le kcal dell'esportazione sono ancora quelle della riga;
+ * gli zeri che non possono essere veri restano sconosciuti (dropPlaceholderZeros); un valore che la riga ha già non si tocca. Riceve l'esportazione una riga alla volta (la prima è l'intestazione), come createDictionaryBuilder.
+ */
+export function createDictionaryEnricher(rows) {
+  const byCode = new Map(rows.map(row => [row.code, row]));
+  const found = new Map();                                            // codice -> valori nuovi (il primo che si trova: i codici nell'esportazione sono unici)
+  let position = null, lines = 0, matched = 0, changed = 0;
+  return {
+    addLine(raw) {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      if (line === '') return;
+      if (position === null) {
+        const names = line.split('\t');
+        const missing = ENRICH_COLUMNS.filter(name => !['salt_100g', 'sodium_100g'].includes(name) && !names.includes(name));
+        if (missing.length) throw new Error(`nell'esportazione mancano le colonne: ${missing.join(', ')}`);
+        position = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, names.indexOf(name)]));
+        return;
+      }
+      lines++;
+      // Il codice è quasi sempre la prima colonna: si guarda quella senza dividere la riga (5 milioni di righe, 100.000 che servono).
+      const code = position.code === 0 ? line.slice(0, line.indexOf('\t')) : (line.split('\t')[position.code] ?? '');
+      const row = byCode.get(code.trim());
+      if (!row || found.has(row.code)) return;
+      const cells = line.split('\t');
+      const fields = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, cells[position[name]] ?? '']));
+      matched++;
+      const kcalGiven = num(fields['energy-kcal_100g']);
+      const kj = num(fields['energy-kj_100g']) ?? num(fields.energy_100g);
+      const kcal = kcalGiven ?? (kj !== null ? kj * KCAL_PER_KJ : null);
+      if (kcal === null || Math.abs(kcal - row.kcal) > Math.max(ENRICH_KCAL_TOLERANCE.abs, ENRICH_KCAL_TOLERANCE.share * row.kcal)) { changed++; return; }
+      found.set(row.code, dropPlaceholderZeros(extractExtended(fields, { protein: row.protein, carbs: row.carbs, fat: row.fat }), row));
+    },
+    finish() {
+      if (position === null) throw new Error("esportazione vuota: manca l'intestazione");
+      const added = Object.fromEntries(EXTENDED_KEYS.map(key => [key, 0]));
+      const out = rows.map(row => {
+        const extra = found.get(row.code);
+        if (!extra) return row;
+        const next = { ...row };
+        for (const key of EXTENDED_KEYS) if (!isKnownAmount(row[key]) && isKnownAmount(extra[key])) { next[key] = extra[key]; added[key]++; }
+        return next;
+      });
+      return { rows: out, report: { lines, matched, changed, missing: rows.length - matched, added, coverage: extendedCoverage(out) } };
+    },
+  };
+}
+
+/** Quante righe hanno ciascun nuovo valore: { righe, fiberG, satFatG, saltG, sugarsG } (conteggi). Serve al rapporto e ai test sulla copertura. */
+export function extendedCoverage(rows) {
+  const coverage = { rows: rows.length, ...Object.fromEntries(EXTENDED_KEYS.map(key => [key, 0])) };
+  for (const row of rows) for (const key of EXTENDED_KEYS) if (isKnownAmount(row[key])) coverage[key]++;
+  return coverage;
 }
