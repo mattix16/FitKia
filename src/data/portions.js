@@ -85,8 +85,11 @@ const RULES = [
     'latte intero', 'latte parzialmente', 'latte scremato', 'latte fresco', 'latte uht', 'latte senza lattosio', 'latte microfiltrato', 'latte alta digeribilita', 'yogurt da bere', 'yogurt bevibile'], 200,
   { kcal: [0, 120], label: '1 bicchiere', not: ['mousse', 'gelato', 'gelati', 'polvere', 'solubile', 'caramelle', 'gelatine', 'budino', 'farina', 'biscotti', 'cracker', 'crackers', 'pane', 'formaggio', 'sciroppo', 'concentrato',
     'dado', 'brodo', 'sale', 'pesce', 'tonno', 'pollo', 'verdure', 'zuppa', 'minestra', 'sugo', 'salsa', 'conserva', 'naturale al', 'olive', 'carciofi', 'ceci', 'fagioli', 'mais', 'lenticchie'] }),
-  rule(['birra'], 330, { kcal: [20, 100], label: '1 bottiglia' }),
+  rule(['birra'], 330, { kcal: [10, 100], label: '1 bottiglia', not: ['panettone', 'pane', 'grissini'] }),   // da 10 kcal: anche la birra analcolica
   rule(['vino'], 125, { kcal: [50, 120], label: '1 calice', not: ['aceto', 'sugo', 'salsa', 'risotto'] }),
+  // Aperitivi e spumanti (2026-12-10, dal controllo a tappeto): un calice, quindi ml.
+  rule(['bitter', 'aperitivo analcolico', 'spritz', 'prosecco', 'spumante', 'moscato', 'franciacorta'], 125,
+    { kcal: [0, 120], label: '1 calice', not: ['panettone', 'pandoro', 'gelatina', 'olive', 'snack', 'wurstel', 'grissini', 'mix'] }),
 ];
 
 const hasTerm = (padded, term) => padded.includes(` ${term} `);

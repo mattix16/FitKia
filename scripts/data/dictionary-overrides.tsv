@@ -2847,3 +2847,207 @@ codice	azione	valore	nota
 8718117612123	togli		controllo 9/12: valori-categoria: latte-bevanda: il latte da bere ha da 30 a 70 kcal (fino a 100 il latte crudo intero)
 8722700471110	togli		controllo 9/12: nome in inglese, c'è 8712423000902 «Ketchup»
 9346976001698	togli		controllo 9/12: nome in inglese, c'è 9346976001728 «Organi edadame bean fettuccine»
+# Controllo del 10/12/2026 (dopo l'unione con il dizionario v2): doppioni rimasti, nomi in inglese, tagliati o sporchi.
+8076809573788	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8076809578240 «Sugo al Basilico»
+8002670003147	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002670008722 «Mozzarella»
+3048250120342	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001250120342 «Fusilli»
+8005110080081	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005110630408 «Passata di Pomodoro»
+8002004261175	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002004217554 «Gran Biraghi Formaggio Stagionato Grattugiato Fresco»
+8002004437266	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002004215079 «Biraghini»
+8003170017047	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8003170017030 «Limoni eureka»
+8001790442713	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001790443277 «Yogurt zero grassi»
+80631941	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001790442409 «Bianco Natur»
+8002330020378	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002330134341 «Yogurt greco»
+8000965014670	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000965012232 «Yogurt Intero»
+8000139923463	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000139922947 «Pasta»
+8004205042461	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8004205030017 «Panettone»
+8002590074258	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002590074265 «Il granturchese»
+8000380148721	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000380000562 «Loacker Wafer Cremkakao»
+8008714001636	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8008714003517 «Patatine»
+8007222502666	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8007222502215 «Stracchino»
+8001440307348	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001440118081 «Pompelmo»
+8002724000597	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002724002232 «Gran campidano»
+8000005051122	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000005050750 «Mozzarella»
+8003508004848	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8003508007313 «Olive verdi»
+8007640965098	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8007640965999 «Gel»
+8002183013626	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002183015699 «Tortilla»
+8024985001564	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8024985008006 «Mela pera»
+8005480300031	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005480214406 «Tostarelli»
+8020537681505	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8020537683004 «Mozzarella»
+8006473905745	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8006473900474 «Uova»
+8005190406016	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005190404630 «Colomba»
+8007400416914	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8024707890865 «Latte buono piu a lungo»
+8001210187200	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001210187408 «Wurstel di pollo italiano»
+80582120	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001561016976 «Filetti di tonno al naturale»
+8013873004626	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8013873205009 «Gnocchi»
+8009280001556	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8009280001259 «Saltelli»
+8033247771916	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8033247771015 «Yogurt artigianale»
+8004603100411	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8004603100282 «Le provolizie - Provolone dolce»
+8001200049921	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001200049891 «Spaghetti»
+8000017062055	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000017068460 «Uovo di cioccolato al latte»
+8002963035022	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002963035046 «Crostata»
+8020141101000	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8020141206002 «SanTHÈ»
+8019980029231	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8019980021679 «Macaron»
+8001130409079	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001130826814 «Pandoro»
+8027480967274	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8027480955110 «Mozzarella di bufala»
+8001043092290	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001043090302 «Colomba»
+8022813000628	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8022813005425 «Salmone»
+8002411505053	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002411501581 «Patate iodì»
+8052747931736	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8052747931989 «Mezze penne rigate senza glutine»
+8011780009611	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8011780009550 «Pasta»
+8058151752240	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8058151230342 «Mozzarella»
+8020999010288	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8020999000920 «Bresaola della valtellina»
+8000523003047	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000523004112 «Cetriolini»
+8004838308415	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8004838002481 «Uovo di cioccolato fondente»
+8005085709482	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005085722696 «Snob Confetti»
+8032551093844	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8032551091789 «Salmone affumicato»
+8008693010032	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005710006801 «Salmone»
+8000755020324	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000755020386 «Rigati»
+8033219293712	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8033219292760 «Hamburger»
+8005028112768	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005028114328 «Pastiglie Leone»
+8003979003425	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8003979005498 «Pesto alla genovese»
+8004989401027	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8004989401041 «Bisciola»
+8001302001117	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001302001131 «Olio extravergine di oliva»
+8004610114296	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8004610113503 «Big frut»
+8005324021375	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005324013486 «Mandorle»
+8017070770346	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8017070770827 «Orecchiette»
+8003937108018	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8003937108025 «Piacenti - Prosciutto Toscano DOP»
+8022689000623	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8022689000661 «Yogurt»
+8000003002362	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000003001341 «Salmone»
+8001943029020	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8001943029174 «Uovo di Pasqua»
+8032715023656	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8032715020211 «Salmone Norvegese»
+8002399006405	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002399011003 «Paccheri»
+8003288344813	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8003288344660 «Scorza»
+8019138324041	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8019138325017 «Salmone affumicato»
+8002381006710	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002381006703 «Mozzarella»
+8016460000056	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8016460000018 «Salsiccia di suino»
+8007652300016	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8007652255422 «Lupini»
+8054309981166	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8054309981005 «Filetti di acciughe»
+8076809581868	nome	Pesto al pistacchio	controllo 10/12: era «Pesto with Pistachios»
+5059319035987	nome	Cereali cacao e nocciola	controllo 10/12: era «Cereali Cocoa Hazelnut Flavour»
+20969233	nome	Medaglioni vegani con spinaci, broccoli e olive	controllo 10/12: era «Vegan Medaglioni with spinach, broccoli and olives»
+8004735124224	nome	Gocce di cioccolato fondente 70%	controllo 10/12: era «Gocce 70% Cacao Extra Dark Chocolate Chips»
+8007780501194	nome	Piadina integrale 100% grano italiano	controllo 10/12: era «Integrale - Whole Wheat 100% Grano Italiano»
+20300623	nome	Sugo all'arrabbiata	controllo 10/12: era «Pasta Sauce Arrabbiata»
+8001120720801	nome	Yogurt intero biologico di latte fieno	controllo 10/12: era «Coop Vivi Verde organic full fat yogurt from haymilk TSG»
+20050900	nome	Bevanda all'avena biologica	controllo 10/12: era «Bio organic bevanda all'avena»
+8019730024561	nome	Ketchup classico	controllo 10/12: era «Tomato ketchup classico»
+8033413347549	nome	Muesli biologico con uvetta e semi	controllo 10/12: era «Poggio del farro organic muesli with raisins, seeds and»
+8019730024585	nome	Ketchup	controllo 10/12: era «Tomato Ketchup»
+8033413341615	nome	Porridge integrale biologico classico	controllo 10/12: era «Poggio del farro organic wholegrain classic porridge»
+80609179	nome	Yogurt intero delle Alpi bianco	controllo 10/12: era «Whole Milk Yoghurt 'delle Alpi' - Natural»
+8001120720764	nome	Yogurt magro biologico di latte fieno	controllo 10/12: era «Coop Vivi Verde organic low fate yogurt from haymilk TSG»
+8001665705790	nome	Pasta fresca integrale ripiena	controllo 10/12: era «Fresh wholewheat pasta with stuffing based on cream of»
+20284503	nome	Tortelloni ricotta e spinaci	controllo 10/12: era «Tortelloni With Ricotta & Spinach»
+20329211	nome	Tortelloni ricotta, fontina e spinaci	controllo 10/12: era «Tortelloni With Ricotta Fontina & Spinach»
+8000003044454	nome	Crema di arachidi e cacao	controllo 10/12: era «Peanut Butter & Cacao»
+8002885004342	nome	Fiocchi d'avena al burro di arachidi	controllo 10/12: era «Fiocchi avena peanut butter»
+8007255470857	nome	Fusilli integrali biologici	controllo 10/12: era «Bio Integrale Wholewheat Organic Fusilli 85»
+8001120720757	nome	Yogurt magro biologico di latte fieno	controllo 10/12: era «Coop Vivi Verde organic low fat yogurt from haymilk TSG»
+80608943	nome	Yogurt intero delle Alpi all'albicocca	controllo 10/12: era «Whole Milk Yoghurt 'delle Alpi' - Apricot»
+80474944	nome	Yogurt intero delle Alpi ai frutti di bosco	controllo 10/12: era «Whole Milk Yoghurt 'delle Alpi' - Wild berries»
+80658047	nome	Yogurt intero delle Alpi alla fragola	controllo 10/12: era «Whole Milk Yoghurt 'delle Alpi' - Strawberry»
+8002503400488	nome	Scamorza affumicata	controllo 10/12: era «Smoked Scamorza»
+8016419200278	nome	Fusilli integrali con proteine di pisello	controllo 10/12: era «Durum Whole Wheat Semolina With Pea Protein Pasta, Fusilli»
+8000133000283	nome	Ketchup	controllo 10/12: era «Tomato Ketchup»
+8001300661481	nome	Yogurt intero biologico in vasetto di vetro	controllo 10/12: era «Despar Organic Whole Milk yogurt Scelta Verde in a jar»
+8033020823382	nome	Ravioli freschi agli spinaci	controllo 10/12: era «Ravioli-fresh Pasta, Filled With Spinach And Vego»
+8055510221584	nome	Concentrato di pomodoro	controllo 10/12: era «Tomato Paste»
+8032817246052	nome	Sugo al pomodorino	controllo 10/12: era «Cherry tomato pasta sauce»
+8001300661375	nome	Yogurt intero biologico	controllo 10/12: era «Despar organic whole milk yoghurt Scelta Verde»
+8008052100435	nome	Torrone al cioccolato	controllo 10/12: era «Chocolate Torrone»
+6926410337236	nome	Noodles larghi alla pasta di sesamo	controllo 10/12: era «Broad Noodle Sesame Paste Flavor»
+5600961177145	nome	Gel energetico alla cola	controllo 10/12: era «Energy Gel - Cola Flavor»
+20633264	nome	Panettone pere e cioccolato	controllo 10/12: era «Panettone Pear & Chocolate»
+8020542118010	nome	Limone dolcificato	controllo 10/12: era «Limone sweet»
+8024046208017	nome	Frullato biologico	controllo 10/12: era «Frullato biologico organic smoothie»
+8005110001635	nome	Salsa tipo pesto	controllo 10/12: era «Pesto Style Sauce»
+4056489797425	nome	Ravioli proteici al merluzzo	controllo 10/12: era «High Protein Ravioli with Cod»
+6281100029359	nome	Ketchup	controllo 10/12: era «Tomato Ketchup Baidar»
+4008713713558	nome	Barretta ai cereali con frutta secca e arachidi	controllo 10/12: era «Cereali Bar With Dry Fruits Peanut And Nuts»
+4335619494008	nome	Crocchette di patate con spinaci e mozzarella	controllo 10/12: era «Potato croquettes with spinach & mozzarella»
+8056370642175	nome	Barretta brownie cacao e nocciole	controllo 10/12: era «Brownie Bar With Cacao & Hazelnuts»
+6223000478769	nome	Tisana biologica ibisco, lime e liquirizia	controllo 10/12: era «Tisana organic detox ibisco lime liquirizia»
+8053470580048	nome	Frutta da frullare	controllo 10/12: era «Frutta da frullare sweet love»
+8001060003323	nome	Pesto di pomodori secchi	controllo 10/12: era «Pesto sun dried tomato»
+80609162	nome	Yogurt intero delle Alpi alla banana	controllo 10/12: era «Whole Milk Yoghurt 'delle Alpi' - Banana»
+8033757005020	nome	Panettone al cioccolato	controllo 10/12: era «Chocolate Panettone»
+4058172684159	nome	Caffè crema in grani	controllo 10/12: era «Coffee, Caffè Crema, whole bean»
+8018211902978	nome	Gallette di orzo e riso al cioccolato fondente	controllo 10/12: era «Organic Dark Chocolate Orzo rice»
+3560070807543	nome	Ketchup	controllo 10/12: era «Tomato Ketchup»
+8008603202373	nome	Concentrato di pomodoro	controllo 10/12: era «Concentrated Tomato Paste»
+80609186	nome	Yogurt intero delle Alpi al caffè	controllo 10/12: era «Whole Milk Yoghurt 'delle Alpi' - Coffee»
+0031290721870	nome	Cioccolato fondente 72%	controllo 10/12: era «72% Cacao Dark Chocolate»
+8002580022702	nome	Sugo per pizza e pasta	controllo 10/12: era «Pizza & Pasta-Sauce»
+8016419200162	nome	Fusilli di mais giallo biologici	controllo 10/12: era «100% Organic Yellow Corn Pasta, Fusilli»
+5202175000792	nome	Nachos al peperoncino	controllo 10/12: era «Grande Nachos chili flavor»
+8002325670687	nome	Cioccolato con crema al whisky	controllo 10/12: era «Chocolate crema whisky»
+8020340005031	nome	Spaghetti biologici di grano duro	controllo 10/12: era «Naturel Spaghetti Organic durum wheat»
+8412170024069	nome	Cioccolato fondente 74%	controllo 10/12: era «Chocolate Negro 74% Cacao»
+8006669011878	nome	Ravioli biologici alle verdure grigliate	controllo 10/12: era «Grilled vegetables organic Ravioli»
+8050705430000	nome	Cornetto al cioccolato	controllo 10/12: era «Cornetto chocolate»
+5063717041822	nome	Pizza al pesto con pollo e pomodori	controllo 10/12: era «Pesto chicken & Slow Roasted Tomato Sourdough Pizza»
+8001043071349	nome	Panettone al cioccolato	controllo 10/12: era «Panettone cake with chocolate»
+8031771001394	nome	Grissini di focaccia al rosmarino	controllo 10/12: era «Focaccia sticks with rosemary»
+5059977002345	nome	Maccheroni al formaggio con prosciutto	controllo 10/12: era «Prosciutto Macaroni Cheese»
+0810063710590	nome	Bibita prebiotica al mirtillo rosso	controllo 10/12: era «Prebiotic Soda Cranberry Flavor»
+8033182650451	nome	Snack croccante al forno	controllo 10/12: era «Oven Baked Classico Flavor Crunchy Snack»
+2000000024993	nome	Ketchup	controllo 10/12: era «Tomato Ketchup»
+8003288330311	nome	Cioccolata calda classica	controllo 10/12: era «Hot chocolate Classica»
+8000523002965	nome	Formaggio e ricotta	controllo 10/12: era «Cheese and ricotta»
+8032774482319	nome	Tarallini pugliesi all'olio extravergine	controllo 10/12: era «Tarallini Pugliesi with extra virgin olive oil»
+3760433940003	nome	Snack pomodoro ed erbe	controllo 10/12: era «Reify Tomato & Herbs»
+8017268125736	nome	Tortellini di manzo	controllo 10/12: era «Beef tortellini»
+5060455517022	nome	Crema di mandorle e cacao	controllo 10/12: era «Cacao Almond Nut Butter»
+8720182674937	nome	Ketchup	controllo 10/12: era «Tomato Ketchup»
+4056489161813	nome	Panzerotti asparagi e parmigiano	controllo 10/12: era «Panzerotti with Asparagus & Parmigiano Reggiano»
+8007380000547	nome	Girella alla ciliegia	controllo 10/12: era «Sweet roll ciliegia»
+3760099539634	nome	Gnocchi di patate	controllo 10/12: era «Gnocchi with potatoes»
+8005180150233	nome	Tortellini alla pizzaiola	controllo 10/12: era «Tortellini Pizzaiola Cheese & Tomato»
+8004996100104	nome	Tortelloni ricotta e spinaci	controllo 10/12: era «Tortelloni witu Ricotta and Spanish»
+5600961131390	nome	Sugo per pasta	controllo 10/12: era «Pasta sauce»
+0810062520329	nome	Broccoletti	controllo 10/12: era «Sweet Baby Broccoli»
+0810882011540	nome	Crocchette di pollo con pasta al burro	controllo 10/12: era «White meat chicken nuggets and buttered pasta»
+5941047825322	nome	Cioccolato al rum con arachidi e caramello	controllo 10/12: era «Cioccolata Rom with peanuts and caramel»
+3560071222468	nome	Chili vegetariano con riso integrale	controllo 10/12: era «Chili SIN Carne With brown rice»
+4711931034663	nome	Mochi al sesamo	controllo 10/12: era «Mochi Sesame Flavor»
+7622201717216	nome	Biscotti alla banana	controllo 10/12: era «3bit banana flavor»
+3830052950483	nome	Crema di arachidi, cacao e cocco	controllo 10/12: era «Peanut butter cacao & coconut»
+8005120212007	nome	Mix di frutta secca biologica	controllo 10/12: era «Bio Organic misto Ritmo»
+8018699024599	nome	Panettone salato biologico	controllo 10/12: era «Organic savory panettone»
+8004590111414	nome	Caramelle ripiene all'arancia rossa di Sicilia IGP	controllo 10/12: era «Caramelle ripiene con succo di arancia rossa di sicilia IGP»
+8003100856685	nome	Bevanda al succo di ananas con vitamina C	controllo 10/12: era «Bevanda analcolica a base di succo di ananas con vitamina c»
+8001120831644	nome	Melanzane rosse di Rotonda DOP grigliate	controllo 10/12: era «Melanzane grigliate a base di melanzana rossa di rotonda dop»
+8003170085411	nome	Spianatina piccante e cipolla rossa di Tropea	controllo 10/12: era «Spianatina piccante e “Cioolla Rossa di Tropea Calabria IGP”»
+8002330020187	nome	Sugo di pomodoro San Marzano DOP	controllo 10/12: era «Sugo di pomodoro San Marzano dell’Agro Sernese Noverino DOP»
+8033501516222	nome	Barretta proteica cioccolato al latte e cocco	controllo 10/12: era «Barretta proteica gusto pro cioccolato al latte e cocco imp»
+8000840010384	nome	Zuppa di verdure	controllo 10/12: era «Knorr Zuppa Verdura (e)»
+8029535902001	nome	Spaghetti n. 5	controllo 10/12: era «Spaghetti E05»
+8028696275245	nome	Glassa all'aceto balsamico di Modena IGP	controllo 10/12: era «Glassa crema gastronomica con aceto balsamico di modena igp»
+8005085727226	nome	Amarene ricoperte di cioccolato fondente 70%	controllo 10/12: era «Amarene ricoperte di finissimo cioccolato extra fondente 70p»
+8010253006829	nome	Succo di melograno, mela, uva e ribes nero bio	controllo 10/12: era «Succo di melograno,mela,uva e ribes nero da concentrato bio»
+8013862002527	nome	Sugo ligure olive taggiasche e basilico DOP	controllo 10/12: era «Sugo ligure alle olive taggiasche e basilico genovese d.o.p.»
+4009267001337	nome	Fonzies	controllo 10/12: era «Multipack buste»
+8000500260050	nome	Kinder Sorpresa	controllo 10/12: era «Kinder~uovo»
+8008110041120	nome	Wudy classico pollo e tacchino	controllo 10/12: era «Wudy Clásico La Salchicha Cocida de Pollo y Pavo»
+8001665127325	nome	Quattro formaggi	controllo 10/12: era «Clásica 4 quesos»
+8008110002268	nome	Wudy happy hour classico	controllo 10/12: era «Wudy happy hour clásico»
+8000781007757	nome	Cioco grì	controllo 10/12: era «Cioco grí»
+8002325013620	nome	Torrone morbido mandorle e arancia candita	controllo 10/12: era «Torrone morbido ||Alle mandorle e arancia candita»
+8019765005290	nome	Sübrik al mais zero zuccheri	controllo 10/12: era «Sübrik al mais Zero zucchero»
+3502110004000	nome	Tropicana clementina	controllo 10/12: era «Tropicana Clémentine»
+8017596040404	nascondi		controllo 10/12: il nome «Vaschetta» non dice che cosa sia
+8002670171136	nome	Panna fresca	controllo 10/12: era «Granarolo» (35 g di grassi, 338 kcal: è panna)
+8000965012225	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8000965012232 «Yogurt Intero»
+8007222502635	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8007222502215 «Stracchino»
+8002724001556	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002724002232 «Gran campidano»
+8007640966408	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8007640965999 «Gel»
+8020537680508	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8020537683004 «Mozzarella»
+8022813000680	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8022813005425 «Salmone»
+8005085715988	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005085722696 «Snob Confetti»
+8008693011770	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8005710006801 «Salmone»
+8022689000678	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8022689000661 «Yogurt»
+8019138325062	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8019138325017 «Salmone affumicato»
+8002724002744	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8002724002232 «Gran campidano»
+8022813002578	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8022813005425 «Salmone»
+8022813004466	nascondi		controllo 10/12: doppione-stessi-valori: stessi valori di 8022813005425 «Salmone»

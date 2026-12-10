@@ -37,8 +37,8 @@
     "duplicates": 9553,
     "unique": 119042,
     "cut": 19042,
-    "written": 74933,
-    "tidied": 25067
+    "written": 74929,
+    "tidied": 25071
   },
   "rejected": {
     "senza prove di vita": 71545,
@@ -52,14 +52,14 @@
     "codice non valido": 577
   },
   "tidy": {
-    "duplicates": 4741,
+    "duplicates": 4744,
     "foreign": 1001,
-    "powders": 146,
+    "powders": 147,
     "odd": 5,
     "suspicious": 51,
     "overrides": 248,
     "curated": 18875,
-    "hidden": 1947,
+    "hidden": 2036,
     "brandsCleared": 237,
     "labelled": 1709,
     "brandsUnified": 2548,
@@ -78,11 +78,11 @@
       "sugarsG": 73951
     },
     "coverage": {
-      "rows": 74933,
-      "fiberG": 36476,
-      "satFatG": 73992,
-      "saltG": 65673,
-      "sugarsG": 73606
+      "rows": 74929,
+      "fiberG": 36473,
+      "satFatG": 73989,
+      "saltG": 65669,
+      "sugarsG": 73603
     }
   }
 }

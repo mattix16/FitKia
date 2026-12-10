@@ -384,7 +384,7 @@ test('"riso": prima il gruppo Riso, poi il latte di riso (un tipo di un altro gr
 
 test('le voci già nei diari si ritrovano come tipi, con le porzioni giuste (Recenti e modifica non cambiano)', () => {
   assert.deepEqual(findFood('pasta'),
-    { id: 'pasta', name: 'Pasta (Cruda)', per100g: { kcal: 353, protein: 10.9, carbs: 79, fat: 1.4 }, portions: [{ label: '1 porzione', grams: 80 }] });
+    { id: 'pasta', name: 'Pasta (Cruda)', per100g: { kcal: 353, protein: 10.9, carbs: 79, fat: 1.4, fiberG: 3, satFatG: 0.3, saltG: 0, sugarsG: 3 }, portions: [{ label: '1 porzione', grams: 80 }] });
   assert.deepEqual(findFood('pasta-cotta').portions, [{ label: '1 porzione', grams: 220 }]);
   assert.deepEqual(findFood('latte-ps').portions, [{ label: '1 tazza / bicchiere', grams: 200 }, { label: 'Goccio nel caffè', grams: 30 }]);
   assert.equal(latte.defaultVariant, 'latte-ps');
