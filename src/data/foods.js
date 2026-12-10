@@ -27,6 +27,7 @@ import { foldText, stemWord, wordsOf, queryWords, wordForms } from './searchText
 import { createSpeller, correctQuery } from './spelling.js';
 import { CREA_DISHES, RECIPE_DISHES } from './dishes.js';
 import { CREA_INGREDIENTS, ITALY_DISHES } from './dishesItaly.js';
+import { PAT_INGREDIENTS, PAT_DISHES, PAT_ALIASES } from './dishesPat.js';
 import { CURATED_EXTENDED } from './curatedExtended.js';
 import { unitField } from '../units.js';
 
@@ -622,6 +623,16 @@ export const FOODS = [
   { id: 'sottilette', name: 'Sottilette', per100g: { kcal: 224, protein: 17, carbs: 4.5, fat: 14 }, portions: [{ label: '2 fette', grams: 29 }, { label: '1 fetta', grams: 14 }] },
 ];
 
+/** Aggiunge nomi alternativi (`{ id: [alias…] }`) alle voci che ci sono già, anche ai tipi di un gruppo; un id che non esiste è un errore di battitura. */
+export function addAliases(foods, aliasesById) {
+  const byId = new Map(foods.flatMap(food => [[food.id, food], ...(food.variants ?? []).map(variant => [variant.id, variant])]));
+  for (const [id, aliases] of Object.entries(aliasesById)) {
+    const food = byId.get(id);
+    if (!food) throw new Error(`nomi alternativi per «${id}», che non esiste`);
+    food.aliases = [...new Set([...(food.aliases ?? []), ...aliases])];
+  }
+}
+
 const DISH_EXTENDED = ['fiberG', 'satFatG', 'sugarsG'];   // il sale no: quello da cucina non è negli ingredienti (vedi dishes.js)
 const FIRST_COURSE = new Set(['pasta-cotta', 'pasta-integrale-cotta', 'pasta-uovo', 'tortellini', 'ravioli', 'gnocchi', 'riso-cotto', 'couscous-cotto', 'farro', 'zucca', 'polenta-cotta']);
 
@@ -661,9 +672,10 @@ export function dishFromRecipe({ recipe, cooked, portions, course, ...dish }, lo
     const target = FOODS.find(food => food.id === entry.id)?.per100g ?? FOODS.flatMap(food => food.variants ?? []).find(variant => variant.id === entry.id)?.per100g;
     for (const key of EXTENDED_KEYS) if (values[key] !== undefined && target[key] === undefined) target[key] = values[key];
   }
-  FOODS.push(...CREA_INGREDIENTS);   // ingredienti dei piatti tipici che mancavano (CREA, dishesItaly.js): dopo i piatti di prima, a parità vincono i piatti
+  FOODS.push(...CREA_INGREDIENTS, ...PAT_INGREDIENTS);   // ingredienti dei piatti tipici che mancavano (CREA, dishesItaly.js e dishesPat.js): dopo i piatti di prima, a parità vincono i piatti
   const curated = new Map(flatFoods(FOODS).map(food => [food.id, food]));
-  FOODS.push(...[...RECIPE_DISHES, ...ITALY_DISHES].map(dish => dishFromRecipe(dish, id => curated.get(id))));
+  FOODS.push(...[...RECIPE_DISHES, ...ITALY_DISHES, ...PAT_DISHES].map(dish => dishFromRecipe(dish, id => curated.get(id))));
+  addAliases(FOODS, PAT_ALIASES);
 }
 
 /** Dizionario + alimenti personali (quelli tuoi vengono prima). */
