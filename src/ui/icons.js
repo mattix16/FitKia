@@ -20,7 +20,7 @@ const PATHS = {
   // Avvisi (ui/notices.js)
   backup: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   install: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
-  // Diario, scheda «Ricette e pasti» (ui/diary.js)
+  // Pagina Ricette (ui/recipesPage.js) e barra in basso
   recipe: '<path d="M4 10h16v4.5a5.5 5.5 0 0 1-5.5 5.5h-5A5.5 5.5 0 0 1 4 14.5z"/><path d="M2.5 10h19"/><path d="M9 6.8c0-1 1-1.5 1-2.6M14 6.8c0-1 1-1.5 1-2.6"/>',
   favorite: '<path d="M12 3.8l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z"/>',
   customFood: '<path d="M3.8 12.6V4.8a1 1 0 0 1 1-1h7.8l7.6 7.6-8.6 8.6z"/><circle cx="8.3" cy="8.3" r="1.3"/>',

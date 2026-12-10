@@ -42,7 +42,7 @@ test('ripasso: il dizionario perde doppioni, nomi stranieri e polveri, azzera le
   assert.equal(rows[3][1], 'Caffè (preparato)');
   const meta = JSON.parse(readFileSync(join(dir, 'foods-it.meta.json'), 'utf8'));
   assert.deepEqual(meta.counts, { ...META.counts, written: 4, tidied: 3 });
-  assert.deepEqual(meta.tidy, { duplicates: 1, foreign: 1, powders: 1, odd: 0, suspicious: 0, curated: 0, hidden: 0, brandsCleared: 1, labelled: 1, brandsUnified: 0, namesTrimmed: 0 });
+  assert.deepEqual(meta.tidy, { duplicates: 1, foreign: 1, powders: 1, odd: 0, suspicious: 0, overrides: 0, curated: 0, hidden: 0, brandsCleared: 1, labelled: 1, brandsUnified: 0, namesTrimmed: 0 });
   assert.equal(meta.counts.unique, meta.counts.written + meta.counts.cut + meta.counts.tidied);
   assert.equal(meta.exportDate, '2026-11-23');                                                     // il resto del rapporto è quello dell'esportazione
 }));

@@ -28,6 +28,7 @@ import { createSpeller, correctQuery } from './spelling.js';
 import { CREA_DISHES, RECIPE_DISHES } from './dishes.js';
 import { CREA_INGREDIENTS, ITALY_DISHES } from './dishesItaly.js';
 import { PAT_INGREDIENTS, PAT_DISHES, PAT_ALIASES } from './dishesPat.js';
+import { CURATED_EXTENDED } from './curatedExtended.js';
 import { unitField } from '../units.js';
 
 export const FOODS = [
@@ -202,10 +203,10 @@ export const FOODS = [
   { id: 'gamberi',         name: 'Gamberi',                    per100g: { kcal: 85,  protein: 18,   carbs: 0.2, fat: 1 } },
   { id: 'calamari',        name: 'Calamari',                   per100g: { kcal: 82,  protein: 15,   carbs: 1.5, fat: 1.3 } },
   { id: 'cotoletta-pollo', name: 'Cotoletta di pollo impanata', per100g: { kcal: 250, protein: 18, carbs: 12, fat: 14 }, portions: [{ label: '1 cotoletta', grams: 100 }] },
-  { id: 'fesa-tacchino', name: 'Fesa di tacchino (affettato)', per100g: { kcal: 110, protein: 20, carbs: 1.5, fat: 2.5 }, portions: [{ label: '1 fetta', grams: 15 }], aliases: ['tacchino arrosto'] },
+  { id: 'fesa-tacchino', name: 'Fesa di tacchino (affettato)', per100g: { kcal: 110, protein: 20, carbs: 1.5, fat: 2.5 }, portions: [{ label: '1 fetta', grams: 15 }] },
   { id: 'macinato-tacchino', name: 'Macinato di tacchino', per100g: { kcal: 150, protein: 19, carbs: 0, fat: 8 } },
   { id: 'coniglio', name: 'Coniglio', per100g: { kcal: 135, protein: 21, carbs: 0, fat: 5.5 } },
-  { id: 'bistecca-manzo', name: 'Bistecca di manzo (cotta)', per100g: { kcal: 230, protein: 28, carbs: 0, fat: 13 }, portions: [{ label: '1 bistecca', grams: 200 }], aliases: ['tagliata', 'fiorentina'] },
+  { id: 'bistecca-manzo', name: 'Bistecca di manzo (cotta)', per100g: { kcal: 230, protein: 28, carbs: 0, fat: 13 }, portions: [{ label: '1 bistecca', grams: 200 }] },
   { id: 'filetto-manzo', name: 'Filetto di manzo', per100g: { kcal: 150, protein: 21, carbs: 0, fat: 7 }, portions: [{ label: '1 filetto', grams: 150 }] },
   { id: 'hamburger-manzo', name: 'Hamburger di manzo (cotto)', per100g: { kcal: 255, protein: 26, carbs: 0, fat: 17 }, portions: [{ label: '1 hamburger', grams: 100 }] },
   { id: 'vitello', name: 'Vitello (fettina)', per100g: { kcal: 107, protein: 21, carbs: 0, fat: 2.5 }, aliases: ['scaloppina'] },
@@ -285,7 +286,7 @@ export const FOODS = [
   { id: 'cavolo-cappuccio', name: 'Cavolo cappuccio', per100g: { kcal: 25, protein: 1.3, carbs: 5.8, fat: 0.1 }, aliases: ['verza'] },
   { id: 'cavolo-nero', name: 'Cavolo nero', per100g: { kcal: 49, protein: 4.3, carbs: 9, fat: 0.9 } },
   { id: 'cavolini-bruxelles', name: 'Cavolini di Bruxelles', per100g: { kcal: 43, protein: 3.4, carbs: 9, fat: 0.3 } },
-  { id: 'cime-rapa', name: 'Cime di rapa', per100g: { kcal: 28, protein: 3.1, carbs: 3, fat: 0.4 }, aliases: ['broccoletti', 'friarielli'] },
+  { id: 'cime-rapa', name: 'Cime di rapa', per100g: { kcal: 28, protein: 3.1, carbs: 3, fat: 0.4 }, aliases: ['broccoletti'] },
   { id: 'sedano', name: 'Sedano', per100g: { kcal: 16, protein: 0.7, carbs: 3, fat: 0.2 } },
   { id: 'porri', name: 'Porri', per100g: { kcal: 61, protein: 1.5, carbs: 14, fat: 0.3 } },
   { id: 'aglio', name: 'Aglio', per100g: { kcal: 149, protein: 6.4, carbs: 33, fat: 0.5 }, portions: [{ label: '1 spicchio', grams: 4 }] },
@@ -510,7 +511,7 @@ export const FOODS = [
   { id: 'arrosto-di-vitello', name: 'Arrosto di vitello', per100g: { kcal: 150, protein: 22, carbs: 0.5, fat: 6.5 }, portions: [{ label: '1 porzione', grams: 120 }] },
   { id: 'trippa-alla-fiorentina', name: 'Trippa alla fiorentina', per100g: { kcal: 110, protein: 12, carbs: 3, fat: 5.5 }, portions: [{ label: '1 porzione', grams: 200 }] },
   { id: 'fritto-misto-di-pesce', name: 'Fritto misto di pesce', per100g: { kcal: 255, protein: 16, carbs: 14, fat: 15 }, portions: [{ label: '1 porzione', grams: 200 }], aliases: ['frittura di pesce', 'frittura mista'] },
-  { id: 'sarde', name: 'Sarde', per100g: { kcal: 135, protein: 19, carbs: 0, fat: 6.5 }, portions: [{ label: '1 porzione', grams: 150 }], aliases: ['sardine'] },
+  { id: 'sarde', name: 'Sarde', per100g: { kcal: 135, protein: 19, carbs: 0, fat: 6.5 }, portions: [{ label: '1 porzione', grams: 150 }] },
   { id: 'uova-strapazzate', name: 'Uova strapazzate', per100g: { kcal: 165, protein: 11, carbs: 1.5, fat: 12.5 }, portions: [{ label: '2 uova', grams: 120 }] },
   { id: 'insalata-di-pollo', name: 'Insalata di pollo', per100g: { kcal: 120, protein: 12, carbs: 3, fat: 6.5 }, portions: [{ label: '1 piatto', grams: 250 }] },
   { id: 'vitello-tonnato', name: 'Vitello tonnato', per100g: { kcal: 190, protein: 17, carbs: 1, fat: 13 }, portions: [{ label: '1 porzione', grams: 150 }] },
@@ -577,13 +578,13 @@ export const FOODS = [
   { id: 'kinder-bueno', name: 'Kinder Bueno', per100g: { kcal: 572, protein: 8.6, carbs: 49.5, fat: 37.3 }, portions: [{ label: '1 confezione (2 barrette)', grams: 43 }, { label: '1 barretta', grams: 22 }] },
   { id: 'kinder-cereali', name: 'Kinder Cereali', per100g: { kcal: 561, protein: 8.6, carbs: 54.9, fat: 33.8 }, portions: [{ label: '1 barretta', grams: 24 }] },
   { id: 'kinder-cioccolato', name: 'Kinder Cioccolato', per100g: { kcal: 566, protein: 8.7, carbs: 53.5, fat: 35 }, portions: [{ label: '4 barrette', grams: 50 }, { label: '1 barretta', grams: 13 }] },
-  { id: 'kinder-delice', name: 'Kinder Délice', per100g: { kcal: 455, protein: 5.5, carbs: 58.8, fat: 22.6 }, portions: [{ label: '1 merenda', grams: 39 }], aliases: ['kinder delice'] },
+  { id: 'kinder-delice', name: 'Kinder Délice', per100g: { kcal: 455, protein: 5.5, carbs: 58.8, fat: 22.6 }, portions: [{ label: '1 merenda', grams: 39 }] },
   { id: 'kinder-fetta-al-latte', name: 'Kinder Fetta al Latte', per100g: { kcal: 421, protein: 7.9, carbs: 34, fat: 27.9 }, portions: [{ label: '1 fetta', grams: 28 }] },
   { id: 'kinder-brioss', name: 'Kinder Brioss', per100g: { kcal: 431, protein: 9.4, carbs: 47, fat: 21 }, portions: [{ label: '1 merenda', grams: 28 }] },
   { id: 'kinder-paradiso', name: 'Kinder Paradiso', per100g: { kcal: 431, protein: 5.8, carbs: 48.5, fat: 23 }, portions: [{ label: '1 merenda', grams: 29 }] },
   { id: 'ferrero-rocher', name: 'Ferrero Rocher', per100g: { kcal: 603, protein: 8.2, carbs: 48.4, fat: 43 }, portions: [{ label: '3 cioccolatini', grams: 38 }, { label: '1 cioccolatino', grams: 13 }] },
   { id: 'raffaello', name: 'Raffaello', per100g: { kcal: 627, protein: 7.4, carbs: 38.6, fat: 48.3 }, portions: [{ label: '3 palline', grams: 30 }, { label: '1 pallina', grams: 10 }] },
-  { id: 'mon-cheri', name: 'Mon Chéri', per100g: { kcal: 455, protein: 3, carbs: 52.8, fat: 20.3 }, portions: [{ label: '3 cioccolatini', grams: 31 }, { label: '1 cioccolatino', grams: 10 }], aliases: ['mon cheri'] },
+  { id: 'mon-cheri', name: 'Mon Chéri', per100g: { kcal: 455, protein: 3, carbs: 52.8, fat: 20.3 }, portions: [{ label: '3 cioccolatini', grams: 31 }, { label: '1 cioccolatino', grams: 10 }] },
   { id: 'baci-perugina', name: 'Baci Perugina', per100g: { kcal: 569, protein: 7.8, carbs: 43.2, fat: 38.8 }, portions: [{ label: '1 bacio', grams: 14 }] },
   { id: 'duplo', name: 'Duplo', per100g: { kcal: 551, protein: 6.1, carbs: 56, fat: 33 }, portions: [{ label: '1 barretta', grams: 18 }] },
   { id: 'pocket-coffee', name: 'Pocket Coffee', per100g: { kcal: 437, protein: 3.5, carbs: 57.8, fat: 20.5 }, portions: [{ label: '1 cioccolatino', grams: 14 }] },
@@ -663,6 +664,14 @@ export function dishFromRecipe({ recipe, cooked, portions, course, ...dish }, lo
 }
 
 {
+  // Fibre, saturi, sale e zuccheri delle voci che non li hanno: mediana dei prodotti OFF con lo stesso nome (curatedExtended.js, scripts/curated-extended.mjs).
+  // Prima dei piatti calcolati: così anche i piatti fatti con queste voci li hanno, se li conoscono tutti gli ingredienti.
+  for (const entry of flatFoods(FOODS)) {
+    const values = CURATED_EXTENDED[entry.id];
+    if (!values) continue;
+    const target = FOODS.find(food => food.id === entry.id)?.per100g ?? FOODS.flatMap(food => food.variants ?? []).find(variant => variant.id === entry.id)?.per100g;
+    for (const key of EXTENDED_KEYS) if (values[key] !== undefined && target[key] === undefined) target[key] = values[key];
+  }
   FOODS.push(...CREA_INGREDIENTS, ...PAT_INGREDIENTS);   // ingredienti dei piatti tipici che mancavano (CREA, dishesItaly.js e dishesPat.js): dopo i piatti di prima, a parità vincono i piatti
   const curated = new Map(flatFoods(FOODS).map(food => [food.id, food]));
   FOODS.push(...[...RECIPE_DISHES, ...ITALY_DISHES, ...PAT_DISHES].map(dish => dishFromRecipe(dish, id => curated.get(id))));

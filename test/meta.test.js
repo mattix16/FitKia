@@ -12,7 +12,7 @@ test('normalizeMeta: dati assenti o rovinati -> valori vuoti; date non valide sc
   for (const raw of [null, undefined, 'x', 5, []]) assert.deepEqual(normalizeMeta(raw), emptyMeta(), String(raw));
   assert.deepEqual(normalizeMeta({ lastBackupAt: 'ieri', backupSnoozedUntil: 5, installHintDismissed: 'sì' }), emptyMeta());
   const good = { lastBackupAt: daysAgo(3), backupSnoozedUntil: daysAhead(1), installHintDismissed: true, weightRange: '90', statsPeriod: 'month',
-    appearance: { theme: 'dark', textSize: 'large', contrast: 'high' } };
+    appearance: { theme: 'dark', palette: 'pink', textSize: 'large', contrast: 'high' } };
   assert.deepEqual(normalizeMeta({ ...good, extra: 1 }), { ...good, reminders: defaultReminders() });   // i campi sconosciuti non passano; promemoria assenti -> spenti
 });
 

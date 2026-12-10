@@ -4,6 +4,7 @@ import { viewFromHash, backAction, foodSheetBack, settingsSectionFromHash } from
 
 test('hash noti -> vista corrispondente; una sezione delle Impostazioni resta nella vista Impostazioni', () => {
   assert.equal(viewFromHash('#diary'), 'diary');
+  assert.equal(viewFromHash('#recipes'), 'recipes');
   assert.equal(viewFromHash('#progress'), 'progress');
   assert.equal(viewFromHash('#settings'), 'settings');
   assert.equal(viewFromHash('#settings/goal'), 'settings');
@@ -27,13 +28,14 @@ test('hash vuoto, sconosciuto o #profile -> home', () => {
 
 // ---------- tasto "indietro" di Android ----------
 test('indietro: una finestra aperta si chiude per prima, in qualunque pagina e su qualunque giorno', () => {
-  for (const view of ['home', 'diary', 'progress', 'settings']) {
+  for (const view of ['home', 'diary', 'recipes', 'progress', 'settings']) {
     for (const viewedDay of [null, '2026-11-16']) assert.equal(backAction({ hasOpenDialog: true, view, viewedDay }), 'close-dialog', `${view} ${viewedDay}`);
   }
 });
 
-test('indietro: da Diario, Progressi e Impostazioni si torna alla Home; da una sezione delle Impostazioni all\'elenco; in Home su un giorno passato si torna a oggi', () => {
+test('indietro: da Diario, Ricette, Progressi e Impostazioni si torna alla Home; da una sezione delle Impostazioni all\'elenco; in Home su un giorno passato si torna a oggi', () => {
   assert.equal(backAction({ view: 'diary' }), 'go-home');
+  assert.equal(backAction({ view: 'recipes' }), 'go-home');
   assert.equal(backAction({ view: 'progress' }), 'go-home');
   assert.equal(backAction({ view: 'settings', section: 'goal' }), 'go-settings');
   assert.equal(backAction({ view: 'settings', section: 'goal', hasOpenDialog: true }), 'close-dialog');
@@ -133,4 +135,5 @@ test('Impostazioni a elenco: ogni sezione ha la sua riga, il suo titolo e almeno
   assert.equal(values.personal, 'Mattia');
   assert.equal(values.appearance, 'Scuro');
   assert.equal(settingsRowValues({ profile, meta: {} }).appearance, 'Automatico');
+  assert.equal(settingsRowValues({ profile, meta: { appearance: { theme: 'dark', palette: 'pink' } } }).appearance, 'Scuro · Rosa');
 });

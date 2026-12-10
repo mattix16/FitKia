@@ -1,4 +1,4 @@
-// Barra in basso e tastiera: quando esce la tastiera la barra "Liquid Glass" (position: fixed) resterebbe sopra la tastiera a coprire i campi.
+// Barra in basso e tastiera: quando esce la tastiera la barra in basso (position: fixed) resterebbe sopra la tastiera a coprire i campi.
 // Qui si misura la parte visibile della pagina e si dice al CSS se la tastiera è aperta: <html data-keyboard>. Decide src/keyboard.js (pura).
 import { readKeyboard, isTextEntry } from '../keyboard.js';
 

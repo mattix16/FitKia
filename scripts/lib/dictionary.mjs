@@ -104,6 +104,26 @@ export function stripPackaging(name) {
   return letters(clean) >= 2 ? clean : text;
 }
 
+// Resti in coda al nome che la pulizia del peso non vede perché non hanno numeri (2026-12-09): l'unità o la confezione da sole («Birra Moretti Bottiglia ML», «Trofie GR»,
+// «Pepsi Cola Max Lattina», «Tarallini multipack») e la marca ripetuta dopo un trattino («Burger gusto pollo - Valsoia - Valsoia», «Break3 - loacker»).
+// Non si toglie la parola se prima c'è una parola di collegamento: «Latte intero in brick», «Tonno al vetro» dicono qualcosa del prodotto.
+const PACK_TAIL = /^(.*\S)\s+(?:ml|cl|gr|lt|kg|pet|lattina|lattine|bottiglia|bottiglie|multipack|vaschetta|confezione|brick|brik|conf)\.?$/iu;
+
+/** Il nome senza la marca ripetuta in coda dopo un trattino e senza l'unità o la confezione rimaste sole in coda. Se non resterebbe un nome (meno di 2 lettere), resta com'era. */
+export function stripNameTail(name, brand = '') {
+  let out = String(name);
+  const key = brandKey(brand);
+  for (let i = 0; i < 4; i++) {
+    const dash = out.match(/^(.*\S)\s+[-–]\s+([^-–]+)$/u);
+    if (key && dash && brandKey(dash[2]) === key && letters(dash[1]) >= 2) { out = dash[1]; continue; }
+    const pack = out.match(PACK_TAIL);
+    const before = pack ? pack[1].split(/\s+/).pop().toLowerCase() : '';
+    if (pack && !SMALL_WORDS.has(before) && letters(pack[1]) >= 2) { out = stripEdges(pack[1]); continue; }
+    break;
+  }
+  return out;
+}
+
 /** Il nome da mostrare: senza spazi doppi, emoji, virgolette spaiate, peso in coda e TUTTO MAIUSCOLO; con la prima lettera maiuscola; al massimo 60 caratteri.
  *  Stringa vuota se è spazzatura (indirizzi web, "test", solo numeri, descrizioni lunghe) o è scritto in un alfabeto non latino. */
 export function cleanProductName(raw) {
@@ -205,6 +225,20 @@ export function extractExtended(fields, { protein, carbs, fat }) {
   return Object.fromEntries(Object.entries(rounded).filter(([key]) => !wrong.includes(key)));
 }
 
+// Uno zero che non può essere vero: chi compila Open Food Facts a volte scrive 0 per «non lo so» (miele con 0 g di zuccheri, croissant con 0 g di saturi).
+// Con tanti carboidrati gli zuccheri sono quasi sempre più di 0 (tranne nei prodotti senza zuccheri, con i polioli); con tanti grassi lo stesso vale per i saturi.
+// In quei casi lo zero diventa «sconosciuto»: meglio nessun dato che un dato sbagliato. Riso e farine (0,2-1 g veri) perdono il dato, nessuno lo ottiene falso.
+const ZERO_SUGARS_MAX_CARBS = 20, ZERO_SATFAT_MAX_FAT = 5;
+const SUGAR_FREE = /senza zucchero|senza zuccheri|zero zucchero|zero zuccheri|sugar.?free|no sugar|0 ?% zucc/i;
+
+/** I nuovi valori senza gli zeri che non possono essere veri (vedi sopra). `name` è il nome del prodotto, `carbs` e `fat` i suoi macro per 100 g. */
+export function dropPlaceholderZeros(extended, { name = '', carbs, fat }) {
+  const out = { ...extended };
+  if (out.sugarsG === 0 && carbs > ZERO_SUGARS_MAX_CARBS && !SUGAR_FREE.test(name)) delete out.sugarsG;
+  if (out.satFatG === 0 && fat > ZERO_SATFAT_MAX_FAT) delete out.satFatG;
+  return out;
+}
+
 /**
  * Da una riga dell'esportazione (valori testuali con i nomi delle sue colonne) a una voce del dizionario, oppure il motivo dello scarto.
  * @returns {{ ok: true, candidate: object } | { ok: false, reason: string }}
@@ -230,7 +264,7 @@ export function buildCandidate(fields) {
   const brand = cleanBrand(fields.brands);
   const grams = servingOf(fields);
   return { ok: true, candidate: { code, name, brand, kcal, protein, carbs, fat, serving: (grams * kcal) / 100 > MAX_SERVING_KCAL ? 0 : grams,
-    flags: nutrition.flags, ...extractExtended(fields, { protein, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
+    flags: nutrition.flags, ...dropPlaceholderZeros(extractExtended(fields, { protein, carbs, fat }), { name, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
 }
 
 /** Un prodotto con più codici (formati diversi, ristampe) è una voce sola: si tiene la più popolare. Poi ordine per punteggio e tetto. */
@@ -297,7 +331,7 @@ export function unifyBrands(rows) {
 
 /** Parole che nei dati compaiono come "marca" ma sono un tipo di prodotto o un'etichetta ("Yogurt" x112, "Bio" x78...), come le legge `fold`: la marca si azzera.
  *  Lista esplicita e corta: una parola ambigua ("Pan", "Panna", che è anche un'acqua) resta com'è. */
-export const NOT_A_BRAND = new Set(['yogurt', 'bio', 'burro', 'latte', 'miele', 'contorno']);
+export const NOT_A_BRAND = new Set(['yogurt', 'bio', 'burro', 'latte', 'miele', 'contorno', 'pasta', 'italia', 'italy', 'vegan', 'vegano', 'mozzarella']);   // le ultime sei dal controllo a tappeto del 2026-12-09
 
 // Solo parole francesi e tedesche che in italiano non esistono. Niente lettere con la dieresi o l'accento circonflesso: "würstel", "crêpes" e "müsli" si usano in Italia.
 const FOREIGN_WORDS = new RegExp(String.raw`(?<![\p{L}\d])(?:aux?|avec|sans|pour|des|du|goût|saveur|yaourt|fromage|jambon|poulet|beurre|lait|sucre|fraise|pâtes?|mit|und|ohne|für|käse|joghurt|zucker`
@@ -487,6 +521,51 @@ export function hideNearDuplicates(rows) {
   return { rows: out, hidden };
 }
 
+// ---------- Correzioni approvate a mano (2026-12-09) ----------
+// Le correzioni che non si possono fare con una regola (un «Sale» da 397 kcal, un nome sbagliato) stanno in scripts/data/dictionary-overrides.tsv, una per riga:
+// codice, azione, valore, nota. Valgono a ogni rigenerazione e a ogni ripasso, così la pulizia non si perde quando si rifà il dizionario dall'esportazione.
+/** Le azioni possibili: togli la riga, cambia nome, marca o porzione (grammi, 0 = nessuna), nascondila dalla ricerca per nome (resta per il codice a barre). */
+export const OVERRIDE_ACTIONS = ['togli', 'nome', 'marca', 'porzione', 'nascondi'];
+
+/** Il testo del file delle correzioni -> [{ code, action, value, note }]. Righe vuote e righe che cominciano con # si saltano; una riga sbagliata ferma tutto (con il numero di riga). */
+export function parseOverrides(text) {
+  const out = [];
+  String(text).split('\n').forEach((raw, i) => {
+    const line = raw.replace(/\r$/, '');
+    if (line.trim() === '' || line.startsWith('#') || i === 0 && line.startsWith('codice\t')) return;
+    const [code = '', action = '', value = '', note = ''] = line.split('\t').map(cell => cell.trim());
+    if (!/^\d{8,14}$/.test(code)) throw new Error(`correzioni, riga ${i + 1}: codice non valido «${code}»`);
+    if (!OVERRIDE_ACTIONS.includes(action)) throw new Error(`correzioni, riga ${i + 1}: azione «${action}» sconosciuta (si può: ${OVERRIDE_ACTIONS.join(', ')})`);
+    if ((action === 'nome' && letters(value) < 2) || (action === 'porzione' && !/^\d{1,3}$/.test(value))) throw new Error(`correzioni, riga ${i + 1}: valore «${value}» non valido per «${action}»`);
+    out.push({ code, action, value, note });
+  });
+  return out;
+}
+
+/** Applica le correzioni alle righe (righe nuove; le originali non cambiano). Una correzione per un codice che non c'è (già tolto, o tagliato dal tetto) non fa nulla.
+ *  @returns {{ rows: object[], removed: { row: object, note: string }[], hide: Set<string> }} */
+export function applyOverrides(rows, overrides) {
+  if (!overrides.length) return { rows, removed: [], hide: new Set() };
+  const byCode = new Map();
+  for (const item of overrides) { if (!byCode.has(item.code)) byCode.set(item.code, []); byCode.get(item.code).push(item); }
+  const removed = [], hide = new Set(), out = [];
+  for (const original of rows) {
+    const items = byCode.get(original.code);
+    if (!items) { out.push(original); continue; }
+    const drop = items.find(item => item.action === 'togli');
+    if (drop) { removed.push({ row: original, note: drop.note }); continue; }
+    const row = { ...original };
+    for (const item of items) {
+      if (item.action === 'nome') row.name = item.value;
+      else if (item.action === 'marca') row.brand = item.value;
+      else if (item.action === 'porzione') row.serving = Number(item.value);
+      else if (item.action === 'nascondi') hide.add(row.code);
+    }
+    out.push(row);
+  }
+  return { rows: out, removed, hide };
+}
+
 /**
  * Toglie la ridondanza vera da righe già in ordine di rilevanza (la prima è la più rilevante). Per ogni riga, in quest'ordine: azzera la marca se non è una marca (NOT_A_BRAND);
  * la scarta se il nome è straniero; la scarta se è la polvere di un caffè, un espresso, un tè o un cappuccino (formLabel, o già etichettata «(in polvere)»);
@@ -495,23 +574,28 @@ export function hideNearDuplicates(rows) {
  * la scarta se una riga già tenuta ha lo stesso nome, la stessa marca e kcal entro il 10% (più 5): è lo stesso prodotto con un altro codice. Si confronta solo con le righe tenute.
  * L'ordine delle righe tenute non cambia. Restituisce righe nuove: le originali non cambiano.
  * Prima di tutto unifica le marche (unifyBrands) e toglie dal nome peso e confezione (stripPackaging); le forme sono anche quelle di legumi e cereali (formLabel).
+ * Prima ancora (2026-12-09) applica le correzioni approvate a mano (`overrides`, vedi applyOverrides); il nome perde anche la marca ripetuta e la confezione in coda (stripNameTail);
+ * i doppioni si riconoscono con il nome senza spazi e la chiave della marca.
  * Alla fine (2026-12-08) toglie le righe dai valori sospetti (suspiciousRows, finché non ne trova più) e nasconde dalla ricerca i quasi-doppioni dei prodotti di marca (hideNearDuplicates).
  * `discarded` elenca ogni riga tolta con il motivo e `hidden` ogni riga nascosta con quella che resta: servono al rapporto degli scarti.
- * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number, suspicious: number }, brandsCleared: number, labelled: number, namesTrimmed: number,
+ * @returns {{ rows: object[], removed: { duplicates: number, foreign: number, powders: number, odd: number, suspicious: number, overrides: number }, brandsCleared: number, labelled: number, namesTrimmed: number,
  *   brandsUnified: number, hidden: number, discarded: { reason: string, row: object }[], hiddenRows: { row: object, of: object }[] }}
  */
-export function tidyRows(rows) {
+export function tidyRows(rows, { overrides = [] } = {}) {
   const keptKcal = new Map();                                       // "nome|marca" -> kcal delle righe tenute con quel nome e quella marca
   const kept = [];
-  const removed = { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0 };
+  const removed = { duplicates: 0, foreign: 0, powders: 0, odd: 0, suspicious: 0, overrides: 0 };
   const discarded = [];
   let brandsCleared = 0, labelled = 0, namesTrimmed = 0;
-  const unified = unifyBrands(rows);
+  const fixed = applyOverrides(rows, overrides);
+  removed.overrides = fixed.removed.length;
+  for (const { row, note } of fixed.removed) discarded.push({ reason: `tolto a mano (correzioni approvate)${note ? `: ${note}` : ''}`, row });
+  const unified = unifyBrands(fixed.rows);
   for (const original of unified.rows) {
     const clear = NOT_A_BRAND.has(fold(original.brand));
     if (clear) brandsCleared++;
     const row = clear ? { ...original, brand: '' } : { ...original };
-    const trimmed = stripPackaging(row.name);
+    const trimmed = stripNameTail(stripPackaging(row.name), row.brand);
     if (trimmed !== row.name) { namesTrimmed++; row.name = trimmed; }
     if (isForeignName(row.name)) { removed.foreign++; discarded.push({ reason: 'nome in un\'altra lingua', row }); continue; }
     const form = formLabel(row.name, row.kcal);
@@ -519,7 +603,7 @@ export function tidyRows(rows) {
     if (isOddName(row.name, row.kcal)) { removed.odd++; discarded.push({ reason: 'nome da bevanda con valori impossibili', row }); continue; }
     const labelledName = form && `${row.name} (${form})`.length <= MAX_NAME ? `${row.name} (${form})` : null;
     if (labelledName) row.name = labelledName;
-    const key = `${fold(row.name)}|${fold(row.brand)}`;
+    const key = `${groupKey(row.name)}|${brandKey(row.brand)}`;             // il nome senza spazi (2026-12-09): «Fior di frutta» e «Fiordifrutta», «Pan grattato» e «Pangrattato»
     const same = keptKcal.get(key);
     if (same?.some(kcal => Math.abs(kcal - row.kcal) <= 0.1 * Math.max(kcal, row.kcal) + 5)) { removed.duplicates++; discarded.push({ reason: 'doppione (stesso nome e stessa marca)', row }); continue; }
     if (same) same.push(row.kcal); else keptKcal.set(key, [row.kcal]);
@@ -537,6 +621,7 @@ export function tidyRows(rows) {
     rest = rest.filter((row, i) => !suspicious.has(i));
   }
   const near = hideNearDuplicates(rest);
+  for (const row of near.rows) if (fixed.hide.has(row.code) && !row.flags.includes(HIDDEN_FLAG)) { row.flags += HIDDEN_FLAG; near.hidden.push({ row, of: { code: '', name: 'correzione approvata', brand: '', kcal: '' } }); }
   return { rows: near.rows, removed, brandsCleared, labelled, namesTrimmed, brandsUnified: unified.changed, hidden: near.hidden.length, discarded, hiddenRows: near.hidden };
 }
 
@@ -577,7 +662,7 @@ const detach = text => Buffer.from(text, 'utf8').toString('utf8');
  * Il costruttore del dizionario: riceve l'esportazione una riga alla volta (la prima è l'intestazione) e alla fine restituisce il testo del file e il rapporto dei controlli.
  * Non legge file: lo script gli passa le righe in streaming, i test gli passano righe d'esempio.
  */
-export function createDictionaryBuilder({ max = 100000 } = {}) {
+export function createDictionaryBuilder({ max = 100000, overrides = [] } = {}) {
   let position = null;                                                // posizione di ogni colonna che serve, letta dall'intestazione
   let lines = 0, italian = 0;
   const rejected = new Map();
@@ -607,14 +692,14 @@ export function createDictionaryBuilder({ max = 100000 } = {}) {
     finish() {
       if (position === null) throw new Error("esportazione vuota: manca l'intestazione");
       const { rows: sorted, duplicates } = dedupeAndSort(candidates);                // senza tetto: la pulizia viene prima, così il tetto si riempie di prodotti buoni
-      const tidy = tidyRows(sorted);
+      const tidy = tidyRows(sorted, { overrides });
       const rows = tidy.rows.slice(0, max);
       const written = new Set(rows);
       const valid = candidates.length, unique = valid - duplicates;
       const byCount = [...rejected].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
       return { text: formatDictionary(rows), format: formatOf(rows),
         report: { lines, italian, rejected: Object.fromEntries(byCount), valid, duplicates, unique, tidied: tidy.removed, brandsCleared: tidy.brandsCleared, labelled: tidy.labelled, brandsUnified: tidy.brandsUnified, namesTrimmed: tidy.namesTrimmed,
-          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - tidy.removed.suspicious - rows.length, written: rows.length,
+          cut: unique - tidy.removed.duplicates - tidy.removed.foreign - tidy.removed.powders - tidy.removed.odd - tidy.removed.suspicious - tidy.removed.overrides - rows.length, written: rows.length,
           hidden: rows.filter(row => row.flags.includes(HIDDEN_FLAG)).length },
         discarded: tidy.discarded, hiddenRows: tidy.hiddenRows.filter(entry => written.has(entry.row)) };
     },
@@ -641,4 +726,70 @@ export function summarizeDiscarded(discarded, examples = 5) {
   }
   return [...byReason].sort((a, b) => b[1].length - a[1].length)
     .map(([reason, rows]) => ({ reason, count: rows.length, examples: rows.slice(0, examples).map(row => `${row.name}${row.brand ? ` · ${row.brand}` : ''} (${row.kcal} kcal)`) }));
+}
+
+// ---------- Arricchimento: fibre, saturi, sale e zuccheri per un dizionario già fatto ----------
+
+/** Le colonne dell'esportazione che servono ad arricchire: il codice, le kcal e i macro (per controllare che il prodotto sia ancora quello) e i quattro nuovi valori. */
+export const ENRICH_COLUMNS = ['code', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g',
+  'fiber_100g', 'saturated-fat_100g', 'sugars_100g', 'salt_100g', 'sodium_100g'];
+// Oltre questo scarto di kcal (il più grande tra 10 kcal e il 10%) il prodotto nell'esportazione non è più quello del dizionario (ricetta cambiata, dati corretti):
+// i suoi nuovi valori non si mischiano ai vecchi macro e la riga resta com'è.
+const ENRICH_KCAL_TOLERANCE = { abs: 10, share: 0.10 };
+
+/**
+ * L'arricchitore: aggiunge fibre, grassi saturi, sale e zuccheri (vedi extractExtended) alle righe di un dizionario GIÀ GENERATO, prendendoli dall'esportazione
+ * di Open Food Facts per codice a barre. Non cambia nient'altro: stesse righe, stesso ordine, stessi nomi, kcal e macro; così le righe tolte a mano restano tolte
+ * e i controlli già passati restano validi. Un valore si aggiunge solo se torna con i macro della riga e se le kcal dell'esportazione sono ancora quelle della riga;
+ * gli zeri che non possono essere veri restano sconosciuti (dropPlaceholderZeros); un valore che la riga ha già non si tocca. Riceve l'esportazione una riga alla volta (la prima è l'intestazione), come createDictionaryBuilder.
+ */
+export function createDictionaryEnricher(rows) {
+  const byCode = new Map(rows.map(row => [row.code, row]));
+  const found = new Map();                                            // codice -> valori nuovi (il primo che si trova: i codici nell'esportazione sono unici)
+  let position = null, lines = 0, matched = 0, changed = 0;
+  return {
+    addLine(raw) {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      if (line === '') return;
+      if (position === null) {
+        const names = line.split('\t');
+        const missing = ENRICH_COLUMNS.filter(name => !['salt_100g', 'sodium_100g'].includes(name) && !names.includes(name));
+        if (missing.length) throw new Error(`nell'esportazione mancano le colonne: ${missing.join(', ')}`);
+        position = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, names.indexOf(name)]));
+        return;
+      }
+      lines++;
+      // Il codice è quasi sempre la prima colonna: si guarda quella senza dividere la riga (5 milioni di righe, 100.000 che servono).
+      const code = position.code === 0 ? line.slice(0, line.indexOf('\t')) : (line.split('\t')[position.code] ?? '');
+      const row = byCode.get(code.trim());
+      if (!row || found.has(row.code)) return;
+      const cells = line.split('\t');
+      const fields = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, cells[position[name]] ?? '']));
+      matched++;
+      const kcalGiven = num(fields['energy-kcal_100g']);
+      const kj = num(fields['energy-kj_100g']) ?? num(fields.energy_100g);
+      const kcal = kcalGiven ?? (kj !== null ? kj * KCAL_PER_KJ : null);
+      if (kcal === null || Math.abs(kcal - row.kcal) > Math.max(ENRICH_KCAL_TOLERANCE.abs, ENRICH_KCAL_TOLERANCE.share * row.kcal)) { changed++; return; }
+      found.set(row.code, dropPlaceholderZeros(extractExtended(fields, { protein: row.protein, carbs: row.carbs, fat: row.fat }), row));
+    },
+    finish() {
+      if (position === null) throw new Error("esportazione vuota: manca l'intestazione");
+      const added = Object.fromEntries(EXTENDED_KEYS.map(key => [key, 0]));
+      const out = rows.map(row => {
+        const extra = found.get(row.code);
+        if (!extra) return row;
+        const next = { ...row };
+        for (const key of EXTENDED_KEYS) if (!isKnownAmount(row[key]) && isKnownAmount(extra[key])) { next[key] = extra[key]; added[key]++; }
+        return next;
+      });
+      return { rows: out, report: { lines, matched, changed, missing: rows.length - matched, added, coverage: extendedCoverage(out) } };
+    },
+  };
+}
+
+/** Quante righe hanno ciascun nuovo valore: { righe, fiberG, satFatG, saltG, sugarsG } (conteggi). Serve al rapporto e ai test sulla copertura. */
+export function extendedCoverage(rows) {
+  const coverage = { rows: rows.length, ...Object.fromEntries(EXTENDED_KEYS.map(key => [key, 0])) };
+  for (const row of rows) for (const key of EXTENDED_KEYS) if (isKnownAmount(row[key])) coverage[key]++;
+  return coverage;
 }

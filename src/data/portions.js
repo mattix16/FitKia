@@ -42,7 +42,7 @@ const RULES = [
   rule(['piadina', 'piadine', 'focaccia', 'focacce'], 80, { kcal: [200, 400], not: ['ripiena', 'ripieno', 'prosciutto', 'formaggio'] }),
   rule(['panettone', 'pandoro', 'colomba'], 80, { kcal: [330, 450], not: ['gelato', 'gelati', 'crema', 'liquore'] }),                       // una fetta
   // Latticini e uova
-  rule(['yogurt', 'yoghurt', 'yogurth'], 125, { kcal: [20, 200], label: '1 vasetto', not: ['bevibile', 'gelato', 'gelati', 'barretta', 'cereali', 'muesli', 'biscotti', 'torta', 'salsa', 'condimento', 'merendina', 'merendine', 'budino'] }),
+  rule(['yogurt', 'yoghurt', 'yogurth'], 125, { kcal: [20, 200], label: '1 vasetto', not: ['bevibile', 'bere', 'drink', 'gelato', 'gelati', 'barretta', 'cereali', 'muesli', 'biscotti', 'torta', 'salsa', 'condimento', 'merendina', 'merendine', 'budino'] }),
   rule(['latte'], 200, { first: true, kcal: [20, 80], label: '1 bicchiere', not: ['polvere', 'condensato', 'cioccolato', 'caffe', 'vaniglia', 'fragola', 'frullato'] }),
   rule(['bevanda', 'drink'], 200, { with: ['soia', 'avena', 'mandorla', 'mandorle', 'riso', 'cocco', 'nocciola', 'kamut', 'farro', 'canapa', 'piselli', 'anacardi'], kcal: [5, 80], label: '1 bicchiere' }),
   rule(['mozzarella', 'mozzarelle', 'burrata'], 125, { kcal: [150, 350], not: [...DISH, 'grattugiata', 'filante', 'bocconcini', 'ciliegine', 'nodini', 'perle'] }),
@@ -76,10 +76,20 @@ const RULES = [
   rule(['pesto'], 30, { kcal: [250, 600], not: [...DISH, 'pasta', 'tortellini', 'gnocchi', 'ravioli', 'cracker', 'crackers'] }),
   // Piatti e bevande
   rule(['zuppa', 'minestra', 'minestrone', 'vellutata', 'passato'], 250, { kcal: [15, 130], not: ['dado', 'granulare', 'preparato', 'polvere', 'istantaneo', 'pomodoro', 'pelati'] }),
-  rule(['succo', 'succhi', 'bibita', 'aranciata', 'limonata', 'cola', 'chinotto', 'tonica', 'gassosa', 'tè freddo', 'the freddo'], 200,
-    { kcal: [10, 80], label: '1 bicchiere', not: ['concentrato', 'sciroppo', 'polvere', 'gelato', 'yogurt', 'budino', 'caramelle', 'granita', 'sorbetto'] }),
-  rule(['birra'], 330, { kcal: [20, 100], label: '1 bottiglia' }),
+  rule(['succo', 'succhi', 'bibita', 'aranciata', 'limonata', 'cola', 'chinotto', 'tonica', 'gassosa', 'tè freddo', 'the freddo',
+    'soda', 'oransoda', 'tonic', 'fanta', 'sprite', 'pepsi', 'gatorade', 'powerade', 'monster', 'red bull', 'isotonica', 'isotonico'], 200,
+    { kcal: [0, 80], label: '1 bicchiere', not: ['concentrato', 'sciroppo', 'polvere', 'gelato', 'yogurt', 'budino', 'caramelle', 'granita', 'sorbetto'] }),
+  // Bevande che le regole qui sopra non riconoscono (2026-12-09, dal controllo a tappeto del dataset): kefir, nettari, spremute, latte di marca, smoothie, kombucha...
+  // Un bicchiere da 200: con la porzione da bere l'app le misura in ml (vedi bigDictionary.js).
+  rule(['kefir', 'nettare', 'nettari', 'spremuta', 'spremute', 'smoothie', 'kombucha', 'cedrata', 'bevanda', 'bevande', 'drink', 'frullato', 'acqua', 'energy drink', 'te freddo', 'estathe',
+    'latte intero', 'latte parzialmente', 'latte scremato', 'latte fresco', 'latte uht', 'latte senza lattosio', 'latte microfiltrato', 'latte alta digeribilita', 'yogurt da bere', 'yogurt bevibile'], 200,
+  { kcal: [0, 120], label: '1 bicchiere', not: ['mousse', 'gelato', 'gelati', 'polvere', 'solubile', 'caramelle', 'gelatine', 'budino', 'farina', 'biscotti', 'cracker', 'crackers', 'pane', 'formaggio', 'sciroppo', 'concentrato',
+    'dado', 'brodo', 'sale', 'pesce', 'tonno', 'pollo', 'verdure', 'zuppa', 'minestra', 'sugo', 'salsa', 'conserva', 'naturale al', 'olive', 'carciofi', 'ceci', 'fagioli', 'mais', 'lenticchie'] }),
+  rule(['birra'], 330, { kcal: [10, 100], label: '1 bottiglia', not: ['panettone', 'pane', 'grissini'] }),   // da 10 kcal: anche la birra analcolica
   rule(['vino'], 125, { kcal: [50, 120], label: '1 calice', not: ['aceto', 'sugo', 'salsa', 'risotto'] }),
+  // Aperitivi e spumanti (2026-12-10, dal controllo a tappeto): un calice, quindi ml.
+  rule(['bitter', 'aperitivo analcolico', 'spritz', 'prosecco', 'spumante', 'moscato', 'franciacorta'], 125,
+    { kcal: [0, 120], label: '1 calice', not: ['panettone', 'pandoro', 'gelatina', 'olive', 'snack', 'wurstel', 'grissini', 'mix'] }),
 ];
 
 const hasTerm = (padded, term) => padded.includes(` ${term} `);

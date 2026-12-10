@@ -15,6 +15,9 @@ import { isPer100Amount } from '../nutrition.js';
 // Sono le intestazioni che scrive scripts/lib/dictionary.mjs (HEADER e HEADER_V2): un test controlla che coincidano. Una versione futura si rifiuta.
 const FORMATS = ['#fitkia-foods v1', '#fitkia-foods v2'];
 const DEFAULT_LIMIT = 40;
+// EAN-13 con prefisso 2 (200-299): codici a circolazione interna, stampati dal negozio (bilancia, banco) e riusati da negozio a negozio. Una riga con un codice così
+// si trova per nome ma non con il codice a barre: scansionare lo stesso numero altrove darebbe il prodotto sbagliato (dal controllo a tappeto del 2026-12-09).
+const IN_STORE_CODE = /^2\d{12}$/;
 const MANY_EXACT = 8;           // più di 8 prodotti con il nome uguale a ciò che si è scritto ("Yogurt" x126): è un nome generico e non passa avanti ai prodotti con un nome vero
 const DUPLICATE_KCAL = 0.05;    // stesso nome e stessa marca con le kcal entro il 5%: è un doppione
 const MIN_BRAND_PRODUCTS = 3;   // una marca ha un chip solo con almeno 3 prodotti tra i risultati
@@ -183,6 +186,7 @@ export function createFoodIndex(text) {
   }
 
   function byCode(code) {
+    if (IN_STORE_CODE.test(String(code))) return null;                          // codice da negozio o a peso variabile: lo stesso numero è un altro prodotto altrove
     codes ??= new Map(rows.map((row, i) => [row.slice(0, row.indexOf('\t')), i]));
     const i = codes.get(String(code));
     return i === undefined ? null : itemAt(i);

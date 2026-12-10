@@ -146,6 +146,14 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#food-meal-back').click();
   await page.waitForSelector('#food-add-view', { state: 'visible' });
 
+  // --- prodotto di marca: zuccheri e grassi saturi dal dizionario grande (formato v2)
+  await page.fill('#food-search', 'nutella ferrero');
+  await page.waitForFunction(() => document.querySelectorAll('#food-results [data-food-id^="off-"]').length > 0, null, { timeout: 15000 });
+  await $('#food-results [data-food-id^="off-"]').first().click();
+  await page.fill('#food-grams', '15');
+  const extra = await text('#food-preview-extra');
+  ok('prodotto di marca: l\'anteprima mostra zuccheri e grassi saturi', /Zuccheri/.test(extra) && /saturi/i.test(extra), extra);
+
   // --- alimento tuo con la foto dell'etichetta
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForSelector('#custom-food-offer', { state: 'visible' });
@@ -288,17 +296,31 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
   // --- Diario: cosa ho mangiato giorno per giorno
   await goTo('diary');
-  ok('Diario: voce del menu attiva, scheda «Giorni» scelta', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page'
-    && (await $('[data-diary-tab=days]').getAttribute('aria-pressed')) === 'true');
+  ok('Diario: voce del menu attiva, solo i giorni (le ricette hanno la loro pagina)', (await $('[data-nav=diary]').getAttribute('aria-current')) === 'page'
+    && !(await $('[data-view=diary] [data-library-add]').count()));
   const todayCard = $('#diary-days [data-open-day]').first();
   ok('Diario: oggi per primo, con il pranzo, l\'umore e la nota', /^Oggi/.test(((await todayCard.textContent()) ?? '').trim()) && /Pranzo/.test(await todayCard.textContent())
     && /Pranzo fuori con i colleghi/.test(await todayCard.textContent()) && (await todayCard.locator('.tone-icon').count()) === 1, ((await todayCard.textContent()) ?? '').replace(/\s+/g, ' ').trim());
-  await $('[data-diary-tab=recipes]').click();
-  ok('Diario, Ricette e pasti: l\'alimento tuo c\'è', /Barretta di Chiara/.test(await text('#diary-recipes')), await text('#diary-recipes'));
-  await $('#diary-recipes [data-diary-add=food]').first().click();
-  ok('Ricette e pasti: «Aggiungi» apre il foglio con l\'alimento già scelto', await isOpen('#food-dialog') && (await text('#food-selected')) === 'Barretta di Chiara', await text('#food-selected'));
+
+  // --- Ricette: ricette, pasti salvati e alimenti tuoi con i loro valori
+  await goTo('recipes');
+  ok('Ricette: voce del menu attiva (e solo quella)', (await $('[data-nav=recipes]').getAttribute('aria-current')) === 'page'
+    && (await $('[data-nav][aria-current]').count()) === 1);
+  ok('Ricette: l\'alimento tuo c\'è, con kcal e macro', /Barretta di Chiara/.test(await text('#recipes-list')) && /Proteine/.test(await text('#recipes-list')), await text('#recipes-list'));
+  await $('[data-library-filter=recipe]').click();
+  ok('Ricette: il filtro «Ricette» nasconde gli alimenti tuoi', (await $('[data-library-filter=recipe]').getAttribute('aria-pressed')) === 'true'
+    && !/Barretta di Chiara/.test(await text('#recipes-list')));
+  await $('[data-library-filter=all]').click();
+  await page.fill('#recipes-search', 'barretta chiara');
+  ok('Ricette: la ricerca trova l\'alimento per parole', (await $('#recipes-list [data-library-add]').count()) === 1 && /1 risultato/.test(await text('#recipes-status')), await text('#recipes-status'));
+  await $('#recipes-list [data-library-add=food]').first().click();
+  ok('Ricette: «Aggiungi» apre il foglio con l\'alimento già scelto', await isOpen('#food-dialog') && (await text('#food-selected')) === 'Barretta di Chiara', await text('#food-selected'));
   await $('#food-close').click();
-  await $('[data-diary-tab=days]').click();
+  await page.fill('#recipes-search', '');
+  await $('#recipes-new-recipe').click();
+  ok('Ricette: «Nuova ricetta» apre l\'editor della ricetta', await isOpen('#food-dialog') && await $('#recipe-form').isVisible());
+  await $('#food-close').click();
+  await goTo('diary');
   await todayCard.click();
   await page.waitForSelector('[data-view=home]', { state: 'visible' });
   ok('Diario: toccare un giorno apre la Home su quel giorno', /^#home$/.test(await page.evaluate(() => location.hash)));
@@ -324,6 +346,17 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));
   ok('peso registrato nello storico', true);
   ok('statistiche: la scheda c\'è con il periodo', await $('#stats-card').isVisible() && (await text('#stats-body')).length > 0, (await text('#stats-title-period')));
+  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo \d+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  const todayColumn = $(`#stats-body button[data-kcal-day="${await page.evaluate(() => new Date().toLocaleDateString('sv-SE'))}"]`);
+  await todayColumn.click();
+  ok('statistiche: il tocco su una colonna mostra le kcal di quel giorno', /Oggi · in corso/.test(await text('#stats-readout'))
+    && (await todayColumn.getAttribute('aria-pressed')) === 'true', await text('#stats-readout'));
+  const columns = $('#stats-body button[data-kcal-day]');
+  if ((await columns.count()) > 1) {
+    await page.keyboard.press('ArrowLeft');
+    ok('statistiche: con le frecce si passa al giorno prima', (await todayColumn.getAttribute('aria-pressed')) === 'false'
+      && (await $('#stats-body button[aria-pressed="true"]').count()) === 1 && /niente registrato|kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  }
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');
@@ -355,13 +388,16 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#appearance-text label:has(input[value=large])').click();
   await $('#appearance-contrast label:has(input[value=high])').click();
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
+  await $('#appearance-palette label:has(input[value=pink])').click();
+  ok('aspetto: colore rosa su <html>, accento e barra di sistema rosa', (await page.evaluate(() => [document.documentElement.dataset.palette,
+    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,236 120 170,#FAF4F7');
 
   // --- i dati restano dopo il riavvio
   const eaten = await (async () => { await goTo('home'); return text('#kcal-eaten'); })();
   await page.reload();
   await page.waitForSelector('#app-section', { state: 'visible' });
   ok('riaprendo l\'app: stesse kcal, nota e aspetto', (await text('#kcal-eaten')) === eaten && (await $('#journal-note').inputValue()) === 'Pranzo fuori con i colleghi'
-    && (await page.evaluate(() => document.documentElement.dataset.text)) === 'large');
+    && (await page.evaluate(() => document.documentElement.dataset.text + document.documentElement.dataset.palette)) === 'largepink');
 
   // --- cancellazione e ripristino
   await openSettings('data');

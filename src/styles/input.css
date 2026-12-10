@@ -13,7 +13,7 @@
    ink e muted restano >= 4,5:1 su card, sfondo e campi (WCAG AA; contrasto alto: >= 7:1, AAA). faint solo per dettagli NON essenziali.
    brand = accento grafico pastello (anello, punti, icone); deep = accento come TESTO (abbastanza scuro/chiaro per l'AA);
    action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe).
-   glass-* / lens-bg / wash = vetro della barra in basso e velature dello sfondo (diversi alla luce e al buio).
+   glass-* / lens-bg = vetro della vecchia barra (non più usati, restano per i temi); wash = velature dello sfondo (diverse alla luce e al buio).
    I valori del tema scuro compaiono DUE volte (tema automatico al buio e tema scuro scelto): test/contrast.test.js controlla che coincidano. */
 :root {
   color-scheme: light;
@@ -62,6 +62,45 @@
 :root[data-theme="dark"][data-contrast="high"] {
   --ink: 250 250 252; --muted: 206 206 214; --faint: 160 160 168; --deep: 196 214 255; --danger: 255 176 176; --line-alpha: .30;
 }
+/* Colore «Rosa» (Impostazioni › Aspetto › Colore: ui/appearance.js mette data-palette="pink" su <html>). Cambia solo la tinta: accento, pulsanti,
+   sfondo e grigi presi verso il rosa; i colori dei macro (proteine, carboidrati, grassi) e dell'acqua restano quelli di sempre, così i grafici si leggono uguali.
+   Vale con tutti i temi e i contrasti. Ordine e specificità contano: il rosa chiaro (0,2,0) viene DOPO lo scuro di base e lo copre, il rosa scuro (0,3,0) copre il
+   rosa chiaro. Per questo il rosa scuro riscrive TUTTE le variabili del rosa chiaro (test/appearance.test.js lo controlla) ed è scritto due volte come lo scuro. */
+:root[data-palette="pink"] {
+  --canvas: 250 244 247; --surface: 255 255 255; --ink: 42 32 38; --muted: 108 90 100; --faint: 138 118 128;
+  --track: 242 230 236; --tint: 248 238 243;
+  --brand: 236 120 170; --brand-hover: 224 100 155; --deep: 176 50 108; --action: 246 176 206; --on-action: 74 16 44;
+  --danger: 178 52 36;
+  --accent: 214 160 236; --wash: .16;
+  --glass-shadow: 0 8px 24px -10px rgb(90 20 60 / .22), 0 1px 3px rgb(90 20 60 / .08), inset 0 1px 1px rgb(255 255 255 / .9);
+}
+:root[data-palette="pink"][data-contrast="high"] {
+  --ink: 20 12 16; --muted: 70 52 62; --faint: 100 80 90; --deep: 132 20 72; --danger: 140 28 20; --line-alpha: .28;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="pink"]:not([data-theme="light"]) {
+    --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 128 112 121;
+    --track: 50 38 45; --tint: 44 34 40;
+    --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
+    --danger: 255 146 128;
+    --accent: 214 176 246; --wash: 0;
+    --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+  }
+  :root[data-palette="pink"][data-contrast="high"]:not([data-theme="light"]) {
+    --ink: 252 248 250; --muted: 214 200 208; --faint: 168 150 160; --deep: 255 200 225; --danger: 255 186 170; --line-alpha: .30;
+  }
+}
+:root[data-palette="pink"][data-theme="dark"] {
+  --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 128 112 121;
+  --track: 50 38 45; --tint: 44 34 40;
+  --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
+  --danger: 255 146 128;
+  --accent: 214 176 246; --wash: 0;
+  --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+}
+:root[data-palette="pink"][data-theme="dark"][data-contrast="high"] {
+  --ink: 252 248 250; --muted: 214 200 208; --faint: 168 150 160; --deep: 255 200 225; --danger: 255 186 170; --line-alpha: .30;
+}
 /* Dimensione del testo: tutte le misure del testo sono in rem (anche quelle scritte a mano, text-[1.0625rem]), quindi crescono insieme. */
 html[data-text="large"] { font-size: 115%; }
 html[data-text="xlarge"] { font-size: 130%; }
@@ -106,9 +145,26 @@ html[data-text="xlarge"] { font-size: 130%; }
   .segmented { @apply flex gap-1 rounded-full bg-tint p-1; }
   .segmented .choice { @apply min-h-10 flex-1 justify-center rounded-full bg-transparent px-3 py-1.5 text-sm font-semibold text-muted; }
   .segmented .choice:has(input:checked) { @apply bg-surface text-ink shadow-sm ring-0; }
+ /* Pallino del colore dentro una scelta (Aspetto › Colore): mostra il colore anche quando non è il tema attivo; il bordo lo stacca dal fondo */
+  .swatch { @apply h-3.5 w-3.5 shrink-0 rounded-full; background: rgb(var(--swatch)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+  .segmented .choice .swatch { @apply -ml-0.5; }
+  .segmented .choice { @apply gap-2; }
   /* Pillola "Aggiungi" (sostituisce il vecchio cerchio con il "+" testuale) */
   .pill-add { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep transition-colors; }
   .card { @apply hairline rounded-3xl bg-surface p-5; }
+  /* Pagine diverse dalla Home (Diario, Ricette, Progressi, Impostazioni): stesso respiro ovunque. Titolo grande con una riga che dice a cosa serve la pagina,
+     poi 28 px prima del contenuto e 24 px tra una scheda e l'altra (prima erano 16: le schede sembravano un blocco unico). */
+  .page { @apply px-4 pb-8 pt-14; }
+  .page-header { @apply px-1; }
+  .page-title { @apply px-1 text-[2.125rem] font-bold leading-tight tracking-tight; }
+  .page-header .page-title { @apply px-0; }
+  .page-lede { @apply mt-1.5 max-w-[34ch] text-[0.9375rem] leading-snug text-muted; }
+  .section-label { @apply px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted; }
+  /* Pagina Ricette: i due riquadri «Nuova ricetta» / «Nuovo alimento» e i filtri (pulsanti con aria-pressed, affiancati come Settimana / Mese delle statistiche) */
+  .create-tile { @apply hairline flex flex-col items-start gap-1.5 rounded-3xl bg-surface p-4 text-left transition-transform duration-150 ease-spring active:scale-[.97]; }
+  .create-tile .tone-icon { @apply mb-1.5; }
+  .filter-chip { @apply min-h-10 flex-1 whitespace-nowrap rounded-full px-2 text-sm font-semibold text-muted transition duration-150 ease-spring; }
+  .filter-chip[aria-pressed="true"] { @apply bg-surface text-ink shadow-sm; }
   /* Umore del giorno (ui/journal.js): 5 pulsanti con un volto SVG ed etichetta. Grigi finché non si sceglie; quello scelto (aria-pressed) prende la sua tinta
      (--tone, da MOODS in config.js) come le icone tinte (.tone-icon): sfondo pastello, glifo mescolato col colore del testo e un anello. */
   .mood { @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-spring active:scale-95; }
@@ -136,6 +192,9 @@ html[data-text="xlarge"] { font-size: 130%; }
 /* Sfondo "wellness": due velature pastello appena percettibili, solo alla luce (--wash è 0 al buio: resta quasi nero) */
 body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / var(--wash)), transparent 70%),
                          radial-gradient(80% 45% at 100% 8%, rgb(var(--water) / var(--wash)), transparent 70%); background-attachment: fixed; }
+/* Rosa: le due velature sono rosa e lilla invece di lavanda e azzurro */
+[data-palette="pink"] body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--brand) / var(--wash)), transparent 70%),
+                         radial-gradient(80% 45% at 100% 8%, rgb(var(--accent) / var(--wash)), transparent 70%); }
 /* Elenco alimenti: senza testo mostra tutto il dizionario (centinaia di righe). Il browser disegna solo quelle in vista (altezza di riserva 60 px):
    misurato, la lista passa da ~28 ms a ~8 ms a ogni ricerca. */
 #food-results > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
@@ -180,41 +239,55 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
 .chart-dot:hover, .chart-dot:focus-visible, .chart-dot[aria-pressed="true"] { r: 6; }
 .chart-dot:focus-visible { outline: none; stroke: rgb(var(--ink)); stroke-width: 2; }
 
-/* ---------- Liquid Glass (ispirato a iOS 26) ----------
-   Vetro molto trasparente e sfocato, bordo luminoso, riflesso speculare in alto a sinistra e ombra morbida:
-   il contenuto che scorre sotto resta visibile e "colora" la barra. */
-.liquid-glass {
-  position: relative; isolation: isolate;
-  background: rgb(var(--glass-bg));
-  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-          backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-  border: 1px solid rgb(var(--glass-border));
-  box-shadow: var(--glass-shadow);
-}
-.liquid-glass::before {           /* riflesso: una "goccia" di luce che scivola sul bordo superiore */
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(180deg, rgb(var(--glass-shine)), transparent 45%);
-}
-/* Browser senza backdrop-filter: vetro più opaco, così il testo resta leggibile */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .liquid-glass { background: rgb(var(--surface) / .96); }
-}
+/* Grafico delle kcal (Statistiche): le colonne crescono dal basso; il giorno toccato resta pieno e gli altri si attenuano.
+   touch-action: pan-y = il dito che scorre in orizzontale sceglie i giorni, quello che scorre in verticale muove la pagina. */
+.kcal-chart { touch-action: pan-y; cursor: pointer; }
+.kcal-bar { transform-origin: bottom; transition: opacity 150ms ease-out; }
+.kcal-grow .kcal-bar { animation: grow 500ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow { from { transform: scaleY(0); } }
+.kcal-chart:has([aria-pressed="true"]) .kcal-col:not([aria-pressed="true"]) .kcal-bar { opacity: .4; }
+.kcal-col:focus-visible { outline: none; }
+.kcal-col:focus-visible .kcal-bar, .kcal-col[aria-pressed="true"] .kcal-bar { box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--deep)); }
+.weight-chart { touch-action: pan-y; }
+.weight-tip { pointer-events: none; transition: transform 120ms ease-out; }
 
-/* Lente della voce attiva: scivola con un rimbalzo "liquido" (--nav-index lo imposta ui/nav.js) e si allunga mentre si muove */
-.nav-lens {
-  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 9999px; z-index: 0;
-  transform: translateX(calc(var(--nav-index, 0) * 100%));
-  transition: transform 520ms cubic-bezier(.34, 1.56, .64, 1);
-  background: rgb(var(--lens-bg));
+/* ---------- Barra in basso ----------
+   Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida e un velo sfocato.
+   Ogni voce: icona dentro una «pillola» e nome sotto. La voce attiva (aria-current, lo mette ui/nav.js) colora la pillola come le icone tinte delle schede
+   e riempie l'icona; al centro il pulsante Aggiungi, pieno nel colore delle azioni (come «Salva» o «Nuova ricetta»). */
+.tab-bar {
+  border-radius: 1.75rem;
+  background: rgb(var(--surface) / .88);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+          backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgb(var(--line) / calc(var(--line-alpha) + .03));
+  box-shadow: 0 10px 30px -12px rgb(20 20 50 / .28), 0 1px 3px rgb(20 20 50 / .06);
 }
-.nav-lens.is-moving { animation: lens-stretch 480ms cubic-bezier(.34, 1.56, .64, 1); }
-@keyframes lens-stretch { 35% { scale: 1.08 .96; } }
-.nav-link svg { transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
-.nav-link:active svg { transform: scale(.86); }
-.nav-link[aria-current="page"] svg .fill-when-active { fill: currentColor; fill-opacity: .2; }
-/* Pulsante "Aggiungi": bolla di vetro separata (come il pulsante accessorio della tab bar di iOS 26) */
-.add-action { transition: transform 200ms cubic-bezier(.34, 1.56, .64, 1); }
-.add-action:active { transform: scale(.9); }
+[data-palette="pink"] .tab-bar { box-shadow: 0 10px 30px -12px rgb(90 20 60 / .26), 0 1px 3px rgb(90 20 60 / .06); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tab-bar { background: rgb(var(--surface)); }
+}
+.nav-link {
+  position: relative; display: flex; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+  border-radius: 1.25rem; font-size: 0.6875rem; font-weight: 500; color: rgb(var(--muted)); -webkit-tap-highlight-color: transparent;
+}
+.nav-pill {
+  display: flex; height: 1.875rem; width: 3.25rem; align-items: center; justify-content: center; border-radius: 9999px;
+  transition: background-color 200ms cubic-bezier(.2,.8,.2,1), transform 200ms cubic-bezier(.2,.8,.2,1);
+}
+.nav-link:active .nav-pill { transform: scale(.9); }
+.nav-link[aria-current="page"] { color: rgb(var(--deep)); font-weight: 600; }
+.nav-link[aria-current="page"] .nav-pill { background: rgb(var(--brand) / .2); }
+.nav-link[aria-current="page"] svg .fill-when-active { fill: currentColor; fill-opacity: .22; }
+.nav-add {
+  margin-inline: auto; display: flex; height: 3rem; width: 3rem; align-items: center; justify-content: center; border-radius: 1.125rem;
+  background: rgb(var(--action)); color: rgb(var(--on-action));
+  box-shadow: 0 6px 16px -6px rgb(var(--brand) / .7);
+  transition: transform 200ms cubic-bezier(.34, 1.56, .64, 1), background-color 150ms;
+}
+.nav-add:hover { background: rgb(var(--brand-hover)); }
+.nav-add:active { transform: scale(.9); }
+[data-contrast="high"] .tab-bar { border-color: rgb(var(--muted) / .6); background: rgb(var(--surface)); }
 /* Con la tastiera aperta (ui/keyboard.js imposta data-keyboard su html) la barra sparisce SUBITO (nello stesso fotogramma in cui la pagina si
    restringe: così non si vede mai saltare sopra la tastiera) e non riceve tocchi; quando la tastiera si chiude risale con una breve animazione. */
 #main-nav { transition: transform 240ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease-out; }
