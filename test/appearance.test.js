@@ -1,4 +1,4 @@
-// Aspetto (tema, testo, contrasto): le scelte in meta.appearance, gli attributi su <html> e i colori di input.css (rapporti di contrasto WCAG).
+// Aspetto (tema, colore, testo, contrasto): le scelte in meta.appearance, gli attributi su <html> e i colori di input.css (rapporti di contrasto WCAG).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,9 +14,11 @@ const css = readFileSync(join(ROOT, 'src', 'styles', 'input.css'), 'utf8');
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
 
 test('aspetto: automatico, testo normale e contrasto normale di default (anche per chi aveva salvato meta prima di «Aspetto»)', () => {
-  assert.deepEqual(emptyMeta().appearance, { theme: 'auto', textSize: 'normal', contrast: 'normal' });
+  assert.deepEqual(emptyMeta().appearance, { theme: 'auto', palette: 'blue', textSize: 'normal', contrast: 'normal' });
   assert.deepEqual(normalizeMeta({ weightRange: '90' }).appearance, DEFAULT_APPEARANCE);
-  assert.deepEqual(normalizeAppearance({ theme: 'viola', textSize: 'large', contrast: 1 }), { theme: 'auto', textSize: 'large', contrast: 'normal' });
+  assert.deepEqual(normalizeAppearance({ theme: 'viola', textSize: 'large', contrast: 1 }), { theme: 'auto', palette: 'blue', textSize: 'large', contrast: 'normal' });
+  assert.deepEqual(normalizeAppearance({ theme: 'dark', palette: 'pink' }), { ...DEFAULT_APPEARANCE, theme: 'dark', palette: 'pink' });
+  assert.equal(normalizeAppearance({ palette: 'verde' }).palette, 'blue');
 });
 
 test('setAppearance: cambia una scelta sola; campo o valore sconosciuti non cambiano nulla', () => {
@@ -26,6 +28,8 @@ test('setAppearance: cambia una scelta sola; campo o valore sconosciuti non camb
   assert.equal(meta.appearance.theme, 'auto');                                       // l'input non cambia
   assert.equal(setAppearance(meta, 'theme', 'blu'), meta);
   assert.equal(setAppearance(meta, 'colore', 'dark'), meta);
+  assert.deepEqual(setAppearance(dark, 'palette', 'pink').appearance, { ...DEFAULT_APPEARANCE, theme: 'dark', palette: 'pink' });
+  assert.equal(setAppearance(meta, 'palette', 'dark'), meta);
 });
 
 test('l\'aspetto è del dispositivo: non entra nel backup', () => {
@@ -34,10 +38,11 @@ test('l\'aspetto è del dispositivo: non entra nel backup', () => {
 });
 
 test('attributi su <html>: nessuno per i valori di default (vale il CSS che segue il telefono), uno per ogni scelta diversa', () => {
-  assert.deepEqual(appearanceAttributes(DEFAULT_APPEARANCE), { 'data-theme': null, 'data-text': null, 'data-contrast': null });
-  assert.deepEqual(appearanceAttributes({ theme: 'light', textSize: 'xlarge', contrast: 'high' }), { 'data-theme': 'light', 'data-text': 'xlarge', 'data-contrast': 'high' });
+  assert.deepEqual(appearanceAttributes(DEFAULT_APPEARANCE), { 'data-theme': null, 'data-palette': null, 'data-text': null, 'data-contrast': null });
+  assert.deepEqual(appearanceAttributes({ theme: 'light', palette: 'pink', textSize: 'xlarge', contrast: 'high' }),
+    { 'data-theme': 'light', 'data-palette': 'pink', 'data-text': 'xlarge', 'data-contrast': 'high' });
   // Ogni valore che il JS può mettere ha la sua regola nel CSS.
-  for (const selector of ['[data-theme="dark"]', '[data-theme="light"]', 'html[data-text="large"]', 'html[data-text="xlarge"]', '[data-contrast="high"]']) {
+  for (const selector of ['[data-theme="dark"]', '[data-theme="light"]', 'html[data-text="large"]', 'html[data-text="xlarge"]', '[data-contrast="high"]', '[data-palette="pink"]']) {
     assert.ok(css.includes(selector), selector);
   }
 });
@@ -70,6 +75,35 @@ const themes = {
   'chiaro, contrasto alto': { ...light, ...block(':root[data-contrast="high"]') },
   'scuro, contrasto alto': { ...darkAuto, ...block(':root[data-contrast="high"]:not([data-theme="light"])') },
 };
+// Rosa: si somma al tema (le variabili che non tocca restano quelle del tema sotto).
+const pinkLight = block(':root[data-palette="pink"]');
+const pinkDarkAuto = block(':root[data-palette="pink"]:not([data-theme="light"])');
+Object.assign(themes, {
+  'rosa chiaro': { ...light, ...pinkLight },
+  'rosa scuro': { ...darkAuto, ...pinkDarkAuto },
+  'rosa chiaro, contrasto alto': { ...themes['chiaro, contrasto alto'], ...pinkLight, ...block(':root[data-palette="pink"][data-contrast="high"]') },
+  'rosa scuro, contrasto alto': { ...themes['scuro, contrasto alto'], ...pinkDarkAuto, ...block(':root[data-palette="pink"][data-contrast="high"]:not([data-theme="light"])') },
+});
+
+test('rosa: lo scuro riscrive ogni variabile del rosa chiaro (che nel CSS viene dopo lo scuro di base) ed è uguale scelto a mano o automatico', () => {
+  for (const name of Object.keys(pinkLight)) assert.ok(name in pinkDarkAuto, `rosa scuro: manca --${name}`);
+  const pinkHigh = block(':root[data-palette="pink"][data-contrast="high"]');
+  const pinkDarkHigh = block(':root[data-palette="pink"][data-contrast="high"]:not([data-theme="light"])');
+  for (const name of Object.keys(pinkHigh)) assert.ok(name in pinkDarkHigh, `rosa scuro, contrasto alto: manca --${name}`);
+  assert.deepEqual(block(':root[data-palette="pink"][data-theme="dark"]'), pinkDarkAuto);
+  assert.deepEqual(block(':root[data-palette="pink"][data-theme="dark"][data-contrast="high"]'), pinkDarkHigh);
+  // I colori dei macro e dell'acqua non cambiano: i grafici si leggono uguali in azzurro e in rosa.
+  for (const name of ['protein', 'carbs', 'fat', 'water']) assert.ok(!(name in pinkLight) && !(name in pinkDarkAuto), name);
+});
+
+test('rosa: la barra di sistema ha lo stesso colore dello sfondo', async () => {
+  const { BAR_COLORS } = await import('../src/ui/appearance.js');
+  const hex = rgb => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  assert.equal(BAR_COLORS.pink.light, hex(pinkLight.canvas));
+  assert.equal(BAR_COLORS.pink.dark, hex(pinkDarkAuto.canvas));
+  assert.equal(BAR_COLORS.blue.light, hex(light.canvas));
+  assert.equal(BAR_COLORS.blue.dark, hex(darkAuto.canvas));
+});
 
 test('il tema scuro scelto a mano ha gli stessi colori di quello automatico (sono scritti due volte)', () => {
   assert.deepEqual(darkChosen, darkAuto);

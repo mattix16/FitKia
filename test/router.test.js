@@ -135,4 +135,5 @@ test('Impostazioni a elenco: ogni sezione ha la sua riga, il suo titolo e almeno
   assert.equal(values.personal, 'Mattia');
   assert.equal(values.appearance, 'Scuro');
   assert.equal(settingsRowValues({ profile, meta: {} }).appearance, 'Automatico');
+  assert.equal(settingsRowValues({ profile, meta: { appearance: { theme: 'dark', palette: 'pink' } } }).appearance, 'Scuro · Rosa');
 });

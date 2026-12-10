@@ -388,13 +388,16 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#appearance-text label:has(input[value=large])').click();
   await $('#appearance-contrast label:has(input[value=high])').click();
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
+  await $('#appearance-palette label:has(input[value=pink])').click();
+  ok('aspetto: colore rosa su <html>, accento e barra di sistema rosa', (await page.evaluate(() => [document.documentElement.dataset.palette,
+    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,236 120 170,#FAF4F7');
 
   // --- i dati restano dopo il riavvio
   const eaten = await (async () => { await goTo('home'); return text('#kcal-eaten'); })();
   await page.reload();
   await page.waitForSelector('#app-section', { state: 'visible' });
   ok('riaprendo l\'app: stesse kcal, nota e aspetto', (await text('#kcal-eaten')) === eaten && (await $('#journal-note').inputValue()) === 'Pranzo fuori con i colleghi'
-    && (await page.evaluate(() => document.documentElement.dataset.text)) === 'large');
+    && (await page.evaluate(() => document.documentElement.dataset.text + document.documentElement.dataset.palette)) === 'largepink');
 
   // --- cancellazione e ripristino
   await openSettings('data');

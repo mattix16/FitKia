@@ -62,6 +62,45 @@
 :root[data-theme="dark"][data-contrast="high"] {
   --ink: 250 250 252; --muted: 206 206 214; --faint: 160 160 168; --deep: 196 214 255; --danger: 255 176 176; --line-alpha: .30;
 }
+/* Colore «Rosa» (Impostazioni › Aspetto › Colore: ui/appearance.js mette data-palette="pink" su <html>). Cambia solo la tinta: accento, pulsanti,
+   sfondo e grigi presi verso il rosa; i colori dei macro (proteine, carboidrati, grassi) e dell'acqua restano quelli di sempre, così i grafici si leggono uguali.
+   Vale con tutti i temi e i contrasti. Ordine e specificità contano: il rosa chiaro (0,2,0) viene DOPO lo scuro di base e lo copre, il rosa scuro (0,3,0) copre il
+   rosa chiaro. Per questo il rosa scuro riscrive TUTTE le variabili del rosa chiaro (test/appearance.test.js lo controlla) ed è scritto due volte come lo scuro. */
+:root[data-palette="pink"] {
+  --canvas: 250 244 247; --surface: 255 255 255; --ink: 42 32 38; --muted: 108 90 100; --faint: 138 118 128;
+  --track: 242 230 236; --tint: 248 238 243;
+  --brand: 236 120 170; --brand-hover: 224 100 155; --deep: 176 50 108; --action: 246 176 206; --on-action: 74 16 44;
+  --danger: 178 52 36;
+  --accent: 214 160 236; --wash: .16;
+  --glass-shadow: 0 8px 24px -10px rgb(90 20 60 / .22), 0 1px 3px rgb(90 20 60 / .08), inset 0 1px 1px rgb(255 255 255 / .9);
+}
+:root[data-palette="pink"][data-contrast="high"] {
+  --ink: 20 12 16; --muted: 70 52 62; --faint: 100 80 90; --deep: 132 20 72; --danger: 140 28 20; --line-alpha: .28;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="pink"]:not([data-theme="light"]) {
+    --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 128 112 121;
+    --track: 50 38 45; --tint: 44 34 40;
+    --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
+    --danger: 255 146 128;
+    --accent: 214 176 246; --wash: 0;
+    --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+  }
+  :root[data-palette="pink"][data-contrast="high"]:not([data-theme="light"]) {
+    --ink: 252 248 250; --muted: 214 200 208; --faint: 168 150 160; --deep: 255 200 225; --danger: 255 186 170; --line-alpha: .30;
+  }
+}
+:root[data-palette="pink"][data-theme="dark"] {
+  --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 128 112 121;
+  --track: 50 38 45; --tint: 44 34 40;
+  --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
+  --danger: 255 146 128;
+  --accent: 214 176 246; --wash: 0;
+  --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+}
+:root[data-palette="pink"][data-theme="dark"][data-contrast="high"] {
+  --ink: 252 248 250; --muted: 214 200 208; --faint: 168 150 160; --deep: 255 200 225; --danger: 255 186 170; --line-alpha: .30;
+}
 /* Dimensione del testo: tutte le misure del testo sono in rem (anche quelle scritte a mano, text-[1.0625rem]), quindi crescono insieme. */
 html[data-text="large"] { font-size: 115%; }
 html[data-text="xlarge"] { font-size: 130%; }
@@ -106,6 +145,10 @@ html[data-text="xlarge"] { font-size: 130%; }
   .segmented { @apply flex gap-1 rounded-full bg-tint p-1; }
   .segmented .choice { @apply min-h-10 flex-1 justify-center rounded-full bg-transparent px-3 py-1.5 text-sm font-semibold text-muted; }
   .segmented .choice:has(input:checked) { @apply bg-surface text-ink shadow-sm ring-0; }
+ /* Pallino del colore dentro una scelta (Aspetto › Colore): mostra il colore anche quando non è il tema attivo; il bordo lo stacca dal fondo */
+  .swatch { @apply h-3.5 w-3.5 shrink-0 rounded-full; background: rgb(var(--swatch)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+  .segmented .choice .swatch { @apply -ml-0.5; }
+  .segmented .choice { @apply gap-2; }
   /* Pillola "Aggiungi" (sostituisce il vecchio cerchio con il "+" testuale) */
   .pill-add { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep transition-colors; }
   .card { @apply hairline rounded-3xl bg-surface p-5; }
@@ -149,6 +192,9 @@ html[data-text="xlarge"] { font-size: 130%; }
 /* Sfondo "wellness": due velature pastello appena percettibili, solo alla luce (--wash è 0 al buio: resta quasi nero) */
 body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / var(--wash)), transparent 70%),
                          radial-gradient(80% 45% at 100% 8%, rgb(var(--water) / var(--wash)), transparent 70%); background-attachment: fixed; }
+/* Rosa: le due velature sono rosa e lilla invece di lavanda e azzurro */
+[data-palette="pink"] body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--brand) / var(--wash)), transparent 70%),
+                         radial-gradient(80% 45% at 100% 8%, rgb(var(--accent) / var(--wash)), transparent 70%); }
 /* Elenco alimenti: senza testo mostra tutto il dizionario (centinaia di righe). Il browser disegna solo quelle in vista (altezza di riserva 60 px):
    misurato, la lista passa da ~28 ms a ~8 ms a ogni ricerca. */
 #food-results > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
@@ -217,6 +263,7 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
   border: 1px solid rgb(var(--line) / calc(var(--line-alpha) + .03));
   box-shadow: 0 10px 30px -12px rgb(20 20 50 / .28), 0 1px 3px rgb(20 20 50 / .06);
 }
+[data-palette="pink"] .tab-bar { box-shadow: 0 10px 30px -12px rgb(90 20 60 / .26), 0 1px 3px rgb(90 20 60 / .06); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .tab-bar { background: rgb(var(--surface)); }
 }
