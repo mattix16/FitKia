@@ -346,6 +346,17 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));
   ok('peso registrato nello storico', true);
   ok('statistiche: la scheda c\'è con il periodo', await $('#stats-card').isVisible() && (await text('#stats-body')).length > 0, (await text('#stats-title-period')));
+  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo \d+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  const todayColumn = $(`#stats-body button[data-kcal-day="${await page.evaluate(() => new Date().toLocaleDateString('sv-SE'))}"]`);
+  await todayColumn.click();
+  ok('statistiche: il tocco su una colonna mostra le kcal di quel giorno', /Oggi · in corso/.test(await text('#stats-readout'))
+    && (await todayColumn.getAttribute('aria-pressed')) === 'true', await text('#stats-readout'));
+  const columns = $('#stats-body button[data-kcal-day]');
+  if ((await columns.count()) > 1) {
+    await page.keyboard.press('ArrowLeft');
+    ok('statistiche: con le frecce si passa al giorno prima', (await todayColumn.getAttribute('aria-pressed')) === 'false'
+      && (await $('#stats-body button[aria-pressed="true"]').count()) === 1 && /niente registrato|kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  }
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');

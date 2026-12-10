@@ -193,6 +193,18 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
 .chart-dot:hover, .chart-dot:focus-visible, .chart-dot[aria-pressed="true"] { r: 6; }
 .chart-dot:focus-visible { outline: none; stroke: rgb(var(--ink)); stroke-width: 2; }
 
+/* Grafico delle kcal (Statistiche): le colonne crescono dal basso; il giorno toccato resta pieno e gli altri si attenuano.
+   touch-action: pan-y = il dito che scorre in orizzontale sceglie i giorni, quello che scorre in verticale muove la pagina. */
+.kcal-chart { touch-action: pan-y; cursor: pointer; }
+.kcal-bar { transform-origin: bottom; transition: opacity 150ms ease-out; }
+.kcal-grow .kcal-bar { animation: grow 500ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow { from { transform: scaleY(0); } }
+.kcal-chart:has([aria-pressed="true"]) .kcal-col:not([aria-pressed="true"]) .kcal-bar { opacity: .4; }
+.kcal-col:focus-visible { outline: none; }
+.kcal-col:focus-visible .kcal-bar, .kcal-col[aria-pressed="true"] .kcal-bar { box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--deep)); }
+.weight-chart { touch-action: pan-y; }
+.weight-tip { pointer-events: none; transition: transform 120ms ease-out; }
+
 /* ---------- Barra in basso ----------
    Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida e un velo sfocato.
    Ogni voce: icona dentro una «pillola» e nome sotto. La voce attiva (aria-current, lo mette ui/nav.js) colora la pillola come le icone tinte delle schede
