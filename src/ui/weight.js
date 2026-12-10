@@ -21,12 +21,39 @@ function selectPoint(date) {
   selectedDate = date;
   const point = chartPoints.find(p => p.date === date);
   $('weight-chart-readout').textContent = point ? readout(point) : '';
-  $('weight-chart').querySelectorAll('[data-point-date]').forEach(dot => {
+  const svg = $('weight-chart');
+  svg.querySelectorAll('[data-point-date]').forEach(dot => {
     dot.setAttribute('aria-pressed', String(dot.dataset.pointDate === date));
   });
-  const guide = $('weight-chart').querySelector('#weight-guide');
+  const guide = svg.querySelector('#weight-guide');
   if (guide && point) { guide.setAttribute('x1', point.x); guide.setAttribute('x2', point.x); guide.classList.remove('hidden'); }
+  placeTip(svg, point);
 }
+
+/** L'etichetta sopra il punto scelto («8 dic · 78,5 kg»), con un alone attorno al punto. Sta dentro il grafico: vicino ai bordi si sposta, in alto va sotto il punto. */
+function placeTip(svg, point) {
+  const tip = svg.querySelector('#weight-tip');
+  const halo = svg.querySelector('#weight-halo');
+  if (!tip || !halo) return;
+  const show = Boolean(point) && chartPoints.length >= 2;
+  tip.classList.toggle('hidden', !show);
+  halo.classList.toggle('hidden', !show);
+  if (!show) return;
+  const text = tip.querySelector('text');
+  text.textContent = `${formatShortDate(point.date)} · ${formatDecimal(point.kg)} kg`;
+  const { width } = WEIGHT_CHART;
+  const textWidth = typeof text.getComputedTextLength === 'function' ? text.getComputedTextLength() : text.textContent.length * 6;
+  const boxWidth = Math.round(textWidth + 16);
+  const boxX = Math.max(0, Math.min(width - boxWidth, point.x - boxWidth / 2));
+  const above = point.y - TIP.height - TIP.gap >= 0;
+  const boxY = above ? point.y - TIP.height - TIP.gap : point.y + TIP.gap;
+  tip.querySelector('rect').setAttribute('width', boxWidth);
+  tip.setAttribute('transform', `translate(${Math.round(boxX)} ${Math.round(boxY)})`);
+  text.setAttribute('x', boxWidth / 2);
+  halo.setAttribute('cx', point.x);
+  halo.setAttribute('cy', point.y);
+}
+const TIP = { height: 22, gap: 12 };
 
 export function mountWeight() {
   const form = $('weight-form');
@@ -48,8 +75,17 @@ export function mountWeight() {
     if (button) setWeightRange(button.dataset.range);
   });
 
-  // Punti interattivi: tocco/click o tastiera (Invio, Spazio, frecce sinistra/destra).
+  // Punti interattivi: il dito (o il mouse) sceglie la pesata più vicina in orizzontale, anche trascinando; tastiera: Invio, Spazio, frecce sinistra/destra.
   const svg = $('weight-chart');
+  const nearest = event => {
+    if (chartPoints.length < 2) return;
+    const rect = svg.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * WEIGHT_CHART.width;   // il viewBox ha la stessa proporzione del riquadro: basta la scala
+    const point = chartPoints.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best));
+    if (point.date !== selectedDate) selectPoint(point.date);
+  };
+  svg.addEventListener('pointerdown', nearest);
+  svg.addEventListener('pointermove', event => { if (event.pointerType === 'mouse' || event.buttons) nearest(event); });
   svg.addEventListener('click', event => {
     const dot = event.target.closest('[data-point-date]');
     if (dot) selectPoint(dot.dataset.pointDate);
@@ -123,13 +159,26 @@ function renderChart(weight, state) {
   const animate = signature !== drawnSignature;
   drawnSignature = signature;
 
+  // Sotto la linea del peso una sfumatura leggera del colore del tema: dà corpo alla curva senza coprire griglia e obiettivo.
+  const bottom = height - padding;
+  const areaMarkup = weightLine ? `<defs><linearGradient id="weight-area" x1="0" y1="0" x2="0" y2="1" style="color: rgb(var(--brand))">
+      <stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    <path d="M${first.x},${bottom} L${weightLine.replaceAll(' ', ' L')} L${last.x},${bottom} Z" fill="url(#weight-area)" class="${animate ? 'fade-late' : ''}" aria-hidden="true"/>` : '';
+  // Le date della prima e dell'ultima pesata sotto il grafico: dicono quanto tempo copre la linea.
+  const datesMarkup = points.length < 2 ? '' : `<text x="${first.x}" y="${height - 2}" font-size="10" class="fill-muted" aria-hidden="true">${formatShortDate(first.date)}</text>
+    <text x="${last.x}" y="${height - 2}" text-anchor="end" font-size="10" class="fill-muted" aria-hidden="true">${formatShortDate(last.date)}</text>`;
+  const tipMarkup = `<circle id="weight-halo" r="10" class="hidden fill-brand/20" aria-hidden="true"/>
+    <g id="weight-tip" class="weight-tip hidden" aria-hidden="true"><rect height="${TIP.height}" rx="8" class="fill-ink"/>
+      <text y="15" text-anchor="middle" font-size="11" font-weight="600" class="fill-surface"></text></g>`;
+
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.innerHTML = gridMarkup + targetMarkup
+  svg.innerHTML = areaMarkup + gridMarkup + datesMarkup + targetMarkup
     + (averageLine ? `<polyline points="${averageLine}" fill="none" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" class="stroke-carbs ${animate ? 'fade-late' : ''}" aria-hidden="true"/>` : '')
     + (weightLine ? `<polyline points="${weightLine}" pathLength="1" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="stroke-brand ${animate ? 'draw-line' : ''}" aria-hidden="true"/>` : '')
     + `<line id="weight-guide" class="hidden stroke-muted/50" y1="${padding / 2}" y2="${height - padding / 2}" stroke-width="1" aria-hidden="true"/>`
     + points.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="${i === points.length - 1 ? 5 : 3.5}" tabindex="0" role="button"
-        data-point-date="${esc(p.date)}" aria-pressed="false" aria-label="${esc(readout(p))}" class="chart-dot fill-brand stroke-surface" stroke-width="1.5"/>`).join('');
+        data-point-date="${esc(p.date)}" aria-pressed="false" aria-label="${esc(readout(p))}" class="chart-dot fill-brand stroke-surface" stroke-width="1.5"/>`).join('')
+    + tipMarkup;
 
   // Mantiene la selezione se il punto esiste ancora, altrimenti mostra l'ultimo.
   selectPoint(points.some(p => p.date === selectedDate) ? selectedDate : last?.date ?? null);
