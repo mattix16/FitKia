@@ -1,6 +1,6 @@
 // Impostazioni a elenco: con #settings si vede l'elenco delle sezioni (index.html, #settings-list), con #settings/<sezione> solo le schede di quella sezione
 // (data-settings-section). Le schede e il loro codice (ui/settings.js, ui/reminders.js) non cambiano: qui si sceglie solo cosa mostrare.
-import { THEME_OPTIONS, DEFAULT_APPEARANCE } from '../config.js';
+import { THEME_OPTIONS, PALETTE_OPTIONS, DEFAULT_APPEARANCE } from '../config.js';
 import { calculateTargets } from '../nutrition.js';
 import { formatInt } from './format.js';
 
@@ -14,11 +14,14 @@ export const SECTION_TITLES = {
 /** Il valore attuale accanto ad alcune righe (testo semplice: va in textContent). Le altre righe restano senza. */
 export function settingsRowValues({ profile, meta }) {
   const kcal = calculateTargets(profile)[profile.goal];
-  const theme = (meta?.appearance ?? DEFAULT_APPEARANCE).theme;
+  const { theme, palette } = { ...DEFAULT_APPEARANCE, ...meta?.appearance };
+  const themeLabel = THEME_OPTIONS.find(option => option.id === theme)?.label ?? '';
+  // Il colore si dice solo se non è quello di sempre: «Scuro · Rosa».
+  const paletteLabel = palette === DEFAULT_APPEARANCE.palette ? '' : PALETTE_OPTIONS.find(option => option.id === palette)?.label ?? '';
   return {
     goal: Number.isFinite(kcal) ? `${formatInt(kcal)} kcal` : '',
     personal: profile.name,
-    appearance: THEME_OPTIONS.find(option => option.id === theme)?.label ?? '',
+    appearance: [themeLabel, paletteLabel].filter(Boolean).join(' · '),
     export: 'PDF, CSV',
   };
 }

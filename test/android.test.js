@@ -89,7 +89,9 @@ test('ogni risorsa Android a cui il manifest e i file XML fanno riferimento esis
 test('lo sfondo dell\'app (avvio e dietro la pagina) è quello del tema dell\'app, chiaro e scuro', { skip }, () => {
   const toHex = rgb => '#' + rgb.trim().split(/\s+/).map(n => Number(n).toString(16).padStart(2, '0')).join('').toUpperCase();
   // Il tema scuro è scritto due volte (automatico al buio e scelto a mano): i valori DIVERSI devono essere due, chiaro e scuro.
-  const canvas = [...new Set([...read(ROOT, 'src', 'styles', 'input.css').matchAll(/--canvas:\s*([\d ]+);/g)].map(match => toHex(match[1])))];
+  // Conta il colore di base (azzurro): il rosa (data-palette, scritto dopo) si sceglie nell'app, l'avvio nativo usa i colori di sempre.
+  const css = read(ROOT, 'src', 'styles', 'input.css');
+  const canvas = [...new Set([...css.slice(0, css.indexOf('/* Colore «Rosa»')).matchAll(/--canvas:\s*([\d ]+);/g)].map(match => toHex(match[1])))];
   assert.equal(canvas.length, 2, 'attesi due --canvas diversi (chiaro e scuro) in input.css');
   const color = dir => read(RES, dir, 'colors.xml').match(/<color name="app_background">(#[0-9A-Fa-f]{6})<\/color>/)?.[1].toUpperCase();
   assert.equal(color('values'), canvas[0]);

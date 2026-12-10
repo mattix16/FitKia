@@ -80,3 +80,23 @@ export function comparePeriods(current, previous) {
     weightKg: current.weight && previous.weight ? round1(current.weight.avgKg - previous.weight.avgKg) : null,
   };
 }
+
+/**
+ * Il grafico delle kcal giorno per giorno: scala, fascia del target e una colonna per giorno. Tutto in percentuale dell'altezza del grafico.
+ *   top      = il valore in cima: almeno il 130% dell'obiettivo, di più se un giorno lo supera (così nessuna colonna esce dal grafico)
+ *   goal     = dove sta la linea dell'obiettivo; bandLow/bandHigh = la fascia «in target» (TARGET_BAND, 85%-105%)
+ *   bars     = i giorni con `height` (0 per i giorni futuri, un trattino per quelli vuoti) e `tone`:
+ *              'in' (nel target), 'under' (sotto), 'over' (sopra), 'empty' (passato e vuoto), 'today' (in corso), 'future'
+ * @param {ReturnType<typeof periodSummary>['days']} days
+ */
+export function kcalChart(days, goalKcal, headroom = 1.3) {
+  const top = Math.max(goalKcal * headroom, ...days.map(day => day.kcal * 1.08), 1);
+  const pct = value => Math.round((value / top) * 1000) / 10;
+  const bars = days.map(day => {
+    const tone = day.state === 'future' ? 'future' : day.state === 'today' ? 'today' : day.kcal === 0 ? 'empty'
+      : day.kcal > goalKcal * TARGET_BAND.max ? 'over' : day.kcal < goalKcal * TARGET_BAND.min ? 'under' : 'in';
+    const height = day.kcal > 0 ? Math.max(4, pct(day.kcal)) : day.state === 'future' ? 0 : 3;
+    return { ...day, tone, height };
+  });
+  return { top: Math.round(top), goal: pct(goalKcal), bandLow: pct(goalKcal * TARGET_BAND.min), bandHigh: pct(goalKcal * TARGET_BAND.max), bars };
+}

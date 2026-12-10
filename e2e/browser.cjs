@@ -346,6 +346,17 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));
   ok('peso registrato nello storico', true);
   ok('statistiche: la scheda c\'è con il periodo', await $('#stats-card').isVisible() && (await text('#stats-body')).length > 0, (await text('#stats-title-period')));
+  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo \d+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  const todayColumn = $(`#stats-body button[data-kcal-day="${await page.evaluate(() => new Date().toLocaleDateString('sv-SE'))}"]`);
+  await todayColumn.click();
+  ok('statistiche: il tocco su una colonna mostra le kcal di quel giorno', /Oggi · in corso/.test(await text('#stats-readout'))
+    && (await todayColumn.getAttribute('aria-pressed')) === 'true', await text('#stats-readout'));
+  const columns = $('#stats-body button[data-kcal-day]');
+  if ((await columns.count()) > 1) {
+    await page.keyboard.press('ArrowLeft');
+    ok('statistiche: con le frecce si passa al giorno prima', (await todayColumn.getAttribute('aria-pressed')) === 'false'
+      && (await $('#stats-body button[aria-pressed="true"]').count()) === 1 && /niente registrato|kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  }
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');
@@ -377,13 +388,16 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#appearance-text label:has(input[value=large])').click();
   await $('#appearance-contrast label:has(input[value=high])').click();
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
+  await $('#appearance-palette label:has(input[value=pink])').click();
+  ok('aspetto: colore rosa su <html>, accento e barra di sistema rosa', (await page.evaluate(() => [document.documentElement.dataset.palette,
+    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,236 120 170,#FAF4F7');
 
   // --- i dati restano dopo il riavvio
   const eaten = await (async () => { await goTo('home'); return text('#kcal-eaten'); })();
   await page.reload();
   await page.waitForSelector('#app-section', { state: 'visible' });
   ok('riaprendo l\'app: stesse kcal, nota e aspetto', (await text('#kcal-eaten')) === eaten && (await $('#journal-note').inputValue()) === 'Pranzo fuori con i colleghi'
-    && (await page.evaluate(() => document.documentElement.dataset.text)) === 'large');
+    && (await page.evaluate(() => document.documentElement.dataset.text + document.documentElement.dataset.palette)) === 'largepink');
 
   // --- cancellazione e ripristino
   await openSettings('data');

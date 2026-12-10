@@ -66,7 +66,12 @@ export const CONTRAST_OPTIONS = [
   { id: 'normal', label: 'Normale' },
   { id: 'high',   label: 'Alto' },
 ];
-export const DEFAULT_APPEARANCE = { theme: 'auto', textSize: 'normal', contrast: 'normal' };
+// Colore dell'app (accento, pulsanti, sfondo): vale con ogni tema. swatch = il pallino nella scelta (colore fisso: deve mostrare il colore anche quando non è attivo).
+export const PALETTE_OPTIONS = [
+  { id: 'blue', label: 'Azzurro', swatch: '122 162 247' },
+  { id: 'pink', label: 'Rosa',    swatch: '236 120 170' },
+];
+export const DEFAULT_APPEARANCE = { theme: 'auto', palette: 'blue', textSize: 'normal', contrast: 'normal' };
 
 // Esportazione per il nutrizionista (export.js): periodi in giorni di CALENDARIO fino a oggi compreso (null = tutto il diario).
 export const EXPORT_RANGES = [
