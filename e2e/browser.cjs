@@ -154,6 +154,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   const extra = await text('#food-preview-extra');
   ok('prodotto di marca: l\'anteprima mostra zuccheri e grassi saturi', /Zuccheri/.test(extra) && /saturi/i.test(extra), extra);
 
+  // --- ricerca senza risultati: oltre a «Crea», anche «Solo calorie» (nel browser niente fotocamera)
+  await page.fill('#food-search', 'xqzwv');
+  await page.waitForSelector('#empty-search-actions', { state: 'visible' });
+  ok('ricerca senza risultati: «Solo calorie» accanto a «Crea», «Scansiona» solo nell\'app', await $('#empty-quick-add').isVisible() && !(await $('#empty-scan').isVisible()));
+
   // --- alimento tuo con la foto dell'etichetta
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForSelector('#custom-food-offer', { state: 'visible' });

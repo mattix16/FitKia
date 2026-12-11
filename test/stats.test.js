@@ -85,6 +85,8 @@ test('statsBodyMarkup: periodo vuoto -> una frase, nessuna media inventata; il m
   const empty = periodSummary({}, [], periodBounds('month', TODAY, -2), 2000, TODAY);
   const text = plain(statsBodyMarkup({ kind: 'month', summary: empty, previous: empty, goalKcal: 2000 }));
   assert.match(text, /Nessun giorno completo e nessuna pesata in questo periodo/);
+  assert.match(text, /Registra i pasti di almeno un giorno intero .* Registra i pasti di oggi/);       // cosa fare, e il pulsante per farlo
+  assert.match(statsBodyMarkup({ kind: 'month', summary: empty, previous: empty, goalKcal: 2000 }), /<a href="#home" data-stats-empty-action/);
   assert.equal(/Media calorie|(^|\s)0 kcal/.test(text), false);
   assert.match(text, /— Media al giorno · obiettivo 2000 kcal/);
   const logs = { '2026-11-10': dayWith(entry(1800)), '2026-10-10': dayWith(entry(1900)) };

@@ -606,6 +606,11 @@
 
         <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): una riga se ci sono risultati, una scheda se non c'è nulla. Apre la vista «Alimento tuo». -->
         <button id="custom-food-offer" type="button" class="hidden min-h-11 rounded-2xl bg-canvas px-4 py-3 text-left text-sm font-semibold text-deep"><span id="custom-food-summary">Crea un alimento tuo</span></button>
+        <!-- Ricerca senza risultati: chi non trova un piatto al bar vuole quasi sempre scrivere le kcal e basta, o leggere il codice del prodotto. -->
+        <div id="empty-search-actions" class="hidden flex gap-2">
+          <button id="empty-quick-add" type="button" class="btn-soft flex min-h-11 flex-1 items-center justify-center gap-1.5 px-3 text-sm">Solo calorie</button>
+          <button id="empty-scan" type="button" class="btn-soft hidden min-h-11 flex-1 items-center justify-center gap-1.5 px-3 text-sm">Scansiona il codice</button>
+        </div>
       </div>
 
       <!-- Vista «Solo calorie» (aggiunta rapida, ui/quickAddPanel.js): kcal obbligatorie, macro e nome facoltativi. La stessa vista corregge un'aggiunta rapida già nel pasto. -->

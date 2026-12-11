@@ -12,7 +12,7 @@ import { createBackGuard } from './backGuard.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
-import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, FREQUENT_DAYS } from '../config.js';
+import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, FREQUENT_DAYS, QUICK_ADD } from '../config.js';
 import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
@@ -193,6 +193,10 @@ function renderCustomFoodOffer(text, searching, count, isCode = false) {
   offer.classList.toggle('hidden', mode === 'off');
   offer.classList.toggle('hairline', mode === 'form');
   offer.classList.toggle('!bg-tint', mode === 'form');
+  // Nessun risultato (e non è un codice): anche «Solo calorie» e, nell'app Android, «Scansiona il codice».
+  $('empty-search-actions').classList.toggle('hidden', mode !== 'form' || isCode);
+  $('empty-scan').classList.toggle('hidden', !canScanBarcodes());
+  $('empty-scan').classList.toggle('flex', canScanBarcodes());
   if (mode === 'off') return;
   $('custom-food-summary').textContent = isCode ? (mode === 'link' ? 'Non è questo? Crea un alimento tuo con questo codice' : 'Crea un alimento tuo con questo codice')
     : mode === 'link' ? `Non lo trovi? Crea «${text.trim()}»` : `Crea «${text.trim()}» come alimento tuo`;
@@ -1136,6 +1140,15 @@ export function mountFoodPanel() {
     },
   });
   $('quick-add-open').addEventListener('click', () => { openQuickAdd(); setView('quick'); $('quick-form').elements.kcal.focus(); });
+  // Dalla ricerca senza risultati: «Solo calorie» con il nome già scritto (quello cercato), oppure la fotocamera.
+  $('empty-quick-add').addEventListener('click', () => {
+    const typed = $('food-search').value.trim();
+    openQuickAdd();
+    $('quick-form').elements.name.value = typed.slice(0, QUICK_ADD.nameMax);
+    setView('quick');
+    $('quick-form').elements.kcal.focus();
+  });
+  $('empty-scan').addEventListener('click', startScan);
   $('copy-day-open').addEventListener('click', () => { openCopy(); setView('copy'); });
   $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
