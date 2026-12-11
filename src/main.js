@@ -1,5 +1,5 @@
 // main.js COORDINA: collega i pezzi, non conosce i dettagli. Ordine di avvio in init().
-import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, getDayLog, isViewingToday } from './store.js';
+import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, getDayLog, isViewingToday, refreshAdaptiveTdee } from './store.js';
 import { defaultMealId, firstEmptyMealId, todayKey } from './log.js';
 import { mountOnboarding } from './ui/onboarding.js';
 import { mountDashboard, renderDashboard } from './ui/dashboard.js';
@@ -22,6 +22,7 @@ import { requestPersistence } from './storage.js';
 import { onHardwareBack, onReminderTap } from './native.js';
 import { MEALS } from './config.js';
 import { mountReminders, renderReminders, syncReminders } from './ui/reminders.js';
+import { runAutoBackup } from './ui/autoBackup.js';
 
 const $ = id => document.getElementById(id);
 
@@ -85,6 +86,7 @@ function syncView(animate = true) {
 
 function init() {
   hydrate();                                                                  // 1. leggi i dati salvati
+  refreshAdaptiveTdee();                                                      //    e aggiorna il fabbisogno adattivo, se acceso e se è ora
   applyAppearance(getState().meta.appearance);                                // subito: niente lampo del tema sbagliato
   mountOnboarding($('onboarding-form'), createProfile);  // 2. collega gli eventi (una volta): l'onboarding salva anche il peso come prima pesata
   mountMeals($('meal-list'), openFoodPanel);
@@ -126,8 +128,12 @@ function init() {
     return action !== 'exit';
   });
   // App rimasta aperta (o in background) a cavallo della mezzanotte: tornando visibile, se il giorno è cambiato si ridisegna.
+  // Tornando in primo piano si fa anche il backup automatico settimanale, se è ora (app Android; altrove non fa nulla).
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && todayKey() !== shownDay) render(getState());
+    if (document.hidden) return;
+    if (todayKey() !== shownDay) render(getState());
+    refreshAdaptiveTdee();                                // fabbisogno adattivo: si aggiorna da solo una volta a settimana, se acceso
+    runAutoBackup();
   });
   // Tocco su un promemoria: quello di un pasto apre il foglio alimenti su quel pasto di OGGI; quello dell'acqua porta alla Home.
   onReminderTap(extra => {
@@ -141,6 +147,7 @@ function init() {
   subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
   render(getState());                                                         // 4. primo render
   syncReminders();
+  runAutoBackup();                                                            // backup automatico settimanale, se acceso e se è ora (in background)
   registerServiceWorker();
   // Chiede al browser di non cancellare i dati quando serve spazio. In background, solo con dati da proteggere (un profilo);
   // si riprova a ogni avvio finché non è concesso (Chrome decide da solo, Firefox può chiedere un permesso).

@@ -26,7 +26,7 @@
 <body>
 <main>
   <h1>Informativa sulla privacy</h1>
-  <p class="muted">Fitkia · diario alimentare e conteggio delle calorie<br>Ultimo aggiornamento: 7 dicembre 2026</p>
+  <p class="muted">Fitkia · diario alimentare e conteggio delle calorie<br>Ultimo aggiornamento: 11 dicembre 2026</p>
 
   <div class="card">
     <p><strong>In breve:</strong> Fitkia non raccoglie i tuoi dati. Tutto ciò che scrivi resta sul tuo dispositivo: non ci sono account,
@@ -60,6 +60,10 @@
     «Condividi» e decidi tu dove salvarlo o a chi inviarlo (per esempio Google Drive o un'e-mail): da quel momento il file segue le
     regole del servizio che hai scelto. L'app conserva solo una copia temporanea dell'ultimo backup nella sua memoria interna e la
     elimina al backup successivo o quando cancelli tutti i dati.</p>
+  <p>Nell'app Android puoi anche attivare il <strong>backup automatico</strong> (è spento finché non lo accendi tu): una volta a settimana
+    l'app salva un file di backup nella cartella <em>Documenti/Fitkia</em> del telefono e tiene solo gli ultimi 4. I file restano sul
+    telefono, non vengono inviati a nessuno e non vengono cancellati se disinstalli l'app o elimini i dati: così puoi recuperare il diario.
+    Li vedi e li elimini con l'app File del telefono. Puoi spegnere il backup automatico in qualsiasi momento.</p>
 
   <h2>Come cancellare i dati</h2>
   <ul>
@@ -70,7 +74,7 @@
       Cancella dati</em>): Android elimina tutto ciò che l'app aveva salvato.</li>
   </ul>
   <p>Poiché lo sviluppatore non possiede copie dei tuoi dati, non c'è nulla da chiedergli di cancellare: i file di backup che hai
-    salvato altrove restano sotto il tuo controllo e li elimini tu.</p>
+    salvato altrove, compresi quelli del backup automatico in <em>Documenti/Fitkia</em>, restano sotto il tuo controllo e li elimini tu.</p>
 
   <h2>Permessi</h2>
   <p>La fotocamera serve solo per leggere il codice a barre di un prodotto, quando tocchi il pulsante apposito: l'immagine è
@@ -79,7 +83,8 @@
     resta salvata solo nell'app, insieme a quell'alimento, ed esce dal telefono solo dentro un backup che condividi tu. I promemoria dei pasti e dell'acqua, se li attivi, sono notifiche locali programmate da Android sul dispositivo,
     senza alcun server: per questo l'app chiede i permessi di mostrare notifiche (POST_NOTIFICATIONS), di programmarle all'ora
     esatta (SCHEDULE_EXACT_ALARM), di riprogrammarle dopo il riavvio del telefono (RECEIVE_BOOT_COMPLETED) e di tenere sveglio il
-    telefono il tempo di mostrarle (WAKE_LOCK). L'app non chiede l'accesso a posizione, contatti, microfono o altri dati del dispositivo. Il permesso di rete è
+    telefono il tempo di mostrarle (WAKE_LOCK). Solo su Android 10 e precedenti, se attivi il backup automatico, l'app chiede il permesso
+    della memoria per scrivere i file in <em>Documenti/Fitkia</em> (dalle versioni successive non serve). L'app non chiede l'accesso a posizione, contatti, microfono o altri dati del dispositivo. Il permesso di rete è
     presente perché incluso di serie nel modello delle app Capacitor, ma Fitkia non lo usa per inviare dati.</p>
 
   <h2>Minori</h2>

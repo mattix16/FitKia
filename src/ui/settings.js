@@ -1,15 +1,19 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS } from '../config.js';
-import { dailyEnergyDelta, effectiveWeeklyRateKg, calculateTargets } from '../nutrition.js';
+import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE } from '../config.js';
+import { dailyEnergyDelta, effectiveWeeklyRateKg, calculateTargets, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
+import { estimateTdee } from '../adaptiveTdee.js';
+import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
 import { buildBackup, backupFileName, describeBackup } from '../backup.js';
-import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone } from '../store.js';
+import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
+import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
+import { showUndo } from './toast.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
@@ -117,6 +121,50 @@ function renderNutrientGoals(profile) {
   showFieldErrors(form, {});
 }
 
+const shortDayFmt = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' });
+
+/** Il testo sotto «Fabbisogno adattivo» (solo testo nostro e numeri: si prova senza DOM). `estimate` = estimateTdee di oggi. */
+export function adaptiveTdeeText(profile, estimate) {
+  const formula = formatInt(Math.round(formulaTdee(profile)));
+  const used = adaptiveKcal(profile);
+  const on = profile.adaptiveTdee?.on === true;
+  const missing = () => {
+    const parts = [];
+    if (estimate.loggedDays < ADAPTIVE_TDEE.minLoggedDays) parts.push(`${estimate.loggedDays} giorni registrati su ${ADAPTIVE_TDEE.minLoggedDays}`);
+    if (estimate.weighIns < ADAPTIVE_TDEE.minWeighIns || estimate.spanDays < ADAPTIVE_TDEE.minSpanDays) {
+      parts.push(`${estimate.weighIns} ${estimate.weighIns === 1 ? 'pesata' : 'pesate'} (ne servono ${ADAPTIVE_TDEE.minWeighIns} in almeno 2 settimane)`);
+    }
+    return parts.join(' e ');
+  };
+  if (on && used !== null) {
+    const date = profile.adaptiveTdee.updatedAt ? shortDayFmt.format(new Date(`${profile.adaptiveTdee.updatedAt}T12:00:00`)) : null;
+    const day = date ? ` · aggiornato ${/^(8|11) /.test(date) ? 'l\'' : 'il '}${date}` : '';   // «l'8 dicembre», «l'11 dicembre»
+    return `Il tuo fabbisogno reale: ${formatInt(used)} kcal al giorno (la formula dice ${formula})${day}.`;
+  }
+  if (estimate.status === 'unreliable') {
+    return `Nelle ultime 3 settimane il diario sembra incompleto (verrebbero ${formatInt(estimate.kcal)} kcal): ${on ? 'resto sulla formula' : 'la formula dice'} ${formula} kcal.`;
+  }
+  if (on) return `Per ora uso la formula: ${formula} kcal al giorno. Negli ultimi 21 giorni: ${missing()}.`;
+  if (estimate.status === 'ok') return `Dal tuo diario risulta circa ${formatInt(estimate.kcal)} kcal al giorno (la formula dice ${formula}). Attivalo per usarlo.`;
+  return '';
+}
+
+/** Quanto resta il tasto «Annulla» dopo un ripristino: più dei 5 secondi di un alimento, perché si legge il riassunto prima di capire. */
+const RESTORE_UNDO_MS = 15_000;
+let pendingRestore = null;   // il backup controllato in attesa della conferma
+
+/** Controlla il testo di un backup (da un file scelto o dalla cartella del backup automatico) e, se va bene, chiede conferma mostrando cosa contiene.
+ *  Se non va bene mostra gli errori e non tocca nulla. */
+export function askRestore(text) {
+  const { ok, errors, value } = validateBackup(text);
+  showImportErrors(errors);
+  if (!ok) return;
+  pendingRestore = value;
+  $('import-date').textContent = value.exportedAt ? `Backup del ${exportedAtFmt.format(new Date(value.exportedAt))}` : '';
+  $('import-summary').textContent = describeBackup(value); // textContent: il nome nel file non diventa mai HTML
+  $('import-dialog').showModal();
+}
+
 export function mountSettings() {
   mountAppearance();
   mountExport();
@@ -169,6 +217,9 @@ export function mountSettings() {
     $('goal-preview').textContent = `Con queste scelte: ${describeTargets(profile)}${pace}`;
   });
 
+  // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
+  $('adaptive-tdee-on').addEventListener('change', event => setAdaptiveTdeeOn(event.target.checked));
+
   // --- dati personali: validati con le STESSE regole dell'onboarding
   const personalForm = $('personal-form');
   watchFieldErrors(personalForm, raw => validateProfile({ ...getState().profile, ...raw }));   // l'errore di un campo sparisce appena è valido
@@ -183,7 +234,6 @@ export function mountSettings() {
   });
 
   // --- import: FileReader -> validateBackup (Result Pattern) -> conferma -> restoreAll SOLO se ok === true
-  let pending = null;
   $('import-button').addEventListener('click', () => { showImportErrors({}); $('import-file').click(); });
   $('import-file').addEventListener('change', async event => {
     const file = event.target.files[0];
@@ -193,23 +243,22 @@ export function mountSettings() {
 
     let text;
     try { text = await readFileAsText(file); } catch { return showImportErrors({ file: 'Impossibile leggere il file. Riprova.' }); }
-    const { ok, errors, value } = validateBackup(text);
-    showImportErrors(errors);
-    if (!ok) return;
-
-    pending = value;
-    $('import-date').textContent = value.exportedAt ? `Backup del ${exportedAtFmt.format(new Date(value.exportedAt))}` : '';
-    $('import-summary').textContent = describeBackup(value); // textContent: il nome nel file non diventa mai HTML
-    $('import-dialog').showModal();
+    askRestore(text);
   });
-  $('import-dialog').addEventListener('close', () => { pending = null; });   // anche con Esc
+  $('import-dialog').addEventListener('close', () => { pendingRestore = null; });   // anche con Esc
   $('import-cancel').addEventListener('click', () => $('import-dialog').close());
   $('import-confirm').addEventListener('click', () => {
-    if (!pending) return;
-    restoreAll(pending);                                   // un solo setState: un solo salvataggio e un solo render
+    if (!pendingRestore) return;
+    // Copia di sicurezza dei dati di adesso, in memoria: «Annulla» li rimette com'erano (chi ha scelto per sbaglio un backup vecchio non perde nulla).
+    const before = buildBackup(getState());
+    restoreAll(pendingRestore);                            // un solo setState: un solo salvataggio e un solo render
     $('import-dialog').close();
-    flashStatus($('import-status'), 'Dati ripristinati ✓', 4000);
+    showUndo($('import-status'), 'Dati ripristinati ✓', () => {
+      restoreAll(before);
+      flashStatus($('import-status'), 'Ripristino annullato: i dati sono tornati com\'erano.', 4000);
+    }, RESTORE_UNDO_MS);
   });
+  mountAutoBackup(askRestore);                             // backup automatico settimanale (app Android): i suoi file si ripristinano con la stessa conferma
 
   // --- export e cancellazione
   $('export-button').addEventListener('click', async () => {
@@ -250,9 +299,13 @@ export function renderSettings(state) {
   $('goal-form').elements.targetWeightKg.value = profile.targetWeightKg ?? '';
   showRateField();
   $('goal-current').textContent = describeTargets(profile);
+  $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
+  $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
+    estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));
   $('goal-preview').textContent = '';
   PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = profile[field]; });
   renderAppearance(state);
   renderExport(state);
+  renderAutoBackup(state);
   renderNutrientGoals(profile);
 }

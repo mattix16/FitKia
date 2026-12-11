@@ -6,8 +6,17 @@ export function calculateBmr({ weightKg, heightCm, age, sex }) {
   return 10 * weightKg + 6.25 * heightCm - 5 * age + SEX_OFFSET[sex];
 }
 
-/** Fabbisogno giornaliero totale (non arrotondato): BMR x livello di attività. */
-const calculateTdee = profile => calculateBmr(profile) * ACTIVITY[profile.activity ?? 'sedentary']; // di default sedentario se non specificato
+/** Fabbisogno giornaliero secondo la formula (non arrotondato): BMR x livello di attività. */
+export const formulaTdee = profile => calculateBmr(profile) * ACTIVITY[profile.activity ?? 'sedentary']; // di default sedentario se non specificato
+
+/** Il fabbisogno adattivo da usare al posto della formula (vedi adaptiveTdee.js), o null: spento, o acceso ma senza ancora abbastanza dati. */
+export const adaptiveKcal = profile => {
+  const adaptive = profile?.adaptiveTdee;
+  return adaptive?.on === true && Number.isFinite(adaptive.kcal) && adaptive.kcal > 0 ? adaptive.kcal : null;
+};
+
+/** Fabbisogno giornaliero totale: quello adattivo se è acceso e calcolato, altrimenti la formula. Tutti gli obiettivi partono da qui. */
+const calculateTdee = profile => adaptiveKcal(profile) ?? formulaTdee(profile);
 
 /** kcal al giorno di deficit/surplus per un ritmo in kg a settimana (0,25 / 0,5 / 0,75 -> 275 / 550 / 825 con 7700 kcal per kg). */
 export const dailyEnergyDelta = rateKg => Math.round((rateKg * KCAL_PER_KG) / 7);

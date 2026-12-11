@@ -363,6 +363,15 @@
             <p id="goal-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
             <button type="submit" class="btn-primary mt-1">Salva</button>
           </form>
+          <!-- Fabbisogno adattivo (adaptiveTdee.js): si accende e si spegne subito, senza «Salva». Il testo lo scrive ui/settings.js. -->
+          <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
+            <label class="flex min-h-11 items-center gap-3">
+              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="h-5 w-5 shrink-0 accent-action">
+              <span class="text-sm font-semibold">Fabbisogno adattivo</span>
+            </label>
+            <p id="adaptive-tdee-hint" class="text-xs text-muted">Ogni settimana ricalcolo quante kcal consumi davvero, dal diario e dal peso delle ultime 3 settimane, e aggiorno l'obiettivo. Funziona se registri i pasti quasi ogni giorno e ti pesi almeno una volta a settimana.</p>
+            <p id="adaptive-tdee-status" role="status" class="text-sm empty:hidden"></p>
+          </div>
         </section>
         <!-- Obiettivi giornalieri per fibre, grassi saturi, sale e zuccheri: le righe le genera ui/settings.js da NUTRIENT_GOALS (config.js). Vuoto = valore consigliato. -->
         <section id="nutrient-goals-card" data-settings-section="nutrients" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
@@ -480,6 +489,17 @@
             <input id="import-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" class="sr-only">
             <div id="import-error" role="alert" class="text-sm text-danger empty:hidden rounded-2xl bg-danger/10 px-4 py-3"></div>
             <p id="import-status" role="status" class="min-h-5 text-sm font-semibold text-deep"></p>
+            <!-- Backup automatico (solo app Android, vedi ui/autoBackup.js): ogni settimana una copia in Documenti/Fitkia, le ultime 4. -->
+            <div id="auto-backup" class="hidden flex flex-col gap-2 rounded-2xl bg-tint/60 px-4 py-3">
+              <label class="flex min-h-11 items-center gap-3">
+                <input id="auto-backup-on" type="checkbox" aria-describedby="auto-backup-hint" class="h-5 w-5 shrink-0 accent-action">
+                <span class="text-sm font-semibold">Backup automatico ogni settimana</span>
+              </label>
+              <p id="auto-backup-hint" class="text-xs text-muted">Salva una copia in <span class="font-semibold">Documenti/Fitkia</span> sul telefono e tiene le ultime 4. I file restano anche se disinstalli l'app e non escono dal telefono.</p>
+              <p id="auto-backup-status" role="status" class="text-xs font-semibold text-deep empty:hidden"></p>
+              <ul id="auto-backup-list" aria-label="Backup automatici salvati" class="flex flex-col gap-1 empty:hidden"></ul>
+            </div>
+            <p id="auto-backup-web" class="hidden -mt-2 text-center text-xs text-muted">Nell'app Android puoi attivare un backup automatico ogni settimana.</p>
             <button id="delete-button" type="button" class="h-12 rounded-full border border-danger/40 font-semibold text-danger transition active:scale-[.97]">Elimina tutti i dati</button>
           </div>
         </section>
@@ -586,6 +606,11 @@
 
         <!-- Si vede solo cercando (vedi renderCustomFoodOffer in ui/foodPanel.js): una riga se ci sono risultati, una scheda se non c'è nulla. Apre la vista «Alimento tuo». -->
         <button id="custom-food-offer" type="button" class="hidden min-h-11 rounded-2xl bg-canvas px-4 py-3 text-left text-sm font-semibold text-deep"><span id="custom-food-summary">Crea un alimento tuo</span></button>
+        <!-- Ricerca senza risultati: chi non trova un piatto al bar vuole quasi sempre scrivere le kcal e basta, o leggere il codice del prodotto. -->
+        <div id="empty-search-actions" class="hidden flex gap-2">
+          <button id="empty-quick-add" type="button" class="btn-soft flex min-h-11 flex-1 items-center justify-center gap-1.5 px-3 text-sm">Solo calorie</button>
+          <button id="empty-scan" type="button" class="btn-soft hidden min-h-11 flex-1 items-center justify-center gap-1.5 px-3 text-sm">Scansiona il codice</button>
+        </div>
       </div>
 
       <!-- Vista «Solo calorie» (aggiunta rapida, ui/quickAddPanel.js): kcal obbligatorie, macro e nome facoltativi. La stessa vista corregge un'aggiunta rapida già nel pasto. -->
@@ -749,9 +774,9 @@
               <p class="text-sm font-medium">Foto dell'etichetta <span class="font-medium text-muted">(facoltativa)</span></p>
               <img id="custom-food-photo" alt="Foto dell'etichetta" class="hidden max-h-80 w-full rounded-xl bg-tint object-contain">
               <div class="flex flex-wrap gap-2">
-                <label class="chip cursor-pointer !min-h-11 !px-4 !text-sm focus-within:ring-2 focus-within:ring-brand"><span id="custom-food-photo-take">Scatta una foto</span>
+                <label class="chip cursor-pointer !min-h-11 !px-4 !text-sm focus-within:ring-2 focus-within:ring-deep"><span id="custom-food-photo-take">Scatta una foto</span>
                   <input id="custom-food-photo-camera" type="file" accept="image/*" capture="environment" class="sr-only"></label>
-                <label class="chip cursor-pointer !min-h-11 !px-4 !text-sm focus-within:ring-2 focus-within:ring-brand"><span>Scegli dalla galleria</span>
+                <label class="chip cursor-pointer !min-h-11 !px-4 !text-sm focus-within:ring-2 focus-within:ring-deep"><span>Scegli dalla galleria</span>
                   <input id="custom-food-photo-file" type="file" accept="image/*" class="sr-only"></label>
                 <button id="custom-food-photo-remove" type="button" class="hidden chip !min-h-11 !px-4 !text-sm">Togli la foto</button>
               </div>
@@ -933,7 +958,7 @@
   <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
     <div class="flex flex-col gap-4 p-5">
       <h2 id="delete-title" class="text-[1.0625rem] font-semibold tracking-tight">Eliminare tutti i dati?</h2>
-      <p class="text-sm text-muted">Profilo, diario dei pasti, acqua, peso, integratori, alimenti e ricette personali, pasti preferiti e le copie dei backup rimaste nell'app verranno cancellati da questo dispositivo. L'operazione non si può annullare: se vuoi una copia, esporta prima i dati.</p>
+      <p class="text-sm text-muted">Profilo, diario dei pasti, acqua, peso, integratori, alimenti e ricette personali, pasti preferiti e le copie dei backup rimaste nell'app verranno cancellati da questo dispositivo. L'operazione non si può annullare: se vuoi una copia, esporta prima i dati. I file del backup automatico in Documenti/Fitkia restano: li elimini dall'app File.</p>
       <button id="delete-confirm" type="button" class="h-12 rounded-full bg-danger/15 font-semibold text-danger transition active:scale-[.97]">Sì, elimina tutto</button>
       <button id="delete-cancel" type="button" class="h-12 rounded-full bg-tint font-semibold text-deep">Annulla</button>
     </div>

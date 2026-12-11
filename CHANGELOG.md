@@ -2,9 +2,16 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json` e `versionName` in `android/app/build.gradle` (devono coincidere: un test lo controlla); la PWA si aggiorna quando cambia `VERSION` in `sw.js`.
 
-## Non ancora rilasciato
+## 1.1.0 · 11 dicembre 2026
+
+Versione che mette al sicuro il diario e segue i consigli della review del 10 dicembre.
 
 ### Novità
+- **Backup automatico ogni settimana** (app Android, si accende in Impostazioni › Backup e ripristino): una volta a settimana l'app salva un file di backup in **Documenti/Fitkia** sul telefono e tiene gli ultimi 4. I file restano anche se disinstalli l'app o cancelli i dati, non escono dal telefono e si ripristinano dall'elenco con un tocco (con la stessa conferma del ripristino da file). Se un backup non riesce lo dice e riprova alla prossima apertura. Fino ad Android 10 la prima volta chiede il permesso della memoria.
+- **«Annulla» dopo un ripristino**: prima di sostituire i dati l'app ne tiene una copia, e per 15 secondi «Annulla» li rimette com'erano.
+- **Fabbisogno adattivo** (Impostazioni › Obiettivo, facoltativo): ogni settimana l'app ricalcola quante kcal consumi davvero dal diario e dal peso delle ultime 3 settimane, e aggiorna l'obiettivo. Servono 14 giorni registrati e 3 pesate in almeno 2 settimane; un aggiornamento sposta il fabbisogno di al massimo 250 kcal e l'obiettivo non scende mai sotto il metabolismo basale. Anche spento, quando i dati bastano, dice quanto risulta dal diario.
+- **Ricerca senza risultati**: oltre a «Crea come alimento tuo» ci sono **«Solo calorie»** (con il nome cercato già scritto) e, nell'app, **«Scansiona il codice»**.
+- **Progressi vuoto**: al posto del grafico muto, una frase che dice cosa fare e il pulsante «Registra i pasti di oggi».
 - **Colore rosa**: in Impostazioni › Aspetto › Colore si sceglie tra Azzurro (quello di sempre) e **Rosa**. Cambia accento, pulsanti, anelli, sfondo e grigi (presi verso il rosa), nel tema chiaro e nello scuro, anche con il contrasto alto; i colori di proteine, carboidrati, grassi e acqua restano gli stessi, così i grafici si leggono uguali. Come il tema, vale solo su questo dispositivo e non entra nel backup.
 - **Nuova barra in basso: Home · Diario · Aggiungi · Ricette · Progressi.** Il **Diario** mostra cosa hai mangiato giorno per giorno (kcal sull'obiettivo, pasti, umore e nota; un tocco apre il giorno in Home).
 - **Pagina Ricette**: ricette, pasti salvati e alimenti tuoi in un posto solo, divisi in gruppi, con ricerca (anche tra gli ingredienti) e filtri. Ogni scheda dice kcal, proteine, carboidrati e grassi (con la barra della ripartizione) e, quando si conoscono, fibre, grassi saturi, sale e zuccheri, per la porzione della ricetta, per il pasto intero o per 100 g / 100 ml. Da qui si creano ricette e alimenti nuovi, si modificano e si aggiungono a oggi.
@@ -40,7 +47,15 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 - **Porzioni scritte in un modo solo**: la porzione tipica dei prodotti di marca si chiama «1 porzione», come quella della confezione e quella degli alimenti comuni (prima «Porzione tipica»).
 - **Nuova icona dell'app** (anello e stella su fondo chiaro): icone della PWA in `assets/` con `purpose: "any maskable"`, favicon e icona per iPhone; icone launcher di Android rigenerate dalla stessa immagine.
 
+### Accessibilità
+- **Anelli più visibili nei temi chiari**: il pulsante o la scheda selezionata e il contorno del campo attivo usano il colore scuro dell'accento (almeno 3:1 sullo sfondo; prima 2,5:1 nell'azzurro e 2,7:1 nel rosa).
+- **Testo tenue più leggibile**: «kcal per 100 g», «non indicati» e gli altri testi in grigio chiaro arrivano a 4,5:1 in tutti e quattro i temi.
+
 ### Sotto il cofano
+- **Controllo automatico a ogni pull request** (GitHub Actions, `.github/workflows/test.yml`): test unitari, `app.css` aggiornato e prova end-to-end nel browser.
+- **Test dei contrasti** (`test/contrast.test.js`, citato da `input.css` ma finora mancante): calcola i contrasti di testi, pulsanti e anelli in azzurro e rosa, chiaro e scuro, anche con il contrasto alto, e controlla che le due copie del tema scuro coincidano.
+- `file_paths.xml` dà al FileProvider solo la cache (prima tutta la memoria esterna); tolto `scripts/build-dictionary.mjs.orig`.
+- versionCode 2. Service worker `v47`: chi usa la PWA riceve tutto al prossimo avvio.
 - `npm run build:dictionary` controlla anche i valori sospetti (confrontando ogni prodotto con quelli dallo stesso nome) e nasconde i quasi-doppioni tra marche (flag `d` nel file); con `--report file.tsv` scrive l'elenco completo di ciò che toglie o nasconde.
 - `test/search-quality.test.js` misura la ricerca: 68 ricerche tipiche, l'alimento atteso deve stare nei primi 3 risultati per almeno 9 su 10.
 

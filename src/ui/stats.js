@@ -151,8 +151,13 @@ export function statsBodyMarkup({ kind, summary, previous, goalKcal, macroTarget
     rows.push(statRow(count === 1 ? 'Pesate' : 'Nel periodo', count === 1 ? '1' : `${signed(changeKg, 1)} kg`, count === 1 ? '' : `${count} pesate`));
   }
   const logged = summary.elapsedDays === 0 ? '' : `<p class="text-xs text-muted">Giorni registrati: ${summary.completeDays} su ${summary.elapsedDays}${summary.days.some(day => day.state === 'today') ? ' (oggi escluso)' : ''}.</p>`;
+  // Periodo vuoto: al posto di un grafico muto, cosa fare per riempirlo e il pulsante per farlo (la Home, dove si aggiungono i pasti di oggi).
   const empty = !summary.avg && !summary.weight
-    ? `<p class="text-sm text-muted">${summary.elapsedDays === 0 ? 'Il periodo è appena iniziato: le medie arrivano da domani.' : 'Nessun giorno completo e nessuna pesata in questo periodo.'}</p>`
+    ? `<div class="flex flex-col items-start gap-3 rounded-2xl bg-tint/60 px-4 py-3">
+        <p class="text-sm text-muted">${summary.elapsedDays === 0 ? 'Il periodo è appena iniziato: le medie arrivano da domani.' : 'Nessun giorno completo e nessuna pesata in questo periodo.'}
+          Registra i pasti di almeno un giorno intero per vedere qui la media, i macro e i giorni in target.</p>
+        <a href="#home" data-stats-empty-action class="btn-soft inline-flex min-h-11 items-center px-4 text-sm">Registra i pasti di oggi</a>
+      </div>`
     : '';
   const macros = summary.avg ? macroAveragesMarkup(summary.avg, macroTargets, { protein: diff.protein, carbs: diff.carbs, fat: diff.fat }, versus) : '';
   return `${chart}

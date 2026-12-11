@@ -53,7 +53,7 @@ test('il foglio "Aggiungi alimento" ha tre fasce in quest\'ordine: intestazione 
 
 test('i tipi di un alimento sono un gruppo di radio con un nome, e il chip scelto si vede anche da tastiera (input.css)', () => {
   assert.match(html, /<div id="food-variants" role="radiogroup" aria-label="Tipo"/);
-  assert.match(css, /\.chip:has\(input:checked\)\s*\{[^}]*ring-brand/);
+  assert.match(css, /\.chip:has\(input:checked\)\s*\{[^}]*ring-deep/);
   assert.match(css, /\.chip:has\(input:focus-visible\)\s*\{[^}]*outline/);
 });
 

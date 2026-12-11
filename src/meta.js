@@ -2,8 +2,10 @@
 //   meta = { lastBackupAt: ISO | null, backupSnoozedUntil: ISO | null, installHintDismissed: boolean, weightRange: '30' | '90' | 'all', statsPeriod: 'week' | 'month',
 //            appearance: { theme: 'auto' | 'light' | 'dark', palette: 'blue' | 'pink', textSize: 'normal' | 'large' | 'xlarge', contrast: 'normal' | 'high' }, reminders }
 //   reminders = impostazioni dei promemoria (notifiche dell'app Android): forma e regole in reminders.js
+//   autoBackup = backup automatico settimanale (app Android): forma e regole in autoBackup.js
 // `meta` NON entra nel file di backup: dice cosa è successo su QUESTO dispositivo (e le preferenze di vista), non cosa contengono i dati.
 import { defaultReminders, normalizeReminders, updateReminders } from './reminders.js';
+import { emptyAutoBackup, normalizeAutoBackup } from './autoBackup.js';
 import { BACKUP_REMINDER_DAYS, BACKUP_SNOOZE_DAYS, BACKUP_MIN_DATA_DAYS, WEIGHT_RANGES, DEFAULT_WEIGHT_RANGE,
   THEME_OPTIONS, PALETTE_OPTIONS, TEXT_SIZE_OPTIONS, CONTRAST_OPTIONS, DEFAULT_APPEARANCE, STATS_PERIODS, DEFAULT_STATS_PERIOD } from './config.js';
 
@@ -23,7 +25,7 @@ export function normalizeAppearance(raw) {
 }
 
 export const emptyMeta = () => ({ lastBackupAt: null, backupSnoozedUntil: null, installHintDismissed: false, weightRange: DEFAULT_WEIGHT_RANGE, statsPeriod: DEFAULT_STATS_PERIOD,
-  appearance: { ...DEFAULT_APPEARANCE }, reminders: defaultReminders() });
+  appearance: { ...DEFAULT_APPEARANCE }, reminders: defaultReminders(), autoBackup: emptyAutoBackup() });
 
 /** Dati letti dal disco (assenti, vecchi o rovinati) -> sempre una forma valida. */
 export function normalizeMeta(raw) {
@@ -36,6 +38,7 @@ export function normalizeMeta(raw) {
     appearance: normalizeAppearance(raw.appearance),                                       // chiave salvata prima di «Aspetto» (o del Colore) -> automatico, azzurro, normale
     reminders: normalizeReminders(raw.reminders),                                           // meta salvata prima dei promemoria -> tutti spenti
     statsPeriod: isStatsPeriod(raw.statsPeriod) ? raw.statsPeriod : DEFAULT_STATS_PERIOD,  // chiave salvata prima delle statistiche -> settimana
+    autoBackup: normalizeAutoBackup(raw.autoBackup),                                         // meta salvata prima del backup automatico -> spento
   };
 }
 
@@ -50,6 +53,13 @@ export const setWeightRange = (meta, id) => (isWeightRange(id) ? { ...meta, weig
 export const setAppearance = (meta, field, id) => (isChoice(field, id) ? { ...meta, appearance: { ...normalizeAppearance(meta.appearance), [field]: id } } : meta);
 /** Cambia i promemoria (vedi updateReminders: un valore non valido non passa). */
 export const setReminders = (meta, patch) => ({ ...meta, reminders: updateReminders(meta.reminders, patch) });
+/** Accende o spegne il backup automatico. Spegnendolo si dimentica anche l'ultimo errore (non c'è più nulla da segnalare). */
+export const setAutoBackupOn = (meta, on) => ({ ...meta, autoBackup: { ...normalizeAutoBackup(meta.autoBackup), on: on === true, failedAt: null } });
+/** Backup automatico riuscito: conta anche come backup per il promemoria («Ultimo backup» e niente avviso in Home). */
+export const markAutoBackupDone = (meta, now = new Date()) =>
+  ({ ...markBackupDone(meta, now), autoBackup: { ...normalizeAutoBackup(meta.autoBackup), lastAt: now.toISOString(), failedAt: null } });
+/** Backup automatico non riuscito (cartella non scrivibile, memoria piena): si ricorda per avvisare, e si riprova al prossimo avvio. */
+export const markAutoBackupFailed = (meta, now = new Date()) => ({ ...meta, autoBackup: { ...normalizeAutoBackup(meta.autoBackup), failedAt: now.toISOString() } });
 /** Il periodo delle statistiche (settimana o mese). Un id sconosciuto non cambia nulla. */
 export const setStatsPeriod = (meta, id) => (isStatsPeriod(id) ? { ...meta, statsPeriod: id } : meta);
 
