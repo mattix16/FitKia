@@ -124,7 +124,8 @@ test('testo in Impostazioni: valore in uso, dati mancanti, diario incompleto o s
   const { adaptiveTdeeText } = await import('../src/ui/settings.js');
   const formula = Math.round(formulaTdee(PROFILE)).toLocaleString('it-IT');
   const on = { ...PROFILE, adaptiveTdee: { on: true, kcal: 2550, updatedAt: '2026-12-11' } };
-  assert.equal(adaptiveTdeeText(on, { status: 'ok', kcal: 2550 }), `Il tuo fabbisogno reale: 2550 kcal al giorno (la formula dice ${formula}) · aggiornato il 11 dicembre.`.replace('2550', (2550).toLocaleString('it-IT')));
+  assert.equal(adaptiveTdeeText(on, { status: 'ok', kcal: 2550 }), `Il tuo fabbisogno reale: 2550 kcal al giorno (la formula dice ${formula}) · aggiornato l'11 dicembre.`.replace('2550', (2550).toLocaleString('it-IT')));
+  assert.match(adaptiveTdeeText({ ...on, adaptiveTdee: { ...on.adaptiveTdee, updatedAt: '2026-12-04' } }, { status: 'ok' }), /aggiornato il 4 dicembre\.$/);
   const waiting = { ...PROFILE, adaptiveTdee: { on: true, kcal: null, updatedAt: null } };
   assert.match(adaptiveTdeeText(waiting, { status: 'insufficient', loggedDays: 9, weighIns: 1, spanDays: 0 }), /^Per ora uso la formula: .* 9 giorni registrati su 14 e 1 pesata \(ne servono 3 in almeno 2 settimane\)\.$/);
   assert.match(adaptiveTdeeText(waiting, { status: 'unreliable', kcal: 900 }), /diario sembra incompleto .*resto sulla formula/);

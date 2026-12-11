@@ -31,8 +31,7 @@ export function runAutoBackup({ force = false } = {}) {
       markAutoBackupFailed();
       return 'failed';
     } finally {
-      running = null;
-      listedFor = null;                                  // l'elenco delle copie è cambiato
+      running = null;                                    // l'elenco delle copie si rilegge da solo: cambia lastAt (vedi renderAutoBackup)
     }
   })();
   return running;

@@ -137,7 +137,8 @@ export function adaptiveTdeeText(profile, estimate) {
     return parts.join(' e ');
   };
   if (on && used !== null) {
-    const day = profile.adaptiveTdee.updatedAt ? ` · aggiornato il ${shortDayFmt.format(new Date(`${profile.adaptiveTdee.updatedAt}T12:00:00`))}` : '';
+    const date = profile.adaptiveTdee.updatedAt ? shortDayFmt.format(new Date(`${profile.adaptiveTdee.updatedAt}T12:00:00`)) : null;
+    const day = date ? ` · aggiornato ${/^(8|11) /.test(date) ? 'l\'' : 'il '}${date}` : '';   // «l'8 dicembre», «l'11 dicembre»
     return `Il tuo fabbisogno reale: ${formatInt(used)} kcal al giorno (la formula dice ${formula})${day}.`;
   }
   if (estimate.status === 'unreliable') {
