@@ -10,14 +10,14 @@
    e data-text="large" | "xlarge" (testo più grande). Senza attributi vale questo CSS da solo: funziona anche prima che parta il JS.
    canvas = sfondo; surface = card; track = riempimenti secondari e binari delle barre; line = bordo "capello" delle card.
    ink / muted / faint = testo primario / secondario / terziario. ink non è più nero/bianco puro (meno stacco), ma
-   ink e muted restano >= 4,5:1 su card, sfondo e campi (WCAG AA; contrasto alto: >= 7:1, AAA). faint solo per dettagli NON essenziali.
-   brand = accento grafico pastello (anello, punti, icone); deep = accento come TESTO (abbastanza scuro/chiaro per l'AA);
+   ink e muted restano >= 4,5:1 su card, sfondo e campi (WCAG AA; contrasto alto: >= 7:1, AAA). Anche faint (testo terziario) resta >= 4,5:1.
+   brand = accento grafico pastello (anello, punti, icone); deep = accento come TESTO (abbastanza scuro/chiaro per l'AA) e colore degli anelli di focus e di selezione (>= 3:1, il brand pastello non basta nei temi chiari);
    action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe).
    glass-* / lens-bg = vetro della vecchia barra (non più usati, restano per i temi); wash = velature dello sfondo (diverse alla luce e al buio).
    I valori del tema scuro compaiono DUE volte (tema automatico al buio e tema scuro scelto): test/contrast.test.js controlla che coincidano. */
 :root {
   color-scheme: light;
-  --canvas: 244 244 247; --surface: 255 255 255; --ink: 36 36 40; --muted: 102 102 110; --faint: 132 132 140;
+  --canvas: 244 244 247; --surface: 255 255 255; --ink: 36 36 40; --muted: 102 102 110; --faint: 110 110 118;
   --track: 234 234 239; --line: 0 0 0; --line-alpha: .05; --tint: 240 240 245;
   --brand: 122 162 247; --brand-hover: 108 148 235; --deep: 52 94 190; --action: 166 194 250; --on-action: 22 34 66;
   --danger: 168 60 60;
@@ -33,7 +33,7 @@
   :root:not([data-theme="light"]) {
     /* DARK-START */
     color-scheme: dark;
-    --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 118 118 126;
+    --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 133 133 141;
     --track: 44 44 48; --line: 255 255 255; --line-alpha: .07; --tint: 40 40 45;
     --brand: 143 176 245; --brand-hover: 160 190 250; --deep: 165 192 250; --action: 143 176 245; --on-action: 14 22 44;
     --danger: 240 140 140;
@@ -51,7 +51,7 @@
 /* Tema scuro scelto a mano: gli stessi valori di sopra (DARK-START…END e DARK-HIGH-START…END), anche se il telefono è in chiaro. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 118 118 126;
+  --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 133 133 141;
   --track: 44 44 48; --line: 255 255 255; --line-alpha: .07; --tint: 40 40 45;
   --brand: 143 176 245; --brand-hover: 160 190 250; --deep: 165 192 250; --action: 143 176 245; --on-action: 14 22 44;
   --danger: 240 140 140;
@@ -67,7 +67,7 @@
    Vale con tutti i temi e i contrasti. Ordine e specificità contano: il rosa chiaro (0,2,0) viene DOPO lo scuro di base e lo copre, il rosa scuro (0,3,0) copre il
    rosa chiaro. Per questo il rosa scuro riscrive TUTTE le variabili del rosa chiaro (test/appearance.test.js lo controlla) ed è scritto due volte come lo scuro. */
 :root[data-palette="pink"] {
-  --canvas: 250 244 247; --surface: 255 255 255; --ink: 42 32 38; --muted: 108 90 100; --faint: 138 118 128;
+  --canvas: 250 244 247; --surface: 255 255 255; --ink: 42 32 38; --muted: 108 90 100; --faint: 126 106 116;
   --track: 242 230 236; --tint: 248 238 243;
   --brand: 236 120 170; --brand-hover: 224 100 155; --deep: 176 50 108; --action: 246 176 206; --on-action: 74 16 44;
   --danger: 178 52 36;
@@ -79,7 +79,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-palette="pink"]:not([data-theme="light"]) {
-    --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 128 112 121;
+    --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 144 128 137;
     --track: 50 38 45; --tint: 44 34 40;
     --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
     --danger: 255 146 128;
@@ -91,7 +91,7 @@
   }
 }
 :root[data-palette="pink"][data-theme="dark"] {
-  --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 128 112 121;
+  --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 144 128 137;
   --track: 50 38 45; --tint: 44 34 40;
   --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
   --danger: 255 146 128;
@@ -115,15 +115,15 @@ html[data-text="xlarge"] { font-size: 130%; }
   /* Bordo "capello" stile iOS: 1px quasi invisibile (bianco 8% al buio, nero 6% alla luce) */
   .hairline { border: 1px solid rgb(var(--line) / var(--line-alpha)); }
   .field-input { @apply w-full rounded-xl border-0 bg-tint px-4 py-3 text-base text-ink transition-shadow
-    placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-brand; }
+    placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-deep; }
   .btn-primary { @apply w-full rounded-full bg-action py-3.5 font-semibold text-on-action transition duration-150 ease-spring
-    hover:bg-brand-hover active:scale-[.97] focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-surface; }
+    hover:bg-brand-hover active:scale-[.97] focus:outline-none focus:ring-2 focus:ring-deep focus:ring-offset-2 focus:ring-offset-surface; }
   .btn-soft { @apply rounded-full bg-tint font-semibold text-deep transition duration-150 ease-spring hover:bg-track active:scale-[.97]; }
   .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3.5 text-xs font-semibold text-deep
     transition duration-150 ease-spring hover:bg-track active:scale-95; }
-  /* Chip con un radio dentro (i tipi di un alimento nel pannello, choiceMarkup 'chips'): scelto = sfondo e anello del brand, come le schede di
+  /* Chip con un radio dentro (i tipi di un alimento nel pannello, choiceMarkup 'chips'): scelto = sfondo del brand e anello deep (più visibile del brand nei temi chiari), come le schede di
      scelta; la porzione premuta invece è piena, così le due file di chip non si confondono. Il contorno di tastiera sta sul chip. */
-  .chip:has(input:checked) { @apply bg-brand/15 ring-2 ring-brand; }
+  .chip:has(input:checked) { @apply bg-brand/15 ring-2 ring-deep; }
   .chip:has(input:focus-visible) { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
   /* "+" di una riga del pannello alimenti (Recenti e risultati): aggiunge subito la porzione scritta nella riga. Subito dopo il tocco,
      per poco più di un secondo, diventa una spunta piena (data-added, vedi flashAdded in ui/foodPanel.js). */
@@ -132,10 +132,10 @@ html[data-text="xlarge"] { font-size: 130%; }
   .quick-add .quick-add-check, .quick-add[data-added] .quick-add-plus { display: none; }
   .quick-add[data-added] .quick-add-check { display: block; }
   /* Scelta singola a schede (ui/forms.js, al posto della <select> di sistema): un radio vero, nascosto ma raggiungibile con la tastiera, dentro
-     un'etichetta che fa da scheda. Scelta = sfondo e anello del brand e segno di spunta a destra; il contorno di tastiera sta sulla scheda. */
+     un'etichetta che fa da scheda. Scelta = sfondo del brand, anello deep e segno di spunta a destra; il contorno di tastiera sta sulla scheda. */
   .choice { @apply relative flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-tint px-4 py-2.5 text-left
     transition duration-150 ease-spring active:scale-[.98]; }
-  .choice:has(input:checked) { @apply bg-brand/15 ring-2 ring-brand; }
+  .choice:has(input:checked) { @apply bg-brand/15 ring-2 ring-deep; }
   .choice:has(input:focus-visible) { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
   .choice-mark { @apply ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-faint/60 text-on-action transition duration-150; }
   .choice-mark svg { @apply scale-50 opacity-0 transition duration-150 ease-spring; }
