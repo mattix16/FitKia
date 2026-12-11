@@ -2,10 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- allowBackup="false": il backup automatico di Android copierebbe i dati dell'app (diario, peso...) nell'account Google dell'utente.
-         Fitkia promette che i dati restano SUL DISPOSITIVO: il backup è quello manuale in Impostazioni (file JSON), deciso dall'utente.
-         Per usare invece il backup automatico, metti "true". -->
+         Fitkia promette che i dati restano SUL DISPOSITIVO: il backup è quello di Impostazioni (file JSON scaricato a mano, oppure il backup
+         automatico settimanale in Documenti/Fitkia, entrambi decisi dall'utente). Per usare invece il backup di Google, metti "true".
+         requestLegacyExternalStorage: solo Android 10 lo legge, e serve per scrivere in Documenti/Fitkia (da Android 11 non serve più). -->
     <application
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -47,4 +49,9 @@
          la prima volta che si tocca il pulsante; senza fotocamera (required="false") l'app si installa lo stesso e il codice si scrive a mano. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Memoria: solo fino ad Android 10 (maxSdkVersion 29), per il backup automatico in Documenti/Fitkia. Da Android 11 l'app scrive i suoi file
+         in Documenti senza permessi e non vede quelli delle altre app. Android lo chiede la prima volta che si accende il backup automatico. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 </manifest>

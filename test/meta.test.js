@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { emptyMeta, normalizeMeta, markBackupDone, snoozeBackupReminder, dismissInstallHint, setWeightRange, backupReminder,
   isIosSafariTab, shouldShowInstallHint } from '../src/meta.js';
 import { defaultReminders } from '../src/reminders.js';
+import { emptyAutoBackup } from '../src/autoBackup.js';
 
 const NOW = new Date('2026-11-19T10:00:00.000Z');
 const daysAgo = n => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -13,7 +14,7 @@ test('normalizeMeta: dati assenti o rovinati -> valori vuoti; date non valide sc
   assert.deepEqual(normalizeMeta({ lastBackupAt: 'ieri', backupSnoozedUntil: 5, installHintDismissed: 'sì' }), emptyMeta());
   const good = { lastBackupAt: daysAgo(3), backupSnoozedUntil: daysAhead(1), installHintDismissed: true, weightRange: '90', statsPeriod: 'month',
     appearance: { theme: 'dark', palette: 'pink', textSize: 'large', contrast: 'high' } };
-  assert.deepEqual(normalizeMeta({ ...good, extra: 1 }), { ...good, reminders: defaultReminders() });   // i campi sconosciuti non passano; promemoria assenti -> spenti
+  assert.deepEqual(normalizeMeta({ ...good, extra: 1 }), { ...good, reminders: defaultReminders(), autoBackup: emptyAutoBackup() });   // i campi sconosciuti non passano; promemoria assenti -> spenti
 });
 
 test('periodo del grafico peso: 30 giorni di default, solo gli id noti si accettano', () => {

@@ -423,9 +423,29 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => document.getElementById('import-dialog').open);
   ok('ripristino: riepilogo prima di sovrascrivere (oggi, ieri e i 3 giorni della mela)', /Mattia · 5 giorni di diario/.test(await text('#import-summary')), await text('#import-summary'));
   await $('#import-confirm').click();
+  ok('ripristino: «Annulla» per qualche secondo; nel browser niente backup automatico ma la riga che rimanda all\'app Android',
+    /Dati ripristinati/.test(await text('#import-status')) && await $('#import-status [data-undo]').isVisible()
+    && await $('#auto-backup-web').isVisible() && !(await $('#auto-backup').isVisible()), await text('#import-status'));
+  await $('#import-status [data-undo]').click();
+  await goTo('home');
+  ok('ripristino annullato: tornano i dati di prima', (await text('#welcome-header')) === 'Ciao, X', await text('#welcome-header'));
+  await openSettings('data');
+  await $('#import-file').setInputFiles(backupFile);
+  await page.waitForFunction(() => document.getElementById('import-dialog').open);
+  await $('#import-confirm').click();
   await goTo('home');
   ok('ripristino: profilo, kcal e note tornano', (await text('#welcome-header')) === 'Ciao, Mattia' && (await text('#kcal-eaten')) === eaten
     && (await $('#journal-note').inputValue()) === 'Pranzo fuori con i colleghi');
+
+  // --- fabbisogno adattivo: spento di default; acceso senza 3 settimane di dati resta sulla formula e dice cosa manca
+  await openSettings('goal');
+  const goalBefore = await text('#goal-current');
+  ok('fabbisogno adattivo: spento di default', !(await $('#adaptive-tdee-on').isChecked()));
+  await $('#adaptive-tdee-on').check();
+  await page.waitForFunction(() => /Per ora uso la formula/.test(document.getElementById('adaptive-tdee-status').textContent));
+  ok('fabbisogno adattivo: acceso senza abbastanza dati usa la formula e dice cosa manca', (await text('#goal-current')) === goalBefore
+    && /giorni registrati su 14/.test(await text('#adaptive-tdee-status')), await text('#adaptive-tdee-status'));
+  await $('#adaptive-tdee-on').uncheck();
 
   // --- tema automatico: segue il telefono
   const probe = async options => {

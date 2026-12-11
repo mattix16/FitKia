@@ -10,6 +10,7 @@ import { sameBarcode } from './customFood.js';
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
 import { cleanNutrientGoals } from './nutrientGoals.js';
+import { normalizeAdaptiveTdee } from './adaptiveTdee.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
 import { unitField } from './units.js';
 
@@ -419,9 +420,12 @@ function cleanProfile(raw) {
   });
   if (!result.ok) return { error: `Profilo non valido: ${Object.values(result.errors)[0]}` };
   // Obiettivi dei nutrienti: facoltativi (i backup di prima non li hanno); se ci sono devono essere tutti validi, come il resto del file.
-  if (raw.nutrientGoals === undefined) return { value: result.value };
+  // Fabbisogno adattivo (v1.1): facoltativo; se il campo è rovinato si lascia fuori (= spento, si usa la formula) invece di rifiutare tutto il backup.
+  const adaptive = normalizeAdaptiveTdee(raw.adaptiveTdee);
+  const value = adaptive ? { ...result.value, adaptiveTdee: adaptive } : result.value;
+  if (raw.nutrientGoals === undefined) return { value };
   const nutrientGoals = cleanNutrientGoals(raw.nutrientGoals);
-  return nutrientGoals ? { value: { ...result.value, nutrientGoals } } : { error: 'Gli obiettivi dei nutrienti nel profilo non sono validi.' };
+  return nutrientGoals ? { value: { ...value, nutrientGoals } } : { error: 'Gli obiettivi dei nutrienti nel profilo non sono validi.' };
 }
 
 function cleanLogs(raw = {}) {

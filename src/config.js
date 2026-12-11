@@ -193,6 +193,17 @@ export const BACKUP_REMINDER_DAYS = 14;
 export const BACKUP_SNOOZE_DAYS = 3;
 export const BACKUP_MIN_DATA_DAYS = 3;
 
+// Backup automatico (solo app Android, vedi autoBackup.js): se acceso, una volta ogni `everyDays` giorni scrive un file di backup in Documenti/<folder>
+// e tiene solo gli ultimi `keep`. È una cartella pubblica del telefono: i file restano anche se si disinstalla l'app, e nessun dato esce dal dispositivo.
+export const AUTO_BACKUP = { everyDays: 7, keep: 4, folder: 'Fitkia' };
+
+// Fabbisogno adattivo (vedi adaptiveTdee.js): le kcal che il corpo consuma davvero, ricavate da quanto si è mangiato e da come è cambiato il peso.
+//   windowDays: quanti giorni indietro si guardano (oggi escluso, perché è ancora in corso); minLoggedDays: giorni con il diario compilato;
+//   minWeighIns e minSpanDays: pesate e distanza tra la prima e l'ultima, perché un trend su pochi giorni è solo acqua e sale;
+//   everyDays: ogni quanti giorni si aggiorna; maxStepKcal: di quanto può cambiare in un aggiornamento (un mese strano non stravolge l'obiettivo);
+//   minBmrFactor / maxBmrFactor: una stima fuori da BMR × 1,0…2,4 vuol dire quasi sempre un diario incompleto, e non si usa.
+export const ADAPTIVE_TDEE = { windowDays: 21, minLoggedDays: 14, minWeighIns: 3, minSpanDays: 14, everyDays: 7, maxStepKcal: 250, minBmrFactor: 1.0, maxBmrFactor: 2.4 };
+
 // Promemoria (notifiche locali dell'app Android, vedi reminders.js). Tutti SPENTI di default: li accende l'utente in Impostazioni.
 // Le notifiche si programmano una per una per i prossimi `daysAhead` giorni e si riprogrammano a ogni apertura e a ogni modifica del diario:
 // così quella di oggi salta se il pasto è già segnato o l'acqua è già all'obiettivo. Gli id stanno tra idBase e idBase + 999 (si cancellano solo quelli).

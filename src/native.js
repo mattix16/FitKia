@@ -5,6 +5,9 @@
 // (Filesystem, Share, App e BarcodeScanner, installati con npm e registrati da "npx cap sync"). `Capacitor` si legge al momento della CHIAMATA,
 // mai all'import: nel browser non esiste, e nei test lo si sostituisce con un finto.
 
+import { AUTO_BACKUP } from './config.js';
+import { sortBackupNames, backupsToRemove } from './autoBackup.js';
+
 const capacitor = () => globalThis.Capacitor;
 const plugin = name => capacitor()?.Plugins?.[name] ?? null;
 
@@ -63,6 +66,47 @@ export async function shareFile(filename, data, { base64 = false, dialogTitle = 
 
 /** Il backup (JSON): vedi shareFile. */
 export const shareTextFile = (filename, text) => shareFile(filename, text, { dialogTitle: 'Salva o invia il backup' });
+
+// ---------- Backup automatico in Documenti/Fitkia (vedi autoBackup.js) ----------
+// Documenti è una cartella PUBBLICA del telefono: i file sopravvivono alla disinstallazione dell'app e a «Cancella dati», e l'utente li vede
+// con l'app File (e li può copiare sul computer). Da Android 11 l'app vede e cancella solo i file che ha scritto lei; fino ad Android 10 serve
+// il permesso della memoria (il plugin lo chiede da solo la prima volta, vedi AndroidManifest.xml). Nel browser non c'è: si usa il backup manuale.
+
+/** true se il backup automatico si può fare qui: solo nell'app Android con il plugin Filesystem. */
+export const autoBackupSupported = () => isNativeApp() && plugin('Filesystem') !== null;
+
+const backupPath = name => `${AUTO_BACKUP.folder}/${name}`;
+
+/** I nomi dei file di backup nella cartella, dal più recente. Cartella assente o illeggibile: nessun file. */
+export async function listBackupFiles() {
+  const Filesystem = plugin('Filesystem');
+  if (!autoBackupSupported()) return [];
+  try {
+    const { files } = await Filesystem.readdir({ path: AUTO_BACKUP.folder, directory: 'DOCUMENTS' });
+    return sortBackupNames(files.map(file => (typeof file === 'string' ? file : file.name)));
+  } catch { return []; }
+}
+
+/**
+ * Scrive un backup in Documenti/Fitkia (sovrascrive quello dello stesso giorno) e poi toglie i più vecchi, tenendone `keep`.
+ * Se la scrittura fallisce lancia un errore e NON cancella nulla: le copie vecchie restano.
+ */
+export async function writeBackupFile(name, text, keep = AUTO_BACKUP.keep) {
+  const Filesystem = plugin('Filesystem');
+  if (!autoBackupSupported()) throw new Error('Backup automatico non disponibile su questo dispositivo.');
+  await Filesystem.writeFile({ path: backupPath(name), data: text, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+  for (const old of backupsToRemove(await listBackupFiles(), keep)) {
+    try { await Filesystem.deleteFile({ path: backupPath(old), directory: 'DOCUMENTS' }); } catch { /* resta una copia in più: nessun danno */ }
+  }
+}
+
+/** Il testo di un backup della cartella (per ripristinarlo). Errore se non si legge. */
+export async function readBackupFile(name) {
+  const Filesystem = plugin('Filesystem');
+  if (!autoBackupSupported()) throw new Error('Backup automatico non disponibile su questo dispositivo.');
+  const { data } = await Filesystem.readFile({ path: backupPath(name), directory: 'DOCUMENTS', encoding: 'utf8' });
+  return typeof data === 'string' ? data : await data.text();
+}
 
 /**
  * Tasto "indietro" di Android. `handler()` ritorna true se ha gestito il tocco (chiudere una finestra, tornare alla Home...);

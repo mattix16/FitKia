@@ -2,6 +2,8 @@
 import { STORAGE_KEYS } from './config.js';
 import { load, save, remove } from './storage.js';
 import { normalizeProfile } from './profile.js';
+import { estimateTdee, nextAdaptiveTdee } from './adaptiveTdee.js';
+import { calculateBmr } from './nutrition.js';
 import { emptyDay, addEntry, removeEntry, replaceEntry as replaceEntryIn, scaleEntry, makeEntry, makeQuickEntry, copyMeal, copyDay, normalizeLogs, shiftDayKey, todayKey,
   makeFavorite, applyFavorite, normalizeFavorites } from './log.js';
 import { makeCustomFood, normalizeCustomFoods } from './data/foods.js';
@@ -9,7 +11,8 @@ import { emptyHabits, normalizeHabits, addWater as addWaterTo, addWeight, remove
   addSupplement, removeSupplement, toggleSupplement as toggleSupplementOn } from './habits.js';
 import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBackupReminder as snoozeBackupReminderOn,
   dismissInstallHint as dismissInstallHintOn, setWeightRange as setWeightRangeOn, setAppearance as setAppearanceOn,
-  setReminders as setRemindersOn, setStatsPeriod as setStatsPeriodOn } from './meta.js';
+  setReminders as setRemindersOn, setStatsPeriod as setStatsPeriodOn, setAutoBackupOn as setAutoBackupOnIn,
+  markAutoBackupDone as markAutoBackupDoneOn, markAutoBackupFailed as markAutoBackupFailedOn } from './meta.js';
 import { normalizeJournal, setNote, setMood } from './journal.js';
 import { normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto } from './labelPhoto.js';
 
@@ -93,6 +96,24 @@ export function saveProfile(profile) {
 export function createProfile(profile) {
   const kg = Math.round(profile.weightKg * 10) / 10;                 // come validateWeightInput: 1 decimale
   setState({ profile: normalizeProfile({ ...profile, weightKg: kg }), habits: addWeight(state.habits, todayKey(), kg) });
+}
+
+/** Ricalcola il fabbisogno adattivo, se è acceso e se è ora (vedi adaptiveTdee.js). Si chiama all'apertura, al ritorno in primo piano
+ *  e quando lo si accende. Non salva nulla se non cambia. Restituisce la stima (per mostrarla), o null senza profilo. */
+export function refreshAdaptiveTdee(today = todayKey()) {
+  const { profile } = state;
+  if (!profile) return null;
+  const estimate = estimateTdee({ logs: state.logs, weights: state.habits.weight, today, bmr: calculateBmr(profile) });
+  const next = nextAdaptiveTdee(profile.adaptiveTdee, estimate, today);
+  if (next) saveProfile({ ...profile, adaptiveTdee: next });
+  return estimate;
+}
+
+/** Accende o spegne il fabbisogno adattivo. Spegnendolo si torna alla formula e si dimentica il valore (riaccendendolo si ricalcola da capo). */
+export function setAdaptiveTdeeOn(on) {
+  if (!state.profile) return;
+  saveProfile({ ...state.profile, adaptiveTdee: { on: on === true, kcal: null, updatedAt: null } });
+  if (on) refreshAdaptiveTdee();
 }
 
 /** Cambia solo alcuni campi del profilo (es. { goal, activity }), tenendo gli altri. */
@@ -294,6 +315,9 @@ export const dismissInstallHint = () => setState({ meta: dismissInstallHintOn(st
 export const setWeightRange = id => setState({ meta: setWeightRangeOn(state.meta, id) });
 export const setAppearance = (field, id) => setState({ meta: setAppearanceOn(state.meta, field, id) });
 export const setReminders = patch => setState({ meta: setRemindersOn(state.meta, patch) });
+export const setAutoBackupOn = on => setState({ meta: setAutoBackupOnIn(state.meta, on) });
+export const markAutoBackupDone = () => setState({ meta: markAutoBackupDoneOn(state.meta) });
+export const markAutoBackupFailed = () => setState({ meta: markAutoBackupFailedOn(state.meta) });
 export const setStatsPeriod = id => setState({ meta: setStatsPeriodOn(state.meta, id) });
 
 // ---------- ripristino da backup ----------
