@@ -7,6 +7,8 @@ import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay, copyDayFrom, getViewedDay, isViewingToday } from '../store.js';
+import { daySummary, summaryVisible } from '../daySummary.js';
+import { daySummaryMarkup } from './daySummary.js';
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
 import { showUndo } from './toast.js';
@@ -115,7 +117,8 @@ export function renderDashboard(state) {
   const kcalWarning = manualKcalWarning(profile);
   $('manual-kcal-warning').textContent = kcalWarning && `${kcalWarning} Rivedilo →`;
   swapClass($('manual-kcal-warning'), Boolean(kcalWarning), 'flex', 'hidden');
-  $('macros').innerHTML = macroBarsMarkup(totals, macroTargets(profile, goal));
+  const macros = macroTargets(profile, goal);
+  $('macros').innerHTML = macroBarsMarkup(totals, macros);
   const extended = dayExtendedTotals(day);
   const nutrientGoals = resolveNutrientGoals(profile.nutrientGoals, goal);
   $('nutrient-details-list').innerHTML = extendedDetailsMarkup(extended, nutrientGoals);   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
@@ -124,6 +127,10 @@ export function renderDashboard(state) {
   const hint = $('nutrient-details-hint');
   hint.textContent = warningsText(warnings) || 'fibre, saturi, sale, zuccheri';
   swapClass(hint, warnings.length > 0, 'text-danger', 'text-muted');
+  const summary = summaryVisible({ date: viewed, today, hour: new Date().getHours() })
+    ? daySummary({ day, goalKcal: goal, macros, nutrientGoals, waterMl: waterOn(habits, viewed), waterGoalMl: waterGoalMl(profile.weightKg), isToday }) : null;
+  $('day-summary').classList.toggle('hidden', !summary);
+  $('day-summary-body').innerHTML = summary ? daySummaryMarkup(summary) : '';
   renderMeals($('meal-list'), day, yesterday, { isToday });
   renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
 

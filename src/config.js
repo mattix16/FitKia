@@ -39,6 +39,9 @@ export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:log
 
 // `streak` = ciò che la serie non può ricavare dal diario (vedi streak.js): Recuperi già confermati, ultima accensione vista, badge nascosto. Opzionale, entra nel backup.
 
+// Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
+export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };
+
 // La serie di giorni registrati (streak.js). Un Recupero ogni `freezeEvery` giorni di fila, al massimo `maxFreezes` in riserva; `keepFreezes` = quante date tiene il registro.
 export const MAX_FREEZES = 1;
 export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [3, 7, 14, 30, 60, 100, 180, 365], calendarWeeks: 4, keepFreezes: 200 };

@@ -186,6 +186,18 @@ const scenarios = {
     await c.$('#streak-badge').click(); await c.page.waitForTimeout(350);
     ok('su uno schermo largo è una finestra al centro', await c.$('#streak-dialog').evaluate(d => { const r = d.getBoundingClientRect(); return r.bottom < innerHeight && r.top > 0; }));
   },
+
+  async riepilogo({ start, ok }) {
+    const logs = { [dayKey(0)]: day({ lunch: [entry(900, { saltG: 1 }), entry(300)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) };
+    const a = await start({ seed: { logs } });
+    ok('a pranzo non c\'è ancora', !(await a.$('#day-summary').isVisible()));
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    ok('su un giorno passato c\'è sempre', /Bene\s*Calorie in target/.test(await a.text('#day-summary-body')), await a.text('#day-summary-body'));
+    const b = await start({ seed: { logs }, at: '2026-12-10T18:00:00' });
+    ok('dalle 18 compare su oggi, con i dati parziali dichiarati', /Da migliorare\s*Ti restano/.test(await b.text('#day-summary-body')) && /noti/i.test(await b.text('#day-summary-body')), await b.text('#day-summary-body'));
+    const c = await start({ at: '2026-12-10T21:00:00' });
+    ok('senza pasti non dice niente', !(await c.$('#day-summary').isVisible()));
+  },
 };
 
 (async () => {
