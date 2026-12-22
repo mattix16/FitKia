@@ -1,13 +1,13 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
 import { forgetProgressPhotos } from './progressPhotos.js';
 import { renderStorageInfo } from './storageInfo.js';
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE } from '../config.js';
+import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
 import { estimateTdee } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
-import { buildBackup, backupFileName, describeBackup } from '../backup.js';
+import { buildBackup, serializeBackup, backupFileName, describeBackup } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
@@ -27,8 +27,8 @@ const exportedAtFmt = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', time
 const lastBackupFmt = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long' });
 
 /** Fa scaricare un oggetto come file .json (Blob + link temporaneo). Il revoke aspetta: Safari legge l'URL in modo asincrono. */
-function downloadJson(filename, data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+function downloadJson(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const link = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.append(link);
   link.click();
@@ -48,11 +48,11 @@ export const BACKUP_FAILED_MESSAGE = 'Non sono riuscito a creare il backup. Ripr
 export async function exportBackup() {
   const name = backupFileName();
   await photosReady();                                   // le foto delle etichette arrivano da IndexedDB un attimo dopo l'avvio
-  const backup = buildBackup(getState());
+  const text = serializeBackup(buildBackup(getState()));
   if (isNativeApp()) {
-    if (await shareTextFile(name, JSON.stringify(backup, null, 2)) === 'canceled') return null;
+    if (await shareTextFile(name, text) === 'canceled') return null;
   } else {
-    downloadJson(name, backup);
+    downloadJson(name, text);
   }
   markBackupDone();
   return name;
@@ -240,6 +240,7 @@ export function mountSettings() {
 
   // --- dati personali: validati con le STESSE regole dell'onboarding
   const personalForm = $('personal-form');
+  personalForm.elements.name.maxLength = LIMITS.profileName.max;
   watchFieldErrors(personalForm, raw => validateProfile({ ...getState().profile, ...raw }));   // l'errore di un campo sparisce appena è valido
   personalForm.addEventListener('submit', event => {
     event.preventDefault();
@@ -266,11 +267,14 @@ export function mountSettings() {
   });
   $('import-dialog').addEventListener('close', () => { pendingRestore = null; });   // anche con Esc
   $('import-cancel').addEventListener('click', () => $('import-dialog').close());
-  $('import-confirm').addEventListener('click', () => {
-    if (!pendingRestore) return;
+  $('import-confirm').addEventListener('click', async () => {
+    const chosen = pendingRestore;
+    pendingRestore = null;                                 // un secondo tocco mentre si aspetta non ripristina due volte
+    if (!chosen) return;
+    await photosReady();                                   // appena aperta l'app le foto delle etichette possono non essere ancora lette: «Annulla» le perderebbe
     // Copia di sicurezza dei dati di adesso, in memoria: «Annulla» li rimette com'erano (chi ha scelto per sbaglio un backup vecchio non perde nulla).
     const before = buildBackup(getState());
-    restoreAll(pendingRestore);                            // un solo setState: un solo salvataggio e un solo render
+    restoreAll(chosen);                            // un solo setState: un solo salvataggio e un solo render
     $('import-dialog').close();
     showUndo($('import-status'), 'Dati ripristinati ✓', () => {
       restoreAll(before);

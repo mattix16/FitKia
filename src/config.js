@@ -163,6 +163,7 @@ export const RATES = RATE_OPTIONS.map(option => option.id);          // derivato
 export const DEFAULT_RATE = { lose: 0.5, gain: 0.25 };               // ritmo proposto per obiettivo ('maintain' non ha ritmo)
 
 export const LIMITS = {                                                    // altezza in CM
+  profileName: { max: 60 },
   age: { min: 16, max: 100 },
   weightKg: { min: 30, max: 300 },
   heightCm: { min: 100, max: 250 },
@@ -265,7 +266,7 @@ export const REMINDERS = {
 // Backup (export/import). I limiti rifiutano file enormi o costruiti ad arte PRIMA che tocchino lo stato.
 export const BACKUP = {
   appId: 'fitkia',
-  maxBytes: 8 * 1024 * 1024, // 8 MB: anni di diario stanno in poche centinaia di KB, le foto delle etichette al massimo in 2,5 MB
+  maxBytes: 16 * 1024 * 1024, // 16 MB: ogni backup che l'app sa creare deve potersi ripristinare. localStorage tiene circa 5 MB, le foto delle etichette 2,5; i file fino alla 1.2.0 hanno in più gli spazi
   maxDays: 3650,             // giorni di diario accettati (10 anni)
   maxEntriesPerMeal: 100,
   maxPortions: 10,           // porzioni di un alimento personale (una ricetta ne ha al massimo una; il tetto serve a rifiutare gli elenchi costruiti ad arte)

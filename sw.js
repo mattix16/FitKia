@@ -1,5 +1,5 @@
 // Service Worker di Fitkia. Cambia VERSION a ogni release: è ciò che fa arrivare gli aggiornamenti agli utenti.
-const VERSION = 'v50';
+const VERSION = 'v51';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
@@ -18,13 +18,16 @@ const PRECACHE = [
 // (vedi il gestore fetch qui sotto). Chi apre l'app senza rete prima di averlo avuto ha il dizionario curato e i suoi alimenti.
 const OPTIONAL = ['./src/data/foods-it.tsv'];
 
+// Dalla rete, mai dalla cache HTTP del browser: lì può esserci ancora un file della versione di prima, e l'app installata resterebbe un misto di vecchio e nuovo.
+const fresh = url => new Request(url, { cache: 'reload' });
+
 // Nessun CDN: gli stili sono app.css (compilato da Tailwind, vedi npm run build:css) e i font sono quelli di sistema.
 // Tutto ciò che serve per aprire l'app è nel precache: anche il PRIMO avvio funziona senza rete.
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(PRECACHE); // se un file manca l'installazione fallisce: meglio accorgersene subito
-    await Promise.allSettled(OPTIONAL.map(url => cache.add(url)));   // questi no: un file grosso non deve poter impedire l'installazione
+    await cache.addAll(PRECACHE.map(fresh)); // se un file manca l'installazione fallisce: meglio accorgersene subito
+    await Promise.allSettled(OPTIONAL.map(url => cache.add(fresh(url))));   // questi no: un file grosso non deve poter impedire l'installazione
   })());
 });
 

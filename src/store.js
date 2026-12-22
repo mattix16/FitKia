@@ -24,7 +24,7 @@ import { emptyStreakMeta, normalizeStreakMeta } from './streak.js';
 
 const listeners = new Set();
 // logs:   { '2026-11-12': { breakfast: [...], ... } }   habits: acqua, peso, integratori (vedi habits.js)
-// meta:   promemoria del dispositivo (vedi meta.js)   saveFailed: l'ultimo salvataggio su disco non è riuscito (NON si salva)
+// meta:   promemoria del dispositivo (vedi meta.js)   saveFailed: qualcosa è solo in memoria, perché il disco non l'ha accettato (NON si salva)
 // journal: note e umore per giorno (vedi journal.js)   labelPhotos: foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js)
 // plans: i pasti pianificati per domani, FUORI dal diario finché non si confermano (vedi plans.js)
 // streak: ciò che la serie non ricava dal diario (vedi streak.js)
@@ -62,24 +62,37 @@ export function settleViewedDay() {
   if (plannedAhead && state.viewedDay !== null && state.viewedDay <= todayKey()) setViewedDay(null);
 }
 
+// Ogni lettura passa da un "normalize": profili e dati salvati da versioni precedenti non rompono l'app. Una chiave assente vale come vuota.
+const READERS = {
+  profile: () => normalizeProfile(load(STORAGE_KEYS.profile)),
+  logs: () => normalizeLogs(load(STORAGE_KEYS.logs, {})),
+  habits: () => normalizeHabits(load(STORAGE_KEYS.habits)),
+  customFoods: () => normalizeCustomFoods(load(STORAGE_KEYS.customFoods, [])),
+  favorites: () => normalizeFavorites(load(STORAGE_KEYS.favorites, [])),
+  meta: () => normalizeMeta(load(STORAGE_KEYS.meta)),
+  journal: () => normalizeJournal(load(STORAGE_KEYS.journal, {})),
+  streak: () => normalizeStreakMeta(load(STORAGE_KEYS.streak)),
+  measures: () => normalizeMeasures(load(STORAGE_KEYS.measures, [])),
+  exercises: () => normalizeExercises(load(STORAGE_KEYS.exercises, {})),
+  plans: () => normalizePlans(load(STORAGE_KEYS.plans, {})),
+};
+
 export function hydrate() {
-  // Ogni lettura passa da un "normalize": profili e dati salvati da versioni precedenti non rompono l'app.
-  state = {
-    ...state,
-    profile: normalizeProfile(load(STORAGE_KEYS.profile)),
-    logs: normalizeLogs(load(STORAGE_KEYS.logs, {})),
-    habits: normalizeHabits(load(STORAGE_KEYS.habits)),
-    customFoods: normalizeCustomFoods(load(STORAGE_KEYS.customFoods, [])),
-    favorites: normalizeFavorites(load(STORAGE_KEYS.favorites, [])),   // chiave assente (utenti v3) -> []
-    meta: normalizeMeta(load(STORAGE_KEYS.meta)),                      // chiave assente (utenti precedenti) -> valori vuoti
-    journal: normalizeJournal(load(STORAGE_KEYS.journal, {})),         // chiave assente (prima delle note) -> {}
-    streak: normalizeStreakMeta(load(STORAGE_KEYS.streak)),
-    measures: normalizeMeasures(load(STORAGE_KEYS.measures, [])),
-    exercises: normalizeExercises(load(STORAGE_KEYS.exercises, {})),
-    plans: normalizePlans(load(STORAGE_KEYS.plans, {})),
-  };
+  state = { ...state, ...Object.fromEntries(Object.entries(READERS).map(([key, read]) => [key, read()])) };
   // Le foto di alimenti eliminati (dopo il tempo dell'«Annulla») si lasciano qui: restano fuori dallo stato e alla prossima scrittura spariscono dal disco.
   state.labelPhotos = normalizeLabelPhotos(load(STORAGE_KEYS.labelPhotos, {}), state.customFoods);
+}
+
+/** Un'altra finestra dell'app (la scheda del browser e l'app installata usano gli stessi dati) ha scritto le chiavi `storageKeys`: si rileggono, senza riscriverle.
+ *  Senza, la prima modifica fatta qui rimetterebbe su disco la copia vecchia e cancellerebbe quella dell'altra. true se ha riletto qualcosa.
+ *  Tutte insieme, con un solo avviso: chi ascolta (la serie) non deve vedere il diario nuovo con i Recuperi vecchi, perché li riscriverebbe.
+ *  Le foto delle etichette no: stanno in IndexedDB, e rilette da localStorage sembrerebbero cancellate. Ciò che qui non si è riusciti a salvare resta com'è. */
+export function syncFromStorage(storageKeys) {
+  const keys = Object.keys(READERS).filter(key => storageKeys.includes(STORAGE_KEYS[key]) && !unsaved.has(key));
+  if (keys.length === 0) return false;
+  state = { ...state, ...Object.fromEntries(keys.map(key => [key, READERS[key]()])) };
+  notify();
+  return true;
 }
 
 // ---------- foto (IndexedDB) ----------
@@ -99,7 +112,7 @@ export function connectPhotos(open = openPhotoDb) {
         read: () => load(STORAGE_KEYS.labelPhotos), remove: () => remove(STORAGE_KEYS.labelPhotos), markMoved: () => save(LABELS_MOVED_KEY, true),
       });
       photoDb = db;
-      const saver = createLabelSaver(db, photos, { onFail: () => { state = { ...state, saveFailed: true }; notify(); }, onSaved: () => save(LABELS_MOVED_KEY, true) });
+      const saver = createLabelSaver(db, photos, { onFail: () => labelsWritten(false), onSaved: () => save(LABELS_MOVED_KEY, true), onSynced: () => labelsWritten(true) });
       labelSaver = saver;
       const merged = { ...normalizeLabelPhotos(photos, state.customFoods), ...state.labelPhotos };   // ciò che è cambiato nel frattempo vince
       state = { ...state, labelPhotos: merged, photos: { status: 'ready', labelsUnreachable: false } };
@@ -119,23 +132,35 @@ export const getPhotoDb = () => photoDb;
 
 const notify = () => listeners.forEach(fn => fn(state));
 // Le foto delle etichette vanno in IndexedDB appena è pronto: la scrittura finisce dopo, e se non riesce si accende lo stesso avviso (saveFailed).
-const persist = (key, data) => (key === 'labelPhotos' && labelSaver ? (labelSaver.save(data), true) : save(STORAGE_KEYS[key], data));
+// Le chiavi che sono solo in memoria: l'ultima scrittura non è riuscita. L'avviso resta acceso finché ce n'è una, e ogni salvataggio ci riprova.
+const unsaved = new Set();
+function persist(key, data) {
+  if (key === 'labelPhotos' && labelSaver) { labelSaver.save(data); return; }   // l'esito lo dice labelsWritten
+  if (save(STORAGE_KEYS[key], data)) unsaved.delete(key); else unsaved.add(key);
+}
+function labelsWritten(ok) {
+  if (ok) unsaved.delete('labelPhotos'); else unsaved.add('labelPhotos');
+  if (state.saveFailed === unsaved.size > 0) return;
+  state = { ...state, saveFailed: unsaved.size > 0 };
+  notify();
+}
 
 const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures', 'exercises', 'plans']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
-  // save() dice se ha scritto: un solo salvataggio fallito basta ad accendere l'avviso, e il primo riuscito lo spegne.
+  // Si scrivono le chiavi cambiate e, insieme, quelle rimaste indietro: un diario non salvato non si dimentica perché dopo si è salvata l'acqua.
   // Un cambio che non salva nulla (es. la vista) lascia l'avviso com'è.
-  const written = PERSISTED.filter(key => key in patch).map(key => persist(key, next[key]));
-  state = { ...next, saveFailed: written.length > 0 ? written.includes(false) : state.saveFailed };
+  const changed = PERSISTED.filter(key => key in patch);
+  if (changed.length > 0) new Set([...changed, ...unsaved]).forEach(key => persist(key, next[key]));
+  state = { ...next, saveFailed: unsaved.size > 0 };
   listeners.forEach(fn => fn(state));
 }
 
 /** Riscrive TUTTO su disco (pulsante "Riprova" dell'avviso): utile dopo aver liberato spazio. */
 export function persistAll() {
-  const written = PERSISTED.map(key => persist(key, state[key]));
-  state = { ...state, saveFailed: written.includes(false) };
+  PERSISTED.forEach(key => persist(key, state[key]));
+  state = { ...state, saveFailed: unsaved.size > 0 };
   listeners.forEach(fn => fn(state));
 }
 
@@ -488,6 +513,7 @@ export function restoreAll({ profile, logs, habits, customFoods, favorites = [],
 export function resetAll() {
   Object.values(STORAGE_KEYS).forEach(remove);
   remove(LABELS_MOVED_KEY);
+  unsaved.clear();
   save(PHOTOS_WIPE_KEY, true);
   state = { ...initialState(), photos: { ...state.photos, labelsUnreachable: false } };
   notify();

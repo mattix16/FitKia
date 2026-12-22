@@ -1,5 +1,5 @@
 import { validateProfile } from '../validation.js';
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, DEFAULT_SETTINGS } from '../config.js';
+import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, DEFAULT_SETTINGS, LIMITS } from '../config.js';
 import { fillChoices, showFieldErrors, watchFieldErrors } from './forms.js';
 import { describeTargets } from './format.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
@@ -33,6 +33,7 @@ export function mountOnboarding(form, onValid) {
   mountManualKcal($('welcome-manual-kcal'), () => renderWelcome(getState().profile));   // il riepilogo sopra segue subito
   $('welcome-macros').addEventListener('click', () => goFromSheet('#settings/macros'));
   $('welcome-close').addEventListener('click', () => $('welcome-dialog').close());
+  form.elements.name.maxLength = LIMITS.profileName.max;
   watchFieldErrors(form, validateProfile);                 // un errore sparisce appena il campo diventa valido (non resta fino al nuovo invio)
   form.addEventListener('submit', event => {
     event.preventDefault();

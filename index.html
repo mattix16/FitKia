@@ -2,6 +2,9 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
+  <!-- Solo codice nostro e nessuna connessione verso altri siti: se un testo scritto da qualcuno diventasse HTML per errore, non potrebbe eseguire nulla né spedire i dati.
+       Gli stili in linea servono (larghezze delle barre, ritardi delle animazioni); blob: e data: sono le foto e i file da scaricare. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Fitkia - Diario alimentare e monitoraggio delle calorie">
   <meta name="theme-color" content="#F4F4F7" media="(prefers-color-scheme: light)">
