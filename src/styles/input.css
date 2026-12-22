@@ -122,6 +122,9 @@ html[data-text="xlarge"] { font-size: 130%; }
   .btn-soft { @apply rounded-full bg-tint font-semibold text-deep transition duration-150 ease-spring hover:bg-track active:scale-[.97]; }
   .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3.5 text-xs font-semibold text-deep
     transition duration-150 ease-spring hover:bg-track active:scale-95; }
+  /* Il chip è alto 36 px ma si tocca su 44: l'area in più è invisibile, sopra e sotto. */
+  .chip { position: relative; }
+  .chip::after { content: ''; position: absolute; inset: -4px 0; border-radius: inherit; }
   /* Chip con un radio dentro (i tipi di un alimento nel pannello, choiceMarkup 'chips'): scelto = sfondo del brand e anello deep (più visibile del brand nei temi chiari), come le schede di
      scelta; la porzione premuta invece è piena, così le due file di chip non si confondono. Il contorno di tastiera sta sul chip. */
   .chip:has(input:checked) { @apply bg-brand/15 ring-2 ring-deep; }
@@ -144,7 +147,7 @@ html[data-text="xlarge"] { font-size: 130%; }
   .choice:has(input:checked) .choice-mark svg { @apply scale-100 opacity-100; }
   /* Variante affiancata (Sesso, Ritmo): come i pulsanti 30g / 90g / Tutto del grafico del peso */
   .segmented { @apply flex gap-1 rounded-full bg-tint p-1; }
-  .segmented .choice { @apply min-h-10 flex-1 justify-center rounded-full bg-transparent px-3 py-1.5 text-sm font-semibold text-muted; }
+  .segmented .choice { @apply min-h-11 flex-1 justify-center rounded-full bg-transparent px-3 py-1.5 text-sm font-semibold text-muted; }
   .segmented .choice:has(input:checked) { @apply bg-surface text-ink shadow-sm ring-0; }
  /* Pallino del colore dentro una scelta (Aspetto › Colore): mostra il colore anche quando non è il tema attivo; il bordo lo stacca dal fondo */
   .swatch { @apply h-3.5 w-3.5 shrink-0 rounded-full; background: rgb(var(--swatch)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }

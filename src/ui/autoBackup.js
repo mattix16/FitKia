@@ -48,7 +48,7 @@ async function refreshList(key) {
   if (listedFor !== key) return;                         // nel frattempo è cambiato qualcosa: ci pensa il giro successivo
   $('auto-backup-list').innerHTML = names.map(name => `<li class="flex min-h-11 items-center justify-between gap-3">
       <span class="text-sm">${longDate(backupDateOf(name))}</span>
-      <button type="button" data-restore-file="${name}" class="btn-soft h-9 px-4 text-sm">Ripristina</button>
+      <button type="button" data-restore-file="${name}" class="btn-soft h-11 px-4 text-sm">Ripristina</button>
     </li>`).join('');
 }
 

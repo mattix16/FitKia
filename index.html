@@ -26,7 +26,7 @@
       <p class="text-muted">La memoria del dispositivo è piena o stai navigando in privato: le ultime modifiche potrebbero andare perse. Scarica un backup per non perderle.</p>
       <div class="flex flex-wrap gap-2">
         <button id="storage-backup" type="button" class="btn-primary !w-auto px-4 !py-2 text-sm">Scarica backup</button>
-        <button id="storage-retry" type="button" class="btn-soft h-10 px-4 text-sm">Riprova</button>
+        <button id="storage-retry" type="button" class="btn-soft h-11 px-4 text-sm">Riprova</button>
       </div>
     </div>
   </div>
@@ -202,7 +202,7 @@
             <div role="progressbar" id="home-water-bar" aria-label="Acqua di oggi" aria-valuemin="0" class="h-1.5 overflow-hidden rounded-full bg-track">
               <div id="home-water-fill" class="bar-fill h-1.5 rounded-full bg-water" style="width:0%"></div></div>
           </button>
-          <button type="button" data-water="250" aria-label="Aggiungi 250 ml di acqua" class="chip mt-auto justify-center whitespace-nowrap !px-2 tabular-nums">+250 ml</button>
+          <button type="button" data-water="250" aria-label="Aggiungi 250 ml di acqua" class="chip mt-auto !min-h-11 justify-center whitespace-nowrap !px-2 tabular-nums">+250 ml</button>
         </div>
         <button type="button" data-open-dialog="supplements-dialog" class="hairline flex flex-col gap-2 text-left rounded-2xl bg-surface p-4 transition-transform duration-150 active:scale-[0.98]">
           <span class="flex flex-col items-start gap-2 text-xs font-medium text-muted"><span aria-hidden="true" class="tone-icon h-7 w-7 rounded-lg" style="--tone: var(--protein)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 20.4a4.9 4.9 0 0 1-7-7l6.8-6.8a4.9 4.9 0 0 1 7 7z"/><path d="M7 10l7 7"/></svg></span> Integratori</span>
@@ -313,7 +313,7 @@
         <section id="progress-banner" role="status" class="hidden">
           <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
             <p id="progress-banner-text" class="text-sm font-semibold text-deep"></p>
-            <button id="progress-banner-back" type="button" class="btn-soft h-9 shrink-0 px-4 text-sm">Torna a oggi</button>
+            <button id="progress-banner-back" type="button" class="btn-soft h-11 shrink-0 px-4 text-sm">Torna a oggi</button>
           </div>
         </section>
         <!-- Statistiche: settimana (lun-dom) o mese, con «‹ ›» per i periodi passati e il confronto col periodo prima (ui/stats.js, conti in stats.js) -->
@@ -696,8 +696,8 @@
         <h2 id="food-dialog-title" class="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight"></h2>
         <!-- Ricetta (Fase 3): un piatto di più ingredienti, salvato tra i tuoi alimenti. Solo nella vista Aggiungi e non mentre si sceglie un ingrediente (vedi syncRecipeEntry
              in ui/foodPanel.js); con una ricetta scritta a metà dice «Riprendi». -->
-        <button id="recipe-new" type="button" aria-label="Crea una nuova ricetta" class="btn-soft flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-xs"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span id="recipe-new-label">Ricetta</span></button>
-        <button id="food-close" type="button" aria-label="Chiudi" class="flex h-9 w-9 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+        <button id="recipe-new" type="button" aria-label="Crea una nuova ricetta" class="btn-soft flex h-11 shrink-0 items-center gap-1.5 px-3.5 text-xs"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span id="recipe-new-label">Ricetta</span></button>
+        <button id="food-close" type="button" aria-label="Chiudi" class="flex h-11 w-11 items-center justify-center rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
       </div>
       <!-- La ricerca e, solo nell'app Android, il pulsante che legge il codice a barre con la fotocamera (vedi startScan in ui/foodPanel.js): il codice letto finisce nella ricerca. -->
       <div id="food-search-row" class="flex items-center gap-2">

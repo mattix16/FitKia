@@ -330,7 +330,7 @@ function renderSuggestion() {
   box.classList.toggle('hidden', !suggestion);
   box.innerHTML = suggestion
     ? `<p class="min-w-0 flex-1 text-sm">Forse cercavi <b class="font-semibold">«${esc(suggestion.to)}»</b>?</p>`
-      + `<button type="button" data-raw-search class="btn-soft h-9 min-w-0 max-w-[50%] shrink-0 truncate px-3 text-xs">Cerca «${esc(suggestion.from)}»</button>`
+      + `<button type="button" data-raw-search class="btn-soft h-11 min-w-0 max-w-[50%] shrink-0 truncate px-3 text-xs">Cerca «${esc(suggestion.from)}»</button>`
     : '';
 }
 
@@ -1009,7 +1009,7 @@ function showScanControls({ zoom, zoomSteps, torch }) {
     button.textContent = `${step}×`;
     button.setAttribute('aria-label', `Zoom ${step}×`);
     button.setAttribute('aria-pressed', String(step === zoom));
-    button.className = 'h-9 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
+    button.className = 'h-11 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
     return button;
   }));
   group.classList.toggle('hidden', zoomSteps.length < 2);

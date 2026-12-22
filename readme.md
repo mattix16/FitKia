@@ -65,6 +65,14 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Statistiche della settimana e del mese (Progressi): medie di kcal e macro dei giorni completi, giorni in target e peso, con il confronto con il periodo prima e le frecce per tornare indietro. Obiettivi dei nutrienti attivi di default con valori di riferimento (fibre ≥ 25 g, sale ≤ 5 g, grassi saturi < 10% e zuccheri < 15% delle kcal), modificabili o spenti in Impostazioni; la Home dice quando un limite è vicino
 - ✅ Aspetto e accessibilità (Impostazioni › Aspetto): tema Automatico / Chiaro / Scuro, testo Normale / Grande / Molto grande (le misure del testo sono in rem) e contrasto Normale / Alto (≥ 7:1, bordi visibili). Sono preferenze del dispositivo (`meta.appearance`), fuori dal backup; `test/appearance.test.js` calcola i contrasti WCAG dai colori di `input.css`
 
+**Versione 1.2**
+- ✅ Obiettivo di kcal a mano (minimo: metabolismo basale) e macro personalizzati in % o in grammi (`nutrition.js`, `macroGoals.js`)
+- ✅ Serie di giorni registrati con Recuperi, ricavata dal diario (`streak.js`); riepilogo «Bene / Da migliorare» (`daySummary.js`)
+- ✅ Nutrienti per pasto, fonte dei valori (`data/foodSource.js`), anello a tre stati con le soglie 85% e 105%
+- ✅ Misure del corpo (`measures.js`), attività con kcal a mano (`exercise.js`), pasti di domani in una chiave a parte (`plans.js`)
+- ✅ Foto dei progressi in IndexedDB, fuori dal backup e con esportazione propria (`progressPhotos.js`)
+- 🚧 Nutri-Score testuale (`nutriScore.js`): codice pronto, manca il dato nel dizionario; arriva con il prossimo `--enrich` (formato `v3`)
+
 <Todo assignee="Mattia">
   Riordina le voci in base alle tue priorità e sposta in "Dopo l'MVP" ciò che non serve alla prima versione. Un MVP è la versione più piccola che sia *davvero utile a te*.
 </Todo>
@@ -80,7 +88,7 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 | Markup | HTML5 semantico | Accessibilità e SEO di base senza dipendenze |
 | Stile | Tailwind CSS (CLI, **compilato**) | Design token in un solo posto; il CDN non è per la produzione e rompe l'offline |
 | Logica | JavaScript ES2022 (moduli nativi) | Imparare i fondamentali prima di un framework |
-| Dati | `localStorage` (v1) → IndexedDB | Semplice all'inizio; migrabile perché isolato in `storage.js` |
+| Dati | `localStorage` (`storage.js`) + IndexedDB per le foto (`idb.js`) | I dati restano semplici e sincroni; le foto, che pesano, non riempiono i ~5 MB |
 | Offline | Service Worker + Web App Manifest | Installabile e usabile senza rete |
 | Test | `node:test` | Zero dipendenze per la logica pura |
 | Android | Capacitor | Riusa la stessa web app in una WebView |
@@ -129,6 +137,7 @@ fitkia/
 │   ├── styles/input.css # sorgente degli stili: Tailwind lo compila in app.css
 │   ├── validation.js    # logica pura: form grezzo -> dati tipizzati
 │   ├── storage.js       # unico file che tocca localStorage
+│   ├── idb.js           # unico file che tocca IndexedDB (foto delle etichette e dei progressi)
 │   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione di backup e diario esportato, tasto indietro, lettura del codice a barre, notifiche locali
 │   ├── store.js         # stato + pub/sub
 │   ├── main.js          # bootstrap
@@ -334,7 +343,7 @@ Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositi
 
 **Informativa e cancellazione.** L'informativa completa è `privacy.html`: una pagina autonoma (niente script né risorse esterne) che l'app apre in una finestra da *Impostazioni → Privacy* (anche senza rete: è in `www/` e nel precache del service worker) e che, pubblicata online, è l'indirizzo da dare al Play Store. Se cambia ciò che l'app fa con i dati, aggiorna la pagina e la sua data **prima** del rilascio.
 
-*Impostazioni → Elimina tutti i dati* cancella tutte le chiavi di `localStorage` (`STORAGE_KEYS`, `resetAll` in `store.js`) e, nell'app Android, anche le copie dei backup rimaste nella cache (`removeBackupCopies` in `native.js`); poi l'app riparte dall'onboarding. Il dizionario degli alimenti nella cache del service worker non contiene dati personali e resta.
+*Impostazioni → Elimina tutti i dati* cancella le foto in IndexedDB, tutte le chiavi di `localStorage` (`STORAGE_KEYS`, `resetAll` in `store.js`) e, nell'app Android, anche le copie dei backup rimaste nella cache (`removeBackupCopies` in `native.js`); poi l'app riparte dall'onboarding. Il dizionario degli alimenti nella cache del service worker non contiene dati personali e resta.
 
 ## Roadmap
 

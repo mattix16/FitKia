@@ -40,6 +40,15 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     await page.waitForSelector(`[data-settings-section=${section}]`, { state: 'visible' });
   };
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.data ?? null, key);
+  // Le foto delle etichette stanno in IndexedDB (dalla 1.2): { id: data URL }.
+  const storedLabels = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('fitkia');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const labels = open.result.transaction('labels').objectStore('labels'), keys = labels.getAllKeys(), values = labels.getAll();
+      values.onsuccess = () => { open.result.close(); resolve(Object.fromEntries(keys.result.map((key, i) => [key, values.result[i]]))); };
+    };
+  }));
 
   // --- onboarding
   await page.goto(BASE);
@@ -171,8 +180,8 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForSelector('#food-custom-view', { state: 'hidden' });
   const foods = await stored('fitkia:v1:foods');
   const custom = foods?.find(food => food.name === 'Barretta di Chiara');
-  const photos = await stored('fitkia:v1:labels');
-  ok('alimento tuo salvato con la sua foto (chiave a parte)', custom && typeof photos?.[custom.id] === 'string' && photos[custom.id].length < 200000, custom?.id);
+  const photos = await storedLabels();
+  ok('alimento tuo salvato con la sua foto (archivio a parte, IndexedDB)', custom && typeof photos?.[custom.id] === 'string' && photos[custom.id].length < 200000, custom?.id);
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForFunction(() => /Barretta di Chiara/.test(document.getElementById('food-results').textContent));
   await $('#food-results [data-food-id]').first().click();
@@ -183,7 +192,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#custom-food-photo-remove').click();
   await $('#custom-food-save').click();
   await page.waitForSelector('#food-custom-view', { state: 'hidden' });
-  ok('«Togli la foto» e Salva: la foto sparisce', !(await stored('fitkia:v1:labels'))?.[custom.id]);
+  ok('«Togli la foto» e Salva: la foto sparisce', !(await storedLabels())?.[custom.id]);
 
   // --- alimento tuo da bere: valori per 100 ml, porzione «1 shaker» = 300 ml, quantità in ml nel diario
   await page.fill('#food-search', 'Shaker proteico');

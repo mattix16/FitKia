@@ -169,7 +169,7 @@ function editRow(date) {
 /** Il selettore del periodo: tre pulsanti dalle costanti di config.js (testi nostri). */
 function renderRange(rangeId) {
   $('weight-range').innerHTML = WEIGHT_RANGES.map(range => `<button type="button" data-range="${range.id}" aria-pressed="${range.id === rangeId}"
-      class="min-h-9 flex-1 rounded-full text-xs font-semibold transition ${range.id === rangeId ? 'bg-surface text-ink shadow-sm' : 'text-muted'}">${range.label}</button>`).join('');
+      class="min-h-11 flex-1 rounded-full text-xs font-semibold transition ${range.id === rangeId ? 'bg-surface text-ink shadow-sm' : 'text-muted'}">${range.label}</button>`).join('');
 }
 
 /** 0 pesate: invito. 1 pesata: il punto da solo + spiegazione. 2+: linea, media tratteggiata e punti. */

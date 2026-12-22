@@ -2,6 +2,31 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json` e `versionName` in `android/app/build.gradle` (devono coincidere: un test lo controlla); la PWA si aggiorna quando cambia `VERSION` in `sw.js`.
 
+## 1.2.0 · 22 dicembre 2026
+
+Obiettivi più tuoi, una serie di giorni registrati, misure, attività e foto. Tutto resta sul dispositivo, senza account.
+
+### Novità
+- **Obiettivo di kcal scritto a mano** (Impostazioni › Obiettivo): si leggono insieme il valore calcolato e il tuo; sotto il metabolismo basale non si salva. Scrivendolo si spegne il fabbisogno adattivo, «Torna al calcolato» lo rimette.
+- **Macro personalizzati** (Impostazioni › Macro): in percentuale o in grammi, con tre preset e «Ripristina default Fitkia».
+- **Serie di giorni registrati**, con fiamma, record, traguardi e Recuperi: un Recupero (uno ogni 7 giorni registrati di fila, al massimo uno in riserva) copre da solo un giorno saltato. Si ricava dal diario che c'è già.
+- **Nutrienti di ogni pasto**: toccando le kcal di un pasto si aprono proteine, carboidrati, grassi, fibre, saturi, sale e zuccheri. Un valore mancante resta «—».
+- **Riepilogo del giorno** «Bene / Da migliorare», dalle 18 e sui giorni passati, solo con i dati che ci sono.
+- **Fonte dei valori** accanto a «Copia e correggi»: Open Food Facts, CREA, PAT / Regionale, Curato Fitkia o tuo.
+- **Misure del corpo**: vita, fianchi e braccio accanto al peso, con il loro grafico.
+- **Attività**: kcal bruciate scritte a mano. Non cambiano l'obiettivo finché non lo chiedi tu.
+- **Pasti di domani**: si pianificano senza entrare nel diario, e contano solo quando li confermi.
+- **Foto dei progressi**: solo su questo dispositivo, con confronto «Prima / Dopo». Non entrano nel backup: hanno un'esportazione a parte.
+- **Spazio usato** in Impostazioni › Backup e ripristino.
+- **Nutri-Score, solo testo**: pronto per i prodotti di marca che hanno il voto di Open Food Facts. Comparirà quando il dizionario sarà arricchito con quel dato: Fitkia non lo calcola e non lo stima.
+
+### Modifiche
+- **Anello delle kcal a tre stati**: sotto l'85%, in target (85-105%), oltre. Sotto, i pallini della settimana.
+- **Foto delle etichette in IndexedDB**: quelle già salvate si spostano da sole e si cancellano dal vecchio posto solo dopo la verifica. Restano nel backup.
+- **Finestre**: si chiudono tutte con un tocco fuori, `Esc` e «indietro».
+- **Aree di tocco** di almeno 44 px per chip, selettori e pulsanti piccoli.
+- **Dati**: schema 5. I dati e i backup della 1.0 e della 1.1 si leggono come prima; CSV e PDF hanno in più misure e attività.
+
 ## 1.1.0 · 11 dicembre 2026
 
 Versione che mette al sicuro il diario e segue i consigli della review del 10 dicembre.

@@ -19,14 +19,14 @@ const browserEnv = () => ({
   standalone: navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches,
 });
 
-const BACKUP_ACTIONS = `<button type="button" data-notice="backup" class="btn-soft h-9 px-4 text-sm">Scarica</button>
-  <button type="button" data-notice="snooze" class="min-h-9 px-2 text-xs font-semibold text-muted">Più tardi</button>`;
+const BACKUP_ACTIONS = `<button type="button" data-notice="backup" class="btn-soft h-11 px-4 text-sm">Scarica</button>
+  <button type="button" data-notice="snooze" class="min-h-11 px-2 text-xs font-semibold text-muted">Più tardi</button>`;
 
 /** Contenuto della card. Solo stringhe nostre e numeri (niente testo dell'utente): innerHTML è sicuro. */
 const NOTICES = {
   install: () => ({ icon: 'install', title: 'Aggiungi Fitkia alla Home',
     text: 'In Safari i dati di un sito possono essere cancellati dopo una settimana senza usarlo. Tocca Condividi e poi «Aggiungi alla schermata Home».',
-    actions: '<button type="button" data-notice="dismiss-install" class="btn-soft h-9 px-4 text-sm">Ho capito</button>' }),
+    actions: '<button type="button" data-notice="dismiss-install" class="btn-soft h-11 px-4 text-sm">Ho capito</button>' }),
   never: () => ({ icon: 'backup', title: 'Salva un backup dei tuoi dati',
     text: 'Restano solo su questo dispositivo: scarica un file di backup per non perderli.', actions: BACKUP_ACTIONS }),
   stale: ({ days }) => ({ icon: 'backup', title: `Ultimo backup ${days} giorni fa`,

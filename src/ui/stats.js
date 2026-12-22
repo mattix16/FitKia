@@ -174,7 +174,7 @@ export function statsBodyMarkup({ kind, summary, previous, goalKcal, macroTarget
 /** Il selettore Settimana / Mese (testi nostri, da config.js). */
 function renderPeriodSwitch(kind) {
   $('stats-period').innerHTML = STATS_PERIODS.map(period => `<button type="button" data-period="${period.id}" aria-pressed="${period.id === kind}"
-      class="min-h-9 flex-1 rounded-full text-xs font-semibold transition ${period.id === kind ? 'bg-surface text-ink shadow-sm' : 'text-muted'}">${period.label}</button>`).join('');
+      class="min-h-11 flex-1 rounded-full text-xs font-semibold transition ${period.id === kind ? 'bg-surface text-ink shadow-sm' : 'text-muted'}">${period.label}</button>`).join('');
 }
 
 export function mountStats() {
