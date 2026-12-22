@@ -13,8 +13,9 @@ import { mountSupplements, renderSupplements } from './ui/supplements.js';
 import { viewFromHash, backAction, settingsSectionFromHash } from './router.js';
 import { renderSettingsNav } from './ui/settingsNav.js';
 import { mountMeals } from './ui/meals.js';
-import { mountFoodPanel, openFoodPanel, openFoodPanelOn, foodPanelBack } from './ui/foodPanel.js';
+import { mountFoodPanel, openFoodPanel, openFoodPanelOn } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
+import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
 import { mountJournal } from './ui/journal.js';
 import { applyAppearance } from './ui/appearance.js';
@@ -103,11 +104,10 @@ function init() {
   // Finestre semplici (Acqua, Integratori): si aprono da un pulsante con data-open-dialog="<id>", si chiudono con data-close-dialog o toccando fuori.
   document.addEventListener('click', event => {
     const opener = event.target.closest('[data-open-dialog]');
-    if (opener) { $(opener.dataset.openDialog)?.showModal(); return; }
+    if (opener) { const dialog = $(opener.dataset.openDialog); if (dialog) openSheet(dialog); return; }
     const closer = event.target.closest('[data-close-dialog]');
     if (closer) closer.closest('dialog')?.close();
   });
-  for (const id of ['water-dialog', 'supplements-dialog']) $(id).addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
   mountNotices();
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.
@@ -117,7 +117,7 @@ function init() {
   window.addEventListener('hashchange', () => syncView());
   // Android: il tasto "indietro" chiude la finestra aperta, poi torna a oggi / alla Home; dalla Home di oggi esce dall'app (nel browser non fa nulla).
   onHardwareBack(() => {
-    if (foodPanelBack()) return true;                    // nel foglio alimenti, dalla vista "Pasto" si torna ad aggiungere (poi si chiude)
+    if (sheetBack()) return true;                        // la finestra in cima: nel foglio alimenti prima si scarta ciò che è aperto (dalla vista «Pasto» si torna ad aggiungere), poi si chiude
     const dialog = document.querySelector('dialog[open]');
     const { view, viewedDay } = getState();
     const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay, section: settingsSectionFromHash(location.hash) });
@@ -139,7 +139,7 @@ function init() {
   onReminderTap(extra => {
     if (!getState().profile) return;
     setViewedDay(null);
-    location.hash = '#home';
+    goFromSheet('#home');
     if (extra.kind === 'meal' && MEALS.some(meal => meal.id === extra.meal)) openFoodPanel(extra.meal);
   });
   syncView(false);                                                            // vista iniziale dall'indirizzo (senza animazione)

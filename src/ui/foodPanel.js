@@ -8,7 +8,7 @@ import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
 import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
 import { foodSheetBack } from '../router.js';
-import { createBackGuard } from './backGuard.js';
+import { openSheet } from './sheetStack.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
@@ -50,7 +50,6 @@ let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplic
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
 let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (riga, recente, voce del pasto): scartando la scelta il focus torna lì, e da tastiera non si perde
-let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
 let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo), 'recipe' (la ricetta in corso, dietro il pulsante in alto),
                         // 'custom' (un alimento tuo da creare, modificare o copiare), 'favorite' (un pasto salvato da correggere),
@@ -1060,24 +1059,10 @@ async function startScan() {
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */
 export function mountFoodPanel() {
-  // Chiude il foglio e toglie subito la voce di cronologia della guardia (senza aspettare l'evento `close`, che arriva dopo; l'evento copre gli altri modi di chiuderlo).
-  const closeSheet = () => { $('food-dialog').close(); backGuard.disarm(); };
+  const closeSheet = () => $('food-dialog').close();
   $('food-close').addEventListener('click', closeSheet);
-  // Il tasto Indietro del browser (quando non lo gestisce già Android con il pulsante nativo): stessa scaletta di Esc; se non c'è nulla da scartare chiude il foglio.
-  backGuard = createBackGuard({
-    history: window.history,
-    listen: (type, listener) => window.addEventListener(type, listener),
-    onBack: () => {
-      if (foodPanelBack()) return true;
-      closeSheet();
-      return false;
-    },
-  });
-  // Tocco FUORI dal foglio = chiudi. Conta solo se il tocco è iniziato e finito sullo sfondo (non chi trascina per selezionare testo).
+  // Il tocco fuori e il tasto Indietro del browser li gestisce la pila delle finestre (sheetStack.js), con la stessa scaletta di Esc: vedi openFoodPanel.
   const dialog = $('food-dialog');
-  let pressedBackdrop = false;
-  dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
-  dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
   $('scan-next').addEventListener('click', startSeries);
@@ -1164,7 +1149,7 @@ export function mountFoodPanel() {
     if (!foodPanelBack()) closeSheet();
   });
   dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // il resto delle richieste di chiusura (il tasto Indietro di Chrome su Android, requestClose)
-  dialog.addEventListener('close', () => { backGuard.disarm(); cancelBarcodeScan(); });                                      // chiuso in qualunque modo: la voce di cronologia se ne va con lui
+  dialog.addEventListener('close', () => cancelBarcodeScan());
 
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
@@ -1346,8 +1331,7 @@ export function openFoodPanel(mealId) {
   showResults();
   renderEntries();
   $('food-scroll').scrollTop = 0;                        // il centro riparte dall'alto (la finestra si riusa)
-  backGuard.arm();                                       // il tasto Indietro del browser chiude prima ciò che è aperto qui dentro (backGuard.js)
-  $('food-dialog').showModal();                          // finestra modale nativa
+  openSheet($('food-dialog'), { onBack: foodPanelBack });   // finestra modale nativa; il tasto Indietro del browser scarta prima ciò che è aperto qui dentro (sheetStack.js)
 }
 
 /**

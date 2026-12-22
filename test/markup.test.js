@@ -62,10 +62,15 @@ test('la barra del pasto è un pulsante nel piede e si ritira con la tastiera (h
   assert.ok(css.includes('html[data-keyboard] #food-meal-bar'));
 });
 
-test('il tasto indietro di Android prova prima a tornare dalla vista Pasto del foglio alimenti (foodPanelBack)', () => {
+test('il tasto indietro di Android passa dalla pila delle finestre (sheetBack), che nel foglio alimenti usa la scaletta foodPanelBack', () => {
   const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
-  assert.match(main, /import \{[^}]*\bfoodPanelBack\b[^}]*\} from '\.\/ui\/foodPanel\.js'/);
-  assert.ok(main.indexOf('foodPanelBack()') > main.indexOf('onHardwareBack('), 'foodPanelBack() va chiamata dentro il gestore del tasto indietro');
+  assert.ok(main.indexOf('sheetBack()') > main.indexOf('onHardwareBack('), 'sheetBack() va chiamata dentro il gestore del tasto indietro');
+  assert.match(readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8'), /openSheet\(\$\('food-dialog'\), \{ onBack: foodPanelBack \}\)/);
+});
+
+test('ogni finestra si apre con openSheet (Esc, tocco fuori e «indietro» uguali per tutte): showModal() diretto solo per la fotocamera', () => {
+  const direct = jsFiles(join(ROOT, 'src')).flatMap(file => [...readFileSync(file, 'utf8').matchAll(/(\S+)\.showModal\(\)/g)].map(m => m[1]));
+  assert.deepEqual(direct.sort(), ['dialog', 'scanDialog']);
 });
 
 test('scegliere un alimento non apre la tastiera: foodPanel.js non mette il focus sul campo grammi', () => {
@@ -102,13 +107,13 @@ test('foglio alimenti: l\'alimento scelto ha la sua ✕ per scartarlo con un toc
   assert.equal(html.includes('food-edit-cancel'), false, 'il vecchio «Annulla modifica» doveva sparire: la ✕ lo sostituisce');
 });
 
-test('foglio alimenti: Esc e «indietro» passano dalla scaletta (foodSheetBack) e dalla guardia di cronologia (createBackGuard), e la guardia è un modulo dell\'app', () => {
+test('foglio alimenti: Esc e «indietro» passano dalla scaletta (foodSheetBack) e dalla pila delle finestre (sheetStack.js), che è un modulo dell\'app', () => {
   const panel = readFileSync(join(ROOT, 'src', 'ui', 'foodPanel.js'), 'utf8');
   assert.match(panel, /import \{ foodSheetBack \} from '\.\.\/router\.js'/);
-  assert.match(panel, /import \{ createBackGuard \} from '\.\/backGuard\.js'/);
+  assert.match(panel, /import \{ openSheet \} from '\.\/sheetStack\.js'/);
   assert.match(panel, /foodSheetBack\(\{/);
   assert.match(panel, /key !== 'Escape'/);                                                           // Esc: la scaletta decide, non il browser (che svuoterebbe la ricerca e chiuderebbe tutto insieme)
-  assert.ok(existsSync(join(ROOT, 'src', 'ui', 'backGuard.js')));
+  assert.ok(existsSync(join(ROOT, 'src', 'ui', 'sheetStack.js')));
 });
 
 test('righe dell\'elenco: il «+» è un pulsante SEPARATO dalla riga (mai dentro): un tocco apre il dettaglio oppure aggiunge, mai tutti e due', () => {

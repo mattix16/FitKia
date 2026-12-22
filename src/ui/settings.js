@@ -14,6 +14,7 @@ import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
 import { showUndo } from './toast.js';
+import { openSheet, goFromSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
@@ -162,7 +163,7 @@ export function askRestore(text) {
   pendingRestore = value;
   $('import-date').textContent = value.exportedAt ? `Backup del ${exportedAtFmt.format(new Date(value.exportedAt))}` : '';
   $('import-summary').textContent = describeBackup(value); // textContent: il nome nel file non diventa mai HTML
-  $('import-dialog').showModal();
+  openSheet($('import-dialog'));
 }
 
 export function mountSettings() {
@@ -269,21 +270,20 @@ export function mountSettings() {
       flashStatus($('import-status'), BACKUP_FAILED_MESSAGE, 4000);
     }
   });
-  $('delete-button').addEventListener('click', () => $('delete-dialog').showModal());
+  $('delete-button').addEventListener('click', () => openSheet($('delete-dialog')));
 
   // --- informativa sulla privacy: privacy.html (la stessa pagina pubblicata per il Play Store) in una finestra, così «indietro» la chiude
   $('privacy-button').addEventListener('click', () => {
     const frame = $('privacy-frame');
     if (!frame.getAttribute('src')) frame.setAttribute('src', 'privacy.html');   // caricata solo la prima volta che serve
-    $('privacy-dialog').showModal();
+    openSheet($('privacy-dialog'));
   });
   $('privacy-close').addEventListener('click', () => $('privacy-dialog').close());
   $('delete-cancel').addEventListener('click', () => $('delete-dialog').close());
   $('delete-confirm').addEventListener('click', () => {
     resetAll();
     removeBackupCopies();                                  // in Android anche le copie dei backup rimaste nella cache (best effort, in background)
-    $('delete-dialog').close();
-    location.hash = '';                                    // torna alla home (e quindi all'onboarding)
+    goFromSheet('');                                       // chiude la conferma e torna alla home (e quindi all'onboarding)
   });
 }
 

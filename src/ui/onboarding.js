@@ -2,6 +2,7 @@ import { validateProfile } from '../validation.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, DEFAULT_SETTINGS } from '../config.js';
 import { fillChoices, showFieldErrors, watchFieldErrors } from './forms.js';
 import { describeTargets } from './format.js';
+import { openSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 
@@ -11,7 +12,7 @@ function showWelcome(profile) {
   const activity = ACTIVITY_OPTIONS.find(option => option.id === profile.activity)?.label.toLowerCase() ?? '';
   $('welcome-summary').textContent = `${goal} · attività: ${activity}`;
   $('welcome-targets').textContent = describeTargets(profile);
-  $('welcome-dialog').showModal();
+  openSheet($('welcome-dialog'));
 }
 
 // Markup richiesto: <form id="onboarding-form" novalidate> con input name="name|age|weightKg|heightCm", tre <div> vuoti (onboarding-sex,
