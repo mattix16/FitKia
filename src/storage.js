@@ -23,6 +23,8 @@ export const MIGRATIONS = {
   2: data => data,
   // v3 -> v4: obiettivo di kcal scritto a mano e macro personalizzati sono campi facoltativi del profilo: assenti = come prima.
   3: data => data,
+  // v4 -> v5: misure, attività e pasti pianificati stanno in chiavi nuove: quelle di prima non cambiano.
+  4: data => data,
 };
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);

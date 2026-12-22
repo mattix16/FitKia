@@ -1,6 +1,6 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD, MACRO_KEYS } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD, MACRO_KEYS, MEASURES } from './config.js';
 import { manualKcalOf, isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
@@ -17,6 +17,7 @@ import { normalizeLabelPhotos } from './labelPhoto.js';
 import { formatInt } from './numbers.js';
 import { unitField } from './units.js';
 import { normalizeStreakMeta } from './streak.js';
+import { normalizeMeasures } from './measures.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -564,6 +565,15 @@ function cleanJournal(raw = {}) {
   return { value: journal };
 }
 
+/** Le misure del corpo (1.2): come il peso, tutto o niente. Un giorno senza nessuna misura valida, o una misura fuori limite, rende il file non valido. */
+function cleanMeasures(raw = []) {
+  const error = { error: 'Misure del corpo: valori non validi.' };
+  if (!Array.isArray(raw) || raw.length > BACKUP.maxWeights) return error;
+  const clean = normalizeMeasures(raw);
+  const count = list => list.reduce((sum, item) => sum + MEASURES.filter(({ id }) => item?.[id] != null).length, 0);
+  return clean.length === raw.length && count(clean) === count(raw) ? { value: clean } : error;
+}
+
 /** Foto delle etichette (assenti nei backup di prima: {}). Solo per alimenti tuoi presenti nel file; una foto rovinata fa fallire la sezione. */
 function cleanLabelPhotos(raw = {}, customFoods = []) {
   const error = { error: 'Le foto delle etichette non sono valide.' };
@@ -598,6 +608,7 @@ export function validateBackup(raw) {
     customFoods: cleanCustomFoods(data.customFoods),
     favorites: cleanFavorites(data.favorites),
     journal: cleanJournal(data.journal),
+    measures: cleanMeasures(data.measures),
     streak: { value: normalizeStreakMeta(data.streak) },   // promemoria della serie: assenti o rovinati = da capo, mai un motivo per rifiutare il file
   };
   sections.labelPhotos = cleanLabelPhotos(data.labelPhotos, sections.customFoods.value ?? []);

@@ -3,7 +3,8 @@
 // ma una versione più vecchia dell'app che trova dati v3 li legge così come sono e non li butta (vedi `migrate`).
 // Gli altri campi opzionali che non cambiano la forma di ciò che c'è già NON alzano la versione (vedi `favorites` e `meta` sotto).
 // 4 = il profilo può avere l'obiettivo di kcal scritto a mano (manualKcal) e i macro personalizzati (macroGoals): campi OPZIONALI, nessun dato cambia forma (passo 3 -> 4).
-export const SCHEMA_VERSION = 4;
+// 5 = tre raccolte nuove, ognuna nella sua chiave: misure del corpo, attività, pasti pianificati (`measures`, `exercises`, `plans`). Quello che c'era non cambia forma (passo 4 -> 5).
+export const SCHEMA_VERSION = 5;
 
 // Nutrienti oltre alle kcal e ai tre macro (schema 3). Tutti in GRAMMI, tutti OPZIONALI: un valore assente (undefined, o la chiave mancante) vuol dire «sconosciuto»,
 // MAI zero: «0 g di fibre» è un dato (l'olio non ne ha), «nessun dato» no. Le chiavi portano l'unità nel nome; `decimals` è l'arrotondamento di una porzione
@@ -31,13 +32,21 @@ export const DEFAULT_NUTRIENT_GOAL = 'auto';
 // Un limite massimo è «quasi raggiunto» dal 90% in su: la Home lo dice prima che si superi.
 export const NUTRIENT_NEAR_SHARE = 0.9;
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
-  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels', streak: 'fitkia:v1:streak' };
+  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels', streak: 'fitkia:v1:streak',
+  measures: 'fitkia:v1:measures' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
 // `meta` = promemoria del dispositivo (ultimo backup, suggerimenti già chiusi): non fa parte del backup (vedi meta.js).
 // `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
 // `labelPhotos` = foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js): opzionale, entra nel backup.
 
 // `streak` = ciò che la serie non può ricavare dal diario (vedi streak.js): Recuperi già confermati, ultima accensione vista, badge nascosto. Opzionale, entra nel backup.
+
+// Misure del corpo (measures.js), in cm con un decimale. I limiti fermano solo gli errori di battitura.
+export const MEASURES = [
+  { id: 'waist', label: 'Vita', min: 30, max: 250 },
+  { id: 'hips', label: 'Fianchi', min: 40, max: 250 },
+  { id: 'arm', label: 'Braccio', min: 10, max: 80 },
+];
 
 // Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
 export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };

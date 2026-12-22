@@ -198,6 +198,26 @@ const scenarios = {
     const c = await start({ at: '2026-12-10T21:00:00' });
     ok('senza pasti non dice niente', !(await c.$('#day-summary').isVisible()));
   },
+
+  async misure({ start, ok }) {
+    const a = await start({ hash: '#progress', seed: { measures: [{ date: dayKey(20), waist: 84 }, { date: dayKey(6), waist: 82.5, hips: 100 }] } });
+    await a.$('[data-metric=waist]').click();
+    ok('grafico e differenze della vita', (await a.$('#weight-chart [data-point-date]').count()) === 2 && /−1,5 cm dalla prima/.test(await a.text('#weight-goal-summary')), await a.text('#weight-goal-summary'));
+    await a.$('#measures-form button[type=submit]').click();
+    ok('niente di scritto: lo dice', /almeno una misura/.test(await a.text('#measures-form')));
+    await a.page.fill('#measures-form [name=waist]', '81,8'); await a.$('#measures-form button[type=submit]').click();
+    ok('si salva anche una misura sola, con la virgola', JSON.stringify((await a.stored('measures')).at(-1)) === JSON.stringify({ date: dayKey(0), waist: 81.8 }), JSON.stringify((await a.stored('measures')).at(-1)));
+    await a.$(`[data-edit-date="${dayKey(6)}"]`).click(); await a.page.fill('#measures-form [name=waist]', '83'); await a.$('#measures-form button[type=submit]').click();
+    ok('correggere una riga cambia solo quella misura', JSON.stringify((await a.stored('measures'))[1]) === JSON.stringify({ date: dayKey(6), waist: 83, hips: 100 }));
+    await a.$(`[data-weight-date="${dayKey(6)}"]`).click();
+    ok('eliminare toglie solo la vita', !('waist' in (await a.stored('measures'))[1]) && (await a.stored('measures'))[1].hips === 100);
+    await a.$('#app-toast [data-undo]').click();
+    ok('«Annulla» la rimette', (await a.stored('measures'))[1].waist === 83);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('[data-metric=weight]').click(); await a.page.fill('#weight-form [name=weightKg]', '64.5'); await a.$('#weight-form button[type=submit]').click();
+    await a.$(`[data-weight-date="${dayKey(0)}"]`).click(); await a.$('#app-toast [data-undo]').click();
+    ok('anche il peso si annulla', (await a.stored('habits')).weight.at(-1)?.kg === 64.5);
+  },
 };
 
 (async () => {

@@ -15,6 +15,7 @@ import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBac
   markAutoBackupDone as markAutoBackupDoneOn, markAutoBackupFailed as markAutoBackupFailedOn } from './meta.js';
 import { normalizeJournal, setNote, setMood } from './journal.js';
 import { normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto } from './labelPhoto.js';
+import { normalizeMeasures, setMeasures as setMeasuresOn } from './measures.js';
 import { emptyStreakMeta, normalizeStreakMeta } from './streak.js';
 
 const listeners = new Set();
@@ -23,7 +24,7 @@ const listeners = new Set();
 // journal: note e umore per giorno (vedi journal.js)   labelPhotos: foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js)
 // streak: ciò che la serie non ricava dal diario (vedi streak.js)
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
 let state = initialState();
 
 export const getState = () => state;
@@ -60,12 +61,13 @@ export function hydrate() {
     meta: normalizeMeta(load(STORAGE_KEYS.meta)),                      // chiave assente (utenti precedenti) -> valori vuoti
     journal: normalizeJournal(load(STORAGE_KEYS.journal, {})),         // chiave assente (prima delle note) -> {}
     streak: normalizeStreakMeta(load(STORAGE_KEYS.streak)),
+    measures: normalizeMeasures(load(STORAGE_KEYS.measures, [])),
   };
   // Le foto di alimenti eliminati (dopo il tempo dell'«Annulla») si lasciano qui: restano fuori dallo stato e alla prossima scrittura spariscono dal disco.
   state.labelPhotos = normalizeLabelPhotos(load(STORAGE_KEYS.labelPhotos, {}), state.customFoods);
 }
 
-const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak']; // le chiavi dello stato che finiscono su disco (non `view`)
+const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
@@ -311,6 +313,10 @@ export function restoreCustomFood(food, index) {
 const setHabits = habits => setState({ habits });
 
 export const addWater = (ml, date = getViewedDay()) => setHabits(addWaterTo(state.habits, date, ml));
+/** Rimette una pesata tolta (annulla): solo l'elenco, il profilo non è cambiato togliendola. */
+export const restoreWeight = (date, kg) => setHabits(addWeight(state.habits, date, kg));
+/** Scrive misure del corpo in un giorno: un numero mette, null toglie, le altre restano (vedi measures.js). */
+export const saveMeasures = (patch, date) => setState({ measures: setMeasuresOn(state.measures, date, patch) });
 export const deleteWeight = date => setHabits(removeWeight(state.habits, date));
 export const addSupplementItem = name => setHabits(addSupplement(state.habits, name));
 export const deleteSupplement = id => setHabits(removeSupplement(state.habits, id));
@@ -347,11 +353,12 @@ export const setStatsPeriod = id => setState({ meta: setStatsPeriodOn(state.meta
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.
  *  Un solo setState: un solo render e un solo salvataggio per chiave. I normalize sono una seconda rete di sicurezza. */
-export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, streak }) {
+export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, streak, measures = [] }) {
   setState({
     labelPhotos: normalizeLabelPhotos(labelPhotos, customFoods),
     journal: normalizeJournal(journal),
     streak: normalizeStreakMeta(streak),
+    measures: normalizeMeasures(measures),
     profile: normalizeProfile(profile),
     logs: normalizeLogs(logs),
     habits: normalizeHabits(habits),

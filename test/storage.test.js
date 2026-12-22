@@ -64,7 +64,7 @@ test('migrate: un passo assente vale come identità; stesso input = stesso risul
 const OLD_PROFILE = { name: 'M', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'gain', activity: 'light' };
 
 test('migrazione v1 -> versione corrente: il profilo riceve peso obiettivo (nessuno) e il ritmo proposto per il suo obiettivo; l\'input non cambia', () => {
-  assert.equal(SCHEMA_VERSION, 4);
+  assert.equal(SCHEMA_VERSION, 5);
   const result = migrate({ v: 1, data: OLD_PROFILE }, STORAGE_KEYS.profile);
   assert.deepEqual(result, { ok: true, data: { ...OLD_PROFILE, targetWeightKg: null, weeklyRateKg: 0.25 }, from: 1, to: SCHEMA_VERSION, future: false });
   assert.equal('targetWeightKg' in OLD_PROFILE, false);
