@@ -17,6 +17,7 @@ import { mountFoodPanel, openFoodPanel, openFoodPanelOn } from './ui/foodPanel.j
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountExercise } from './ui/exercise.js';
 import { mountJournal } from './ui/journal.js';
 import { applyAppearance } from './ui/appearance.js';
 import { mountStreak, renderStreak, syncStreak } from './ui/streak.js';
@@ -94,6 +95,7 @@ function init() {
   mountOnboarding($('onboarding-form'), createProfile);  // 2. collega gli eventi (una volta): l'onboarding salva anche il peso come prima pesata
   mountMeals($('meal-list'), openFoodPanel);
   mountJournal();
+  mountExercise();
   mountDashboard(openFoodPanel);
   mountStreak({ onAdd: () => { setViewedDay(null); openFoodPanel(defaultMealId()); } });   // la serie parla di oggi: anche il pasto va su oggi
   mountFoodPanel();

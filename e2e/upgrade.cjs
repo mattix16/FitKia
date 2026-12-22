@@ -218,6 +218,36 @@ const scenarios = {
     await a.$(`[data-weight-date="${dayKey(0)}"]`).click(); await a.$('#app-toast [data-undo]').click();
     ok('anche il peso si annulla', (await a.stored('habits')).weight.at(-1)?.kg === 64.5);
   },
+
+  async attivita({ start, ok }) {
+    const logs = { [dayKey(0)]: day({ lunch: [entry(1900)] }) };
+    const a = await start({ seed: { logs } });
+    const base = await a.text('#kcal-goal');
+    const add = async (name, kcal) => { await a.$('#exercise-add').click(); await a.page.fill('#exercise-form [name=name]', name); await a.page.fill('#exercise-form [name=kcal]', kcal); await a.$('#exercise-form button[type=submit]').click(); };
+    await a.$('#exercise-add').click(); await a.$('#exercise-form button[type=submit]').click();
+    ok('nome e kcal obbligatori', /che cosa hai fatto/.test(await a.text('#exercise-form')) && /kcal bruciate \(anche 0/.test(await a.text('#exercise-form')));
+    await a.page.keyboard.press('Escape');
+    await add('Corsa <b>', '300'); await add('Yoga', '0');
+    ok('si vedono nel giorno e nel totale, il nome non è HTML', /Bruciate 300 kcal/.test(await a.text('#exercise-section')) && (await a.$('#exercise-list b').count()) === 0 && (await a.$('#exercise-list li').count()) === 2);
+    ok('l\'obiettivo non cambia', (await a.text('#kcal-goal')) === base && (await a.text('#kcal-formula')) === '' && (await a.text('#kcal-burned')) === '300');
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('#exercise-mode a').click(); await a.$('#exercise-to-goal').check();
+    await a.go('#home');
+    const n = t => Number(t.replace('.', ''));
+    ok('da acceso: Base + Attività = Obiettivo', /^Base [\d.]+ \+ Attività 300 = Obiettivo [\d.]+$/.test(await a.text('#kcal-formula')) && n(await a.text('#kcal-goal')) === n(base) + 300, await a.text('#kcal-formula'));
+    await a.$('#exercise-list li button').first().click(); await a.$('#exercise-form [name=kcal]').fill('450'); await a.$('#exercise-form button[type=submit]').click();
+    ok('si corregge', (await a.text('#kcal-burned')) === '450');
+    await a.$('#exercise-list li button').first().click(); await a.$('#exercise-delete').click();
+    ok('si toglie', (await a.$('#exercise-list li').count()) === 1 && (await a.text('#kcal-goal')) === base);
+    await a.$('#app-toast [data-undo]').click();
+    ok('«Annulla» la rimette al suo posto', (await a.stored('exercises'))[dayKey(0)].map(x => x.kcal).join() === '450,0');
+    await a.go('#diary');
+    ok('il diario la mostra con l\'obiettivo di quel giorno', /Attività\s*Corsa <b>, Yoga\s*bruciate 450/.test(await a.text('#diary-days')) && (await a.text('#diary-days')).includes(`/ ${(n(base) + 450).toLocaleString('it-IT', { useGrouping: 'always' })} kcal`));
+    await a.go('#settings/goal'); await a.$('#adaptive-tdee-on').check();
+    ok('con l\'adattivo si mette in pausa e lo dice', /In pausa/.test(await a.text('#exercise-to-goal-paused')));
+    await a.go('#home');
+    ok('e l\'obiettivo torna quello di base', (await a.text('#kcal-formula')) === '' && /ne tiene già conto/.test(await a.text('#exercise-mode')));
+  },
 };
 
 (async () => {

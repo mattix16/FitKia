@@ -1,9 +1,10 @@
 // La pagina Diario (route #diary): cosa hai mangiato giorno per giorno, dal più recente. Ricette, pasti salvati e alimenti tuoi hanno la loro pagina (ui/recipesPage.js).
 // I conti dei giorni sono in diaryDays.js; qui solo il disegno. Toccare un giorno lo apre nella Home, per rivederlo o correggerlo.
 import { DIARY_PAGE_DAYS } from '../config.js';
+import { dayGoal } from '../exercise.js';
 import { bandState } from '../targetBand.js';
 import { diaryDays } from '../diaryDays.js';
-import { effectiveKcal, toPercent } from '../nutrition.js';
+import { toPercent } from '../nutrition.js';
 import { todayKey, shiftDayKey } from '../log.js';
 import { setViewedDay } from '../store.js';
 import { escapeHtml as esc } from './forms.js';
@@ -27,7 +28,8 @@ export function dayTitle(date, today) {
 
 /** Una scheda del giorno (testo HTML: si prova senza DOM). Nomi degli alimenti e nota li scrive l'utente: SEMPRE escapeHtml.
  *  È un solo pulsante (tutta la scheda apre il giorno): dentro solo <span>, niente elenchi (un <button> contiene solo testo). */
-export function dayCardMarkup(day, goal, today) {
+export function dayCardMarkup(day, baseGoal, today) {
+  const goal = day.goal ?? baseGoal;
   const band = bandState(day.kcal, goal);
   const over = band === 'over';
   const width = Math.min(100, toPercent(day.kcal, goal));
@@ -35,6 +37,8 @@ export function dayCardMarkup(day, goal, today) {
     ? day.meals.map(meal => `<span class="flex gap-2"><span class="w-[4.75rem] shrink-0 font-semibold">${meal.label}</span>
         <span class="min-w-0 flex-1 truncate text-muted">${esc(meal.names.join(', '))}</span><span class="shrink-0 tabular-nums text-muted">${formatInt(meal.kcal)}</span></span>`).join('')
     : `<span class="text-muted">${day.date === today ? 'Ancora niente oggi: tocca per aggiungere.' : 'Nessun alimento registrato.'}</span>`;
+  const exercise = day.exercise?.names.length ? `<span class="flex gap-2"><span class="w-[4.75rem] shrink-0 font-semibold">Attività</span>
+        <span class="min-w-0 flex-1 truncate text-muted">${esc(day.exercise.names.join(', '))}</span><span class="shrink-0 tabular-nums text-muted"><span class="sr-only">bruciate </span>${formatInt(day.exercise.kcal)}</span></span>` : '';
   const note = day.note.trim() ? `<span class="mt-2.5 block truncate rounded-xl bg-tint px-3 py-2 text-sm text-muted">${esc(day.note.trim().split('\n')[0])}</span>` : '';
   return `<li><button type="button" data-open-day="${day.date}" class="diary-day hairline block w-full rounded-3xl bg-surface p-4 text-left transition-transform duration-150 active:scale-[0.98]">
     <span class="flex items-center gap-3">
@@ -45,15 +49,15 @@ export function dayCardMarkup(day, goal, today) {
       ${day.mood ? toneIcon(`mood${day.mood}`, { size: 20, box: 'h-9 w-9 rounded-xl' }) : ''}${CHEVRON}
     </span>
     <span aria-hidden="true" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><span class="block h-1.5 rounded-full ${over ? 'bg-danger' : band === 'in' ? 'bg-ok' : 'bg-brand'}" style="width:${width}%"></span></span>
-    <span class="mt-3 flex flex-col gap-1.5 text-sm">${meals}</span>${note}
+    <span class="mt-3 flex flex-col gap-1.5 text-sm">${meals}${exercise}</span>${note}
   </button></li>`;
 }
 
 function renderDays(state) {
   const today = todayKey();
-  const goal = effectiveKcal(state.profile);
-  const { days, more } = diaryDays(state, { today, limit });
-  $('diary-days').innerHTML = days.map(day => dayCardMarkup(day, goal, today)).join('');
+  const goalOn = date => dayGoal(state.profile, state.exercises, date).goal;
+  const { days, more } = diaryDays(state, { today, limit, goalOn });
+  $('diary-days').innerHTML = days.map(day => dayCardMarkup(day, day.goal, today)).join('');
   $('diary-more').classList.toggle('hidden', !more);
 }
 

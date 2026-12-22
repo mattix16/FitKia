@@ -4,6 +4,7 @@ import { STATS_PERIODS, MAX_STATS_BACK } from '../config.js';
 import { bandState } from '../targetBand.js';
 import { effectiveKcal, toPercent } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
+import { dayGoal } from '../exercise.js';
 import { periodBounds, periodSummary, comparePeriods, kcalChart } from '../stats.js';
 import { todayKey } from '../log.js';
 import { setStatsPeriod, getState } from '../store.js';
@@ -46,7 +47,8 @@ const BAR_TONES = {
 };
 
 /** Il giorno sotto il dito, a parole: { value, note }. «2.150» + «lunedì 7 dic · 370 kcal sopra l'obiettivo». */
-export function kcalDayText(day, goalKcal) {
+export function kcalDayText(day, baseGoal) {
+  const goalKcal = day.goal ?? baseGoal;                 // un giorno con un'attività sommata all'obiettivo ha il suo
   const when = formatWeekdayDate(day.date);
   if (day.state === 'today') return { value: formatInt(day.kcal), note: `Oggi · in corso, ${day.kcal >= goalKcal ? 'obiettivo raggiunto' : `${formatInt(goalKcal - day.kcal)} kcal rimanenti`}` };
   if (day.kcal === 0) return { value: '—', note: `${when} · niente registrato` };
@@ -97,7 +99,7 @@ export function kcalColumnsMarkup(days, goalKcal, kind, { avgKcal = null, select
     </div>
     <div class="grid" aria-hidden="true" ${grid}>${labels}</div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" aria-hidden="true">
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand"></span>Nel target</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-ok"></span>Nel target</span>
       <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand/45"></span>Sotto</span>
       <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-danger"></span>Sopra</span>
       <span class="inline-flex items-center gap-1.5"><span class="w-3.5 border-t border-dashed border-deep"></span>Obiettivo ${formatInt(goalKcal)}</span>
@@ -243,9 +245,10 @@ export function renderStats(state) {
   const kind = state.meta.statsPeriod === 'month' ? 'month' : 'week';
   const today = todayKey();
   const goalKcal = effectiveKcal(state.profile);
+  const goalOn = date => dayGoal(state.profile, state.exercises, date).goal;
   const bounds = periodBounds(kind, today, offset);
-  const summary = periodSummary(state.logs, state.habits.weight, bounds, goalKcal, today);
-  const previous = periodSummary(state.logs, state.habits.weight, periodBounds(kind, today, offset - 1), goalKcal, today);
+  const summary = periodSummary(state.logs, state.habits.weight, bounds, goalOn, today);
+  const previous = periodSummary(state.logs, state.habits.weight, periodBounds(kind, today, offset - 1), goalOn, today);
 
   renderPeriodSwitch(kind);
   $('stats-title-period').textContent = periodTitle(kind, bounds, offset);
@@ -256,7 +259,7 @@ export function renderStats(state) {
   lastView = { summary, goalKcal };
   const targets = macroTargets(state.profile, goalKcal);
   // Le colonne crescono solo quando cambiano i dati o il periodo, non a ogni ridisegno della pagina.
-  const signature = `${kind}|${bounds.start}|${goalKcal}|${summary.days.map(day => day.kcal).join(',')}`;
+  const signature = `${kind}|${bounds.start}|${goalKcal}|${summary.days.map(day => `${day.kcal}/${day.goal}`).join(',')}`;
   const animate = signature !== drawnSignature;
   drawnSignature = signature;
   $('stats-body').innerHTML = statsBodyMarkup({ kind, summary, previous, goalKcal, macroTargets: targets, selected: selectedDay, animate });

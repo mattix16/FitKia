@@ -6,7 +6,7 @@ import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
 import { buildBackup, backupFileName, describeBackup } from '../backup.js';
-import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn } from '../store.js';
+import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
@@ -228,6 +228,7 @@ export function mountSettings() {
   });
 
   // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
+  $('exercise-to-goal').addEventListener('change', event => setExerciseToGoal(event.target.checked));
   $('adaptive-tdee-on').addEventListener('change', event => {
     const hadManual = manualKcalOf(getState().profile) !== null;
     setAdaptiveTdeeOn(event.target.checked);
@@ -315,6 +316,9 @@ export function renderSettings(state) {
   $('goal-current').textContent = describeTargets(profile);
   renderManualKcal($('settings-manual-kcal'), profile);
   renderMacroGoals(profile);
+  $('exercise-to-goal').checked = profile.exerciseToGoal === true;
+  $('exercise-to-goal-paused').textContent = profile.exerciseToGoal === true && profile.adaptiveTdee?.on === true
+    ? 'In pausa: con il fabbisogno adattivo le kcal delle attività sono già nel conto, sommarle le conterebbe due volte.' : '';
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
   $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));

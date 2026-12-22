@@ -15,7 +15,7 @@ export function normalizeProfile(profile) {
   const nutrientGoals = 'nutrientGoals' in profile ? { nutrientGoals: normalizeNutrientGoals(profile.nutrientGoals) } : {};
   // Anche il fabbisogno adattivo è facoltativo: assente = spento (si usa la formula). Rovinato = tolto.
   // Obiettivo a mano e macro personalizzati (schema 4): facoltativi, rovinati = tolti. Con un obiettivo a mano il fabbisogno adattivo è spento (ma il suo ultimo valore resta).
-  const { adaptiveTdee: rawAdaptive, manualKcal: rawManual, macroGoals: rawMacros, ...rest } = profile;
+  const { adaptiveTdee: rawAdaptive, manualKcal: rawManual, macroGoals: rawMacros, exerciseToGoal, ...rest } = profile;
   const manualKcal = manualKcalOf({ manualKcal: rawManual });
   const macroGoals = normalizeMacroGoals(rawMacros);
   const readAdaptive = normalizeAdaptiveTdee(rawAdaptive);
@@ -25,6 +25,7 @@ export function normalizeProfile(profile) {
     ...(adaptive ? { adaptiveTdee: adaptive } : {}),
     ...(manualKcal !== null ? { manualKcal } : {}),
     ...(macroGoals ? { macroGoals } : {}),
+    ...(exerciseToGoal === true ? { exerciseToGoal } : {}),   // le kcal delle attività si sommano all'obiettivo (exercise.js): assente = no
     ...nutrientGoals,
     goal,
     activity: Object.hasOwn(ACTIVITY, profile.activity) ? profile.activity : DEFAULT_SETTINGS.activity,

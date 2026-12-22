@@ -1,6 +1,6 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD, MACRO_KEYS, MEASURES } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD, MACRO_KEYS, MEASURES, EXERCISE } from './config.js';
 import { manualKcalOf, isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
@@ -18,6 +18,7 @@ import { formatInt } from './numbers.js';
 import { unitField } from './units.js';
 import { normalizeStreakMeta } from './streak.js';
 import { normalizeMeasures } from './measures.js';
+import { cleanExercise } from './exercise.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -430,7 +431,8 @@ function cleanProfile(raw) {
   // Obiettivo a mano e macro personalizzati (schema 4): stessa regola, rovinati = si usa il valore calcolato e il default.
   const manualKcal = manualKcalOf(raw);
   const macroGoals = normalizeMacroGoals(raw.macroGoals);
-  const value = { ...result.value, ...(adaptive ? { adaptiveTdee: adaptive } : {}), ...(manualKcal !== null ? { manualKcal } : {}), ...(macroGoals ? { macroGoals } : {}) };
+  const value = { ...result.value, ...(adaptive ? { adaptiveTdee: adaptive } : {}), ...(manualKcal !== null ? { manualKcal } : {}), ...(macroGoals ? { macroGoals } : {}),
+    ...(raw.exerciseToGoal === true ? { exerciseToGoal: true } : {}) };
   if (raw.nutrientGoals === undefined) return { value };
   const nutrientGoals = cleanNutrientGoals(raw.nutrientGoals);
   return nutrientGoals ? { value: { ...value, nutrientGoals } } : { error: 'Gli obiettivi dei nutrienti nel profilo non sono validi.' };
@@ -574,6 +576,20 @@ function cleanMeasures(raw = []) {
   return clean.length === raw.length && count(clean) === count(raw) ? { value: clean } : error;
 }
 
+/** Le attività (1.2): tutto o niente, come il diario. */
+function cleanExercises(raw = {}) {
+  const error = { error: 'Attività: valori non validi.' };
+  if (!isPlainObject(raw) || Object.keys(raw).length > BACKUP.maxDays) return error;
+  const clean = {};
+  for (const [date, list] of Object.entries(raw)) {
+    if (!isDateKey(date) || !Array.isArray(list) || list.length > EXERCISE.maxPerDay) return error;
+    const items = list.map(cleanExercise);
+    if (items.includes(null)) return error;
+    if (items.length > 0) clean[date] = items;
+  }
+  return { value: clean };
+}
+
 /** Foto delle etichette (assenti nei backup di prima: {}). Solo per alimenti tuoi presenti nel file; una foto rovinata fa fallire la sezione. */
 function cleanLabelPhotos(raw = {}, customFoods = []) {
   const error = { error: 'Le foto delle etichette non sono valide.' };
@@ -609,6 +625,7 @@ export function validateBackup(raw) {
     favorites: cleanFavorites(data.favorites),
     journal: cleanJournal(data.journal),
     measures: cleanMeasures(data.measures),
+    exercises: cleanExercises(data.exercises),
     streak: { value: normalizeStreakMeta(data.streak) },   // promemoria della serie: assenti o rovinati = da capo, mai un motivo per rifiutare il file
   };
   sections.labelPhotos = cleanLabelPhotos(data.labelPhotos, sections.customFoods.value ?? []);

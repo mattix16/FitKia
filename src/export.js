@@ -6,6 +6,7 @@ import { effectiveKcal, roundTo } from './nutrition.js';
 import { macroTargets } from './macroGoals.js';
 import { journalOn, moodLabel } from './journal.js';
 import { measuresOn } from './measures.js';
+import { exercisesOn, burnedOn } from './exercise.js';
 import { PdfDocument } from './pdf.js';
 import { formatInt } from './numbers.js';
 import { unitOf } from './units.js';
@@ -23,9 +24,9 @@ const dayEntries = day => MEALS.flatMap(meal => day[meal.id] ?? []);
 
 /**
  * I giorni da esportare, dal più vecchio: quelli del periodo (`days` giorni di calendario fino a `today` compreso; null = tutto) che hanno almeno
- * un dato (un alimento, una nota o un umore, acqua o una pesata). Un giorno vuoto non serve al nutrizionista.
+ * un dato (un alimento, una nota o un umore, acqua, una pesata, una misura o un'attività). Un giorno vuoto non serve al nutrizionista.
  */
-export function exportDays({ logs, habits, journal = {}, measures = [] }, rangeId, today = todayKey()) {
+export function exportDays({ logs, habits, journal = {}, measures = [], exercises = {} }, rangeId, today = todayKey()) {
   const range = EXPORT_RANGES.find(r => r.id === rangeId) ?? EXPORT_RANGES[0];
   const from = range.days === null ? '0000-00-00' : shiftDayKey(today, 1 - range.days);
   const dates = new Set([
@@ -34,6 +35,7 @@ export function exportDays({ logs, habits, journal = {}, measures = [] }, rangeI
     ...Object.entries(habits.water).filter(([, ml]) => ml > 0).map(([date]) => date),
     ...habits.weight.map(entry => entry.date),
     ...measures.map(item => item.date),
+    ...Object.keys(exercises),
   ]);
   return [...dates].filter(date => date >= from && date <= today).sort();
 }
@@ -56,7 +58,7 @@ export function csvCell(value) {
 
 export const CSV_COLUMNS = ['Data', 'Tipo', 'Pasto', 'Alimento', 'Quantità', 'Unità', 'kcal', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)',
   ...EXTENDED_NUTRIENTS.map(n => `${n.label} (g)`), 'Acqua (ml)', 'Peso (kg)', 'Umore', 'Note',
-  ...MEASURES.map(measure => `${measure.label} (cm)`)];          // le colonne nuove si aggiungono in fondo: i fogli già fatti restano a posto
+  ...MEASURES.map(measure => `${measure.label} (cm)`), 'Attività (kcal)', 'Attività'];          // le colonne nuove si aggiungono in fondo: i fogli già fatti restano a posto
 
 const extendedCells = source => EXTENDED_NUTRIENTS.map(({ key, decimals }) => csvNumber(source[key], decimals));
 
@@ -73,7 +75,7 @@ export function buildCsv(state, dates) {
       for (const entry of day[meal.id] ?? []) {
         rows.push([shownDate, 'Alimento', meal.label, entry.name, ...(isQuickEntry(entry) ? ['', ''] : [csvNumber(entry.grams), unitOf(entry)]),   // aggiunta rapida: niente quantità (i grammi salvati sono finti)
           csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
-          csvNumber(entry.fat), ...extendedCells(entry), '', '', '', '', ...MEASURES.map(() => '')]);
+          csvNumber(entry.fat), ...extendedCells(entry), '', '', '', '', ...MEASURES.map(() => ''), '', '']);
       }
     }
     const totals = dayTotals(day);
@@ -81,9 +83,11 @@ export function buildCsv(state, dates) {
     const { note, mood } = journalOn(state.journal ?? {}, date);
     const water = waterOn(state.habits, date);
     const measured = measuresOn(state.measures ?? [], date);
+    const done = exercisesOn(state.exercises, date);
     rows.push([shownDate, 'Totale giorno', '', '', '', '', csvNumber(totals.kcal, 0), csvNumber(totals.protein), csvNumber(totals.carbs), csvNumber(totals.fat),
       ...EXTENDED_NUTRIENTS.map(({ key, decimals }) => (extended[key].knownCount > 0 ? csvNumber(extended[key].value, decimals) : '')),
-      water > 0 ? String(water) : '', csvNumber(weightOn(state.habits, date)), moodLabel(mood), note, ...MEASURES.map(({ id }) => csvNumber(measured[id]))]);
+      water > 0 ? String(water) : '', csvNumber(weightOn(state.habits, date)), moodLabel(mood), note, ...MEASURES.map(({ id }) => csvNumber(measured[id])),
+      ...(done.length > 0 ? [csvNumber(burnedOn(state.exercises, date), 0), done.map(item => item.name).join(', ')] : ['', ''])]);
   }
   return `\ufeff${rows.map(row => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
 }
@@ -167,6 +171,7 @@ export function buildPdf(state, dates, now = new Date()) {
       waterOn(habits, date) > 0 ? `Acqua ${formatInt(waterOn(habits, date))} ml` : '',
       weightOn(habits, date) !== null ? `Peso ${one.format(weightOn(habits, date))} kg` : '',
       ...MEASURES.filter(({ id }) => measured[id] !== undefined).map(({ id, label }) => `${label} ${one.format(measured[id])} cm`),
+      ...exercisesOn(state.exercises, date).map(item => `Attività: ${item.name} ${formatInt(item.kcal)} kcal`),
       mood !== null ? `Umore: ${moodLabel(mood)}` : '',
     ].filter(Boolean);
     if (extras.length) { doc.gap(2); doc.text(extras.join(' · '), { size: 9, x: 8, color: [70, 70, 80] }); }

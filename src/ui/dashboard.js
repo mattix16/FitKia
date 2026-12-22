@@ -1,7 +1,8 @@
 import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
-import { effectiveKcal, ringDashArray, toPercent } from '../nutrition.js';
+import { ringDashArray, toPercent } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
+import { dayGoal } from '../exercise.js';
 import { bandState, weekStates } from '../targetBand.js';
 import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
@@ -11,6 +12,7 @@ import { daySummary, summaryVisible } from '../daySummary.js';
 import { daySummaryMarkup } from './daySummary.js';
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
+import { renderExercise } from './exercise.js';
 import { showUndo } from './toast.js';
 import { formatInt, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
@@ -85,7 +87,8 @@ export function renderDashboard(state) {
   const day = state.logs[viewed] ?? emptyDay();
   const yesterday = state.logs[shiftDayKey(viewed, -1)] ?? emptyDay();   // "ieri" = il giorno prima di quello mostrato
   const totals = dayTotals(day);                         // "consumate" è DERIVATO dal diario, non un numero a parte
-  const goal = effectiveKcal(profile);
+  const goals = dayGoal(profile, state.exercises, viewed);   // base, attività e obiettivo di QUEL giorno
+  const { goal } = goals;
   const eaten = totals.kcal;
 
   setText('date-header', formatLongDate(viewed));
@@ -97,6 +100,9 @@ export function renderDashboard(state) {
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
   setText('kcal-goal', formatInt(goal));
   setText('kcal-eaten', formatInt(eaten));
+  setText('kcal-burned', formatInt(goals.activity));
+  $('kcal-burned-row').classList.toggle('hidden', goals.activity === 0);
+  $('kcal-formula').textContent = goals.counted && goals.activity > 0 ? `Base ${formatInt(goals.base)} + Attività ${formatInt(goals.activity)} = Obiettivo ${formatInt(goal)}` : '';
   const view = ringView(eaten, goal);
   setText('kcal-remaining', formatInt(Math.abs(goal - eaten)));
   setText('kcal-remaining-label', view.label);
@@ -112,7 +118,7 @@ export function renderDashboard(state) {
   $('kcal-status').classList.toggle('hidden', view.status === '');
   // Solo oltre la fascia anche il numero al centro diventa rosso.
   swapClass($('kcal-remaining'), view.state === 'over', 'text-danger', 'text-ink');
-  $('week-dots').innerHTML = weekDotsMarkup(weekStates(viewed, today, date => dayTotals(state.logs[date] ?? emptyDay()).kcal, goal));
+  $('week-dots').innerHTML = weekDotsMarkup(weekStates(viewed, today, date => dayTotals(state.logs[date] ?? emptyDay()).kcal, date => dayGoal(profile, state.exercises, date).goal));
 
   const kcalWarning = manualKcalWarning(profile);
   $('manual-kcal-warning').textContent = kcalWarning && `${kcalWarning} Rivedilo →`;
@@ -132,6 +138,7 @@ export function renderDashboard(state) {
   $('day-summary').classList.toggle('hidden', !summary);
   $('day-summary-body').innerHTML = summary ? daySummaryMarkup(summary) : '';
   renderMeals($('meal-list'), day, yesterday, { isToday });
+  renderExercise(state, viewed, goals);
   renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
 
   // --- Oggi in breve

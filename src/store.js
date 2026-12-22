@@ -16,6 +16,7 @@ import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBac
 import { normalizeJournal, setNote, setMood } from './journal.js';
 import { normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto } from './labelPhoto.js';
 import { normalizeMeasures, setMeasures as setMeasuresOn } from './measures.js';
+import { normalizeExercises, makeExercise, insertExercise, replaceExercise, removeExercise, exercisesOn } from './exercise.js';
 import { emptyStreakMeta, normalizeStreakMeta } from './streak.js';
 
 const listeners = new Set();
@@ -24,7 +25,7 @@ const listeners = new Set();
 // journal: note e umore per giorno (vedi journal.js)   labelPhotos: foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js)
 // streak: ciò che la serie non ricava dal diario (vedi streak.js)
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
 let state = initialState();
 
 export const getState = () => state;
@@ -62,12 +63,13 @@ export function hydrate() {
     journal: normalizeJournal(load(STORAGE_KEYS.journal, {})),         // chiave assente (prima delle note) -> {}
     streak: normalizeStreakMeta(load(STORAGE_KEYS.streak)),
     measures: normalizeMeasures(load(STORAGE_KEYS.measures, [])),
+    exercises: normalizeExercises(load(STORAGE_KEYS.exercises, {})),
   };
   // Le foto di alimenti eliminati (dopo il tempo dell'«Annulla») si lasciano qui: restano fuori dallo stato e alla prossima scrittura spariscono dal disco.
   state.labelPhotos = normalizeLabelPhotos(load(STORAGE_KEYS.labelPhotos, {}), state.customFoods);
 }
 
-const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures']; // le chiavi dello stato che finiscono su disco (non `view`)
+const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures', 'exercises']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
@@ -331,6 +333,32 @@ export function logWeight(kg, date = getViewedDay()) {
   setState(isLatest ? { habits, profile: normalizeProfile({ ...state.profile, weightKg: kg }) } : { habits });
 }
 
+// ---------- attività (exercise.js) ----------
+// Come il diario: chi crea un «Annulla» cattura la data nel momento dell'azione.
+export function addExercise(value, date = getViewedDay()) {
+  const item = makeExercise(value);
+  setState({ exercises: insertExercise(state.exercises, date, item) });
+  return item;
+}
+/** Corregge un'attività (`value` = esito di validateExercise). Restituisce quella di prima, per «Annulla»: rimettila con replaceExerciseItem. */
+export function updateExercise(id, value, date = getViewedDay()) {
+  const previous = exercisesOn(state.exercises, date).find(item => item.id === id) ?? null;
+  if (previous) replaceExerciseItem(makeExercise(value, id), date);
+  return previous;
+}
+export const replaceExerciseItem = (item, date) => setState({ exercises: replaceExercise(state.exercises, date, item) });
+/** Restituisce { item, index } (per «Annulla»: restoreExercise), o null se non c'è. */
+export function deleteExercise(id, date = getViewedDay()) {
+  const index = exercisesOn(state.exercises, date).findIndex(item => item.id === id);
+  if (index === -1) return null;
+  const item = exercisesOn(state.exercises, date)[index];
+  setState({ exercises: removeExercise(state.exercises, date, id) });
+  return { item, index };
+}
+export const restoreExercise = ({ item, index }, date) => setState({ exercises: insertExercise(state.exercises, date, item, index) });
+/** Le kcal delle attività si aggiungono all'obiettivo del giorno (true) o si vedono e basta (false, il valore di partenza). */
+export const setExerciseToGoal = on => updateProfile({ exerciseToGoal: on === true });
+
 // ---------- note e umore del giorno (journal.js) ----------
 export const saveDayNote = (text, date = getViewedDay()) => setState({ journal: setNote(state.journal, date, text) });
 export const saveDayMood = (mood, date = getViewedDay()) => setState({ journal: setMood(state.journal, date, mood) });
@@ -353,12 +381,13 @@ export const setStatsPeriod = id => setState({ meta: setStatsPeriodOn(state.meta
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.
  *  Un solo setState: un solo render e un solo salvataggio per chiave. I normalize sono una seconda rete di sicurezza. */
-export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, streak, measures = [] }) {
+export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, streak, measures = [], exercises = {} }) {
   setState({
     labelPhotos: normalizeLabelPhotos(labelPhotos, customFoods),
     journal: normalizeJournal(journal),
     streak: normalizeStreakMeta(streak),
     measures: normalizeMeasures(measures),
+    exercises: normalizeExercises(exercises),
     profile: normalizeProfile(profile),
     logs: normalizeLogs(logs),
     habits: normalizeHabits(habits),

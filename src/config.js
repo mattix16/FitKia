@@ -33,7 +33,7 @@ export const DEFAULT_NUTRIENT_GOAL = 'auto';
 export const NUTRIENT_NEAR_SHARE = 0.9;
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
   meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels', streak: 'fitkia:v1:streak',
-  measures: 'fitkia:v1:measures' };
+  measures: 'fitkia:v1:measures', exercises: 'fitkia:v1:exercises' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
 // `meta` = promemoria del dispositivo (ultimo backup, suggerimenti già chiusi): non fa parte del backup (vedi meta.js).
 // `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
@@ -47,6 +47,9 @@ export const MEASURES = [
   { id: 'hips', label: 'Fianchi', min: 40, max: 250 },
   { id: 'arm', label: 'Braccio', min: 10, max: 80 },
 ];
+
+// Attività scritte a mano (exercise.js). Il massimo ferma solo gli errori di battitura.
+export const EXERCISE = { maxKcal: 5000, maxName: 60, maxNote: 200, maxPerDay: 50 };
 
 // Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
 export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };

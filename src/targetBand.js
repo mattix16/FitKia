@@ -19,16 +19,20 @@ export function bandState(kcal, goalKcal) {
   return kcal > high + 0.001 ? 'over' : 'in';
 }
 
+/** L'obiettivo di un giorno: `goal` è un numero (uguale per tutti) o una funzione della data (un allenamento può alzare l'obiettivo di quel giorno: vedi exercise.js). */
+export const goalFor = (goal, date) => (typeof goal === 'function' ? goal(date) : goal);
+
 /**
  * La settimana (da lunedì a domenica) che contiene `date`, un elemento per giorno: { date, state, isToday, isViewed }.
  * state = quello di bandState, più 'future' per i giorni che devono ancora venire (i pasti pianificati non contano: non sono nel diario).
  * @param {(date: string) => number} kcalOn le kcal registrate quel giorno
+ * @param {number | ((date: string) => number)} goalKcal vedi goalFor
  */
 export function weekStates(date, today, kcalOn, goalKcal) {
   const [y, m, d] = date.split('-').map(Number);
   const monday = shiftDayKey(date, -((new Date(y, m - 1, d).getDay() + 6) % 7));
   return Array.from({ length: 7 }, (_, i) => {
     const key = shiftDayKey(monday, i);
-    return { date: key, state: key > today ? 'future' : bandState(kcalOn(key), goalKcal), isToday: key === today, isViewed: key === date };
+    return { date: key, state: key > today ? 'future' : bandState(kcalOn(key), goalFor(goalKcal, key)), isToday: key === today, isViewed: key === date };
   });
 }
