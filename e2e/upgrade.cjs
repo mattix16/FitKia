@@ -14,7 +14,7 @@ const entry = (kcal, extra = {}) => ({ id: `e${++ids}`, foodId: 'pasta-cotta', n
 const day = meals => ({ breakfast: [], lunch: [], dinner: [], snack: [], ...meals });
 
 /** Apre l'app con i dati `seed` ({ profile, logs, ... } come nello store) all'ora `at`. */
-async function open(browser, { seed = {}, at = NOW, hash = '', context = {}, profile = PROFILE } = {}) {
+async function open(browser, { seed = {}, at = NOW, hash = '', context = {}, profile = PROFILE, noIdb = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block', acceptDownloads: true, ...context });
   await serveFiles(ctx);
   const page = await ctx.newPage();
@@ -22,6 +22,7 @@ async function open(browser, { seed = {}, at = NOW, hash = '', context = {}, pro
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
   await page.clock.install({ time: new Date(at) });
+  if (noIdb) await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
   const KEYS = { customFoods: 'foods', labelPhotos: 'labels' };
   await page.addInitScript(data => {
     if (sessionStorage.getItem('seeded')) return;
@@ -282,6 +283,35 @@ const scenarios = {
     ok('si può togliere', (await b.$('[data-planned-meal=lunch]').count()) === 0);
     await b.$('#plan-confirm-all').click();
     ok('«Conferma tutto»', (await b.text('#kcal-eaten')) === '500' && !(await b.$('#plan-banner').isVisible()) && (await b.text('#streak-badge-count')) === '1');
+  },
+
+  async archivio({ start, ok }) {
+    const PHOTO = `data:image/jpeg;base64,${'A'.repeat(100_000)}`;
+    const food = id => ({ id, name: `Cibo ${id}`, custom: true, group: 'custom', per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, portions: [] });
+    const seed = { labelPhotos: { 'custom-a': PHOTO, 'custom-b': PHOTO.replace('AAAA', 'BBBB') }, customFoods: [food('custom-a'), food('custom-b')] };
+    const read = app => app.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('labels').objectStore('labels').getAllKeys(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; }));
+    const a = await start({ seed, hash: '#settings/data' });
+    await a.page.waitForFunction(() => localStorage.getItem('fitkia:v1:labels') === null);
+    ok('le foto passano in IndexedDB e localStorage si libera', (await read(a)).join() === 'custom-a,custom-b');
+    ok('spazio usato', /Fitkia usa .*(KB|MB)|non dice/.test(await a.text('#storage-usage')) && /dello spazio riservato/.test(await a.text('#storage-local')), await a.text('#storage-usage'));
+    ok('nessun avviso', (await a.text('#storage-warning')) === '');
+    await a.page.reload(); await a.page.waitForTimeout(300);
+    const [download] = await Promise.all([a.page.waitForEvent('download'), a.$('#export-button').click()]);
+    const backup = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
+    ok('dopo il riavvio il backup contiene le foto', Object.keys(backup.labelPhotos).length === 2 && backup.labelPhotos['custom-a'] === PHOTO);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
+    ok('«Elimina tutti i dati» svuota anche IndexedDB', (await read(a)).length === 0);
+    await a.page.goto(BASE); await a.page.waitForTimeout(200);
+    // Ripristino del backup in un'app nuova
+    const b = await start({ hash: '#settings/data' });
+    await b.$('#import-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+    await b.$('#import-confirm').click(); await b.page.waitForTimeout(300);
+    ok('il ripristino scrive le foto in IndexedDB', (await read(b)).length === 2 && (await b.stored('labels')) === null);
+    // Senza IndexedDB
+    const c = await start({ seed, hash: '#settings/data', noIdb: true });
+    await c.page.waitForTimeout(200);
+    ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
   },
 };
 

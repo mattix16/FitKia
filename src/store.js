@@ -1,5 +1,5 @@
 // Stato dell'app + pub/sub. La UI NON legge mai localStorage: passa da qui.
-import { STORAGE_KEYS } from './config.js';
+import { STORAGE_KEYS, LABELS_MOVED_KEY } from './config.js';
 import { load, save, remove } from './storage.js';
 import { normalizeProfile } from './profile.js';
 import { estimateTdee, nextAdaptiveTdee } from './adaptiveTdee.js';
@@ -15,6 +15,8 @@ import { emptyMeta, normalizeMeta, markBackupDone as markBackupDoneOn, snoozeBac
   markAutoBackupDone as markAutoBackupDoneOn, markAutoBackupFailed as markAutoBackupFailedOn } from './meta.js';
 import { normalizeJournal, setNote, setMood } from './journal.js';
 import { normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto } from './labelPhoto.js';
+import { openPhotoDb } from './idb.js';
+import { moveLabelPhotos, createLabelSaver } from './photoStore.js';
 import { normalizeMeasures, setMeasures as setMeasuresOn } from './measures.js';
 import { normalizeExercises, makeExercise, insertExercise, replaceExercise, removeExercise, exercisesOn } from './exercise.js';
 import { normalizePlans, plannedOn, planDay, withPlan, confirmPlan, asEaten } from './plans.js';
@@ -26,8 +28,9 @@ const listeners = new Set();
 // journal: note e umore per giorno (vedi journal.js)   labelPhotos: foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js)
 // plans: i pasti pianificati per domani, FUORI dal diario finché non si confermano (vedi plans.js)
 // streak: ciò che la serie non ricava dal diario (vedi streak.js)
+// photos: l'archivio delle foto (IndexedDB): status 'loading' | 'ready' | 'unavailable'; labelsUnreachable = le foto delle etichette ci sono ma ora non si leggono. NON si salva.
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, plans: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, plans: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false, photos: { status: 'loading', labelsUnreachable: false } });
 let state = initialState();
 
 export const getState = () => state;
@@ -72,20 +75,57 @@ export function hydrate() {
   state.labelPhotos = normalizeLabelPhotos(load(STORAGE_KEYS.labelPhotos, {}), state.customFoods);
 }
 
+// ---------- foto (IndexedDB) ----------
+let photoDb = null;          // aperto da connectPhotos; null = non (ancora) disponibile
+let labelSaver = null;       // chi scrive le foto delle etichette in IndexedDB; null = restano in localStorage, come prima della 1.2
+let connecting = Promise.resolve();
+
+/** Apre l'archivio delle foto e, la prima volta, ci sposta quelle delle etichette. Una volta all'avvio, in background: la Home si vede prima.
+ *  Se qualcosa non va le foto restano dove sono, l'app funziona lo stesso e lo si dice in Impostazioni. */
+export function connectPhotos(open = openPhotoDb) {
+  connecting = (async () => {
+    const db = await open();
+    try {
+      if (!db) throw new Error('IndexedDB non disponibile');
+      const { photos } = await moveLabelPhotos(db, {
+        read: () => load(STORAGE_KEYS.labelPhotos), remove: () => remove(STORAGE_KEYS.labelPhotos), markMoved: () => save(LABELS_MOVED_KEY, true),
+      });
+      photoDb = db;
+      const saver = createLabelSaver(db, photos, { onFail: () => { state = { ...state, saveFailed: true }; notify(); }, onSaved: () => save(LABELS_MOVED_KEY, true) });
+      labelSaver = saver;
+      const merged = { ...normalizeLabelPhotos(photos, state.customFoods), ...state.labelPhotos };   // ciò che è cambiato nel frattempo vince
+      state = { ...state, labelPhotos: merged, photos: { status: 'ready', labelsUnreachable: false } };
+    } catch {
+      photoDb = labelSaver = null;
+      state = { ...state, photos: { status: 'unavailable', labelsUnreachable: load(LABELS_MOVED_KEY) === true } };
+    }
+    notify();
+  })();
+  return connecting;
+}
+/** Si aspetta prima di un backup: senza, le foto delle etichette potrebbero non essere ancora state lette. */
+export const photosReady = () => connecting;
+/** L'archivio aperto (foto dei progressi), o null. */
+export const getPhotoDb = () => photoDb;
+
+const notify = () => listeners.forEach(fn => fn(state));
+// Le foto delle etichette vanno in IndexedDB appena è pronto: la scrittura finisce dopo, e se non riesce si accende lo stesso avviso (saveFailed).
+const persist = (key, data) => (key === 'labelPhotos' && labelSaver ? (labelSaver.save(data), true) : save(STORAGE_KEYS[key], data));
+
 const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures', 'exercises', 'plans']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
   // save() dice se ha scritto: un solo salvataggio fallito basta ad accendere l'avviso, e il primo riuscito lo spegne.
   // Un cambio che non salva nulla (es. la vista) lascia l'avviso com'è.
-  const written = PERSISTED.filter(key => key in patch).map(key => save(STORAGE_KEYS[key], next[key]));
+  const written = PERSISTED.filter(key => key in patch).map(key => persist(key, next[key]));
   state = { ...next, saveFailed: written.length > 0 ? written.includes(false) : state.saveFailed };
   listeners.forEach(fn => fn(state));
 }
 
 /** Riscrive TUTTO su disco (pulsante "Riprova" dell'avviso): utile dopo aver liberato spazio. */
 export function persistAll() {
-  const written = PERSISTED.map(key => save(STORAGE_KEYS[key], state[key]));
+  const written = PERSISTED.map(key => persist(key, state[key]));
   state = { ...state, saveFailed: written.includes(false) };
   listeners.forEach(fn => fn(state));
 }
@@ -434,9 +474,14 @@ export function restoreAll({ profile, logs, habits, customFoods, favorites = [],
 }
 
 // ---------- cancellazione ----------
-/** Cancella TUTTI i dati dell'utente (disco e memoria): l'app riparte dall'onboarding. */
+/** Cancella TUTTI i dati dell'utente (disco e memoria, foto comprese): l'app riparte dall'onboarding. Le foto finiscono di cancellarsi un attimo dopo:
+ *  la Promise dice se è andata bene. */
 export function resetAll() {
   Object.values(STORAGE_KEYS).forEach(remove);
-  state = initialState();
-  listeners.forEach(fn => fn(state));
+  remove(LABELS_MOVED_KEY);
+  state = { ...initialState(), photos: photoDb ? state.photos : initialState().photos };
+  notify();
+  if (!photoDb) return Promise.resolve(true);
+  labelSaver.save({});
+  return photoDb.clearAll().then(() => { labelSaver.forget(); return true; }, () => false);
 }

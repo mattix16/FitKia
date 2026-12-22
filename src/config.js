@@ -39,6 +39,10 @@ export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:log
 // `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
 // `labelPhotos` = foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js): opzionale, entra nel backup.
 
+// Le foto stanno in IndexedDB (idb.js, photoStore.js); `labelPhotos` in localStorage resta per chi aggiorna (si sposta da sola) e per i browser senza IndexedDB.
+// Questo segno dice che lo spostamento è avvenuto: se IndexedDB non si apre, le foto non sono perse, sono solo irraggiungibili.
+export const LABELS_MOVED_KEY = 'fitkia:v1:labels-moved';
+
 // `streak` = ciò che la serie non può ricavare dal diario (vedi streak.js): Recuperi già confermati, ultima accensione vista, badge nascosto. Opzionale, entra nel backup.
 
 // Misure del corpo (measures.js), in cm con un decimale. I limiti fermano solo gli errori di battitura.

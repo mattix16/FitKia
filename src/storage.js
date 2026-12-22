@@ -75,6 +75,30 @@ export function remove(key) {
   try { localStorage.removeItem(key); } catch { /* storage non disponibile: niente da cancellare */ }
 }
 
+/** Quanti caratteri occupano i dati dell'app in localStorage (il limite dei browser è circa 5 milioni). null se non si legge. */
+export function localUsage(prefix = 'fitkia:') {
+  try {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key.startsWith(prefix)) total += key.length + localStorage.getItem(key).length;
+    }
+    return total;
+  } catch {
+    return null;
+  }
+}
+
+/** Quanto spazio usa il sito e quanto il browser gliene lascia, in byte: { usage, quota }; null se il browser non lo dice. */
+export async function storageEstimate(manager = globalThis.navigator?.storage) {
+  try {
+    const { usage, quota } = await manager.estimate();
+    return Number.isFinite(usage) && quota > 0 ? { usage, quota } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Chiede al browser di NON cancellare i dati di Fitkia quando serve spazio. Chrome decide da solo, senza chiedere (e senza
  *  engagement può rifiutare: si riprova a ogni avvio); Firefox può mostrare un permesso; Safari lo supporta da 15.2.
  *  Mai un errore verso l'utente: restituisce true solo se la persistenza è attiva. `manager` si può passare nei test. */

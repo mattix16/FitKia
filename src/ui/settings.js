@@ -1,4 +1,5 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
+import { renderStorageInfo } from './storageInfo.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
 import { estimateTdee } from '../adaptiveTdee.js';
@@ -6,7 +7,7 @@ import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
 import { buildBackup, backupFileName, describeBackup } from '../backup.js';
-import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal } from '../store.js';
+import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
@@ -35,7 +36,7 @@ function downloadJson(filename, data) {
 }
 
 /** Il testo di conferma dopo un backup: nel browser il file si scarica; nell'app Android si condivide (menu "Condividi"). */
-export const backupDoneMessage = name => (isNativeApp() ? `Backup condiviso: ${name}` : `Backup scaricato: ${name}`);
+export const backupDoneMessage = name => `${isNativeApp() ? 'Backup condiviso' : 'Backup scaricato'}: ${name}${getState().photos.labelsUnreachable ? ' · senza le foto delle etichette' : ''}`;
 export const BACKUP_FAILED_MESSAGE = 'Non sono riuscito a creare il backup. Riprova.';
 
 /** Crea il backup e ricorda quando (meta.lastBackupAt: il promemoria si basa su questa data).
@@ -45,6 +46,7 @@ export const BACKUP_FAILED_MESSAGE = 'Non sono riuscito a creare il backup. Ripr
  *  La usano anche gli avvisi (ui/notices.js): funziona anche se il salvataggio su disco non riesce, perché esporta lo stato in memoria. */
 export async function exportBackup() {
   const name = backupFileName();
+  await photosReady();                                   // le foto delle etichette arrivano da IndexedDB un attimo dopo l'avvio
   const backup = buildBackup(getState());
   if (isNativeApp()) {
     if (await shareTextFile(name, JSON.stringify(backup, null, 2)) === 'canceled') return null;
@@ -304,6 +306,7 @@ export function mountSettings() {
 
 /** Riallinea i form ai valori salvati. */
 export function renderSettings(state) {
+  renderStorageInfo(state);
   const { profile } = state;
   $('last-backup').textContent = state.meta.lastBackupAt
     ? `Ultimo backup: ${lastBackupFmt.format(new Date(state.meta.lastBackupAt))}`

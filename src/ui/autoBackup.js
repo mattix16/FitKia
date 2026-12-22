@@ -2,7 +2,7 @@
 // che parte all'apertura dell'app e quando torna in primo piano (runAutoBackup). Le regole sono in autoBackup.js, i file li scrive native.js.
 import { autoBackupDue, backupDateOf } from '../autoBackup.js';
 import { buildBackup, backupFileName } from '../backup.js';
-import { getState, setAutoBackupOn, markAutoBackupDone, markAutoBackupFailed } from '../store.js';
+import { getState, setAutoBackupOn, markAutoBackupDone, markAutoBackupFailed, photosReady } from '../store.js';
 import { autoBackupSupported, listBackupFiles, writeBackupFile, readBackupFile } from '../native.js';
 import { flashStatus } from './forms.js';
 
@@ -24,6 +24,8 @@ export function runAutoBackup({ force = false } = {}) {
   if (!meta.autoBackup.on || (!force && !autoBackupDue(meta.autoBackup))) return Promise.resolve('skipped');
   running = (async () => {
     try {
+      await photosReady();
+      if (getState().photos.labelsUnreachable) return 'skipped';   // un backup senza le foto prenderebbe il posto di uno completo: si riprova alla prossima apertura
       await writeBackupFile(backupFileName(), JSON.stringify(buildBackup(getState()), null, 2));
       markAutoBackupDone();
       return 'done';

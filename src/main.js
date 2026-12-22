@@ -1,5 +1,5 @@
 // main.js COORDINA: collega i pezzi, non conosce i dettagli. Ordine di avvio in init().
-import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, getDayLog, isViewingToday, refreshAdaptiveTdee } from './store.js';
+import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, connectPhotos, getDayLog, isViewingToday, refreshAdaptiveTdee } from './store.js';
 import { defaultMealId, firstEmptyMealId, todayKey } from './log.js';
 import { mountOnboarding } from './ui/onboarding.js';
 import { mountDashboard, renderDashboard } from './ui/dashboard.js';
@@ -157,6 +157,7 @@ function init() {
   render(getState());                                                         // 4. primo render
   syncStreak(getState());
   syncReminders();
+  connectPhotos();                                                            // archivio delle foto (IndexedDB), in background
   runAutoBackup();                                                            // backup automatico settimanale, se acceso e se è ora (in background)
   registerServiceWorker();
   // Chiede al browser di non cancellare i dati quando serve spazio. In background, solo con dati da proteggere (un profilo);
