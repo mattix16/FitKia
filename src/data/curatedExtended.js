@@ -28,7 +28,7 @@ export const CURATED_EXTENDED = {
   "robiola": {satFatG: 21.5, saltG: 0.73},   // Robiola: 10 prodotti
   "mascarpone": {satFatG: 29.3, saltG: 0.09, sugarsG: 2.5},   // Mascarpone: 19 prodotti
   "formaggio-spalmabile": {satFatG: 16.6, saltG: 0.79, sugarsG: 2.9},   // Formaggio spalmabile: 8 prodotti
-  "panna-fresca": {satFatG: 25, saltG: 0.11, sugarsG: 3},   // Panna fresca: 11 prodotti
+  "panna-fresca": {satFatG: 24.5, saltG: 0.1, sugarsG: 3.1},   // Panna fresca: 12 prodotti
   "panna-cucina": {satFatG: 14.2, saltG: 0.1, sugarsG: 3.9},   // Panna da cucina: 12 prodotti
   "brie": {satFatG: 23, saltG: 1.4, sugarsG: 1},   // Brie: 5 prodotti
   "fiocchi-avena": {fiberG: 10, satFatG: 1.3, saltG: 0.01, sugarsG: 1.1},   // Fiocchi d'avena: 32 prodotti
@@ -45,7 +45,7 @@ export const CURATED_EXTENDED = {
   "quinoa": {fiberG: 7.7, satFatG: 0.7, saltG: 0, sugarsG: 3.5},   // Quinoa (cruda): 15 prodotti
   "couscous": {fiberG: 4.3, satFatG: 0.4, saltG: 0, sugarsG: 2.3},   // Couscous (crudo): 9 prodotti
   "farro": {fiberG: 7.1, satFatG: 0.4, saltG: 0.01, sugarsG: 1.2},   // Farro (crudo): 15 prodotti
-  "gnocchi": {fiberG: 1.6, satFatG: 0.1, saltG: 1.1, sugarsG: 0.5},   // Gnocchi di patate: 62 prodotti
+  "gnocchi": {fiberG: 1.6, satFatG: 0.1, saltG: 1.15, sugarsG: 0.5},   // Gnocchi di patate: 63 prodotti
   "piadina": {fiberG: 2.2, satFatG: 1.6, saltG: 1.7, sugarsG: 1.2},   // Piadina: 45 prodotti
   "cornetto": {fiberG: 1.6, satFatG: 9, saltG: 0.49, sugarsG: 19.3},   // Cornetto: 14 prodotti
   "corn-flakes": {fiberG: 3.1, satFatG: 0.2, saltG: 1.33, sugarsG: 6.1},   // Corn flakes: 17 prodotti
@@ -66,7 +66,7 @@ export const CURATED_EXTENDED = {
   "crackers-integrali": {fiberG: 6.8, satFatG: 1.2, saltG: 1.9, sugarsG: 2},   // Crackers integrali: 11 prodotti
   "fette-biscottate-integrali": {fiberG: 9, satFatG: 1, saltG: 1.3, sugarsG: 5.2},   // Fette biscottate integrali: 32 prodotti
   "cornetto-crema": {satFatG: 8.4, saltG: 0.49, sugarsG: 15},   // Cornetto alla crema: 5 prodotti
-  "cornetto-cioccolato": {satFatG: 7.5, saltG: 0.5, sugarsG: 20},   // Cornetto al cioccolato: 8 prodotti
+  "cornetto-cioccolato": {satFatG: 7.8, saltG: 0.5, sugarsG: 20},   // Cornetto al cioccolato: 9 prodotti
   "petto-pollo": {satFatG: 0.5, sugarsG: 0.5},   // Pollo (Petto crudo): 10 prodotti
   "petto-tacchino": {satFatG: 0.4},   // Petto di tacchino: 8 prodotti
   "bresaola": {satFatG: 1.2, saltG: 3.8, sugarsG: 0},   // Bresaola: 36 prodotti
@@ -80,7 +80,7 @@ export const CURATED_EXTENDED = {
   "coppa": {satFatG: 11.5, saltG: 4.05, sugarsG: 0},   // Coppa: 6 prodotti
   "wurstel": {satFatG: 9.2, saltG: 2, sugarsG: 0.9},   // Wurstel: 12 prodotti
   "cotechino": {satFatG: 8.4, saltG: 1.8, sugarsG: 0},   // Cotechino: 7 prodotti
-  "salmone-affumicato": {fiberG: 0.1, satFatG: 1.9, saltG: 3, sugarsG: 0},   // Salmone affumicato: 25 prodotti
+  "salmone-affumicato": {fiberG: 0.1, satFatG: 1.8, saltG: 3, sugarsG: 0},   // Salmone affumicato: 24 prodotti
   "lenticchie-secche": {fiberG: 13.8, satFatG: 0.2, saltG: 0.01, sugarsG: 1.8},   // Lenticchie (secche): 20 prodotti
   "ceci-secchi": {fiberG: 13.9, satFatG: 0.8, saltG: 0.01, sugarsG: 3.7},   // Ceci (secchi): 26 prodotti
   "fagioli-secchi": {fiberG: 20.2, satFatG: 0.2, saltG: 0.01, sugarsG: 2.6},   // Fagioli borlotti (secchi): 13 prodotti
@@ -127,7 +127,7 @@ export const CURATED_EXTENDED = {
   "miele": {satFatG: 0, saltG: 0, sugarsG: 80},   // Miele: 15 prodotti
   "marmellata": {satFatG: 0, saltG: 0.01, sugarsG: 54.2},   // Marmellata: 8 prodotti
   "crema-nocciole": {fiberG: 5.8, satFatG: 5.1, saltG: 0.1, sugarsG: 50.9},   // Crema di nocciole e cacao: 16 prodotti
-  "cioccolato-latte": {fiberG: 1.8, satFatG: 21, saltG: 0.21, sugarsG: 53.9},   // Cioccolato al latte: 37 prodotti
+  "cioccolato-latte": {fiberG: 1.8, satFatG: 21, saltG: 0.21, sugarsG: 53.5},   // Cioccolato al latte: 36 prodotti
   "gelato": {satFatG: 6.2, saltG: 0.18, sugarsG: 24},   // Gelato alla crema: 5 prodotti
   "arachidi": {satFatG: 7.2, saltG: 0.04, sugarsG: 4.2},   // Arachidi (tostate): 8 prodotti
   "pinoli": {fiberG: 4.4, satFatG: 5.8, saltG: 0.01, sugarsG: 3.6},   // Pinoli: 13 prodotti
@@ -140,12 +140,12 @@ export const CURATED_EXTENDED = {
   "noci-macadamia": {satFatG: 12, saltG: 0.01, sugarsG: 4.5},   // Noci macadamia: 5 prodotti
   "tahina": {satFatG: 9.3, saltG: 0.03, sugarsG: 0.9},   // Tahina: 7 prodotti
   "salsa-soia": {fiberG: 0.3, satFatG: 0, saltG: 14.7, sugarsG: 1.3},   // Salsa di soia: 10 prodotti
-  "ketchup": {fiberG: 1.2, satFatG: 0, saltG: 2.6, sugarsG: 18.9},   // Ketchup: 23 prodotti
+  "ketchup": {fiberG: 1.1, satFatG: 0, saltG: 2.6, sugarsG: 19},   // Ketchup: 29 prodotti
   "pesto": {fiberG: 2, satFatG: 6.4, saltG: 2.9, sugarsG: 2.6},   // Pesto alla genovese: 35 prodotti
   "sciroppo-acero": {satFatG: 0, saltG: 0, sugarsG: 60},   // Sciroppo d'acero: 9 prodotti
   "tiramisu": {fiberG: 0.9, satFatG: 10, saltG: 0.17, sugarsG: 23},   // Tiramisù: 25 prodotti
   "panna-cotta": {satFatG: 8, saltG: 0.15, sugarsG: 18},   // Panna cotta: 5 prodotti
-  "muffin": {satFatG: 4.4, saltG: 0.72, sugarsG: 28},   // Muffin: 9 prodotti
+  "muffin": {fiberG: 2.1, satFatG: 4.4, saltG: 0.72, sugarsG: 28},   // Muffin: 9 prodotti
   "panettone": {fiberG: 2.1, satFatG: 8.9, saltG: 0.41, sugarsG: 26},   // Panettone: 80 prodotti
   "pandoro": {fiberG: 1.4, satFatG: 12, saltG: 0.58, sugarsG: 23},   // Pandoro: 37 prodotti
   "torrone": {fiberG: 4.8, satFatG: 7, saltG: 0.1, sugarsG: 52},   // Torrone: 14 prodotti
@@ -188,4 +188,8 @@ export const CURATED_EXTENDED = {
   "tortelli-di-zucca": {satFatG: 1.9, saltG: 0.89, sugarsG: 8.6},   // Tortelli di zucca: 7 prodotti
   "spatzle": {satFatG: 0.3, saltG: 1, sugarsG: 0.6},   // Spätzle agli spinaci: 5 prodotti
   "baci-di-dama": {fiberG: 3, satFatG: 15.4, saltG: 0.05, sugarsG: 25.6},   // Baci di dama: 18 prodotti
+  "tortelloni-ricotta": {fiberG: 2.3, satFatG: 2.3, saltG: 1, sugarsG: 3.4},   // Tortelloni ricotta e spinaci: 18 prodotti
+  "krumiri": {fiberG: 1.8, satFatG: 12, saltG: 0.05, sugarsG: 20.5},   // Krumiri: 10 prodotti
+  "paste-di-meliga": {fiberG: 1.6, satFatG: 13.8, saltG: 0.43, sugarsG: 23.1},   // Paste di meliga: 14 prodotti
+  "canestrelli": {fiberG: 2.6, satFatG: 13.5, saltG: 0.12, sugarsG: 21},   // Canestrelli: 19 prodotti
 };
