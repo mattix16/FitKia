@@ -6,21 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const root = path.join(__dirname, '..');
-const BASE = process.env.BASE_URL || 'http://fitkia.test/';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.tsv': 'text/tab-separated-values', '.txt': 'text/plain', '.md': 'text/plain' };
+const { root, BASE, serveFiles } = require('./serve.cjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fitkia-e2e-'));
-
-async function serveFiles(ctx) {
-  if (process.env.BASE_URL) return;
-  await ctx.route(BASE + '**', route => {
-    const rel = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/+/, '') || 'index.html';
-    const file = path.join(root, rel);
-    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: 'non trovato' });
-    return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
-  });
-}
 
 const results = [];
 const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.log((cond ? 'OK  ' : 'FAIL') + ' ' + label + (extra ? '  -> ' + extra : '')); };
@@ -53,6 +40,15 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     await page.waitForSelector(`[data-settings-section=${section}]`, { state: 'visible' });
   };
   const stored = key => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null')?.data ?? null, key);
+  // Le foto delle etichette stanno in IndexedDB (dalla 1.2): { id: data URL }.
+  const storedLabels = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('fitkia');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const labels = open.result.transaction('labels').objectStore('labels'), keys = labels.getAllKeys(), values = labels.getAll();
+      values.onsuccess = () => { open.result.close(); resolve(Object.fromEntries(keys.result.map((key, i) => [key, values.result[i]]))); };
+    };
+  }));
 
   // --- onboarding
   await page.goto(BASE);
@@ -104,8 +100,8 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('«carbonara»: il primo risultato è il piatto, tra gli «Alimenti comuni»', (await $('#food-results [data-food-id]').first().getAttribute('data-food-id')) === 'pasta-carbonara'
     && (await $('#food-results [data-section]').first().getAttribute('data-section')) === 'common');
   await $('#food-results [data-food-id]').first().click();
-  ok('un piatto comune dice da dove vengono i valori, e offre il piatto del ristorante', /tabelle CREA/.test(await text('#food-custom-note'))
-    && /al ristorante/.test(await text('#food-portions')), await text('#food-custom-note'));
+  ok('un piatto comune dice da dove vengono i valori, e offre il piatto del ristorante', /CREA/.test(await text('#food-source'))
+    && /al ristorante/.test(await text('#food-portions')), await text('#food-source'));
   await page.fill('#food-search', '2 fette di pizza');
   await page.waitForFunction(() => /Pizza margherita/.test(document.getElementById('food-results').textContent));
   const pizzaRow = await $('#food-results [data-food-id="pizza-margherita"]').first().textContent();
@@ -184,19 +180,19 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForSelector('#food-custom-view', { state: 'hidden' });
   const foods = await stored('fitkia:v1:foods');
   const custom = foods?.find(food => food.name === 'Barretta di Chiara');
-  const photos = await stored('fitkia:v1:labels');
-  ok('alimento tuo salvato con la sua foto (chiave a parte)', custom && typeof photos?.[custom.id] === 'string' && photos[custom.id].length < 200000, custom?.id);
+  const photos = await storedLabels();
+  ok('alimento tuo salvato con la sua foto (archivio a parte, IndexedDB)', custom && typeof photos?.[custom.id] === 'string' && photos[custom.id].length < 200000, custom?.id);
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForFunction(() => /Barretta di Chiara/.test(document.getElementById('food-results').textContent));
   await $('#food-results [data-food-id]').first().click();
-  ok('alimento tuo scelto: «con foto dell\'etichetta»', /foto dell'etichetta/.test(await text('#food-custom-note')), await text('#food-custom-note'));
+  ok('alimento tuo scelto: «con foto dell\'etichetta»', /foto dell'etichetta/.test(await text('#food-source')), await text('#food-source'));
   await $('#custom-edit').click();
   await page.waitForSelector('#food-custom-view', { state: 'visible' });
   ok('«Modifica» mostra di nuovo la foto', await $('#custom-food-photo').isVisible());
   await $('#custom-food-photo-remove').click();
   await $('#custom-food-save').click();
   await page.waitForSelector('#food-custom-view', { state: 'hidden' });
-  ok('«Togli la foto» e Salva: la foto sparisce', !(await stored('fitkia:v1:labels'))?.[custom.id]);
+  ok('«Togli la foto» e Salva: la foto sparisce', !(await storedLabels())?.[custom.id]);
 
   // --- alimento tuo da bere: valori per 100 ml, porzione «1 shaker» = 300 ml, quantità in ml nel diario
   await page.fill('#food-search', 'Shaker proteico');
@@ -351,7 +347,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));
   ok('peso registrato nello storico', true);
   ok('statistiche: la scheda c\'è con il periodo', await $('#stats-card').isVisible() && (await text('#stats-body')).length > 0, (await text('#stats-title-period')));
-  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo \d+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo [\d.]+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
   const todayColumn = $(`#stats-body button[data-kcal-day="${await page.evaluate(() => new Date().toLocaleDateString('sv-SE'))}"]`);
   await todayColumn.click();
   ok('statistiche: il tocco su una colonna mostra le kcal di quel giorno', /Oggi · in corso/.test(await text('#stats-readout'))
@@ -365,7 +361,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');
-  ok('Impostazioni: un elenco di sezioni, con i valori attuali, e nessuna scheda aperta', (await $('#settings-list [data-settings-row]').count()) === 8
+  ok('Impostazioni: un elenco di sezioni, con i valori attuali, e nessuna scheda aperta', (await $('#settings-list [data-settings-row]').count()) === 9
     && /kcal/.test(await text('#settings-value-goal')) && (await text('#settings-value-personal')) === 'Mattia' && !(await $('#goal-card').isVisible()));
   await openSettings('export');
   ok('Impostazioni: una sezione si apre da sola, con il suo titolo e «‹ Impostazioni»', (await text('#settings-heading')) === 'Esporta il diario'
@@ -409,7 +405,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#delete-button').click();
   await $('#delete-confirm').click();
   await page.waitForSelector('#onboarding-section', { state: 'visible' });
-  ok('elimina tutti i dati: si torna all\'onboarding', (await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fitkia:v1:') && k !== 'fitkia:v1:meta').length)) === 0);
+  // Le foto in IndexedDB si svuotano un attimo dopo: fino ad allora resta il promemoria «photos-wipe» (store.js, resetAll), poi non deve restare niente.
+  const left = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fitkia:v1:') && k !== 'fitkia:v1:meta'));
+  ok('elimina tutti i dati: si torna all\'onboarding e i dati non ci sono più', (await left()).every(key => key === 'fitkia:v1:photos-wipe'), (await left()).join());
+  await page.waitForFunction(() => localStorage.getItem('fitkia:v1:photos-wipe') === null, null, { timeout: 5000 }).catch(() => {});
+  ok('elimina tutti i dati: anche le foto, e non resta nessuna chiave', (await left()).length === 0 && Object.keys(await storedLabels()).length === 0, (await left()).join());
   await page.fill('#onboarding-form [name=name]', 'X');
   await page.fill('#onboarding-form [name=age]', '25');
   await page.fill('#onboarding-form [name=weightKg]', '60');

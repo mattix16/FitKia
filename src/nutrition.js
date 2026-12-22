@@ -1,5 +1,7 @@
-import { SEX_OFFSET, ACTIVITY, RING_CIRCUMFERENCE, MOVING_AVERAGE_DAYS, WEIGHT_CHART, KCAL_PER_KG, RATES, DEFAULT_RATE, TARGET_BAND,
+import { SEX_OFFSET, ACTIVITY, RING_CIRCUMFERENCE, MOVING_AVERAGE_DAYS, WEIGHT_CHART, KCAL_PER_KG, RATES, DEFAULT_RATE,
+  MANUAL_KCAL,
   WEIGHT_TREND_DAYS, MIN_TREND_KG_PER_WEEK, MAX_ETA_WEEKS, TARGET_SCALE_GAP_KG, EXTENDED_NUTRIENTS, EXTENDED_KEYS, LIMITS, BACKUP } from './config.js';
+import { bandState } from './targetBand.js';
 
 export function calculateBmr({ weightKg, heightCm, age, sex }) {
   if (!(sex in SEX_OFFSET)) throw new Error(`Sesso non valido: ${sex}`);
@@ -38,11 +40,23 @@ export function calculateTargets(profile) {
   };
 }
 
+/** L'obiettivo di kcal calcolato (formula o fabbisogno adattivo, con il ritmo scelto). C'è sempre, anche quando conta quello scritto a mano. */
+export const computedKcal = profile => calculateTargets(profile)[profile.goal];
+
+/** L'obiettivo scritto a mano (profile.manualKcal), o null. */
+export const manualKcalOf = profile => {
+  const kcal = profile?.manualKcal;
+  return Number.isFinite(kcal) && kcal >= MANUAL_KCAL.min && kcal <= MANUAL_KCAL.max ? Math.round(kcal) : null;
+};
+
+/** L'obiettivo di kcal che vale: quello scritto a mano se c'è, altrimenti quello calcolato. Tutta l'app passa da qui. */
+export const effectiveKcal = profile => manualKcalOf(profile) ?? computedKcal(profile);
+
 /** Il ritmo che l'obiettivo giornaliero produce DAVVERO, in kg a settimana con il segno (negativo = dimagrire). Differisce da quello
- *  scelto quando scatta il minimo (mai sotto il BMR). 0 per 'maintain'. */
+ *  scelto quando scatta il minimo (mai sotto il BMR) o quando l'obiettivo è scritto a mano. 0 per 'maintain' senza un obiettivo a mano. */
 export function effectiveWeeklyRateKg(profile) {
-  if (profile.goal === 'maintain') return 0;
-  const gap = calculateTargets(profile)[profile.goal] - calculateTdee(profile);
+  if (profile.goal === 'maintain' && manualKcalOf(profile) === null) return 0;
+  const gap = effectiveKcal(profile) - calculateTdee(profile);
   return Math.round(((gap * 7) / KCAL_PER_KG) * 100) / 100;
 }
 
@@ -113,7 +127,7 @@ export const toPercent = (value, goal) => (goal <= 0 ? 0 : Math.min(100, Math.ro
 /**
  * Riepilogo dei giorni recenti (card "Ultimi 7 giorni"). Conta solo i giorni COMPLETI: oggi è ancora in corso e abbasserebbe le medie,
  * e un giorno senza alimenti non è un giorno "a 0 kcal" ma un giorno non registrato.
- * "In target" = kcal tra TARGET_BAND.min e TARGET_BAND.max dell'obiettivo (85%-105%).
+ * "In target" = la fascia 85%-105% dell'obiettivo (bandState in targetBand.js).
  * @param {{ date: string, kcal: number, protein: number }[]} days es. recentDays(logs, 7)
  * @param {number} goalKcal obiettivo giornaliero
  * @param {string} today 'YYYY-MM-DD'
@@ -122,7 +136,7 @@ export const toPercent = (value, goal) => (goal <= 0 ? 0 : Math.min(100, Math.ro
 export function summarizeDays(days, goalKcal, today) {
   const complete = days.filter(day => day.date !== today && day.kcal > 0);
   const average = key => (complete.length === 0 ? null : Math.round(complete.reduce((sum, day) => sum + day[key], 0) / complete.length));
-  const daysInTarget = complete.filter(day => day.kcal >= goalKcal * TARGET_BAND.min && day.kcal <= goalKcal * TARGET_BAND.max).length;
+  const daysInTarget = complete.filter(day => bandState(day.kcal, goalKcal) === 'in').length;
   return { completeDays: complete.length, avgKcal: average('kcal'), avgProtein: average('protein'), daysInTarget };
 }
 

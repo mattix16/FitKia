@@ -2,6 +2,8 @@
 import { GOALS, ACTIVITY, DEFAULT_SETTINGS, RATES, DEFAULT_RATE, LIMITS } from './config.js';
 import { normalizeNutrientGoals } from './nutrientGoals.js';
 import { normalizeAdaptiveTdee } from './adaptiveTdee.js';
+import { normalizeMacroGoals } from './macroGoals.js';
+import { manualKcalOf } from './nutrition.js';
 
 /** Restituisce una copia del profilo con obiettivo, attività, ritmo, peso obiettivo (e obiettivi dei nutrienti, se ci sono) sempre validi (altrimenti i valori di default:
  *  ritmo proposto per l'obiettivo, nessun peso obiettivo). È la rete di sicurezza della migrazione v1 -> v2 di storage.js. */
@@ -12,11 +14,18 @@ export function normalizeProfile(profile) {
   // Gli obiettivi dei nutrienti sono FACOLTATIVI (nessuna nuova versione dei dati): un profilo che non li ha resta senza, e vale il default (vedi nutrientGoals.js).
   const nutrientGoals = 'nutrientGoals' in profile ? { nutrientGoals: normalizeNutrientGoals(profile.nutrientGoals) } : {};
   // Anche il fabbisogno adattivo è facoltativo: assente = spento (si usa la formula). Rovinato = tolto.
-  const { adaptiveTdee: rawAdaptive, ...rest } = profile;
-  const adaptive = normalizeAdaptiveTdee(rawAdaptive);
+  // Obiettivo a mano e macro personalizzati (schema 4): facoltativi, rovinati = tolti. Con un obiettivo a mano il fabbisogno adattivo è spento (ma il suo ultimo valore resta).
+  const { adaptiveTdee: rawAdaptive, manualKcal: rawManual, macroGoals: rawMacros, exerciseToGoal, ...rest } = profile;
+  const manualKcal = manualKcalOf({ manualKcal: rawManual });
+  const macroGoals = normalizeMacroGoals(rawMacros);
+  const readAdaptive = normalizeAdaptiveTdee(rawAdaptive);
+  const adaptive = readAdaptive && manualKcal !== null ? { ...readAdaptive, on: false } : readAdaptive;
   return {
     ...rest,
     ...(adaptive ? { adaptiveTdee: adaptive } : {}),
+    ...(manualKcal !== null ? { manualKcal } : {}),
+    ...(macroGoals ? { macroGoals } : {}),
+    ...(exerciseToGoal === true ? { exerciseToGoal } : {}),   // le kcal delle attività si sommano all'obiettivo (exercise.js): assente = no
     ...nutrientGoals,
     goal,
     activity: Object.hasOwn(ACTIVITY, profile.activity) ? profile.activity : DEFAULT_SETTINGS.activity,

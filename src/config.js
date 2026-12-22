@@ -2,7 +2,9 @@
 // 3 = alimenti, voci del diario e preferiti possono avere i nutrienti estesi (EXTENDED_NUTRIENTS): campi OPZIONALI, quindi nessun dato cambia forma (passo 2 -> 3 in storage.js),
 // ma una versione più vecchia dell'app che trova dati v3 li legge così come sono e non li butta (vedi `migrate`).
 // Gli altri campi opzionali che non cambiano la forma di ciò che c'è già NON alzano la versione (vedi `favorites` e `meta` sotto).
-export const SCHEMA_VERSION = 3;
+// 4 = il profilo può avere l'obiettivo di kcal scritto a mano (manualKcal) e i macro personalizzati (macroGoals): campi OPZIONALI, nessun dato cambia forma (passo 3 -> 4).
+// 5 = tre raccolte nuove, ognuna nella sua chiave: misure del corpo, attività, pasti pianificati (`measures`, `exercises`, `plans`). Quello che c'era non cambia forma (passo 4 -> 5).
+export const SCHEMA_VERSION = 5;
 
 // Nutrienti oltre alle kcal e ai tre macro (schema 3). Tutti in GRAMMI, tutti OPZIONALI: un valore assente (undefined, o la chiave mancante) vuol dire «sconosciuto»,
 // MAI zero: «0 g di fibre» è un dato (l'olio non ne ha), «nessun dato» no. Le chiavi portano l'unità nel nome; `decimals` è l'arrotondamento di una porzione
@@ -30,15 +32,45 @@ export const DEFAULT_NUTRIENT_GOAL = 'auto';
 // Un limite massimo è «quasi raggiunto» dal 90% in su: la Home lo dice prima che si superi.
 export const NUTRIENT_NEAR_SHARE = 0.9;
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
-  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels' };
+  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels', streak: 'fitkia:v1:streak',
+  measures: 'fitkia:v1:measures', exercises: 'fitkia:v1:exercises', plans: 'fitkia:v1:plans' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
 // `meta` = promemoria del dispositivo (ultimo backup, suggerimenti già chiusi): non fa parte del backup (vedi meta.js).
 // `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
 // `labelPhotos` = foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js): opzionale, entra nel backup.
 
+// Le foto stanno in IndexedDB (idb.js, photoStore.js); `labelPhotos` in localStorage resta per chi aggiorna (si sposta da sola) e per i browser senza IndexedDB.
+// Questo segno dice che lo spostamento è avvenuto: se IndexedDB non si apre, le foto non sono perse, sono solo irraggiungibili.
+export const LABELS_MOVED_KEY = 'fitkia:v1:labels-moved';
+// «Elimina tutti i dati» con l'archivio delle foto che non risponde: si cancella alla prossima apertura, prima di leggere qualunque foto.
+export const PHOTOS_WIPE_KEY = 'fitkia:v1:photos-wipe';
+
+// `streak` = ciò che la serie non può ricavare dal diario (vedi streak.js): Recuperi già confermati, ultima accensione vista, badge nascosto. Opzionale, entra nel backup.
+
+// Misure del corpo (measures.js), in cm con un decimale. I limiti fermano solo gli errori di battitura.
+export const MEASURES = [
+  { id: 'waist', label: 'Vita', min: 30, max: 250 },
+  { id: 'hips', label: 'Fianchi', min: 40, max: 250 },
+  { id: 'arm', label: 'Braccio', min: 10, max: 80 },
+];
+
+// Attività scritte a mano (exercise.js). Il massimo ferma solo gli errori di battitura.
+export const EXERCISE = { maxKcal: 5000, maxName: 60, maxNote: 200, maxPerDay: 500 };
+
+// Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
+export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };
+
+// La serie di giorni registrati (streak.js). Un Recupero ogni `freezeEvery` giorni di fila, al massimo `maxFreezes` in riserva; `keepFreezes` = quante date tiene il registro.
+export const MAX_FREEZES = 1;
+export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [3, 7, 14, 30, 60, 100, 180, 365], calendarWeeks: 4, keepFreezes: 200 };
+
 // Foto dell'etichetta (labelPhoto.js): JPEG ridotto a `maxSide` px, al massimo `maxLength` caratteri l'una, `maxPhotos` in tutto e `budget` caratteri insieme
 // (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).
 export const LABEL_PHOTO = { maxSide: 1000, quality: 0.6, maxLength: 200_000, maxPhotos: 30, budget: 2_500_000 };
+
+// Foto dei progressi (progressPhotos.js), solo in IndexedDB: lato lungo e qualità dell'immagine e della miniatura; maxImageLength = il massimo accettato per foto importando un file (caratteri).
+export const PROGRESS_PHOTO = { maxSide: 1280, quality: 0.8, thumbSide: 320, thumbQuality: 0.78, maxNote: 120, maxImageLength: 6_000_000, maxFileBytes: 200_000_000 };
+export const PHOTO_ANGLES = [{ id: 'front', label: 'Fronte' }, { id: 'side', label: 'Lato' }, { id: 'back', label: 'Schiena' }];
 
 // Umore del giorno (journal.js): l'id si salva (1..5); etichetta e tinta servono solo alla UI (l'icona è un volto SVG in ui/icons.js, `mood1`..`mood5`)
 // e all'esportazione (nel PDF e nel CSV si scrive l'etichetta). `tone` = token della palette, come le altre icone tinte.
@@ -103,6 +135,20 @@ export const ACTIVITY_OPTIONS = [
   { id: 'moderate',  label: 'Moderato',   hint: '3-5 allenamenti a settimana' },
   { id: 'active',    label: 'Intenso',    hint: '6-7 allenamenti a settimana' },
 ];
+// Obiettivo di kcal scritto a mano (targets.js). Il minimo è il metabolismo basale della persona; `min` serve solo a scartare un valore rovinato letto dal disco.
+export const MANUAL_KCAL = { min: 500, max: 6000 };
+
+// Macro personalizzati (macroGoals.js). Preset = quote delle kcal: bilanciato sta nelle fasce di riferimento per un adulto (LARN: carboidrati 45-60%, grassi 20-35%).
+export const MACRO_KEYS = ['protein', 'carbs', 'fat'];
+export const MACRO_KCAL = { protein: 4, carbs: 4, fat: 9 };
+export const MACRO_PRESETS = [
+  { id: 'balanced', label: 'Bilanciato',          protein: 25, carbs: 45, fat: 30 },
+  { id: 'protein',  label: 'Più proteine',        protein: 35, carbs: 35, fat: 30 },
+  { id: 'lowcarb',  label: 'Meno carboidrati',    protein: 30, carbs: 25, fat: 45 },
+];
+export const MACRO_GRAM_LIMITS = { protein: 500, carbs: 1000, fat: 400 };
+export const MACRO_WARNINGS = { minFatShare: 0.2, maxDelta: 0.05 };       // grassi sotto il 20% delle kcal, totale lontano più del 5%: si avvisa, non si blocca
+
 export const DEFAULT_SETTINGS = { goal: 'lose', activity: 'sedentary' };
 
 // Ritmo di peso: kg a settimana -> kcal al giorno. ~7700 kcal per kg è una regola pratica, una STIMA e non una prescrizione.

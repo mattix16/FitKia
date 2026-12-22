@@ -3,12 +3,13 @@
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
+import { nutriScoreText } from '../nutriScore.js';
 import { nameKey, parseQuery, wordsOf } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
 import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoom, toggleScanTorch } from '../native.js';
 import { foodSheetBack } from '../router.js';
-import { createBackGuard } from './backGuard.js';
+import { openSheet } from './sheetStack.js';
 import { nutrientsFor } from '../nutrition.js';
 import { parseNumber, validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
@@ -17,9 +18,10 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros } from './format.js';
+import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, dayBeforeWords } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
+import { foodSource } from '../data/foodSource.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
 import { mountQuickAddPanel, openQuickAdd, leaveQuickAdd, isEditingQuick, quickTitle, openCopy, copyTitle } from './quickAddPanel.js';
@@ -50,7 +52,6 @@ let selected = null;    // alimento scelto (nuova aggiunta): un alimento semplic
 let variantId = null;   // il tipo scelto, se `selected` è un gruppo (Latte -> Scremato...); null per un alimento semplice
 let editing = null;     // { mealId, entry }: voce già aggiunta di cui si stanno cambiando i grammi (esclusivo con `selected`)
 let pickerOpener = null;   // selettore del pulsante che ha aperto il picker (riga, recente, voce del pasto): scartando la scelta il focus torna lì, e da tastiera non si perde
-let backGuard = null;      // la guardia della cronologia (backGuard.js), creata da mountFoodPanel: il tasto Indietro del browser passa dalla stessa scaletta di Esc
 
 let view = 'add';       // cosa mostra il centro: 'add' (ricerca e risultati), 'meal' (gli alimenti già aggiunti, dietro la barra in fondo), 'recipe' (la ricetta in corso, dietro il pulsante in alto),
                         // 'custom' (un alimento tuo da creare, modificare o copiare), 'favorite' (un pasto salvato da correggere),
@@ -146,7 +147,7 @@ function flashAdded(id) {
 }
 const dayLog = () => getDayLog(currentDay);
 /** "di ieri" se si lavora su oggi, altrimenti "del giorno prima" (si copia dal giorno precedente a quello aperto). */
-const fromDayBefore = () => (currentDay === todayKey() ? 'di ieri' : 'del giorno prima');
+const fromDayBefore = () => dayBeforeWords(currentDay, todayKey()).of;
 const readGrams = () => {
   const grams = parseNumber($('food-grams').value);
   return grams >= LIMITS.grams.min && grams <= LIMITS.grams.max ? grams : null; // null = non valido
@@ -329,7 +330,7 @@ function renderSuggestion() {
   box.classList.toggle('hidden', !suggestion);
   box.innerHTML = suggestion
     ? `<p class="min-w-0 flex-1 text-sm">Forse cercavi <b class="font-semibold">«${esc(suggestion.to)}»</b>?</p>`
-      + `<button type="button" data-raw-search class="btn-soft h-9 min-w-0 max-w-[50%] shrink-0 truncate px-3 text-xs">Cerca «${esc(suggestion.from)}»</button>`
+      + `<button type="button" data-raw-search class="btn-soft h-11 min-w-0 max-w-[50%] shrink-0 truncate px-3 text-xs">Cerca «${esc(suggestion.from)}»</button>`
     : '';
 }
 
@@ -371,7 +372,7 @@ function renderBrandChips() {
   const row = $('food-brands');
   row.classList.toggle('hidden', $('food-search').value.trim() === '' || bigBrands.length < 2);
   const markup = bigBrands.map(({ key, label, count }) => `<button type="button" data-brand-key="${esc(key)}" aria-pressed="false"
-      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(label)} · ${count.toLocaleString('it-IT')}</button>`).join('');
+      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(label)} · ${formatInt(count)}</button>`).join('');
   if (markup !== brandChipsMarkup) {
     row.innerHTML = markup;
     brandChipsMarkup = markup;
@@ -510,7 +511,7 @@ function renderQuick() {
 
   const count = picking ? 0 : previousDayCount(currentMeal, currentDay);
   $('food-repeat').classList.toggle('hidden', count === 0);
-  $('food-repeat').textContent = `↻ Copia ${currentDay === todayKey() ? 'da ieri' : 'dal giorno prima'} (${formatFoodCount(count)})`;
+  $('food-repeat').textContent = `↻ Copia ${dayBeforeWords(currentDay, todayKey()).from} (${formatFoodCount(count)})`;
   $('food-recents-block').classList.toggle('hidden', recents.length === 0);
   $('food-favorites-block').classList.toggle('hidden', favorites.length === 0);
   $('food-quick').classList.toggle('hidden', $('food-search').value.trim() !== '' || (recents.length === 0 && count === 0 && favorites.length === 0));
@@ -616,16 +617,39 @@ function showRecipeActions(food) {
   $('food-recipe-note').textContent = recipe ? `${formatIngredientCount(recipe.ingredients.length)} · ${formatGrams(recipe.cookedWeightG)} g dopo la cottura` : '';
 }
 
-/** Un alimento scelto che non è una ricetta: se è tuo, «Modifica»; se è del dizionario (curato o di marca), «Copia e correggi». Con `null` si nasconde. */
-function showCustomActions(food) {
+/** Un alimento scelto che non è una ricetta: da dove vengono i suoi valori e, se è tuo, «Modifica»; se è del dizionario (curato o di marca), «Copia e correggi».
+ *  Con `null` si nasconde. `editable` false (un gruppo come Latte: si copia scegliendo prima il tipo) lascia solo la fonte. */
+function showCustomActions(food, editable = true) {
   const show = Boolean(food) && !food.recipe;
   $('food-custom-actions').classList.toggle('hidden', !show);
+  $('food-source').setAttribute('aria-expanded', 'false');
+  $('food-source-note').classList.add('hidden');
   if (!show) return;
-  // Un piatto comune dice da dove vengono i suoi valori (dishes.js): misurati dal CREA o stimati da una ricetta tipica. «Copia e correggi» resta accanto.
-  $('food-custom-note').textContent = food.custom ? (getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo')
-    : food.source?.startsWith('CREA') ? 'Valori misurati (tabelle CREA)' : food.source === 'ricetta' ? 'Stima da una ricetta tipica' : 'Valori sbagliati?';
+  const { label, note } = foodSource(food);
+  $('food-source-label').textContent = food.custom && getState().labelPhotos[food.id] ? `${label} · con foto dell'etichetta` : label;
+  $('food-source-note').textContent = note;
+  showNutriScore(food);
+  $('custom-edit').classList.toggle('hidden', !editable);
   $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
   $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
+}
+
+/** Il Nutri-Score di Open Food Facts, se il prodotto ce l'ha. Una voce dei Recenti si ricostruisce dal diario e il voto non lo sa: si chiede al dizionario. */
+let scoreFor = null;
+async function showNutriScore(food) {
+  scoreFor = food.id;
+  const draw = text => { $('food-nutri-score').classList.toggle('hidden', !text); $('food-nutri-score-value').textContent = text ?? ''; };
+  draw(nutriScoreText(food));
+  if (!isBigId(food.id) || nutriScoreText(food)) return;
+  const found = await bigDictionary.find(food.id.slice('off-'.length));
+  if (found && scoreFor === food.id) draw(nutriScoreText(found));
+}
+
+/** Tocco sulla fonte: la spiegazione di una riga compare (o sparisce) sotto. */
+function toggleSourceNote() {
+  const open = $('food-source').getAttribute('aria-expanded') !== 'true';
+  $('food-source').setAttribute('aria-expanded', String(open));
+  $('food-source-note').classList.toggle('hidden', !open);
 }
 
 function showPicker({ title, food, grams }) {
@@ -636,7 +660,7 @@ function showPicker({ title, food, grams }) {
   syncUnit();
   syncPicker();
   showRecipeActions(editing || picking ? null : food);   // non si corregge una ricetta mentre si cambiano i grammi di una voce del diario, o mentre se ne sceglie un'altra come ingrediente
-  showCustomActions(editing || picking || hasVariants(food) ? null : food);   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
+  showCustomActions(editing || picking ? null : food, !hasVariants(food));   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
   $('food-picker').classList.remove('hidden');
   renderMealBar();                                       // il picker occupa il piede: la barra del pasto si ritira
   revealChosenVariant();
@@ -753,7 +777,7 @@ function syncTitle() {
   $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : view === 'custom' ? customFoodTitle() : view === 'favorite' ? favoriteTitle()
     : view === 'quick' ? quickTitle() : view === 'copy' ? copyTitle()
     : picking ? 'Scegli un ingrediente'
-    : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
+    : currentDay === todayKey() ? label : `${label} · ${currentDay > todayKey() ? 'domani' : formatWeekdayDate(currentDay)}`;   // su un altro giorno lo dice
 }
 
 /** Il pulsante «Ricetta» in alto: solo nella vista Aggiungi e non mentre si sceglie un ingrediente (una ricetta dentro una ricetta si fa salvando la prima: poi si cerca
@@ -985,7 +1009,7 @@ function showScanControls({ zoom, zoomSteps, torch }) {
     button.textContent = `${step}×`;
     button.setAttribute('aria-label', `Zoom ${step}×`);
     button.setAttribute('aria-pressed', String(step === zoom));
-    button.className = 'h-9 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
+    button.className = 'h-11 min-w-11 rounded-full px-3 text-sm font-semibold text-white transition aria-pressed:bg-white aria-pressed:text-black';
     return button;
   }));
   group.classList.toggle('hidden', zoomSteps.length < 2);
@@ -1060,24 +1084,10 @@ async function startScan() {
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */
 export function mountFoodPanel() {
-  // Chiude il foglio e toglie subito la voce di cronologia della guardia (senza aspettare l'evento `close`, che arriva dopo; l'evento copre gli altri modi di chiuderlo).
-  const closeSheet = () => { $('food-dialog').close(); backGuard.disarm(); };
+  const closeSheet = () => $('food-dialog').close();
   $('food-close').addEventListener('click', closeSheet);
-  // Il tasto Indietro del browser (quando non lo gestisce già Android con il pulsante nativo): stessa scaletta di Esc; se non c'è nulla da scartare chiude il foglio.
-  backGuard = createBackGuard({
-    history: window.history,
-    listen: (type, listener) => window.addEventListener(type, listener),
-    onBack: () => {
-      if (foodPanelBack()) return true;
-      closeSheet();
-      return false;
-    },
-  });
-  // Tocco FUORI dal foglio = chiudi. Conta solo se il tocco è iniziato e finito sullo sfondo (non chi trascina per selezionare testo).
+  // Il tocco fuori e il tasto Indietro del browser li gestisce la pila delle finestre (sheetStack.js), con la stessa scaletta di Esc: vedi openFoodPanel.
   const dialog = $('food-dialog');
-  let pressedBackdrop = false;
-  dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
-  dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) closeSheet(); });
   $('food-search').addEventListener('input', () => { $('food-scan-status').textContent = ''; showResults(); });
   $('food-scan').addEventListener('click', startScan);
   $('scan-next').addEventListener('click', startSeries);
@@ -1153,6 +1163,7 @@ export function mountFoodPanel() {
   $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
+  $('food-source').addEventListener('click', toggleSourceNote);
   $('recipe-new').addEventListener('click', openNewRecipe);
   $('recipe-edit').addEventListener('click', editSelectedRecipe);
   $('recipe-picking-bar').addEventListener('click', finishPicking);
@@ -1164,7 +1175,7 @@ export function mountFoodPanel() {
     if (!foodPanelBack()) closeSheet();
   });
   dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // il resto delle richieste di chiusura (il tasto Indietro di Chrome su Android, requestClose)
-  dialog.addEventListener('close', () => { backGuard.disarm(); cancelBarcodeScan(); });                                      // chiuso in qualunque modo: la voce di cronologia se ne va con lui
+  dialog.addEventListener('close', () => cancelBarcodeScan());
 
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
@@ -1346,8 +1357,7 @@ export function openFoodPanel(mealId) {
   showResults();
   renderEntries();
   $('food-scroll').scrollTop = 0;                        // il centro riparte dall'alto (la finestra si riusa)
-  backGuard.arm();                                       // il tasto Indietro del browser chiude prima ciò che è aperto qui dentro (backGuard.js)
-  $('food-dialog').showModal();                          // finestra modale nativa
+  openSheet($('food-dialog'), { onBack: foodPanelBack });   // finestra modale nativa; il tasto Indietro del browser scarta prima ciò che è aperto qui dentro (sheetStack.js)
 }
 
 /**

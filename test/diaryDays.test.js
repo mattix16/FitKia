@@ -15,8 +15,8 @@ test('oggi sempre per primo, anche vuoto; poi solo i giorni passati con alimenti
   const { days, more } = diaryDays({ logs, journal }, { today: TODAY, limit: 10 });
   assert.deepEqual(days.map(d => d.date), [TODAY, '2026-12-06', '2026-12-05', '2026-12-01']);   // il 7 è vuoto, il 9 è nel futuro
   assert.equal(more, false);
-  assert.deepEqual(days[0], { date: TODAY, kcal: 0, meals: [], mood: null, note: '' });
-  assert.deepEqual(days[1], { date: '2026-12-06', kcal: 0, meals: [], mood: 2, note: 'Pizza con amici' });
+  assert.deepEqual(days[0], { date: TODAY, kcal: 0, meals: [], mood: null, note: '', exercise: { names: [], kcal: 0 }, planned: 0 });
+  assert.deepEqual(days[1], { date: '2026-12-06', kcal: 0, meals: [], mood: 2, note: 'Pizza con amici', exercise: { names: [], kcal: 0 }, planned: 0 });
 });
 
 test('ogni giorno: kcal totali e pasti nell\'ordine di MEALS, con i nomi degli alimenti e le kcal del pasto', () => {

@@ -21,6 +21,10 @@ export const MIGRATIONS = {
   // v2 -> v3: i nutrienti estesi (fibre, saturi, sale, zuccheri) sono OPZIONALI e un valore assente vuol dire «sconosciuto»: i dati di prima non cambiano forma e non c'è
   // nulla da inventare (il giorno scrive «—», mai «0 g»). Il passo c'è lo stesso: la versione sale, e un'app più vecchia che trova dati v3 li legge così come sono.
   2: data => data,
+  // v3 -> v4: obiettivo di kcal scritto a mano e macro personalizzati sono campi facoltativi del profilo: assenti = come prima.
+  3: data => data,
+  // v4 -> v5: misure, attività e pasti pianificati stanno in chiavi nuove: quelle di prima non cambiano.
+  4: data => data,
 };
 
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -69,6 +73,30 @@ export function save(key, data) {
 
 export function remove(key) {
   try { localStorage.removeItem(key); } catch { /* storage non disponibile: niente da cancellare */ }
+}
+
+/** Quanti caratteri occupano i dati dell'app in localStorage (il limite dei browser è circa 5 milioni). null se non si legge. */
+export function localUsage(prefix = 'fitkia:') {
+  try {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key.startsWith(prefix)) total += key.length + localStorage.getItem(key).length;
+    }
+    return total;
+  } catch {
+    return null;
+  }
+}
+
+/** Quanto spazio usa il sito e quanto il browser gliene lascia, in byte: { usage, quota }; null se il browser non lo dice. */
+export async function storageEstimate(manager = globalThis.navigator?.storage) {
+  try {
+    const { usage, quota } = await manager.estimate();
+    return Number.isFinite(usage) && quota > 0 ? { usage, quota } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Chiede al browser di NON cancellare i dati di Fitkia quando serve spazio. Chrome decide da solo, senza chiedere (e senza

@@ -1,18 +1,26 @@
 import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
-import { calculateTargets, calculateMacroTargets, ringDashArray, toPercent } from '../nutrition.js';
+import { ringDashArray, toPercent } from '../nutrition.js';
+import { macroTargets } from '../macroGoals.js';
+import { manualKcalWarning } from '../targets.js';
+import { dayGoal } from '../exercise.js';
+import { bandState, weekStates } from '../targetBand.js';
 import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay, copyDayFrom, getViewedDay, isViewingToday } from '../store.js';
+import { daySummary, summaryVisible } from '../daySummary.js';
+import { daySummaryMarkup } from './daySummary.js';
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
-import { showUndo } from './toast.js';
-import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal, formatNutrientGrams } from './format.js';
+import { renderPlans } from './plans.js';
+import { plannedOn, planTotals } from '../plans.js';
+import { renderExercise } from './exercise.js';
+import { showUndo, showMessage } from './toast.js';
+import { formatInt, dayBeforeWords, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const setText = (id, text) => { $(id).textContent = text; };
-const fmt = new Intl.NumberFormat('it-IT');
 // Mette una delle due classi in base alla condizione (e toglie l'altra). toggle(classe, condizione) aggiunge o toglie.
 const swapClass = (el, condition, whenTrue, whenFalse) => {
   el.classList.toggle(whenTrue, condition);
@@ -31,9 +39,9 @@ const MACROS = [
 const STEP_VIEWS = {
   repeat: s => ({ title: `${mealLabel(s.mealId)} come ieri?`, text: `Copia ${formatFoodCount(s.count)} di ieri con un tocco.`, action: `<button type="button" data-step="repeat" data-meal="${s.mealId}" class="btn-primary !w-auto px-4 !py-2 text-sm">Copia</button>` }),
   log: s => ({ title: `È ora: ${mealLabel(s.mealId).toLowerCase()}`, text: 'Registrala ora, così il conteggio resta preciso.', action: `<button type="button" data-step="log" data-meal="${s.mealId}" class="btn-primary !w-auto px-4 !py-2 text-sm">Aggiungi</button>` }),
-  weight: () => ({ title: 'Pesati stamattina', text: 'A digiuno e alla stessa ora: il trend è più affidabile.', action: '<a href="#progress" class="btn-soft inline-flex h-9 items-center px-4 text-sm">Vai</a>' }),
-  water: () => ({ title: 'Un bicchiere d\'acqua?', text: 'Sei sotto metà dell\'obiettivo di oggi.', action: '<button type="button" data-water="250" class="btn-soft h-9 px-4 text-sm">+250 ml</button>' }),
-  supplements: s => ({ title: `${s.count} ${s.count === 1 ? 'integratore' : 'integratori'} da spuntare`, text: 'Chiudi la giornata con la to-do completa.', action: '<button type="button" data-open-dialog="supplements-dialog" class="btn-soft h-9 px-4 text-sm">Apri</button>' }),
+  weight: () => ({ title: 'Pesati stamattina', text: 'A digiuno e alla stessa ora: il trend è più affidabile.', action: '<a href="#progress" class="btn-soft inline-flex h-11 items-center px-4 text-sm">Vai</a>' }),
+  water: () => ({ title: 'Un bicchiere d\'acqua?', text: 'Sei sotto metà dell\'obiettivo di oggi.', action: '<button type="button" data-water="250" class="btn-soft h-11 px-4 text-sm">+250 ml</button>' }),
+  supplements: s => ({ title: `${s.count} ${s.count === 1 ? 'integratore' : 'integratori'} da spuntare`, text: 'Chiudi la giornata con la to-do completa.', action: '<button type="button" data-open-dialog="supplements-dialog" class="btn-soft h-11 px-4 text-sm">Apri</button>' }),
 };
 
 let openPanel = () => {};
@@ -58,6 +66,13 @@ export function mountDashboard(onOpenMeal) {
     showUndo($('app-toast'), `${mealLabel(mealId)}: copiati ${formatFoodCount(copies.length)} di ieri`,
       () => copies.forEach(copy => removeFood(mealId, copy.id, date)));
   });
+  // I pallini della settimana aprono il loro giorno: uno passato, oggi, o domani per pianificarlo. Più avanti no, e si dice.
+  $('week-dots').addEventListener('click', event => {
+    const date = event.target.closest('[data-week-day]')?.dataset.weekDay;
+    if (!date) return;
+    if (!setViewedDay(date)) { showMessage($('app-toast'), 'Si può pianificare solo fino a domani.'); return; }
+    $('week-dots').querySelector(`[data-week-day="${date}"]`)?.focus({ preventScroll: true });   // la lista si è ridisegnata: il fuoco non si perde
+  });
   $('day-banner-back').addEventListener('click', () => setViewedDay(null));
   // «Copia su oggi»: tutti i pasti del giorno passato aperto finiscono in quelli di oggi (dopo ciò che c'è già); poi si torna a oggi, con «Annulla».
   $('day-banner-copy').addEventListener('click', () => {
@@ -78,33 +93,52 @@ export function renderDashboard(state) {
   const today = todayKey();
   const viewed = state.viewedDay ?? today;               // il giorno che la Home mostra (e modifica): oggi, o uno passato scelto nel Diario
   const isToday = viewed === today;
-  const day = state.logs[viewed] ?? emptyDay();
+  const isPlanning = viewed > today;                     // domani: quello che si vede è pianificato, non registrato
+  const day = isPlanning ? plannedOn(state.plans, viewed) : state.logs[viewed] ?? emptyDay();
+  const waiting = isPlanning ? emptyDay() : plannedOn(state.plans, viewed);   // pianificato per questo giorno e non ancora confermato
   const yesterday = state.logs[shiftDayKey(viewed, -1)] ?? emptyDay();   // "ieri" = il giorno prima di quello mostrato
   const totals = dayTotals(day);                         // "consumate" è DERIVATO dal diario, non un numero a parte
-  const goal = calculateTargets(profile)[profile.goal];
+  const goals = dayGoal(profile, state.exercises, viewed);   // base, attività e obiettivo di QUEL giorno
+  const { goal } = goals;
   const eaten = totals.kcal;
-  const over = eaten > goal;
 
   setText('date-header', formatLongDate(viewed));
   // Giorno passato: striscia ben visibile ("Stai modificando...") e si nasconde ciò che riguarda solo OGGI (suggerimento, acqua, integratori, peso).
   $('day-banner').classList.toggle('hidden', isToday);
-  if (!isToday) setText('day-banner-text', formatEditingDay(viewed));
-  $('day-banner-copy').classList.toggle('hidden', isToday || Object.values(day).every(entries => entries.length === 0));
+  if (!isToday) setText('day-banner-text', isPlanning ? `Stai pianificando domani, ${formatLongDate(viewed)}. Non conta finché non lo confermi.` : formatEditingDay(viewed));
+  $('day-banner-copy').classList.toggle('hidden', isToday || isPlanning || Object.values(day).every(entries => entries.length === 0));
+  $('day-banner-copy-today').classList.toggle('hidden', !isPlanning || planTotals(state.plans, viewed).count > 0 || Object.values(yesterday).every(entries => entries.length === 0));
+  for (const id of ['exercise-section', 'journal-open']) $(id).classList.toggle('hidden', isPlanning);   // attività, umore e note non si pianificano
+  setText('kcal-eaten-label', isPlanning ? 'Pianificate' : 'Consumate');
   $('today-brief').classList.toggle('hidden', !isToday);
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
-  setText('kcal-goal', fmt.format(goal));
-  setText('kcal-eaten', fmt.format(eaten));
-  setText('kcal-remaining', fmt.format(Math.abs(goal - eaten)));
-  setText('kcal-remaining-label', over ? 'kcal in eccesso' : 'kcal rimanenti');
+  setText('kcal-goal', formatInt(goal));
+  setText('kcal-eaten', formatInt(eaten));
+  setText('kcal-burned', formatInt(goals.activity));
+  $('kcal-burned-row').classList.toggle('hidden', goals.activity === 0);
+  $('kcal-formula').textContent = goals.counted && goals.activity > 0 ? `Base ${formatInt(goals.base)} + Attività ${formatInt(goals.activity)} = Obiettivo ${formatInt(goal)}` : '';
+  const view = ringView(eaten, goal, isPlanning);
+  setText('kcal-remaining', formatInt(Math.abs(goal - eaten)));
+  setText('kcal-remaining-label', view.label);
+  setText('kcal-status', view.status);
+  $('kcal-ring').setAttribute('aria-label', view.aria);
 
   const ring = $('ring-progress');
   ring.style.strokeDasharray = ringDashArray(eaten, goal);   // via CSS: così la transizione .ring lo anima
-  swapClass(ring, over, 'stroke-danger', 'stroke-brand');
-  // Oltre l'obiettivo anche il numero e l'etichetta al centro diventano rossi.
-  swapClass($('kcal-remaining'), over, 'text-danger', 'text-ink');
-  swapClass($('kcal-remaining-label'), over, 'text-danger', 'text-muted');
+  for (const [state, { stroke, text }] of Object.entries(RING_TONES)) {
+    ring.classList.toggle(stroke, state === view.state);
+    $('kcal-status').classList.toggle(text, state === view.state);
+  }
+  $('kcal-status').classList.toggle('hidden', view.status === '');
+  // Solo oltre la fascia anche il numero al centro diventa rosso.
+  swapClass($('kcal-remaining'), view.state === 'over', 'text-danger', 'text-ink');
+  $('week-dots').innerHTML = weekDotsMarkup(weekStates(viewed, today, date => dayTotals(state.logs[date] ?? emptyDay()).kcal, date => dayGoal(profile, state.exercises, date).goal));
 
-  $('macros').innerHTML = macroBarsMarkup(totals, calculateMacroTargets(goal, profile.weightKg));
+  const kcalWarning = manualKcalWarning(profile);
+  $('manual-kcal-warning').textContent = kcalWarning && `${kcalWarning} Rivedilo →`;
+  swapClass($('manual-kcal-warning'), Boolean(kcalWarning), 'flex', 'hidden');
+  const macros = macroTargets(profile, goal);
+  $('macros').innerHTML = macroBarsMarkup(totals, macros);
   const extended = dayExtendedTotals(day);
   const nutrientGoals = resolveNutrientGoals(profile.nutrientGoals, goal);
   $('nutrient-details-list').innerHTML = extendedDetailsMarkup(extended, nutrientGoals);   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
@@ -113,7 +147,13 @@ export function renderDashboard(state) {
   const hint = $('nutrient-details-hint');
   hint.textContent = warningsText(warnings) || 'fibre, saturi, sale, zuccheri';
   swapClass(hint, warnings.length > 0, 'text-danger', 'text-muted');
-  renderMeals($('meal-list'), day, yesterday, { isToday });
+  const summary = summaryVisible({ date: viewed, today, hour: new Date().getHours() })
+    ? daySummary({ day, goalKcal: goal, macros, nutrientGoals, waterMl: waterOn(habits, viewed), waterGoalMl: waterGoalMl(profile.weightKg), isToday }) : null;
+  $('day-summary').classList.toggle('hidden', !summary);
+  $('day-summary-body').innerHTML = summary ? daySummaryMarkup(summary) : '';
+  renderMeals($('meal-list'), day, yesterday, { before: dayBeforeWords(viewed, today).name, plan: waiting, planning: isPlanning });
+  renderPlans(state, viewed, today);
+  renderExercise(state, viewed, goals);
   renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
 
   // --- Oggi in breve
@@ -136,7 +176,7 @@ export function renderDashboard(state) {
   setText('home-weight-hint', hasWeightToday ? 'Oggi ✓' : 'Registra →');
 
   // --- Prossimo passo (uno solo, o nessuno)
-  const step = isToday ? nextStep({ hour: new Date().getHours(), day, yesterday, waterMl, waterGoalMl: waterGoal, hasWeightToday, supplementsLeft }) : null;
+  const step = isToday ? nextStep({ hour: new Date().getHours(), day: withWaiting(day, waiting), yesterday, waterMl, waterGoalMl: waterGoal, hasWeightToday, supplementsLeft }) : null;
   const card = $('next-step');
   card.classList.toggle('hidden', !step);
   if (step) {
@@ -148,13 +188,55 @@ export function renderDashboard(state) {
   }
 }
 
-/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre l'obiettivo la barra e il numero diventano rossi, come l'anello delle calorie
+/** Colori dell'anello e della parola sotto il numero (classi intere: Tailwind le trova solo così). */
+const RING_TONES = {
+  empty: { stroke: 'stroke-track', text: 'text-muted' },
+  under: { stroke: 'stroke-brand', text: 'text-deep' },
+  in: { stroke: 'stroke-ok', text: 'text-ok' },
+  over: { stroke: 'stroke-danger', text: 'text-danger' },
+};
+const STATUS = { empty: '', under: '', in: 'In target', over: 'Sopra il target' };
+
+/** Un pasto già pianificato non si propone di nuovo nel suggerimento: c'è già «Segna come mangiato». */
+const withWaiting = (day, waiting) => Object.fromEntries(Object.entries(day).map(([mealId, entries]) => [mealId, [...entries, ...waiting[mealId]]]));
+
+/** L'anello delle calorie a parole: { state, label (sotto il numero), status («In target»…), aria (la frase per chi ascolta) }. Pura. */
+export function ringView(eaten, goal, planned = false) {
+  const state = bandState(eaten, goal);
+  const label = eaten <= goal ? 'kcal rimanenti' : state === 'over' ? 'kcal in eccesso' : 'kcal oltre';
+  const status = STATUS[state];
+  const aria = state === 'empty' ? `Niente ${planned ? 'pianificato' : 'registrato'}. Obiettivo ${formatInt(goal)} kcal.`
+    : `${formatInt(eaten)} kcal${planned ? ' pianificate' : ''} su ${formatInt(goal)}. ${status ? `${status}, ` : ''}${formatInt(Math.abs(goal - eaten))} ${label}.`;
+  return { state, label, status, aria };
+}
+
+const dotIcon = path => `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+// Ogni stato ha un segno suo, non solo un colore: spunta = in target, freccia in su = sopra, trattino = sotto, vuoto = niente registrato, tratteggio = futuro.
+const DOTS = {
+  in: { box: 'bg-ok text-surface', mark: dotIcon('<path d="M2.5 6.5l2.3 2.3 4.7-5"/>'), say: 'in target' },
+  over: { box: 'bg-danger text-surface', mark: dotIcon('<path d="M6 10V2.5M3 5.2l3-3 3 3"/>'), say: 'sopra il target' },
+  under: { box: '!border-deep/60 text-deep', mark: dotIcon('<path d="M3.5 6h5"/>'), say: 'sotto il target' },
+  empty: { box: 'bg-track', mark: '', say: 'niente registrato' },
+  future: { box: 'border-dashed !border-faint/50', mark: '', say: 'deve ancora venire' },
+};
+const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+
+/** I sette pallini della settimana (da weekStates), con l'iniziale del giorno. Solo testi nostri. */
+export function weekDotsMarkup(week) {
+  return week.map((day, i) => {
+    const { box, mark, say } = DOTS[day.state];
+    return `<li class="flex min-w-0 flex-1"><button type="button" data-week-day="${day.date}"${day.isViewed ? ' aria-current="date"' : ''} class="flex min-h-11 w-full flex-col items-center gap-1 rounded-xl py-0.5"><span aria-hidden="true" class="text-xs ${day.isViewed ? 'font-bold text-ink' : 'font-medium text-muted'}">${WEEKDAYS[i]}</span>
+      <span aria-hidden="true" class="week-dot ${box}">${mark}</span><span class="sr-only">${day.isToday ? 'oggi' : formatWeekdayDate(day.date)}: ${say}</span></button></li>`;
+  }).join('');
+}
+
+/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre la fascia dell'obiettivo (105%, come le calorie) la barra e il numero diventano rossi
  *  (Beta Testing Report, S13): la barra resta piena al 100%, il valore sì supera il massimo (265 su 187), e chi usa un lettore di schermo lo sente a parole.
- *  «Oltre» si decide sul numero arrotondato che si legge: 187,4 su 187 è pari, 187,6 (si legge 188) è oltre. Solo numeri e testi nostri: innerHTML è sicuro. */
+ *  Superare un macro di pochi grammi è normale: fino al 105% la barra resta del suo colore. Solo numeri e testi nostri: innerHTML è sicuro. */
 export function macroBarsMarkup(totals, targets) {
   return MACROS.map(({ key, label, colorClass }) => {
     const eaten = Math.round(totals[key]);
-    const over = eaten > targets[key];
+    const over = bandState(eaten, targets[key]) === 'over';
     return `<div class="flex-1 flex flex-col gap-1.5">
       <span class="text-xs font-medium text-muted">${label}</span>
       <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}"${over ? ` aria-valuetext="${eaten} g su ${targets[key]} g: oltre l'obiettivo"` : ''} class="h-1.5 overflow-hidden rounded-full bg-track">

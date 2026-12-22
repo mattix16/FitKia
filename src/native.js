@@ -15,7 +15,7 @@ const plugin = name => capacitor()?.Plugins?.[name] ?? null;
 export const isNativeApp = () => Boolean(capacitor()?.isNativePlatform?.());
 
 // I file che l'app mette nella cache per condividerli: backup e diari esportati. Contengono dati di salute e non devono accumularsi.
-const SHARED_FILE = /^fitkia-(?:backup|diario)-.*\.(?:json|csv|pdf)$/;
+const SHARED_FILE = /^fitkia-(?:backup|diario|foto-progressi)-.*\.(?:json|csv|pdf)$/;
 
 /**
  * Toglie dalla cache i file condivisi in passato (backup e diari esportati).
@@ -66,6 +66,25 @@ export async function shareFile(filename, data, { base64 = false, dialogTitle = 
 
 /** Il backup (JSON): vedi shareFile. */
 export const shareTextFile = (filename, text) => shareFile(filename, text, { dialogTitle: 'Salva o invia il backup' });
+
+/** Un file di testo grande, a pezzi (`parts`: iterabile asincrono di stringhe): intero, il passaggio alla parte Android occuperebbe troppa memoria. Vedi shareFile. */
+export async function shareTextParts(filename, parts, { dialogTitle = 'Salva o invia le foto' } = {}) {
+  const Filesystem = plugin('Filesystem');
+  const Share = plugin('Share');
+  if (!Filesystem || !Share) throw new Error('Condivisione non disponibile su questo dispositivo.');
+  await removeOldSharedFiles(Filesystem);
+  const target = { path: filename, directory: 'CACHE', encoding: 'utf8' };
+  await Filesystem.writeFile({ ...target, data: '' });
+  for await (const data of parts) await Filesystem.appendFile({ ...target, data });
+  const { uri } = await Filesystem.getUri({ path: filename, directory: 'CACHE' });
+  try {
+    await Share.share({ title: filename, dialogTitle, files: [uri] });
+    return 'shared';
+  } catch (error) {
+    if (/cancel/i.test(String(error?.message ?? error))) return 'canceled';
+    throw error;
+  }
+}
 
 // ---------- Backup automatico in Documenti/Fitkia (vedi autoBackup.js) ----------
 // Documenti è una cartella PUBBLICA del telefono: i file sopravvivono alla disinstallazione dell'app e a «Cancella dati», e l'utente li vede

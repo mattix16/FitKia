@@ -1,0 +1,422 @@
+// Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto): scenari indipendenti, ognuno col suo
+// contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
+const { chromium } = require('playwright');
+const { BASE, serveFiles } = require('./serve.cjs');
+
+const results = [];
+const check = name => (label, cond, extra = '') => { results.push(Boolean(cond)); console.log(`${cond ? 'OK  ' : 'FAIL'} [${name}] ${label}${extra !== '' ? `  -> ${extra}` : ''}`); };
+
+const NOW = '2026-12-10T12:30:00';                         // giovedì: l'ora finta di ogni scenario (si cambia con `at`)
+const dayKey = back => new Date(Date.UTC(2026, 11, 10 - back)).toISOString().slice(0, 10);
+const PROFILE = { name: 'Ada', age: 30, sex: 'female', weightKg: 65, heightCm: 168, goal: 'maintain', activity: 'light', weeklyRateKg: 0.5, targetWeightKg: null };
+let ids = 0;
+const entry = (kcal, extra = {}) => ({ id: `e${++ids}`, foodId: 'pasta-cotta', name: 'Pasta', grams: 200, kcal, protein: 10, carbs: 40, fat: 5, ...extra });
+const day = meals => ({ breakfast: [], lunch: [], dinner: [], snack: [], ...meals });
+
+/** Apre l'app con i dati `seed` ({ profile, logs, ... } come nello store) all'ora `at`. */
+async function open(browser, { seed = {}, at = NOW, hash = '', context = {}, profile = PROFILE, noIdb = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block', acceptDownloads: true, ...context });
+  await serveFiles(ctx);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
+  await page.clock.install({ time: new Date(at) });
+  if (noIdb) await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
+  const KEYS = { customFoods: 'foods', labelPhotos: 'labels' };
+  await page.addInitScript(data => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, JSON.stringify(value));
+  }, Object.fromEntries(Object.entries({ ...(profile ? { profile } : {}), ...seed }).map(([key, data]) => [`fitkia:v1:${KEYS[key] ?? key}`, { v: seed.v ?? 3, data }]).filter(([key]) => !key.endsWith(':v'))));
+  await page.goto(BASE + hash);
+  await page.waitForSelector(profile ? '#app-section' : '#onboarding-section', { state: 'visible' });
+  const $ = s => page.locator(s);
+  return {
+    ctx, page, errors, $,
+    text: async s => ((await $(s).textContent()) ?? '').replace(/\s+/g, ' ').trim(),
+    stored: key => page.evaluate(k => JSON.parse(localStorage.getItem(`fitkia:v1:${k}`) ?? 'null')?.data ?? null, key),
+    go: async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(60); },
+    isOpen: s => $(s).evaluate(d => d.open),
+    noOverflow: () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  };
+}
+
+const scenarios = {
+  async target({ start, ok }) {
+    const a = await start({ hash: '#settings/goal', seed: { profile: { ...PROFILE, adaptiveTdee: { on: true, kcal: 2100, updatedAt: dayKey(1) } } } });
+    const mk = part => `#settings-manual-kcal [data-mk=${part}]`;
+    const input = a.$('#settings-manual-kcal input');
+    await input.fill('1.200'); await input.press('Enter');
+    ok('sotto il metabolismo basale non salva e spiega il minimo', /minimo è 1\.389 kcal/.test(await a.text('#settings-manual-kcal [data-error-for]')) && !(await a.stored('profile')).manualKcal);
+    await input.fill('1.700'); await input.press('Enter');
+    ok('1.700 si salva, l\'adattivo si spegne e lo dice', (await a.stored('profile')).manualKcal === 1700 && !(await a.$('#adaptive-tdee-on').isChecked()) && /adattivo si è spento/.test(await a.text(mk('status'))));
+    ok('si leggono tutti e due i valori', (await a.text(mk('compare'))) === 'Calcolato 1.910 · Tuo 1.700', await a.text(mk('compare')));
+    await a.go('#home');
+    ok('la Home usa 1.700', (await a.text('#kcal-goal')) === '1.700');
+    await a.go('#settings/goal');
+    await a.$('#adaptive-tdee-on').click();
+    ok('riaccendendo l\'adattivo l\'obiettivo a mano sparisce e torna il suo valore', !('manualKcal' in (await a.stored('profile'))) && /2\.100 kcal/.test(await a.text('#goal-current')) && /Ho tolto/.test(await a.text('#adaptive-tdee-notice')));
+    await input.fill('1700'); await input.press('Enter');
+    await a.$(mk('reset')).click();
+    ok('«Torna al calcolato»', !('manualKcal' in (await a.stored('profile'))) && (await a.text(mk('compare'))) === '');
+    ok('nessun overflow a 360 px', await a.noOverflow());
+  },
+
+  async onboarding({ start, ok }) {
+    const a = await start({ profile: null });
+    await a.page.fill('#onboarding-form [name=name]', 'Ada'); await a.page.fill('#onboarding-form [name=age]', '30');
+    await a.page.fill('#onboarding-form [name=weightKg]', '65'); await a.page.fill('#onboarding-form [name=heightCm]', '168');
+    await a.$('#onboarding-sex label').nth(1).click();
+    await a.$('#onboarding-form button[type=submit]').click();
+    await a.$('#welcome-dialog summary').click();
+    await a.$('#welcome-manual-kcal input').fill('1650'); await a.$('#welcome-manual-kcal button[type=submit]').click();
+    ok('riepilogo: l\'obiettivo a mano aggiorna subito i target', /^1\.650 kcal/.test(await a.text('#welcome-targets')) && (await a.stored('profile')).manualKcal === 1650, await a.text('#welcome-targets'));
+    ok('nessun overflow nella finestra', await a.$('#welcome-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await a.$('#welcome-macros').click(); await a.page.waitForTimeout(100);
+    ok('«Personalizza i macro» apre la scheda e chiude la finestra', !(await a.isOpen('#welcome-dialog')) && await a.$('#macro-card').isVisible());
+    await a.page.goBack(); await a.page.waitForTimeout(100);
+    ok('«indietro» torna alla Home in un passo', (await a.page.evaluate(() => location.hash)) === '' && await a.$('[data-view=home]').isVisible());
+  },
+
+  async macro({ start, ok }) {
+    const a = await start({ hash: '#settings/macros', seed: { profile: { ...PROFILE, manualKcal: 2000 } } });
+    const fields = async () => [await a.$('#macro-protein').inputValue(), await a.$('#macro-carbs').inputValue(), await a.$('#macro-fat').inputValue()].join('/');
+    await a.$('[data-preset=balanced]').click();
+    ok('preset Bilanciato', (await fields()) === '25/45/30' && (await a.$('[data-preset=balanced]').getAttribute('aria-pressed')) === 'true');
+    await a.$('#macro-protein').fill('30');
+    ok('totale sbagliato: lo dice e offre «Porta a 100%»', /105% · 5 di troppo/.test(await a.text('#macro-total')) && await a.$('#macro-balance').isVisible());
+    await a.$('#macro-form button[type=submit]').click();
+    ok('con un totale sbagliato non salva', /deve fare 100%/.test(await a.text('#macro-error')) && !(await a.stored('profile')).macroGoals);
+    await a.$('#macro-balance').click();
+    ok('bilanciato sui carboidrati', (await fields()) === '30/40/30');
+    await a.$('#macro-form button[type=submit]').click();
+    ok('salvato in percentuale', (await a.stored('profile')).macroGoals?.carbs === 40);
+    await a.$('#macro-mode label').nth(1).click();
+    ok('passando a Grammi i valori si convertono', (await fields()) === '150/199/67', await fields());
+    await a.$('#macro-fat').fill('20');
+    ok('grammi: scostamento e avvisi che non bloccano', /kcal rispetto all'obiettivo/.test(await a.text('#macro-total')) && (await a.$('#macro-warnings li').count()) === 2, await a.text('#macro-total'));
+    await a.$('#macro-form button[type=submit]').click();
+    ok('salvato in grammi', (await a.stored('profile')).macroGoals?.mode === 'grams');
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.go('#home');
+    ok('la Home usa i grammi scelti', /\/ 20 g/.test(await a.text('#macros')));
+    await a.go('#settings/macros'); await a.$('#macro-reset').click();
+    ok('«Ripristina default Fitkia»', !(await a.stored('profile')).macroGoals && /Default Fitkia/.test(await a.text('#macro-current')));
+  },
+
+  async anello({ start, ok }) {
+    const kcals = [1700, 2050, 2200, 900];                  // da lunedì 7 a giovedì 10 (oggi), obiettivo 2.000
+    const a = await start({ seed: { profile: { ...PROFILE, manualKcal: 2000 }, logs: Object.fromEntries(kcals.map((kcal, i) => [dayKey(3 - i), day({ lunch: [entry(kcal)] })])) } });
+    const ring = () => a.$('#kcal-ring').getAttribute('aria-label');
+    ok('sotto l\'85%: colore del tema, nessuna etichetta', /stroke-brand/.test(await a.$('#ring-progress').getAttribute('class')) && !(await a.$('#kcal-status').isVisible()));
+    ok('sette pallini, i futuri tratteggiati', (await a.$('#week-dots li').count()) === 7 && (await a.$('#week-dots .border-dashed').count()) === 3);
+    ok('stati a parole: in, in, sopra, sotto', /7 dic: in target.*8 dic: in target.*9 dic: sopra il target.*oggi: sotto il target/.test(await a.text('#week-dots')), await a.text('#week-dots'));
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.page.waitForTimeout(100);
+    ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal oltre/.test(await ring()), await ring());
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    ok('2.200 su 2.000 è rosso', /stroke-danger/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
+  },
+
+  async pasti({ start, ok }) {
+    const a = await start({ seed: { logs: { [dayKey(0)]: day({ lunch: [entry(300, { fiberG: 4 }), entry(200, { fiberG: 0, saltG: 0.5 }), entry(100)], snack: [] }) } } });
+    const toggle = a.$('[data-meal-nutrients=lunch]'), panel = a.$('#meal-nutrients-lunch');
+    ok('chiuso all\'inizio, e il pasto vuoto non ha niente da aprire', (await toggle.getAttribute('aria-expanded')) === 'false' && !(await panel.isVisible()) && (await a.$('[data-meal-nutrients]').count()) === 1);
+    ok('bersaglio di almeno 44 px', (await toggle.boundingBox()).height >= 44);
+    await toggle.focus(); await a.page.keyboard.press('Enter'); await a.page.waitForTimeout(350);
+    ok('si apre da tastiera e il fuoco resta', (await toggle.getAttribute('aria-expanded')) === 'true' && await panel.isVisible() && await toggle.evaluate(el => el === document.activeElement));
+    ok('fibre 4 g su 2 alimenti di 3, zuccheri assenti', /Fibre\s*4 g\s*2\/3 alimenti/.test(await a.text('#meal-nutrients-lunch')) && !/Zuccheri/.test(await a.text('#meal-nutrients-lunch')), await a.text('#meal-nutrients-lunch'));
+    await a.$('[data-meal-id=lunch]').click(); await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
+    await a.page.fill('#quick-form [name=kcal]', '500'); await a.$('#quick-save').click(); await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(150);
+    const text = await a.text('#meal-nutrients-lunch');
+    ok('dopo «Solo calorie» resta aperto e dice che i macro non sono specificati', await panel.isVisible() && /Proteine\s*30 g\s*3\/4 alimenti/.test(text) && /«Solo calorie» non dice/.test(text), text);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+  },
+
+  async fonte({ start, ok }) {
+    const a = await start({});
+    const pick = async (query, id) => { await a.$('#food-search').fill(query); await a.page.clock.runFor(600); await a.$(`[data-food-id="${id}"]`).first().click(); };
+    await a.$('[data-meal-id=lunch]').click();
+    await pick('uovo', 'uovo');
+    ok('voce curata', /Curato Fitkia/.test(await a.text('#food-source')) && !(await a.$('#food-source-note').isVisible()));
+    await a.$('#food-source').click();
+    ok('la spiegazione si apre al tocco', await a.$('#food-source-note').isVisible() && (await a.$('#food-source').getAttribute('aria-expanded')) === 'true');
+    await a.$('#custom-edit').click(); await a.$('#custom-food-save').click(); await a.page.waitForTimeout(100);
+    const [copy] = await a.stored('foods');
+    ok('la copia ricorda da dove viene', copy?.copiedFrom === 'curated', JSON.stringify(copy));
+    ok('e dice «Modificato da te»', /Modificato da te/.test(await a.text('#food-source')), await a.text('#food-source'));
+    ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+  },
+
+  async nutriscore({ start, ok }) {
+    // Il dizionario in repo non ha ancora i voti: qui se ne serve uno piccolo in formato v3, con un voto vero e un prodotto che non l'ha.
+    const TSV = ['#fitkia-foods v3', '8000500310427\tBarretta prova\tKinder\t572\t8.6\t49.5\t37\t22\t\t2\t17.3\t0.27\t41.2\te',
+      '8076800195057\tSpaghetti prova\tBarilla\t359\t13\t71\t2\t85\t\t3\t0.5\t0.01\t3.2\t'].join('\n') + '\n';
+    const logs = { [dayKey(1)]: day({ lunch: [entry(126, { foodId: 'off-8000500310427', name: 'Kinder Bueno', grams: 22 })] }) };
+    const a = await start({ seed: { logs } });
+    await a.ctx.route('**/foods-it.tsv', route => route.fulfill({ status: 200, contentType: 'text/tab-separated-values', body: TSV }));
+    await a.page.reload(); await a.page.waitForSelector('#app-section', { state: 'visible' });
+    const score = () => a.$('#food-nutri-score');
+    const pick = async (query, id) => { await a.$('#food-search').fill(query); await a.page.clock.runFor(600); await a.page.waitForTimeout(150); await a.$(`[data-food-id="${id}"]`).first().click(); await a.page.waitForTimeout(80); };
+    await a.$('[data-meal-id=lunch]').click();
+    await a.page.clock.runFor(600);
+    await a.$('[data-recent-id="off-8000500310427"]').first().click(); await a.page.waitForTimeout(300);
+    ok('dai Recenti il voto si chiede al dizionario', await score().isVisible());
+    await pick('barretta prova', 'off-8000500310427');
+    ok('prodotto di marca con il voto: testo e attribuzione', /^Nutri-Score: E\s*voto di Open Food Facts$/.test(await a.text('#food-nutri-score')), await a.text('#food-nutri-score'));
+    ok('nessuna immagine: solo testo', (await a.$('#food-nutri-score img, #food-nutri-score svg').count()) === 0);
+    if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
+    ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await pick('spaghetti prova', 'off-8076800195057');
+    ok('prodotto senza voto: non si mostra niente', !(await score().isVisible()));
+    await pick('uovo', 'uovo');
+    ok('voce curata: non si mostra niente', !(await score().isVisible()));
+  },
+
+  async serie({ start, ok }) {
+    const logs = backs => Object.fromEntries(backs.map(back => [dayKey(back), day({ lunch: [entry(500)] })]));
+    const badge = a => a.$('#streak-badge').getAttribute('aria-label');
+    // Serie di 6 giorni fino a ieri: oggi il settimo.
+    const a = await start({ seed: { logs: logs([6, 5, 4, 3, 2, 1]) } });
+    ok('in attesa: 6 giorni, oggi da registrare', /6 giorni, oggi non ancora/.test(await badge(a)) && (await a.$('#streak-badge .streak-pending').count()) === 1);
+    ok('badge di almeno 44 px', (await a.$('#streak-badge').boundingBox()).height >= 44);
+    await a.$('#streak-badge').click();
+    const sheet = await a.text('#streak-content');
+    ok('il foglio dice serie, record, traguardo e Recupero', /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /6 \/ 7 giorni/.test(sheet) && /6\/7 giorni al prossimo Recupero/.test(sheet), sheet.slice(0, 200));
+    ok('nessun overflow nel foglio', await a.$('#streak-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
+    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
+    ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
+    await a.$('#streak-badge').click(); await a.page.mouse.click(180, 5); ok('tocco fuori chiude', !(await a.isOpen('#streak-dialog')));
+    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.$('[data-streak-add]').click();
+    ok('«Aggiungi pasto» apre il foglio alimenti', await a.isOpen('#food-dialog') && !(await a.isOpen('#streak-dialog')));
+    await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
+    await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
+    ok('finché il foglio copre la Home la fiamma aspetta', (await a.stored('streak'))?.ignitedOn == null);
+    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
+    ok('chiuso il foglio si accende, una volta, e dice il traguardo', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /Traguardo: 7 giorni/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    await a.page.clock.runFor(1500);
+    await a.page.reload(); await a.page.waitForSelector('#streak-badge');
+    ok('riaprendo non si riaccende', (await a.$('#streak-badge .streak-ignite').count()) === 0 && /7 giorni, oggi registrato/.test(await badge(a)));
+    await a.go('#settings/appearance'); await a.$('#streak-visible').click(); await a.go('#home');
+    ok('si nasconde dalle Impostazioni', !(await a.$('#streak-badge').isVisible()) && (await a.stored('streak')).hidden === true);
+    // Ieri saltato con un Recupero in riserva, oggi registrato: conferma una volta sola.
+    const b = await start({ seed: { logs: logs([8, 7, 6, 5, 4, 3, 2, 0]) } });
+    ok('Recupero: conferma chiara e fiamma ghiaccio', /ho usato un Recupero.*8 giorni/.test(await b.text('#streak-notice')) && (await b.$('#streak-badge .streak-frozen').count()) === 1, await b.text('#streak-notice'));
+    await b.$('#streak-notice-ok').click(); await b.page.reload(); await b.page.waitForSelector('#streak-badge');
+    ok('una volta confermato non torna', !(await b.$('#streak-notice').isVisible()) && (await b.stored('streak')).freezes.join() === dayKey(1));
+    // «Riduci animazioni»
+    const c = await start({ seed: { logs: logs([2, 1]) }, context: { reducedMotion: 'reduce', viewport: { width: 1000, height: 800 } } });
+    ok('riduci animazioni: il respiro non gira', await c.$('#streak-badge .streak-body').evaluate(el => getComputedStyle(el).animationIterationCount === '1'));
+    await c.$('#streak-badge').click(); await c.page.waitForTimeout(350);
+    ok('su uno schermo largo è una finestra al centro', await c.$('#streak-dialog').evaluate(d => { const r = d.getBoundingClientRect(); return r.bottom < innerHeight && r.top > 0; }));
+  },
+
+  async riepilogo({ start, ok }) {
+    const logs = { [dayKey(0)]: day({ lunch: [entry(900, { saltG: 1 }), entry(300)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) };
+    const a = await start({ seed: { logs } });
+    ok('a pranzo non c\'è ancora', !(await a.$('#day-summary').isVisible()));
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    ok('su un giorno passato c\'è sempre', /Bene\s*Calorie in target/.test(await a.text('#day-summary-body')), await a.text('#day-summary-body'));
+    const b = await start({ seed: { logs }, at: '2026-12-10T18:00:00' });
+    ok('dalle 18 compare su oggi, con i dati parziali dichiarati', /Da migliorare\s*Ti restano/.test(await b.text('#day-summary-body')) && /noti/i.test(await b.text('#day-summary-body')), await b.text('#day-summary-body'));
+    const c = await start({ at: '2026-12-10T21:00:00' });
+    ok('senza pasti non dice niente', !(await c.$('#day-summary').isVisible()));
+  },
+
+  async misure({ start, ok }) {
+    const a = await start({ hash: '#progress', seed: { measures: [{ date: dayKey(20), waist: 84 }, { date: dayKey(6), waist: 82.5, hips: 100 }] } });
+    await a.$('[data-metric=waist]').click();
+    ok('grafico e differenze della vita', (await a.$('#weight-chart [data-point-date]').count()) === 2 && /−1,5 cm dalla prima/.test(await a.text('#weight-goal-summary')), await a.text('#weight-goal-summary'));
+    await a.$('#measures-form button[type=submit]').click();
+    ok('niente di scritto: lo dice', /almeno una misura/.test(await a.text('#measures-form')));
+    await a.page.fill('#measures-form [name=waist]', '81,8'); await a.$('#measures-form button[type=submit]').click();
+    ok('si salva anche una misura sola, con la virgola', JSON.stringify((await a.stored('measures')).at(-1)) === JSON.stringify({ date: dayKey(0), waist: 81.8 }), JSON.stringify((await a.stored('measures')).at(-1)));
+    await a.$(`[data-edit-date="${dayKey(6)}"]`).click(); await a.page.fill('#measures-form [name=waist]', '83'); await a.$('#measures-form button[type=submit]').click();
+    ok('correggere una riga cambia solo quella misura', JSON.stringify((await a.stored('measures'))[1]) === JSON.stringify({ date: dayKey(6), waist: 83, hips: 100 }));
+    await a.$(`[data-weight-date="${dayKey(6)}"]`).click();
+    ok('eliminare toglie solo la vita', !('waist' in (await a.stored('measures'))[1]) && (await a.stored('measures'))[1].hips === 100);
+    await a.$('#app-toast [data-undo]').click();
+    ok('«Annulla» la rimette', (await a.stored('measures'))[1].waist === 83);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('[data-metric=weight]').click(); await a.page.fill('#weight-form [name=weightKg]', '64.5'); await a.$('#weight-form button[type=submit]').click();
+    await a.$(`[data-weight-date="${dayKey(0)}"]`).click(); await a.$('#app-toast [data-undo]').click();
+    ok('anche il peso si annulla', (await a.stored('habits')).weight.at(-1)?.kg === 64.5);
+    // Lasciata aperta oltre la mezzanotte: il modulo passa al giorno nuovo, la misura di ieri resta.
+    await a.page.clock.setSystemTime(new Date('2026-12-11T08:00:00'));
+    await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    ok('dopo mezzanotte la data del modulo è quella nuova', (await a.$('#measures-form [name=date]').inputValue()) === '2026-12-11', await a.$('#measures-form [name=date]').inputValue());
+  },
+
+  async attivita({ start, ok }) {
+    const logs = { [dayKey(0)]: day({ lunch: [entry(1900)] }) };
+    const a = await start({ seed: { logs } });
+    const base = await a.text('#kcal-goal');
+    const add = async (name, kcal) => { await a.$('#exercise-add').click(); await a.page.fill('#exercise-form [name=name]', name); await a.page.fill('#exercise-form [name=kcal]', kcal); await a.$('#exercise-form button[type=submit]').click(); };
+    await a.$('#exercise-add').click(); await a.$('#exercise-form button[type=submit]').click();
+    ok('nome e kcal obbligatori', /che cosa hai fatto/.test(await a.text('#exercise-form')) && /kcal bruciate \(anche 0/.test(await a.text('#exercise-form')));
+    await a.page.keyboard.press('Escape');
+    await add('Corsa <b>', '300'); await add('Yoga', '0');
+    ok('si vedono nel giorno e nel totale, il nome non è HTML', /Bruciate 300 kcal/.test(await a.text('#exercise-section')) && (await a.$('#exercise-list b').count()) === 0 && (await a.$('#exercise-list li').count()) === 2);
+    ok('l\'obiettivo non cambia', (await a.text('#kcal-goal')) === base && (await a.text('#kcal-formula')) === '' && (await a.text('#kcal-burned')) === '300');
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('#exercise-mode a').click(); await a.$('#exercise-to-goal').check();
+    await a.go('#home');
+    const n = t => Number(t.replace('.', ''));
+    ok('da acceso: Base + Attività = Obiettivo', /^Base [\d.]+ \+ Attività 300 = Obiettivo [\d.]+$/.test(await a.text('#kcal-formula')) && n(await a.text('#kcal-goal')) === n(base) + 300, await a.text('#kcal-formula'));
+    await a.$('#exercise-list li button').first().click(); await a.$('#exercise-form [name=kcal]').fill('450'); await a.$('#exercise-form button[type=submit]').click();
+    ok('si corregge', (await a.text('#kcal-burned')) === '450');
+    await a.$('#exercise-list li button').first().click(); await a.$('#exercise-delete').click();
+    ok('si toglie', (await a.$('#exercise-list li').count()) === 1 && (await a.text('#kcal-goal')) === base);
+    await a.$('#app-toast [data-undo]').click();
+    ok('«Annulla» la rimette al suo posto', (await a.stored('exercises'))[dayKey(0)].map(x => x.kcal).join() === '450,0');
+    await a.go('#diary');
+    ok('il diario la mostra con l\'obiettivo di quel giorno', /Attività\s*Corsa <b>, Yoga\s*bruciate 450/.test(await a.text('#diary-days')) && (await a.text('#diary-days')).includes(`/ ${(n(base) + 450).toLocaleString('it-IT', { useGrouping: 'always' })} kcal`));
+    await a.go('#settings/goal'); await a.$('#adaptive-tdee-on').check();
+    ok('con l\'adattivo si mette in pausa e lo dice', /In pausa/.test(await a.text('#exercise-to-goal-paused')));
+    await a.go('#home');
+    ok('e l\'obiettivo torna quello di base', (await a.text('#kcal-formula')) === '' && /ne tiene già conto/.test(await a.text('#exercise-mode')));
+  },
+
+  async domani({ start, ok }) {
+    const a = await start({ seed: { logs: { [dayKey(0)]: day({ lunch: [entry(600)] }) } } });
+    const tomorrow = dayKey(-1);
+    await a.$(`[data-week-day="${dayKey(-2)}"]`).click();
+    ok('dopodomani è bloccato e lo dice', /solo fino a domani/.test(await a.text('#app-toast')) && !(await a.$('#day-banner').isVisible()));
+    await a.$('#plan-tomorrow').click();
+    ok('domani si apre, con la striscia', /Stai pianificando domani, venerdì 11 dicembre/.test(await a.text('#day-banner-text')) && (await a.text('#kcal-eaten-label')) === 'Pianificate');
+    ok('attività, umore e acqua non si pianificano', !(await a.$('#exercise-section').isVisible()) && !(await a.$('#journal-open').isVisible()) && !(await a.$('#today-brief').isVisible()));
+    await a.$('[data-repeat-meal=lunch]').click();
+    ok('«Come oggi» copia nel piano, non nel diario', (await a.stored('plans'))[tomorrow].lunch.length === 1 && !(tomorrow in (await a.stored('logs'))) && /copiati 1 alimento di oggi/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    ok('etichetta «Pianificato»', /Pranzo Pianificato/.test(await a.text('#meal-list')));
+    await a.$('[data-meal-id=dinner]').click(); await a.page.waitForTimeout(200);
+    ok('il foglio alimenti dice domani', (await a.text('#food-dialog-title')) === 'Cena · domani');
+    await a.page.fill('#food-search', 'mela'); await a.page.waitForTimeout(400);
+    await a.$('#food-results button').first().click(); await a.page.waitForTimeout(150);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape');
+    await a.$('#day-banner-back').click();
+    ok('oggi non cambia', (await a.text('#kcal-eaten')) === '600' && /Domani: \d aliment/.test(await a.text('#plan-tomorrow')), await a.text('#plan-tomorrow'));
+    await a.go('#diary');
+    ok('il Diario lo mostra a parte', /Domani · venerdì 11 dic\s*Pianificato/.test(await a.text('#diary-tomorrow')) && (await a.$('#diary-days li').count()) === 1);
+    // Il giorno arriva
+    const plans = { [dayKey(0)]: day({ lunch: [entry(500, { name: 'Riso' })], dinner: [entry(400), entry(100)] }) };
+    const b = await start({ seed: { plans } });
+    ok('non confermato non conta', (await b.text('#kcal-eaten')) === '0' && (await b.text('#streak-badge-count')) === '0' && /3 alimenti · 1\.000 kcal/.test(await b.text('#plan-banner')));
+    await b.$('[data-confirm-meal=lunch]').click();
+    ok('«Segna come mangiato» registra solo quel pasto', (await b.text('#kcal-eaten')) === '500' && (await b.stored('plans'))[dayKey(0)].dinner.length === 2 && !('planned' in (await b.stored('logs'))[dayKey(0)].lunch[0]));
+    await b.$('#app-toast [data-undo]').click();
+    ok('«Annulla» lo rimette tra i pianificati', (await b.text('#kcal-eaten')) === '0' && (await b.$('[data-planned-meal=lunch]').count()) === 1);
+    await b.$('[data-drop-meal=lunch]').click();
+    ok('si può togliere', (await b.$('[data-planned-meal=lunch]').count()) === 0);
+    await b.$('#plan-confirm-all').click();
+    ok('«Conferma tutto»', (await b.text('#kcal-eaten')) === '500' && !(await b.$('#plan-banner').isVisible()) && (await b.text('#streak-badge-count')) === '1');
+  },
+
+  async archivio({ start, ok }) {
+    const PHOTO = `data:image/jpeg;base64,${'A'.repeat(100_000)}`;
+    const food = id => ({ id, name: `Cibo ${id}`, custom: true, group: 'custom', per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, portions: [] });
+    const seed = { labelPhotos: { 'custom-a': PHOTO, 'custom-b': PHOTO.replace('AAAA', 'BBBB') }, customFoods: [food('custom-a'), food('custom-b')] };
+    const read = app => app.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('labels').objectStore('labels').getAllKeys(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; }));
+    const a = await start({ seed, hash: '#settings/data' });
+    await a.page.waitForFunction(() => localStorage.getItem('fitkia:v1:labels') === null);
+    ok('le foto passano in IndexedDB e localStorage si libera', (await read(a)).join() === 'custom-a,custom-b');
+    ok('spazio usato', /Fitkia usa .*(KB|MB)|non dice/.test(await a.text('#storage-usage')) && /dello spazio riservato/.test(await a.text('#storage-local')), await a.text('#storage-usage'));
+    ok('nessun avviso', (await a.text('#storage-warning')) === '');
+    await a.page.reload(); await a.page.waitForTimeout(300);
+    const [download] = await Promise.all([a.page.waitForEvent('download'), a.$('#export-button').click()]);
+    const backup = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
+    ok('dopo il riavvio il backup contiene le foto', Object.keys(backup.labelPhotos).length === 2 && backup.labelPhotos['custom-a'] === PHOTO);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
+    ok('«Elimina tutti i dati» svuota anche IndexedDB', (await read(a)).length === 0);
+    await a.page.goto(BASE); await a.page.waitForTimeout(200);
+    // Ripristino del backup in un'app nuova
+    const b = await start({ hash: '#settings/data' });
+    await b.$('#import-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+    await b.$('#import-confirm').click(); await b.page.waitForTimeout(300);
+    ok('il ripristino scrive le foto in IndexedDB', (await read(b)).length === 2 && (await b.stored('labels')) === null);
+    // Senza IndexedDB
+    const c = await start({ seed, hash: '#settings/data', noIdb: true });
+    await c.page.waitForTimeout(200);
+    ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
+  },
+
+  async foto({ start, ok }) {
+    const a = await start({ hash: '#progress', seed: { habits: { water: {}, weight: [{ date: dayKey(0), kg: 64.5 }, { date: dayKey(60), kg: 67 }], supplements: [], checks: {} } } });
+    // Un'immagine vera (2000x3000) con un blocco EXIF finto, fatta nel browser
+    const make = color => a.page.evaluate(async c => { const x = document.createElement('canvas'); x.width = 2000; x.height = 3000; const g = x.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 2000, 3000);
+      const b = await new Promise(r => x.toBlob(r, 'image/jpeg', 0.9)); return [...new Uint8Array(await b.arrayBuffer())]; }, color)
+      .then(bytes => { const exif = Buffer.from('Exif\0\0GPS-SEGRETO'); const head = Buffer.from([0xff, 0xe1, 0, exif.length + 2]); return Buffer.concat([Buffer.from(bytes.slice(0, 2)), head, exif, Buffer.from(bytes.slice(2))]); });
+    const add = async (color, date, angle) => {
+      await a.$('#photo-file').setInputFiles({ name: 'f.jpg', mimeType: 'image/jpeg', buffer: await make(color) });
+      await a.page.waitForSelector('#photo-form-dialog[open]');
+      if (date) { await a.$('#photo-form [name=date]').fill(date); await a.$('#photo-form [name=date]').dispatchEvent('change'); }
+      await a.page.locator('#photo-form-angle label', { hasText: angle }).click();
+      const weight = await a.text('#photo-form-weight');
+      await a.$('#photo-form button[type=submit]').click();
+      await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
+      return weight;
+    };
+    ok('badge e invito', /Salvate solo su questo dispositivo/.test(await a.text('#photos-card')) && await a.$('#photos-empty').isVisible());
+    await a.$('#photo-file').setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('non è una foto') });
+    await a.page.waitForFunction(() => /Non riesco a leggere/.test(document.querySelector('#photos-status').textContent));
+    ok('un file che non è una foto: lo dice e non apre niente', !(await a.isOpen('#photo-form-dialog')));
+    ok('il peso del giorno si prende da solo', /64,5 kg/.test(await add('#336699', null, 'Fronte')));
+    await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
+    ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
+    const stored = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progressFull').objectStore('progressFull').getAll(); q.onsuccess = async () => { r.result.close();
+      const bitmap = await createImageBitmap(q.result[0]); done({ type: q.result[0].type, w: bitmap.width, h: bitmap.height, text: await q.result[0].text() }); }; }; }));
+    ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('#photos-compare').click(); await a.page.waitForTimeout(300);
+    ok('confronto: la più recente con la più vecchia di fronte', /60 giorni dopo · −2,5 kg/.test(await a.text('#compare-distance')) && await a.$('#compare-before-image').evaluate(i => i.naturalHeight === 1280), await a.text('#compare-distance'));
+    ok('affiancate anche a 360 px', await a.page.evaluate(() => { const [x, y] = ['before', 'after'].map(s => document.querySelector(`#compare-${s}-image`).getBoundingClientRect()); return x.top === y.top && y.right <= innerWidth && x.width > 130; }));
+    await a.$('#compare-strip button').nth(1).click();
+    ok('dalla striscia si cambia la foto «Prima»', /30 giorni dopo/.test(await a.text('#compare-distance')) && /Lato/.test(await a.text('#compare-before-caption')), await a.text('#compare-distance'));
+    if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
+    await a.page.goBack(); await a.page.waitForTimeout(100);
+    ok('«indietro» chiude il confronto e resta nella pagina', !(await a.isOpen('#compare-dialog')) && a.page.url().endsWith('#progress'));
+    // Riavvio: ci sono ancora; backup senza foto; esporta e importa
+    await a.page.reload(); await a.page.waitForSelector('#photos-list img');
+    await a.$('#photos-card details summary').click();
+    const [file] = await Promise.all([a.page.waitForEvent('download'), a.$('#photos-export').click()]);
+    const text = require('fs').readFileSync(await file.path(), 'utf8');
+    ok('esportazione separata', /^fitkia-foto-progressi-/.test(file.suggestedFilename()) && JSON.parse(text).photos.length === 3 && /3 foto, un file di circa/.test(await a.text('#photos-size')));
+    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click();
+    ok('eliminare chiede conferma', /non si può recuperare/.test(await a.text('#photo-delete-dialog')) && (await a.$('#photos-list img').count()) === 3);
+    await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
+    ok('ed elimina', (await a.$('#photos-list img').count()) === 2 && !(await a.isOpen('#photo-view-dialog')));
+    await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
+    ok('importare rimette solo quella che manca', /1 foto aggiunta · 2 c'erano già/.test(await a.text('#photos-status')), await a.text('#photos-status'));
+    await a.go('#settings/data');
+    const [backup] = await Promise.all([a.page.waitForEvent('download'), a.$('#export-button').click()]);
+    ok('il backup dei dati non le contiene', !/image\/webp|progress/i.test(require('fs').readFileSync(await backup.path(), 'utf8')));
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
+    const left = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => done(q.result); }; }));
+    ok('«Elimina tutti i dati» le toglie', left === 0);
+    const b = await start({ hash: '#progress', noIdb: true });
+    await b.page.waitForTimeout(200);
+    ok('senza IndexedDB lo dice e nasconde i pulsanti', await b.$('#photos-unavailable').isVisible() && !(await b.$('#photos-body').isVisible()));
+  },
+};
+
+(async () => {
+  const only = process.argv[2];
+  const browser = await chromium.launch();
+  const names = Object.keys(scenarios).filter(name => !only || name === only);
+  const run = async name => {
+    const opened = [];
+    const start = async options => { const app = await open(browser, options); app.page.setDefaultTimeout(8000); opened.push(app); return app; };
+    const ok = check(name);
+    try { await scenarios[name]({ start, ok }); } catch (e) { ok(`scenario interrotto: ${e.message.split('\n').slice(0, 3).join(' ')}`, false); }
+    ok('nessun errore JavaScript', opened.every(app => app.errors.length === 0), opened.flatMap(app => app.errors).join(' | '));
+    await Promise.all(opened.map(app => app.ctx.close()));
+  };
+  while (names.length) await Promise.all(names.splice(0, 4).map(run));
+  console.log(`\n${results.filter(Boolean).length}/${results.length} controlli superati`);
+  await browser.close();
+  process.exit(results.every(Boolean) ? 0 : 1);
+})();

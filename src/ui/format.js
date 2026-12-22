@@ -1,9 +1,12 @@
 // Formattazione per la UI (numeri e date in italiano). I formattatori si creano UNA volta: costruirli costa.
 import { EXTENDED_NUTRIENTS } from '../config.js';
-import { calculateTargets, calculateMacroTargets, pickExtended } from '../nutrition.js';
+import { effectiveKcal, pickExtended } from '../nutrition.js';
+import { macroTargets } from '../macroGoals.js';
+import { formatInt } from '../numbers.js';
 import { unitOf } from '../units.js';
 
-const int = new Intl.NumberFormat('it-IT');
+export { formatInt };
+
 const one = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const liters = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 const shortDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' });
@@ -12,7 +15,6 @@ const weekdayDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'nu
 // 'YYYY-MM-DD' -> Date locale (new Date('2026-11-12') sarebbe in UTC e potrebbe slittare di giorno)
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 
-export const formatInt = n => int.format(n);
 const grams1 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 /** "6,8", "3", "120": grammi (e macro) con la virgola e al massimo un decimale, senza ",0" sugli interi. */
 export const formatGrams = n => grams1.format(n);
@@ -27,6 +29,11 @@ const dateWithYear = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: '
 export const formatLongDate = key => longDate.format(parseKey(key));
 /** "Stai modificando giovedì 19 novembre": il testo della striscia (Home e Progressi) quando il giorno aperto non è oggi. */
 export const formatEditingDay = key => `Stai modificando ${formatLongDate(key)}`;
+/** Il giorno prima di `key`, a parole: { name, of, from } = «ieri / di ieri / da ieri», per domani «oggi…», per gli altri «il giorno prima…». */
+export function dayBeforeWords(key, today) {
+  const name = key === today ? 'ieri' : key > today ? 'oggi' : null;
+  return name ? { name, of: `di ${name}`, from: `da ${name}` } : { name: 'il giorno prima', of: 'del giorno prima', from: 'dal giorno prima' };
+}
 /** Il titolo di una scheda che segue il giorno aperto: "Acqua" per oggi, "Acqua · giovedì 19 novembre" per un giorno passato. */
 export const titleForDay = (title, key, today) => (key === today ? title : `${title} · ${formatLongDate(key)}`);
 /** "di oggi" / "di giovedì 19 novembre": per le frasi come «Acqua di oggi» (etichette per chi usa un lettore di schermo). */
@@ -99,7 +106,7 @@ export function describeExtendedGaps(extended) {
 /** "1.780 kcal · proteine 144 g · carboidrati 160 g · grassi 59 g" per un profilo (anche ipotetico). Lo usano Impostazioni e il riepilogo dell'onboarding:
  *  le sigle P, C e G non le spiegava nessuno, e qui c'è posto per le parole intere. */
 export function describeTargets(profile) {
-  const kcal = calculateTargets(profile)[profile.goal];
-  const { protein, carbs, fat } = calculateMacroTargets(kcal, profile.weightKg);
+  const kcal = effectiveKcal(profile);
+  const { protein, carbs, fat } = macroTargets(profile, kcal);
   return `${formatInt(kcal)} kcal · proteine ${formatInt(protein)} g · carboidrati ${formatInt(carbs)} g · grassi ${formatInt(fat)} g`;
 }

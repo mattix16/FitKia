@@ -30,10 +30,10 @@ test('macroBarsMarkup: oltre l\'obiettivo la barra e il numero diventano rossi (
   assert.ok(protein.includes('bg-protein') && fat.includes('bg-fat'));
 });
 
-test('macroBarsMarkup: esattamente sull\'obiettivo non è «oltre»; conta il numero arrotondato che si legge', () => {
+test('macroBarsMarkup: sull\'obiettivo e fino al 105% non è «oltre»', () => {
   assert.ok(bars(macroBarsMarkup({ protein: 120, carbs: 187.4, fat: 50 }, TARGETS)).every(isCalm));   // 187,4 si legge 187: pari all'obiettivo
-  const over = bars(macroBarsMarkup({ protein: 120, carbs: 187.6, fat: 50 }, TARGETS));
-  assert.ok(isRed(over[1]));                                                                          // 187,6 si legge 188: oltre
+  const over = bars(macroBarsMarkup({ protein: 126, carbs: 197, fat: 52 }, TARGETS));
+  assert.ok(isRed(over[1]));                                                                          // 197 su 187 è oltre il 105%
   assert.ok(isCalm(over[0]) && isCalm(over[2]));
 });
 

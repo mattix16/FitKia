@@ -18,7 +18,7 @@
 //   npm run build:dictionary -- src/data/foods-it.tsv
 //
 // Arricchimento: con --enrich <esportazione.csv.gz> il dizionario già generato non si rifà e non si ripulisce: si aggiungono soltanto fibre, grassi saturi, sale e zuccheri
-// (formato v2) alle sue righe, prendendoli per codice a barre dall'esportazione (vedi createDictionaryEnricher). Le righe tolte a mano restano tolte, nomi, kcal e macro non cambiano:
+// (formato v2) e il voto del Nutri-Score, se l'esportazione lo ha (formato v3), alle sue righe, prendendoli per codice a barre dall'esportazione (vedi createDictionaryEnricher). Le righe tolte a mano restano tolte, nomi, kcal e macro non cambiano:
 //
 //   npm run build:dictionary -- src/data/foods-it.tsv --enrich <percorso/en.openfoodfacts.org.products.csv.gz> [--export-date AAAA-MM-GG]
 import { createReadStream } from 'node:fs';
@@ -26,7 +26,7 @@ import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { HEADER, HEADER_V2, createDictionaryBuilder, createDictionaryEnricher, extendedCoverage, formatDictionary, formatOf, formatReport, parseDictionary, parseOverrides, summarizeDiscarded, tidyRows } from './lib/dictionary.mjs';
+import { HEADER, HEADER_V2, HEADER_V3, createDictionaryBuilder, createDictionaryEnricher, extendedCoverage, formatDictionary, formatOf, formatReport, parseDictionary, parseOverrides, summarizeDiscarded, tidyRows } from './lib/dictionary.mjs';
 
 const USAGE = 'uso: npm run build:dictionary -- <esportazione.csv.gz | dizionario già generato [--enrich esportazione.csv.gz]> [--export-date AAAA-MM-GG] [--max 100000] [--out cartella] [--report file.tsv] [--overrides file.tsv]';
 const DEFAULT_OVERRIDES = fileURLToPath(new URL('./data/dictionary-overrides.tsv', import.meta.url));
@@ -61,7 +61,7 @@ async function isDictionary(path) {
   const handle = await open(path);
   try {
     const { bytesRead, buffer } = await handle.read(Buffer.alloc(length), 0, length, 0);
-    return [HEADER, HEADER_V2].includes(buffer.toString('utf8', 0, bytesRead));
+    return [HEADER, HEADER_V2, HEADER_V3].includes(buffer.toString('utf8', 0, bytesRead));
   } finally { await handle.close(); }
 }
 
@@ -131,7 +131,7 @@ async function enrich(input, exportPath, out, givenDate) {
   meta.format = format.header.slice(1);
   meta.columns = format.columns;
   meta.extended = { source: meta.source?.export ?? 'Open Food Facts', exportDate, matched: report.matched, changed: report.changed, missing: report.missing,
-    added: report.added, coverage: report.coverage };
+    added: report.added, graded: report.graded, coverage: report.coverage };
   await mkdir(out, { recursive: true });
   await writeFile(join(out, 'foods-it.tsv'), formatDictionary(enriched));
   await writeFile(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
@@ -140,6 +140,7 @@ async function enrich(input, exportPath, out, givenDate) {
   console.log(`ARRICCHITO ${input}: ${n(report.matched)} righe trovate nell'esportazione, ${n(report.missing)} non trovate, ${n(report.changed)} lasciate com'erano (kcal cambiate).`);
   for (const [key, label] of [['sugarsG', 'zuccheri'], ['satFatG', 'grassi saturi'], ['fiberG', 'fibre'], ['saltG', 'sale']])
     console.log(`  ${label}: +${n(report.added[key])}, ora ${n(report.coverage[key])} righe su ${n(report.coverage.rows)} (${pct(report.coverage[key])})`);
+  console.log(`  Nutri-Score di Open Food Facts: ${n(report.graded)} righe (${pct(report.graded)})`);
 }
 
 /** Le correzioni approvate a mano (scripts/data/dictionary-overrides.tsv, o il file di --overrides). Il file predefinito può mancare; uno dato con --overrides no. */

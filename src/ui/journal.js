@@ -8,6 +8,7 @@ import { saveDayNote, saveDayMood, getViewedDay } from '../store.js';
 import { flashStatus } from './forms.js';
 import { formatInt, formatLongDate } from './format.js';
 import { icon, toneIcon } from './icons.js';
+import { openSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 const SAVE_DELAY_MS = 600;
@@ -58,11 +59,10 @@ export function mountJournal() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   const dialog = $('journal-dialog');
   $('journal-open').addEventListener('click', () => {
-    dialog.showModal();
+    openSheet(dialog);
     $('journal-done').focus();                         // non il campo: la tastiera non deve coprire subito i volti dell'umore
   });
   $('journal-done').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });   // tocco sulla velatura fuori dalla finestra
   dialog.addEventListener('close', flush);              // Fatto, Esc, Indietro di Android: la nota in sospeso si salva comunque
   $('journal-mood').addEventListener('click', event => {
     const button = event.target.closest('[data-mood]');

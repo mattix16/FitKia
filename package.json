@@ -1,7 +1,7 @@
 {
   "name": "fitkia",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.cjs -i src/styles/input.css -o app.css --minify",
@@ -15,7 +15,7 @@
     "build:curated-extended": "node scripts/curated-extended.mjs",
     "audit:dataset": "node scripts/audit-dataset.mjs",
     "test": "node --test",
-    "e2e": "node e2e/browser.cjs"
+    "e2e": "node e2e/browser.cjs && node e2e/upgrade.cjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",

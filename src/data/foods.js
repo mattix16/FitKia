@@ -24,6 +24,7 @@ import { EXTENDED_KEYS, BACKUP } from '../config.js';
 import { isPer100Amount, isPortion } from '../nutrition.js';
 import { normalizeRecipe } from '../recipes.js';
 import { foldText, stemWord, wordsOf, queryWords, wordForms } from './searchText.js';
+import { isCopyOrigin } from './foodSource.js';
 import { createSpeller, correctQuery } from './spelling.js';
 import { CREA_DISHES, RECIPE_DISHES } from './dishes.js';
 import { CREA_INGREDIENTS, ITALY_DISHES } from './dishesItaly.js';
@@ -672,9 +673,12 @@ export function dishFromRecipe({ recipe, cooked, portions, course, ...dish }, lo
     const target = FOODS.find(food => food.id === entry.id)?.per100g ?? FOODS.flatMap(food => food.variants ?? []).find(variant => variant.id === entry.id)?.per100g;
     for (const key of EXTENDED_KEYS) if (values[key] !== undefined && target[key] === undefined) target[key] = values[key];
   }
+  // La fonte (data/foodSource.js): i piatti misurati ce l'hanno già («CREA …»), il resto di questo elenco è stato scelto e controllato a mano.
+  for (const food of FOODS) food.source ??= 'curato';
   FOODS.push(...CREA_INGREDIENTS, ...PAT_INGREDIENTS);   // ingredienti dei piatti tipici che mancavano (CREA, dishesItaly.js e dishesPat.js): dopo i piatti di prima, a parità vincono i piatti
   const curated = new Map(flatFoods(FOODS).map(food => [food.id, food]));
-  FOODS.push(...[...RECIPE_DISHES, ...ITALY_DISHES, ...PAT_DISHES].map(dish => dishFromRecipe(dish, id => curated.get(id))));
+  const regional = [...ITALY_DISHES, ...PAT_DISHES].map(dish => ({ ...dish, regional: true }));   // ricette regionali e dell'elenco PAT
+  FOODS.push(...[...RECIPE_DISHES, ...regional].map(dish => dishFromRecipe(dish, id => curated.get(id))));
   addAliases(FOODS, PAT_ALIASES);
 }
 
@@ -705,7 +709,7 @@ export function variantFood(food, variantId) {
   const variant = resolveFoodVariant(food, variantId);
   if (!variant) return food;
   const { portions } = variant;
-  return { id: variant.variantId, name: `${food.name} (${variant.label})`, per100g: variant.per100g, ...unitField(variant), ...(portions ? { portions } : {}) };
+  return { id: variant.variantId, name: `${food.name} (${variant.label})`, per100g: variant.per100g, ...unitField(variant), ...(portions ? { portions } : {}), ...(food.source ? { source: food.source } : {}) };
 }
 
 /** Il tipo da proporre aprendo un gruppo: quello indicato dalla ricerca, poi il più usato di recente (`recentIds`, dal più usato),
@@ -869,7 +873,7 @@ const copyRecipe = recipe => ({ ...recipe, ingredients: recipe.ingredients.map(i
  * Una RICETTA (vedi validateRecipe) è lo stesso alimento con in più `recipe` (gli ingredienti e il peso dopo la cottura, per poterla modificare) e, se dichiarate, le `portions`:
  * per100g è il suo valore calcolato, quello che usano la ricerca, il tasto + e i Recenti senza sapere cosa sia una ricetta. `id` si dà solo per rifare un alimento esistente (modifica).
  */
-export const makeCustomFood = ({ name, per100g, portions, recipe, barcode, unit }, id = `custom-${newId()}`) => {
+export const makeCustomFood = ({ name, per100g, portions, recipe, barcode, unit, copiedFrom }, id = `custom-${newId()}`) => {
   const kept = validPortions(portions);
   return {
     id, name, custom: true,
@@ -878,6 +882,7 @@ export const makeCustomFood = ({ name, per100g, portions, recipe, barcode, unit 
     ...(kept.length > 0 ? { portions: kept } : {}),
     ...(recipe ? { recipe: copyRecipe(recipe) } : {}),
     ...(isStoredBarcode(barcode) ? { barcode } : {}),
+    ...(isCopyOrigin(copiedFrom) ? { copiedFrom } : {}),                // da dove viene una voce fatta con «Copia e correggi» (foodSource.js)
   };
 };
 
@@ -911,6 +916,6 @@ export function normalizeCustomFoods(raw) {
       const portions = validPortions(f.portions);
       const recipe = normalizeRecipe(f.recipe);
       return { id: f.id, name: f.name, per100g: withoutBrokenExtended(f.per100g), custom: true, ...(recipe ? {} : unitField(f)), ...(portions.length > 0 ? { portions } : {}), ...(recipe ? { recipe } : {}),
-        ...(isStoredBarcode(f.barcode) ? { barcode: f.barcode } : {}) };
+        ...(isStoredBarcode(f.barcode) ? { barcode: f.barcode } : {}), ...(isCopyOrigin(f.copiedFrom) ? { copiedFrom: f.copiedFrom } : {}) };
     });
 }

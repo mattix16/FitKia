@@ -1,5 +1,5 @@
 // main.js COORDINA: collega i pezzi, non conosce i dettagli. Ordine di avvio in init().
-import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, getDayLog, isViewingToday, refreshAdaptiveTdee } from './store.js';
+import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, connectPhotos, getDayLog, isViewingToday, settleViewedDay, refreshAdaptiveTdee } from './store.js';
 import { defaultMealId, firstEmptyMealId, todayKey } from './log.js';
 import { mountOnboarding } from './ui/onboarding.js';
 import { mountDashboard, renderDashboard } from './ui/dashboard.js';
@@ -13,11 +13,15 @@ import { mountSupplements, renderSupplements } from './ui/supplements.js';
 import { viewFromHash, backAction, settingsSectionFromHash } from './router.js';
 import { renderSettingsNav } from './ui/settingsNav.js';
 import { mountMeals } from './ui/meals.js';
-import { mountFoodPanel, openFoodPanel, openFoodPanelOn, foodPanelBack } from './ui/foodPanel.js';
+import { mountFoodPanel, openFoodPanel, openFoodPanelOn } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
+import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountPlans } from './ui/plans.js';
+import { mountExercise } from './ui/exercise.js';
 import { mountJournal } from './ui/journal.js';
 import { applyAppearance } from './ui/appearance.js';
+import { mountStreak, renderStreak, syncStreak } from './ui/streak.js';
 import { requestPersistence } from './storage.js';
 import { onHardwareBack, onReminderTap } from './native.js';
 import { MEALS } from './config.js';
@@ -52,6 +56,7 @@ function render(state) {
   shownSection = section;
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
+  renderStreak(state);
   renderWater(state);                                    // finestre Acqua e Integratori: si aprono dalla Home, ma restano aggiornate anche se aperte
   renderSupplements(state);
   if (state.view === 'diary') renderDiary(state);
@@ -91,7 +96,10 @@ function init() {
   mountOnboarding($('onboarding-form'), createProfile);  // 2. collega gli eventi (una volta): l'onboarding salva anche il peso come prima pesata
   mountMeals($('meal-list'), openFoodPanel);
   mountJournal();
+  mountExercise();
+  mountPlans();
   mountDashboard(openFoodPanel);
+  mountStreak({ onAdd: () => { setViewedDay(null); openFoodPanel(defaultMealId()); } });   // la serie parla di oggi: anche il pasto va su oggi
   mountFoodPanel();
   mountSettings();
   mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
@@ -103,11 +111,10 @@ function init() {
   // Finestre semplici (Acqua, Integratori): si aprono da un pulsante con data-open-dialog="<id>", si chiudono con data-close-dialog o toccando fuori.
   document.addEventListener('click', event => {
     const opener = event.target.closest('[data-open-dialog]');
-    if (opener) { $(opener.dataset.openDialog)?.showModal(); return; }
+    if (opener) { const dialog = $(opener.dataset.openDialog); if (dialog) openSheet(dialog); return; }
     const closer = event.target.closest('[data-close-dialog]');
     if (closer) closer.closest('dialog')?.close();
   });
-  for (const id of ['water-dialog', 'supplements-dialog']) $(id).addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
   mountNotices();
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.
@@ -117,7 +124,7 @@ function init() {
   window.addEventListener('hashchange', () => syncView());
   // Android: il tasto "indietro" chiude la finestra aperta, poi torna a oggi / alla Home; dalla Home di oggi esce dall'app (nel browser non fa nulla).
   onHardwareBack(() => {
-    if (foodPanelBack()) return true;                    // nel foglio alimenti, dalla vista "Pasto" si torna ad aggiungere (poi si chiude)
+    if (sheetBack()) return true;                        // la finestra in cima: nel foglio alimenti prima si scarta ciò che è aperto (dalla vista «Pasto» si torna ad aggiungere), poi si chiude
     const dialog = document.querySelector('dialog[open]');
     const { view, viewedDay } = getState();
     const action = backAction({ hasOpenDialog: dialog !== null, view, viewedDay, section: settingsSectionFromHash(location.hash) });
@@ -131,7 +138,9 @@ function init() {
   // Tornando in primo piano si fa anche il backup automatico settimanale, se è ora (app Android; altrove non fa nulla).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    settleViewedDay();
     if (todayKey() !== shownDay) render(getState());
+    syncStreak(getState());
     refreshAdaptiveTdee();                                // fabbisogno adattivo: si aggiorna da solo una volta a settimana, se acceso
     runAutoBackup();
   });
@@ -139,14 +148,17 @@ function init() {
   onReminderTap(extra => {
     if (!getState().profile) return;
     setViewedDay(null);
-    location.hash = '#home';
+    goFromSheet('#home');
     if (extra.kind === 'meal' && MEALS.some(meal => meal.id === extra.meal)) openFoodPanel(extra.meal);
   });
   syncView(false);                                                            // vista iniziale dall'indirizzo (senza animazione)
   subscribe(render);                                                          // 3. ogni cambio di stato -> render
   subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
+  subscribe(syncStreak);                                                      //    la serie: registro dei Recuperi e accensione della fiamma
   render(getState());                                                         // 4. primo render
+  syncStreak(getState());
   syncReminders();
+  connectPhotos();                                                            // archivio delle foto (IndexedDB), in background
   runAutoBackup();                                                            // backup automatico settimanale, se acceso e se è ora (in background)
   registerServiceWorker();
   // Chiede al browser di non cancellare i dati quando serve spazio. In background, solo con dati da proteggere (un profilo);

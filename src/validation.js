@@ -1,18 +1,25 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD } from './config.js';
-import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD, MACRO_KEYS, MEASURES, EXERCISE } from './config.js';
+import { manualKcalOf, isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
-import { scaleEntry, isQuickEntry } from './log.js';
+import { scaleEntry, isQuickEntry, missingField } from './log.js';
 import { sameBarcode } from './customFood.js';
+import { isCopyOrigin } from './data/foodSource.js';
 
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
 import { cleanNutrientGoals } from './nutrientGoals.js';
 import { normalizeAdaptiveTdee } from './adaptiveTdee.js';
+import { normalizeMacroGoals } from './macroGoals.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
+import { formatInt } from './numbers.js';
 import { unitField } from './units.js';
+import { normalizeStreakMeta } from './streak.js';
+import { normalizeMeasures } from './measures.js';
+import { cleanExercise } from './exercise.js';
+import { normalizePlans } from './plans.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -316,18 +323,18 @@ export function validateQuickAdd(raw) {
   const typedKcal = String(raw.kcal ?? '').trim();
   const kcal = Math.round(parseNumber(typedKcal));
   if (typedKcal === '') errors.kcal = 'Scrivi le kcal.';
-  else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatLimit(QUICK_ADD.kcalMax)}.`;
-  const macros = {};
-  for (const key of ['protein', 'carbs', 'fat']) {
+  else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatInt(QUICK_ADD.kcalMax)}.`;
+  const macros = {}, missing = [];                       // un macro lasciato vuoto non è «0 g»: si segna che non lo sappiamo
+  for (const key of MACRO_KEYS) {
     const typed = String(raw[key] ?? '').trim();
+    if (typed === '') missing.push(key);
     const value = typed === '' ? 0 : roundTo(parseNumber(typed), 1);
     if (!inRange(value, { min: 0, max: QUICK_ADD.macroMax })) errors[key] = `Da 0 a ${QUICK_ADD.macroMax} g.`;
     macros[key] = value;
   }
   const ok = Object.keys(errors).length === 0;
-  return { ok, errors, value: ok ? { name, kcal, ...macros } : null };
+  return { ok, errors, value: ok ? { name, kcal, ...macros, missing } : null };
 }
-const formatLimit = n => n.toLocaleString('it-IT');
 
 /** Nome di un pasto preferito: ripulito, non vuoto, non troppo lungo, senza doppioni; il pasto non deve essere vuoto. */
 export function validateFavoriteName(raw, existingNames = [], itemCount = 0) {
@@ -405,7 +412,7 @@ function cleanEntry(e, withId = true) {
   const extended = cleanExtended(e, MAX_ENTRY_MACRO);
   if (extended === null) return null;
   if (e.unit != null && e.unit !== 'g' && e.unit !== 'ml') return null;   // l'unità (2026-12-08) è facoltativa: assente = grammi
-  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true } : {}), name: e.name, grams: e.grams, ...unitField(e), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
+  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true, ...missingField(e.missing) } : {}), name: e.name, grams: e.grams, ...unitField(e), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
   return withId ? { id: e.id, ...clean } : clean;
 }
 
@@ -422,7 +429,11 @@ function cleanProfile(raw) {
   // Obiettivi dei nutrienti: facoltativi (i backup di prima non li hanno); se ci sono devono essere tutti validi, come il resto del file.
   // Fabbisogno adattivo (v1.1): facoltativo; se il campo è rovinato si lascia fuori (= spento, si usa la formula) invece di rifiutare tutto il backup.
   const adaptive = normalizeAdaptiveTdee(raw.adaptiveTdee);
-  const value = adaptive ? { ...result.value, adaptiveTdee: adaptive } : result.value;
+  // Obiettivo a mano e macro personalizzati (schema 4): stessa regola, rovinati = si usa il valore calcolato e il default.
+  const manualKcal = manualKcalOf(raw);
+  const macroGoals = normalizeMacroGoals(raw.macroGoals);
+  const value = { ...result.value, ...(adaptive ? { adaptiveTdee: adaptive } : {}), ...(manualKcal !== null ? { manualKcal } : {}), ...(macroGoals ? { macroGoals } : {}),
+    ...(raw.exerciseToGoal === true ? { exerciseToGoal: true } : {}) };
   if (raw.nutrientGoals === undefined) return { value };
   const nutrientGoals = cleanNutrientGoals(raw.nutrientGoals);
   return nutrientGoals ? { value: { ...value, nutrientGoals } } : { error: 'Gli obiettivi dei nutrienti nel profilo non sono validi.' };
@@ -445,6 +456,12 @@ function cleanLogs(raw = {}) {
     }
   }
   return { value: logs };
+}
+
+/** I pasti pianificati (1.2) hanno la forma del diario: stessi controlli. */
+function cleanPlans(raw) {
+  const { error, value } = cleanLogs(raw);
+  return error ? { error: 'Pasti pianificati: valori non validi.' } : { value: normalizePlans(value) };
 }
 
 function cleanHabits(raw = {}) {
@@ -511,6 +528,7 @@ function cleanCustomFoods(raw = []) {
       if (!isBarcodeText(f.barcode)) return null;
       clean.barcode = f.barcode;
     }
+    if (isCopyOrigin(f.copiedFrom)) clean.copiedFrom = f.copiedFrom;   // l'origine di una copia (1.2): un'etichetta, se è rovinata si perde solo quella
     // Porzioni e ricetta (Fase 3) sono facoltative: assenti o null = l'alimento non le ha; presenti ma rovinate = file da rifiutare, come ogni altro valore.
     if (f.portions != null) {
       const portions = cleanPortions(f.portions);
@@ -556,6 +574,29 @@ function cleanJournal(raw = {}) {
   return { value: journal };
 }
 
+/** Le misure del corpo (1.2): come il peso, tutto o niente. Un giorno senza nessuna misura valida, o una misura fuori limite, rende il file non valido. */
+function cleanMeasures(raw = []) {
+  const error = { error: 'Misure del corpo: valori non validi.' };
+  if (!Array.isArray(raw) || raw.length > BACKUP.maxWeights) return error;
+  const clean = normalizeMeasures(raw);
+  const count = list => list.reduce((sum, item) => sum + MEASURES.filter(({ id }) => item?.[id] != null).length, 0);
+  return clean.length === raw.length && count(clean) === count(raw) ? { value: clean } : error;
+}
+
+/** Le attività (1.2): tutto o niente, come il diario. */
+function cleanExercises(raw = {}) {
+  const error = { error: 'Attività: valori non validi.' };
+  if (!isPlainObject(raw) || Object.keys(raw).length > BACKUP.maxDays) return error;
+  const clean = {};
+  for (const [date, list] of Object.entries(raw)) {
+    if (!isDateKey(date) || !Array.isArray(list) || list.length > EXERCISE.maxPerDay) return error;
+    const items = list.map(cleanExercise);
+    if (items.includes(null)) return error;
+    if (items.length > 0) clean[date] = items;
+  }
+  return { value: clean };
+}
+
 /** Foto delle etichette (assenti nei backup di prima: {}). Solo per alimenti tuoi presenti nel file; una foto rovinata fa fallire la sezione. */
 function cleanLabelPhotos(raw = {}, customFoods = []) {
   const error = { error: 'Le foto delle etichette non sono valide.' };
@@ -590,6 +631,10 @@ export function validateBackup(raw) {
     customFoods: cleanCustomFoods(data.customFoods),
     favorites: cleanFavorites(data.favorites),
     journal: cleanJournal(data.journal),
+    measures: cleanMeasures(data.measures),
+    exercises: cleanExercises(data.exercises),
+    plans: cleanPlans(data.plans),
+    streak: { value: normalizeStreakMeta(data.streak) },   // promemoria della serie: assenti o rovinati = da capo, mai un motivo per rifiutare il file
   };
   sections.labelPhotos = cleanLabelPhotos(data.labelPhotos, sections.customFoods.value ?? []);
   const errors = Object.fromEntries(Object.entries(sections).filter(([, s]) => s.error).map(([key, s]) => [key, s.error]));

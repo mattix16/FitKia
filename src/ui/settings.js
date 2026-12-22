@@ -1,19 +1,25 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
+import { forgetProgressPhotos } from './progressPhotos.js';
+import { renderStorageInfo } from './storageInfo.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE } from '../config.js';
-import { dailyEnergyDelta, effectiveWeeklyRateKg, calculateTargets, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
+import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
 import { estimateTdee } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
 import { buildBackup, backupFileName, describeBackup } from '../backup.js';
-import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn } from '../store.js';
+import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
-import { showUndo } from './toast.js';
+import { mountManualKcal, renderManualKcal } from './manualKcal.js';
+import { mountMacroGoals, renderMacroGoals } from './macroGoals.js';
+import { manualKcalWarning } from '../targets.js';
+import { showUndo, showMessage } from './toast.js';
+import { openSheet, goFromSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
@@ -31,7 +37,7 @@ function downloadJson(filename, data) {
 }
 
 /** Il testo di conferma dopo un backup: nel browser il file si scarica; nell'app Android si condivide (menu "Condividi"). */
-export const backupDoneMessage = name => (isNativeApp() ? `Backup condiviso: ${name}` : `Backup scaricato: ${name}`);
+export const backupDoneMessage = name => `${isNativeApp() ? 'Backup condiviso' : 'Backup scaricato'}: ${name}${getState().photos.labelsUnreachable ? ' · senza le foto delle etichette' : ''}`;
 export const BACKUP_FAILED_MESSAGE = 'Non sono riuscito a creare il backup. Riprova.';
 
 /** Crea il backup e ricorda quando (meta.lastBackupAt: il promemoria si basa su questa data).
@@ -41,6 +47,7 @@ export const BACKUP_FAILED_MESSAGE = 'Non sono riuscito a creare il backup. Ripr
  *  La usano anche gli avvisi (ui/notices.js): funziona anche se il salvataggio su disco non riesce, perché esporta lo stato in memoria. */
 export async function exportBackup() {
   const name = backupFileName();
+  await photosReady();                                   // le foto delle etichette arrivano da IndexedDB un attimo dopo l'avvio
   const backup = buildBackup(getState());
   if (isNativeApp()) {
     if (await shareTextFile(name, JSON.stringify(backup, null, 2)) === 'canceled') return null;
@@ -108,7 +115,7 @@ export function nutrientGoalFieldsMarkup() {
 function renderNutrientGoals(profile) {
   const form = $('nutrient-goals-form');
   const choices = normalizeNutrientGoals(profile.nutrientGoals);
-  const kcalGoal = calculateTargets(profile)[profile.goal];
+  const kcalGoal = effectiveKcal(profile);
   for (const spec of NUTRIENT_GOALS) {
     const choice = choices[spec.key];
     const grams = referenceGrams(spec, kcalGoal);
@@ -162,12 +169,14 @@ export function askRestore(text) {
   pendingRestore = value;
   $('import-date').textContent = value.exportedAt ? `Backup del ${exportedAtFmt.format(new Date(value.exportedAt))}` : '';
   $('import-summary').textContent = describeBackup(value); // textContent: il nome nel file non diventa mai HTML
-  $('import-dialog').showModal();
+  openSheet($('import-dialog'));
 }
 
 export function mountSettings() {
   mountAppearance();
   mountExport();
+  mountManualKcal($('settings-manual-kcal'));
+  mountMacroGoals();
   // --- obiettivi dei nutrienti: righe disegnate una volta; la casella «Segui» accende o spegne il campo dei grammi
   const nutrientForm = $('nutrient-goals-form');
   $('nutrient-goals-fields').innerHTML = nutrientGoalFieldsMarkup();
@@ -213,12 +222,21 @@ export function mountSettings() {
     const { ok, value } = validateGoalSettings(Object.fromEntries(new FormData(goalForm)));
     if (!ok) { $('goal-preview').textContent = ''; return; }
     const profile = { ...getState().profile, ...value };
+    if (manualKcalOf(profile) !== null) {                  // con un obiettivo scritto a mano cambia solo il valore calcolato
+      $('goal-preview').textContent = `Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`;
+      return;
+    }
     const pace = value.goal === 'maintain' ? '' : ` · circa ${formatRate(effectiveWeeklyRateKg(profile))} kg a settimana`;
     $('goal-preview').textContent = `Con queste scelte: ${describeTargets(profile)}${pace}`;
   });
 
   // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
-  $('adaptive-tdee-on').addEventListener('change', event => setAdaptiveTdeeOn(event.target.checked));
+  $('exercise-to-goal').addEventListener('change', event => setExerciseToGoal(event.target.checked));
+  $('adaptive-tdee-on').addEventListener('change', event => {
+    const hadManual = manualKcalOf(getState().profile) !== null;
+    setAdaptiveTdeeOn(event.target.checked);
+    if (event.target.checked && hadManual) flashStatus($('adaptive-tdee-notice'), 'Ho tolto il tuo obiettivo: ora conta il fabbisogno adattivo.', 6000);
+  });
 
   // --- dati personali: validati con le STESSE regole dell'onboarding
   const personalForm = $('personal-form');
@@ -230,7 +248,8 @@ export function mountSettings() {
     showFieldErrors(personalForm, errors);
     if (!ok) return;
     const weightLogged = savePersonalData(value);          // i target si ricalcolano; se il peso è cambiato registra anche la pesata
-    flashStatus($('personal-status'), weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓');
+    const warning = manualKcalWarning(getState().profile);  // solo se il nuovo metabolismo basale ha superato l'obiettivo scritto a mano
+    flashStatus($('personal-status'), [weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓', warning].filter(Boolean).join('. '), warning ? 8000 : 2500);
   });
 
   // --- import: FileReader -> validateBackup (Result Pattern) -> conferma -> restoreAll SOLO se ok === true
@@ -269,26 +288,27 @@ export function mountSettings() {
       flashStatus($('import-status'), BACKUP_FAILED_MESSAGE, 4000);
     }
   });
-  $('delete-button').addEventListener('click', () => $('delete-dialog').showModal());
+  $('delete-button').addEventListener('click', () => openSheet($('delete-dialog')));
 
   // --- informativa sulla privacy: privacy.html (la stessa pagina pubblicata per il Play Store) in una finestra, così «indietro» la chiude
   $('privacy-button').addEventListener('click', () => {
     const frame = $('privacy-frame');
     if (!frame.getAttribute('src')) frame.setAttribute('src', 'privacy.html');   // caricata solo la prima volta che serve
-    $('privacy-dialog').showModal();
+    openSheet($('privacy-dialog'));
   });
   $('privacy-close').addEventListener('click', () => $('privacy-dialog').close());
   $('delete-cancel').addEventListener('click', () => $('delete-dialog').close());
   $('delete-confirm').addEventListener('click', () => {
-    resetAll();
+    forgetProgressPhotos();
+    resetAll().then(ok => { if (!ok) showMessage($('app-toast'), 'Dati eliminati. L\'archivio delle foto ora non risponde: se ce ne sono, si cancellano alla prossima apertura.', 8000); });   // anche le foto (etichette e progressi) in IndexedDB
     removeBackupCopies();                                  // in Android anche le copie dei backup rimaste nella cache (best effort, in background)
-    $('delete-dialog').close();
-    location.hash = '';                                    // torna alla home (e quindi all'onboarding)
+    goFromSheet('');                                       // chiude la conferma e torna alla home (e quindi all'onboarding)
   });
 }
 
 /** Riallinea i form ai valori salvati. */
 export function renderSettings(state) {
+  renderStorageInfo(state);
   const { profile } = state;
   $('last-backup').textContent = state.meta.lastBackupAt
     ? `Ultimo backup: ${lastBackupFmt.format(new Date(state.meta.lastBackupAt))}`
@@ -299,6 +319,11 @@ export function renderSettings(state) {
   $('goal-form').elements.targetWeightKg.value = profile.targetWeightKg ?? '';
   showRateField();
   $('goal-current').textContent = describeTargets(profile);
+  renderManualKcal($('settings-manual-kcal'), profile);
+  renderMacroGoals(profile);
+  $('exercise-to-goal').checked = profile.exerciseToGoal === true;
+  $('exercise-to-goal-paused').textContent = profile.exerciseToGoal === true && profile.adaptiveTdee?.on === true
+    ? 'In pausa: con il fabbisogno adattivo le kcal delle attività sono già nel conto, sommarle le conterebbe due volte.' : '';
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
   $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));

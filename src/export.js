@@ -1,17 +1,20 @@
 // Esportazione del diario per il nutrizionista: CSV (per Excel) e PDF (da leggere). Logica PURA: riceve lo stato e restituisce il contenuto del file.
 // Scaricare o condividere il file è compito della UI (ui/export.js). Nessuna rete: tutto si genera sul dispositivo.
-import { MEALS, EXTENDED_NUTRIENTS, EXPORT_RANGES } from './config.js';
-import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, isQuickEntry } from './log.js';
-import { calculateTargets, calculateMacroTargets, roundTo } from './nutrition.js';
+import { MEALS, EXTENDED_NUTRIENTS, EXPORT_RANGES, MEASURES } from './config.js';
+import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, isQuickEntry, unknownMacros } from './log.js';
+import { effectiveKcal, roundTo } from './nutrition.js';
+import { macroTargets } from './macroGoals.js';
 import { journalOn, moodLabel } from './journal.js';
+import { measuresOn } from './measures.js';
+import { exercisesOn, burnedOn } from './exercise.js';
 import { PdfDocument } from './pdf.js';
+import { formatInt } from './numbers.js';
 import { unitOf } from './units.js';
 
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 const longDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortDate = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
 const plainDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
-const int = new Intl.NumberFormat('it-IT');
 const one = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -21,9 +24,9 @@ const dayEntries = day => MEALS.flatMap(meal => day[meal.id] ?? []);
 
 /**
  * I giorni da esportare, dal più vecchio: quelli del periodo (`days` giorni di calendario fino a `today` compreso; null = tutto) che hanno almeno
- * un dato (un alimento, una nota o un umore, acqua o una pesata). Un giorno vuoto non serve al nutrizionista.
+ * un dato (un alimento, una nota o un umore, acqua, una pesata, una misura o un'attività). Un giorno vuoto non serve al nutrizionista.
  */
-export function exportDays({ logs, habits, journal = {} }, rangeId, today = todayKey()) {
+export function exportDays({ logs, habits, journal = {}, measures = [], exercises = {} }, rangeId, today = todayKey()) {
   const range = EXPORT_RANGES.find(r => r.id === rangeId) ?? EXPORT_RANGES[0];
   const from = range.days === null ? '0000-00-00' : shiftDayKey(today, 1 - range.days);
   const dates = new Set([
@@ -31,6 +34,8 @@ export function exportDays({ logs, habits, journal = {} }, rangeId, today = toda
     ...Object.keys(journal),
     ...Object.entries(habits.water).filter(([, ml]) => ml > 0).map(([date]) => date),
     ...habits.weight.map(entry => entry.date),
+    ...measures.map(item => item.date),
+    ...Object.keys(exercises),
   ]);
   return [...dates].filter(date => date >= from && date <= today).sort();
 }
@@ -52,7 +57,8 @@ export function csvCell(value) {
 }
 
 export const CSV_COLUMNS = ['Data', 'Tipo', 'Pasto', 'Alimento', 'Quantità', 'Unità', 'kcal', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)',
-  ...EXTENDED_NUTRIENTS.map(n => `${n.label} (g)`), 'Acqua (ml)', 'Peso (kg)', 'Umore', 'Note'];
+  ...EXTENDED_NUTRIENTS.map(n => `${n.label} (g)`), 'Acqua (ml)', 'Peso (kg)', 'Umore', 'Note',
+  ...MEASURES.map(measure => `${measure.label} (cm)`), 'Attività (kcal)', 'Attività'];          // le colonne nuove si aggiungono in fondo: i fogli già fatti restano a posto
 
 const extendedCells = source => EXTENDED_NUTRIENTS.map(({ key, decimals }) => csvNumber(source[key], decimals));
 
@@ -68,22 +74,27 @@ export function buildCsv(state, dates) {
     for (const meal of MEALS) {
       for (const entry of day[meal.id] ?? []) {
         rows.push([shownDate, 'Alimento', meal.label, entry.name, ...(isQuickEntry(entry) ? ['', ''] : [csvNumber(entry.grams), unitOf(entry)]),   // aggiunta rapida: niente quantità (i grammi salvati sono finti)
-          csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
-          csvNumber(entry.fat), ...extendedCells(entry), '', '', '', '']);
+          csvNumber(entry.kcal, 0), ...['protein', 'carbs', 'fat'].map(key => (unknownMacros(entry).includes(key) ? '' : csvNumber(entry[key]))), ...extendedCells(entry), '', '', '', '', ...MEASURES.map(() => ''), '', '']);
       }
     }
     const totals = dayTotals(day);
     const extended = sumExtended(dayEntries(day));
     const { note, mood } = journalOn(state.journal ?? {}, date);
     const water = waterOn(state.habits, date);
+    const measured = measuresOn(state.measures ?? [], date);
+    const done = exercisesOn(state.exercises, date);
     rows.push([shownDate, 'Totale giorno', '', '', '', '', csvNumber(totals.kcal, 0), csvNumber(totals.protein), csvNumber(totals.carbs), csvNumber(totals.fat),
       ...EXTENDED_NUTRIENTS.map(({ key, decimals }) => (extended[key].knownCount > 0 ? csvNumber(extended[key].value, decimals) : '')),
-      water > 0 ? String(water) : '', csvNumber(weightOn(state.habits, date)), moodLabel(mood), note]);
+      water > 0 ? String(water) : '', csvNumber(weightOn(state.habits, date)), moodLabel(mood), note, ...MEASURES.map(({ id }) => csvNumber(measured[id])),
+      ...(done.length > 0 ? [csvNumber(burnedOn(state.exercises, date), 0), done.map(item => item.name).join(', ')] : ['', ''])]);
   }
   return `\ufeff${rows.map(row => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
 }
 
 // ---------------------------------------------------------------- PDF
+
+/** Un macro di una voce: «—» se «Solo calorie» non lo dice. */
+const macroText = (entry, key) => (unknownMacros(entry).includes(key) ? '—' : one.format(entry[key]));
 
 /** La media di kcal e macro sui giorni CON alimenti (un giorno senza nulla registrato non è un giorno a 0 kcal). null se non ce n'è nessuno. */
 export function averageTotals(state, dates) {
@@ -104,14 +115,14 @@ export function describePeriod(dates) {
 export function buildPdf(state, dates, now = new Date()) {
   const { profile, habits } = state;
   const journal = state.journal ?? {};
-  const goal = calculateTargets(profile)[profile.goal];
-  const macros = calculateMacroTargets(goal, profile.weightKg);
+  const goal = effectiveKcal(profile);
+  const macros = macroTargets(profile, goal);
   const doc = new PdfDocument({ title: `Diario alimentare di ${profile.name}`, footer: `Fitkia · ${profile.name}` });
 
   doc.text(`Diario alimentare di ${profile.name}`, { size: 18, bold: true });
   doc.gap(2);
   doc.text(`${capitalize(describePeriod(dates))} · ${dates.length} ${dates.length === 1 ? 'giorno' : 'giorni'} con dati`, { size: 10, color: [90, 90, 100] });
-  doc.text(`Obiettivo giornaliero: ${int.format(goal)} kcal · Proteine ${macros.protein} g · Carboidrati ${macros.carbs} g · Grassi ${macros.fat} g`, { size: 10, color: [90, 90, 100] });
+  doc.text(`Obiettivo giornaliero: ${formatInt(goal)} kcal · Proteine ${macros.protein} g · Carboidrati ${macros.carbs} g · Grassi ${macros.fat} g`, { size: 10, color: [90, 90, 100] });
   doc.text(`Creato con Fitkia il ${plainDate.format(now)}. I valori sono stime calcolate dagli alimenti registrati.`, { size: 8, color: [120, 120, 128] });
   doc.gap(10);
 
@@ -123,12 +134,12 @@ export function buildPdf(state, dates, now = new Date()) {
     const hasFood = dayEntries(state.logs[date] ?? emptyDay()).length > 0;
     const water = waterOn(habits, date);
     const weight = weightOn(habits, date);
-    return [capitalize(shortDate.format(parseKey(date))), hasFood ? int.format(totals.kcal) : '—', hasFood ? one.format(totals.protein) : '—',
-      hasFood ? one.format(totals.carbs) : '—', hasFood ? one.format(totals.fat) : '—', water > 0 ? `${int.format(water)} ml` : '—',
+    return [capitalize(shortDate.format(parseKey(date))), hasFood ? formatInt(totals.kcal) : '—', hasFood ? one.format(totals.protein) : '—',
+      hasFood ? one.format(totals.carbs) : '—', hasFood ? one.format(totals.fat) : '—', water > 0 ? `${formatInt(water)} ml` : '—',
       weight !== null ? `${one.format(weight)} kg` : '—', moodLabel(journalOn(journal, date).mood) || '—'];
   });
   if (average) {
-    summaryRows.push({ bold: true, cells: [`Media (${average.count} ${average.count === 1 ? 'giorno' : 'giorni'})`, int.format(Math.round(average.kcal)),
+    summaryRows.push({ bold: true, cells: [`Media (${average.count} ${average.count === 1 ? 'giorno' : 'giorni'})`, formatInt(Math.round(average.kcal)),
       one.format(average.protein), one.format(average.carbs), one.format(average.fat), '', '', ''] });
   }
   doc.table([
@@ -145,21 +156,24 @@ export function buildPdf(state, dates, now = new Date()) {
     doc.gap(8);
     doc.ensure(60);                                                  // il titolo del giorno non resta da solo in fondo alla pagina
     doc.rule();
-    doc.text(`${capitalize(longDate.format(parseKey(date)))} · ${int.format(dayTotals(day).kcal)} kcal`, { size: 11, bold: true });
+    doc.text(`${capitalize(longDate.format(parseKey(date)))} · ${formatInt(dayTotals(day).kcal)} kcal`, { size: 11, bold: true });
     for (const meal of MEALS) {
       const entries = day[meal.id] ?? [];
       if (entries.length === 0) continue;
       doc.gap(2);
       doc.ensure(12 * Math.min(entries.length + 1, 4));             // il nome del pasto non resta da solo in fondo alla pagina
-      doc.text(`${meal.label} · ${int.format(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
+      doc.text(`${meal.label} · ${formatInt(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
       for (const entry of entries) {
-        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${int.format(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
+        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${formatInt(entry.kcal)} kcal · P ${macroText(entry, 'protein')} · C ${macroText(entry, 'carbs')} · G ${macroText(entry, 'fat')}`,
           { size: 9, x: 18 });
       }
     }
+    const measured = measuresOn(state.measures ?? [], date);
     const extras = [
-      waterOn(habits, date) > 0 ? `Acqua ${int.format(waterOn(habits, date))} ml` : '',
+      waterOn(habits, date) > 0 ? `Acqua ${formatInt(waterOn(habits, date))} ml` : '',
       weightOn(habits, date) !== null ? `Peso ${one.format(weightOn(habits, date))} kg` : '',
+      ...MEASURES.filter(({ id }) => measured[id] !== undefined).map(({ id, label }) => `${label} ${one.format(measured[id])} cm`),
+      ...exercisesOn(state.exercises, date).map(item => `Attività: ${item.name} ${formatInt(item.kcal)} kcal`),
       mood !== null ? `Umore: ${moodLabel(mood)}` : '',
     ].filter(Boolean);
     if (extras.length) { doc.gap(2); doc.text(extras.join(' · '), { size: 9, x: 8, color: [70, 70, 80] }); }

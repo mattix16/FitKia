@@ -69,7 +69,7 @@ test('statsBodyMarkup: medie, macro e peso con il confronto «sulla settimana pr
   const summary = periodSummary(logs, weights, periodBounds('week', TODAY), 2000, TODAY);
   const previous = periodSummary(logs, weights, periodBounds('week', TODAY, -1), 2000, TODAY);
   const text = plain(statsBodyMarkup({ kind: 'week', summary, previous, goalKcal: 2000 }));
-  assert.match(text, /Media calorie 1800 kcal −200 kcal sulla settimana prima/);
+  assert.match(text, /Media calorie 1.800 kcal −200 kcal sulla settimana prima/);
   assert.match(text, /Macro, media al giorno ± sulla settimana prima/);
   assert.match(text, /Proteine 100 g \+10 g/);
   assert.match(text, /Grassi 60 g −10 g/);
@@ -88,7 +88,7 @@ test('statsBodyMarkup: periodo vuoto -> una frase, nessuna media inventata; il m
   assert.match(text, /Registra i pasti di almeno un giorno intero .* Registra i pasti di oggi/);       // cosa fare, e il pulsante per farlo
   assert.match(statsBodyMarkup({ kind: 'month', summary: empty, previous: empty, goalKcal: 2000 }), /<a href="#home" data-stats-empty-action/);
   assert.equal(/Media calorie|(^|\s)0 kcal/.test(text), false);
-  assert.match(text, /— Media al giorno · obiettivo 2000 kcal/);
+  assert.match(text, /— Media al giorno · obiettivo 2.000 kcal/);
   const logs = { '2026-11-10': dayWith(entry(1800)), '2026-10-10': dayWith(entry(1900)) };
   const nov = periodSummary(logs, [], periodBounds('month', TODAY, -1), 2000, TODAY);
   const oct = periodSummary(logs, [], periodBounds('month', TODAY, -2), 2000, TODAY);
@@ -103,13 +103,13 @@ test('kcalColumnsMarkup: un pulsante per giorno passato (con il valore a parole)
   assert.equal((markup.match(/class="kcal-bar[^"]*bg-danger/g) ?? []).length, 1);
   assert.equal((markup.match(/<button/g) ?? []).length, 7);                           // domenica = oggi: anche oggi si tocca
   assert.equal((markup.match(/tabindex="0"/g) ?? []).length, 1);
-  assert.match(markup, /aria-label="lunedì 30 nov: 2200 kcal, 200 kcal sopra l'obiettivo"/);
-  assert.match(markup, /aria-label="martedì 1 dic: 1500 kcal, 500 kcal sotto l'obiettivo"/);
-  assert.match(markup, /aria-label="mercoledì 2 dic: 1900 kcal, nel target \(−100 kcal\)"/);
+  assert.match(markup, /aria-label="lunedì 30 nov: 2.200 kcal, 200 kcal sopra l'obiettivo"/);
+  assert.match(markup, /aria-label="martedì 1 dic: 1.500 kcal, 500 kcal sotto l'obiettivo"/);
+  assert.match(markup, /aria-label="mercoledì 2 dic: 1.900 kcal, nel target \(−100 kcal\)"/);
   assert.match(markup, /aria-label="giovedì 3 dic: niente registrato"/);
-  assert.match(plain(markup), /^1867 kcal Media al giorno · obiettivo 2000 kcal/);   // nessun giorno scelto: la media
+  assert.match(plain(markup), /^1.867 kcal Media al giorno · obiettivo 2.000 kcal/);   // nessun giorno scelto: la media
   const chosen = kcalColumnsMarkup(days, 2000, 'week', { avgKcal: 1867, selected: '2026-12-01' });
-  assert.match(plain(chosen), /^1500 kcal martedì 1 dic · 500 kcal sotto l'obiettivo/);
+  assert.match(plain(chosen), /^1.500 kcal martedì 1 dic · 500 kcal sotto l'obiettivo/);
   assert.match(chosen, /data-kcal-day="2026-12-01" aria-label="[^"]*" aria-pressed="true" tabindex="0"/);
   const month = periodSummary({}, [], periodBounds('month', '2026-12-10'), 2000, '2026-12-10').days;
   const monthMarkup = kcalColumnsMarkup(month, 2000, 'month');
@@ -135,10 +135,10 @@ test('kcalChart: la scala si allarga se un giorno supera il 130%; fascia del tar
 });
 
 test('kcalDayText e kcalReadoutMarkup: oggi «in corso», un giorno vuoto non è 0 kcal, senza medie un trattino', () => {
-  assert.deepEqual(kcalDayText({ date: '2026-12-06', state: 'today', kcal: 450 }, 2000), { value: '450', note: 'Oggi · in corso, 1550 kcal rimanenti' });
+  assert.deepEqual(kcalDayText({ date: '2026-12-06', state: 'today', kcal: 450 }, 2000), { value: '450', note: 'Oggi · in corso, 1.550 kcal rimanenti' });
   assert.deepEqual(kcalDayText({ date: '2026-12-04', state: 'empty', kcal: 0 }, 2000), { value: '—', note: 'venerdì 4 dic · niente registrato' });
   assert.equal(kcalDayText({ date: '2026-12-03', state: 'complete', kcal: 2000 }, 2000).note, 'giovedì 3 dic · nel target (pari)');
-  assert.equal(plain(kcalReadoutMarkup(null, 2000, null)), '— Media al giorno · obiettivo 2000 kcal');
+  assert.equal(plain(kcalReadoutMarkup(null, 2000, null)), '— Media al giorno · obiettivo 2.000 kcal');
 });
 
 test('macroAveragesMarkup: barra sull\'obiettivo del giorno, mai rossa (è una media); senza confronto niente «differenze»', () => {

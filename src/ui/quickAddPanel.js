@@ -4,7 +4,7 @@
 // Come ui/favoritePanel.js vive dentro il foglio: ui/foodPanel.js le apre e riceve `onDone`. Le regole sono pure (validateQuickAdd, mealSources); qui c'è il DOM,
 // più le righe (copySourceMarkup) che si provano senza DOM.
 import { MEALS, QUICK_ADD, COPY_SOURCE_DAYS, COPY_SOURCES_SHOWN } from '../config.js';
-import { mealSources, shiftDayKey, todayKey } from '../log.js';
+import { mealSources, shiftDayKey, todayKey, unknownMacros, missingField } from '../log.js';
 import { validateQuickAdd } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
 import { formatFoodCount, formatInt, formatWeekdayDate } from './format.js';
@@ -32,7 +32,8 @@ export function openQuickAdd(entry = null) {
   form.reset();
   if (entry) {
     form.elements.kcal.value = entry.kcal;
-    for (const key of ['protein', 'carbs', 'fat']) form.elements[key].value = entry[key] > 0 ? entry[key] : '';
+    const unknown = unknownMacros(entry);
+    for (const key of ['protein', 'carbs', 'fat']) form.elements[key].value = unknown.includes(key) ? '' : entry[key];   // uno zero scritto resta «0», un macro non specificato resta vuoto
     form.elements.name.value = entry.name === QUICK_ADD.defaultName ? '' : entry.name;
   }
   showFieldErrors(form, {});
@@ -51,7 +52,8 @@ function submitQuick(event) {
   const date = hooks.date();                            // fissati ORA: l'annulla agisce su quel giorno e quel pasto
   if (quickEditing) {
     const previous = quickEditing;
-    replaceEntry(mealId, { ...previous, ...value }, date);
+    const { missing, ...next } = { ...previous, ...value };
+    replaceEntry(mealId, { ...next, ...missingField(missing) }, date);
     quickEditing = null;
     hooks.onDone({ message: `${value.name}: ${formatInt(value.kcal)} kcal`, undo: () => replaceEntry(mealId, previous, date), back: 'meal' });
     return;

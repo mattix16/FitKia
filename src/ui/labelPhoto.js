@@ -3,7 +3,7 @@ import { LABEL_PHOTO } from '../config.js';
 import { fitSize } from '../labelPhoto.js';
 
 /** Legge l'immagine rispettando la rotazione EXIF delle foto del telefono; dove createImageBitmap non c'è, passa da <img>. */
-async function decode(file) {
+export async function decode(file) {
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* sotto: <img> */ }
   }
