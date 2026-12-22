@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync, existsSync } from 'node:fs';
-import { HEADER_V2, COLUMNS_V2, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, formatDictionary, parseOverrides, tidyRows } from '../scripts/lib/dictionary.mjs';
+import { HEADER_V3, COLUMNS_V3, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, formatDictionary, parseOverrides, tidyRows } from '../scripts/lib/dictionary.mjs';
 import { nameKey, foldText } from '../src/data/searchText.js';
 import { EXTENDED_KEYS } from '../src/config.js';
 import { extendedMismatches, isPer100Amount } from '../src/nutrition.js';
@@ -17,11 +17,11 @@ const meta = JSON.parse(readFileSync(dataUrl('foods-it.meta.json'), 'utf8'));
 const MAX_BYTES = 16 * 1024 * 1024;            // il file viaggia nell'app (e nel precache): oltre questo peso va ripensato
 const asRow = ([code, name, brand, kcal, protein, carbs, fat, serving, flags]) => ({ code, name, brand, kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), serving: Number(serving), flags });
 
-test('foods-it.tsv: intestazione v2, tredici colonne per riga, un buon numero di prodotti, peso sotto il budget', () => {
-  assert.equal(lines[0], HEADER_V2);
-  assert.equal(COLUMNS_V2.length, 13);
+test('foods-it.tsv: intestazione v3, quattordici colonne per riga, un buon numero di prodotti, peso sotto il budget', () => {
+  assert.equal(lines[0], HEADER_V3);
+  assert.equal(COLUMNS_V3.length, 14);
   assert.ok(rows.length >= 20000, `solo ${rows.length} prodotti`);
-  assert.ok(rows.every(row => row.length === COLUMNS_V2.length), 'una riga non ha tredici colonne');
+  assert.ok(rows.every(row => row.length === COLUMNS_V3.length), 'una riga non ha quattordici colonne');
   assert.ok(statSync(dataUrl('foods-it.tsv')).size <= MAX_BYTES, 'il file supera il budget di peso');
 });
 
@@ -88,8 +88,8 @@ test('foods-it.tsv: in cima ci sono prodotti italiani (prefisso GS1 800-839), no
 });
 
 test('foods-it.meta.json: rapporto coerente con il file, fonte e licenza dichiarate', () => {
-  assert.equal(meta.format, HEADER_V2.slice(1));
-  assert.deepEqual(meta.columns, COLUMNS_V2);
+  assert.equal(meta.format, HEADER_V3.slice(1));
+  assert.deepEqual(meta.columns, COLUMNS_V3);
   assert.equal(meta.source.name, 'Open Food Facts');
   assert.match(meta.exportDate, /^\d{4}-\d{2}-\d{2}$/);
   assert.match(meta.license.name, /ODbL/);
@@ -133,7 +133,7 @@ test('LICENSE-OFF.md: dice da dove vengono i dati, con quale licenza e dove trov
   for (const needle of ['Open Food Facts', 'ODbL', 'opendatacommons.org', 'openfoodfacts.org']) assert.ok(licence.includes(needle), `manca "${needle}"`);
 });
 
-// Zuccheri, grassi saturi, fibre e sale (formato v2): presi da Open Food Facts per codice a barre (build:dictionary --enrich). La copertura si MISURA qui:
+// Zuccheri, grassi saturi, fibre e sale (dal formato v2): presi da Open Food Facts per codice a barre (build:dictionary --enrich). La copertura si MISURA qui:
 // se una rigenerazione la fa scendere sotto la soglia il test se ne accorge. Soglie sotto la copertura vera (dic 2026: zuccheri e saturi 98%, sale 88%, fibre 49%).
 const COVERAGE_MIN = { sugarsG: 0.9, satFatG: 0.9, saltG: 0.75, fiberG: 0.4 };
 const parsed = parseDictionary(text);
@@ -158,6 +158,14 @@ test('foods-it.tsv: i nuovi valori sono plausibili e tornano con i macro (saturi
     if (row.satFatG === 0 && row.fat > 5) problems.push(`${row.code} ${row.name}: 0 g di saturi su ${row.fat} g di grassi`);
   }
   assert.deepEqual(problems.slice(0, 15), [], `${problems.length} problemi`);
+});
+
+test('foods-it.tsv: il Nutri-Score è da A a E, solo sui prodotti di marca, per almeno metà del dizionario; il rapporto dice quanti', () => {
+  const graded = parsed.filter(row => row.nutriScore);
+  assert.deepEqual(rows.filter(row => !/^[a-e]?$/.test(row[13])).slice(0, 5), []);
+  assert.deepEqual(graded.filter(row => !row.brand).slice(0, 5), []);
+  assert.ok(graded.length / parsed.length >= 0.5, `solo ${graded.length} voti su ${parsed.length}`);
+  assert.equal(meta.extended.graded, graded.length);
 });
 
 test('foods-it.tsv: i valori di prodotti noti sono quelli dell\'etichetta', () => {

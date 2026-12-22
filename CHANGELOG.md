@@ -18,7 +18,7 @@ Obiettivi più tuoi, una serie di giorni registrati, misure, attività e foto. T
 - **Pasti di domani**: si pianificano senza entrare nel diario, e contano solo quando li confermi.
 - **Foto dei progressi**: solo su questo dispositivo, con confronto «Prima / Dopo». Non entrano nel backup: hanno un'esportazione a parte.
 - **Spazio usato** in Impostazioni › Backup e ripristino.
-- **Nutri-Score, solo testo**: pronto per i prodotti di marca che hanno il voto di Open Food Facts. Comparirà quando il dizionario sarà arricchito con quel dato: Fitkia non lo calcola e non lo stima.
+- **Nutri-Score, solo testo**: il voto di Open Food Facts, da A a E, su quasi 50.000 prodotti di marca (due su tre nel dizionario). Dove manca non compare nulla: Fitkia non lo calcola e non lo stima.
 
 ### Modifiche
 - **Anello delle kcal a tre stati**: sotto l'85%, in target (85-105%), oltre. Sotto, i pallini della settimana.
