@@ -405,7 +405,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#delete-button').click();
   await $('#delete-confirm').click();
   await page.waitForSelector('#onboarding-section', { state: 'visible' });
-  ok('elimina tutti i dati: si torna all\'onboarding', (await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fitkia:v1:') && k !== 'fitkia:v1:meta').length)) === 0);
+  // Le foto in IndexedDB si svuotano un attimo dopo: fino ad allora resta il promemoria «photos-wipe» (store.js, resetAll), poi non deve restare niente.
+  const left = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fitkia:v1:') && k !== 'fitkia:v1:meta'));
+  ok('elimina tutti i dati: si torna all\'onboarding e i dati non ci sono più', (await left()).every(key => key === 'fitkia:v1:photos-wipe'), (await left()).join());
+  await page.waitForFunction(() => localStorage.getItem('fitkia:v1:photos-wipe') === null, null, { timeout: 5000 }).catch(() => {});
+  ok('elimina tutti i dati: anche le foto, e non resta nessuna chiave', (await left()).length === 0 && Object.keys(await storedLabels()).length === 0, (await left()).join());
   await page.fill('#onboarding-form [name=name]', 'X');
   await page.fill('#onboarding-form [name=age]', '25');
   await page.fill('#onboarding-form [name=weightKg]', '60');
