@@ -20,6 +20,7 @@ import { showUndo } from './toast.js';
 import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
+import { foodSource } from '../data/foodSource.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
 import { mountQuickAddPanel, openQuickAdd, leaveQuickAdd, isEditingQuick, quickTitle, openCopy, copyTitle } from './quickAddPanel.js';
@@ -615,16 +616,27 @@ function showRecipeActions(food) {
   $('food-recipe-note').textContent = recipe ? `${formatIngredientCount(recipe.ingredients.length)} · ${formatGrams(recipe.cookedWeightG)} g dopo la cottura` : '';
 }
 
-/** Un alimento scelto che non è una ricetta: se è tuo, «Modifica»; se è del dizionario (curato o di marca), «Copia e correggi». Con `null` si nasconde. */
-function showCustomActions(food) {
+/** Un alimento scelto che non è una ricetta: da dove vengono i suoi valori e, se è tuo, «Modifica»; se è del dizionario (curato o di marca), «Copia e correggi».
+ *  Con `null` si nasconde. `editable` false (un gruppo come Latte: si copia scegliendo prima il tipo) lascia solo la fonte. */
+function showCustomActions(food, editable = true) {
   const show = Boolean(food) && !food.recipe;
   $('food-custom-actions').classList.toggle('hidden', !show);
+  $('food-source').setAttribute('aria-expanded', 'false');
+  $('food-source-note').classList.add('hidden');
   if (!show) return;
-  // Un piatto comune dice da dove vengono i suoi valori (dishes.js): misurati dal CREA o stimati da una ricetta tipica. «Copia e correggi» resta accanto.
-  $('food-custom-note').textContent = food.custom ? (getState().labelPhotos[food.id] ? 'Alimento tuo · con foto dell\'etichetta' : 'Alimento tuo')
-    : food.source?.startsWith('CREA') ? 'Valori misurati (tabelle CREA)' : food.source === 'ricetta' ? 'Stima da una ricetta tipica' : 'Valori sbagliati?';
+  const { label, note } = foodSource(food);
+  $('food-source-label').textContent = food.custom && getState().labelPhotos[food.id] ? `${label} · con foto dell'etichetta` : label;
+  $('food-source-note').textContent = note;
+  $('custom-edit').classList.toggle('hidden', !editable);
   $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
   $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
+}
+
+/** Tocco sulla fonte: la spiegazione di una riga compare (o sparisce) sotto. */
+function toggleSourceNote() {
+  const open = $('food-source').getAttribute('aria-expanded') !== 'true';
+  $('food-source').setAttribute('aria-expanded', String(open));
+  $('food-source-note').classList.toggle('hidden', !open);
 }
 
 function showPicker({ title, food, grams }) {
@@ -635,7 +647,7 @@ function showPicker({ title, food, grams }) {
   syncUnit();
   syncPicker();
   showRecipeActions(editing || picking ? null : food);   // non si corregge una ricetta mentre si cambiano i grammi di una voce del diario, o mentre se ne sceglie un'altra come ingrediente
-  showCustomActions(editing || picking || hasVariants(food) ? null : food);   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
+  showCustomActions(editing || picking ? null : food, !hasVariants(food));   // un gruppo (Latte...) si copia scegliendo prima il tipo: lì il chip non c'è
   $('food-picker').classList.remove('hidden');
   renderMealBar();                                       // il picker occupa il piede: la barra del pasto si ritira
   revealChosenVariant();
@@ -1138,6 +1150,7 @@ export function mountFoodPanel() {
   $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
+  $('food-source').addEventListener('click', toggleSourceNote);
   $('recipe-new').addEventListener('click', openNewRecipe);
   $('recipe-edit').addEventListener('click', editSelectedRecipe);
   $('recipe-picking-bar').addEventListener('click', finishPicking);

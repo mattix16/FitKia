@@ -6,6 +6,7 @@ import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
 import { scaleEntry, isQuickEntry, missingField } from './log.js';
 import { sameBarcode } from './customFood.js';
+import { isCopyOrigin } from './data/foodSource.js';
 
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
@@ -516,6 +517,7 @@ function cleanCustomFoods(raw = []) {
       if (!isBarcodeText(f.barcode)) return null;
       clean.barcode = f.barcode;
     }
+    if (isCopyOrigin(f.copiedFrom)) clean.copiedFrom = f.copiedFrom;   // l'origine di una copia (1.2): un'etichetta, se è rovinata si perde solo quella
     // Porzioni e ricetta (Fase 3) sono facoltative: assenti o null = l'alimento non le ha; presenti ma rovinate = file da rifiutare, come ogni altro valore.
     if (f.portions != null) {
       const portions = cleanPortions(f.portions);

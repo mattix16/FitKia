@@ -132,6 +132,21 @@ const scenarios = {
     ok('dopo «Solo calorie» resta aperto e dice che i macro non sono specificati', await panel.isVisible() && /Proteine\s*30 g\s*3\/4 alimenti/.test(text) && /«Solo calorie» non dice/.test(text), text);
     ok('nessun overflow a 360 px', await a.noOverflow());
   },
+
+  async fonte({ start, ok }) {
+    const a = await start({});
+    const pick = async (query, id) => { await a.$('#food-search').fill(query); await a.page.clock.runFor(600); await a.$(`[data-food-id="${id}"]`).first().click(); };
+    await a.$('[data-meal-id=lunch]').click();
+    await pick('uovo', 'uovo');
+    ok('voce curata', /Curato Fitkia/.test(await a.text('#food-source')) && !(await a.$('#food-source-note').isVisible()));
+    await a.$('#food-source').click();
+    ok('la spiegazione si apre al tocco', await a.$('#food-source-note').isVisible() && (await a.$('#food-source').getAttribute('aria-expanded')) === 'true');
+    await a.$('#custom-edit').click(); await a.$('#custom-food-save').click(); await a.page.waitForTimeout(100);
+    const [copy] = await a.stored('foods');
+    ok('la copia ricorda da dove viene', copy?.copiedFrom === 'curated', JSON.stringify(copy));
+    ok('e dice «Modificato da te»', /Modificato da te/.test(await a.text('#food-source')), await a.text('#food-source'));
+    ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+  },
 };
 
 (async () => {

@@ -896,9 +896,13 @@
       </div>
       <!-- Una ricetta scelta: com'è fatta e il modo di correggerla (apre la vista Ricetta). Nascosto per ogni altro alimento e mentre si sceglie un ingrediente. -->
       <!-- Un alimento tuo semplice: «Modifica»; uno del dizionario (curato o di marca): «Copia e correggi», che ne fa un alimento tuo con i valori giusti. Apre la vista «Alimento tuo». -->
-      <div id="food-custom-actions" class="hidden flex items-center gap-2">
-        <p id="food-custom-note" class="min-w-0 flex-1 truncate text-xs text-muted"></p>
+      <!-- Accanto, da dove vengono i valori (data/foodSource.js): al tocco una riga dice quanto fidarsi. -->
+      <div id="food-custom-actions" class="hidden flex flex-wrap items-center gap-x-2">
+        <button id="food-source" type="button" aria-expanded="false" aria-controls="food-source-note" class="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 text-left text-xs text-muted">
+          <svg aria-hidden="true" class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.1"/></svg>
+          <span class="min-w-0"><span class="sr-only">Fonte dei valori: </span><span id="food-source-label"></span></span></button>
         <button id="custom-edit" type="button" class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">Modifica</button>
+        <p id="food-source-note" role="status" class="hidden w-full pt-1 text-xs text-ink"></p>
       </div>
       <div id="food-recipe-actions" class="hidden flex items-center gap-2">
         <p id="food-recipe-note" class="min-w-0 flex-1 truncate text-xs text-muted"></p>

@@ -91,8 +91,8 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('«carbonara»: il primo risultato è il piatto, tra gli «Alimenti comuni»', (await $('#food-results [data-food-id]').first().getAttribute('data-food-id')) === 'pasta-carbonara'
     && (await $('#food-results [data-section]').first().getAttribute('data-section')) === 'common');
   await $('#food-results [data-food-id]').first().click();
-  ok('un piatto comune dice da dove vengono i valori, e offre il piatto del ristorante', /tabelle CREA/.test(await text('#food-custom-note'))
-    && /al ristorante/.test(await text('#food-portions')), await text('#food-custom-note'));
+  ok('un piatto comune dice da dove vengono i valori, e offre il piatto del ristorante', /CREA/.test(await text('#food-source'))
+    && /al ristorante/.test(await text('#food-portions')), await text('#food-source'));
   await page.fill('#food-search', '2 fette di pizza');
   await page.waitForFunction(() => /Pizza margherita/.test(document.getElementById('food-results').textContent));
   const pizzaRow = await $('#food-results [data-food-id="pizza-margherita"]').first().textContent();
@@ -176,7 +176,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.fill('#food-search', 'Barretta di Chiara');
   await page.waitForFunction(() => /Barretta di Chiara/.test(document.getElementById('food-results').textContent));
   await $('#food-results [data-food-id]').first().click();
-  ok('alimento tuo scelto: «con foto dell\'etichetta»', /foto dell'etichetta/.test(await text('#food-custom-note')), await text('#food-custom-note'));
+  ok('alimento tuo scelto: «con foto dell\'etichetta»', /foto dell'etichetta/.test(await text('#food-source')), await text('#food-source'));
   await $('#custom-edit').click();
   await page.waitForSelector('#food-custom-view', { state: 'visible' });
   ok('«Modifica» mostra di nuovo la foto', await $('#custom-food-photo').isVisible());

@@ -1,6 +1,7 @@
 // La vista «Alimento tuo» del foglio alimenti (2026-12-06): crea, modifica o copia e corregge un alimento (valori per 100 g o per 100 ml, i quattro facoltativi, porzione propria,
 // codice a barre). Come ui/recipePanel.js vive dentro il foglio: chi sceglie la vista è ui/foodPanel.js, che qui entra con openCustomFoodEditor e riceve `onSaved` / `onDeleted`.
 // Le regole sono pure (validateCustomFood in validation.js, customFoodFields in customFood.js); qui c'è solo il DOM.
+import { sourceKey } from '../data/foodSource.js';
 import { FOODS } from '../data/foods.js';
 import { LIMITS, EXTENDED_KEYS } from '../config.js';
 import { validateCustomFood } from '../validation.js';
@@ -15,6 +16,7 @@ const $ = id => document.getElementById(id);
 const FIELDS = ['name', 'unit', 'kcal', 'protein', 'carbs', 'fat', ...EXTENDED_KEYS, 'portionLabel', 'portionGrams', 'barcode'];
 let mode = 'new';        // 'new' (alimento nuovo), 'edit' (un alimento tuo: si riscrive lo stesso), 'copy' (un alimento del dizionario: ne nasce uno tuo)
 let editingId = null;    // l'id dell'alimento tuo che si modifica (solo in 'edit')
+let copiedFrom = null;      // con «Copia e correggi»: la fonte della voce di partenza (data/foodSource.js), che la copia ricorda
 let hooks = { onSaved: () => {}, onDeleted: () => {} };
 let photo = null;        // la foto dell'etichetta mostrata (data URL) o null; si salva solo con «Salva»
 let photoChanged = false;
@@ -93,6 +95,7 @@ export function openCustomFoodEditor({ foodId = null, from = null, name = '', ba
   } else if (from) {
     mode = 'copy';
     editingId = null;
+    copiedFrom = sourceKey(from);
     const fields = customFoodFields(from);
     writeFields({ ...fields, name: freeName(fields.name).slice(0, LIMITS.customFood.nameMax),
       barcode: barcodesInUse().includes(fields.barcode) ? '' : fields.barcode });   // un codice già tuo non si ricopia (sarebbe un doppione)
@@ -137,7 +140,7 @@ export function mountCustomFoodPanel(callbacks) {
     if (EXTENDED_KEYS.some(key => errors[key])) $('custom-food-extra').open = true;   // l'errore è in «Altri valori»: si apre da sola, sennò non si vedrebbe
     if (!ok) return;
     const previous = mode === 'edit' ? customFoods().find(food => food.id === editingId) ?? null : null;
-    const food = (previous && updateCustomFood(previous.id, value)) || addCustomFood(value);   // eliminato nel frattempo: ne nasce uno nuovo
+    const food = (previous && updateCustomFood(previous.id, { ...value, copiedFrom: previous.copiedFrom })) || addCustomFood(mode === 'copy' ? { ...value, copiedFrom } : value);   // eliminato nel frattempo: ne nasce uno nuovo
     if (photoChanged || food.id !== previous?.id) setFoodLabelPhoto(food.id, photo);   // già controllata alla scelta: qui non può fallire
     leaveCustomFoodEditor();
     $('custom-food-extra').open = false;
