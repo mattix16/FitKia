@@ -118,9 +118,9 @@ test('viewedDay: di default è oggi (null), non si salva su disco e resetAll lo 
   assert.equal(getState().viewedDay, null);
 });
 
-test('setViewedDay: rifiuta formati sbagliati, date inesistenti e giorni futuri; oggi o null = oggi', () => {
+test('setViewedDay: rifiuta formati sbagliati, date inesistenti e i giorni dopo domani; oggi o null = oggi', () => {
   freshStore();
-  const bad = [shiftDayKey(todayKey(), 1), '2999-01-01', '2026-02-31', '2026-13-01', 'ieri', '2026-1-5', 20261119, undefined, {}];
+  const bad = [shiftDayKey(todayKey(), 2), '2999-01-01', '2026-02-31', '2026-13-01', 'ieri', '2026-1-5', 20261119, undefined, {}];
   for (const date of bad) assert.equal(setViewedDay(date), false, String(date));
   assert.equal(getState().viewedDay, null);
   setViewedDay(daysAgo(1));

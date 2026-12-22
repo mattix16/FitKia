@@ -248,6 +248,41 @@ const scenarios = {
     await a.go('#home');
     ok('e l\'obiettivo torna quello di base', (await a.text('#kcal-formula')) === '' && /ne tiene già conto/.test(await a.text('#exercise-mode')));
   },
+
+  async domani({ start, ok }) {
+    const a = await start({ seed: { logs: { [dayKey(0)]: day({ lunch: [entry(600)] }) } } });
+    const tomorrow = dayKey(-1);
+    await a.$(`[data-week-day="${dayKey(-2)}"]`).click();
+    ok('dopodomani è bloccato e lo dice', /solo fino a domani/.test(await a.text('#app-toast')) && !(await a.$('#day-banner').isVisible()));
+    await a.$('#plan-tomorrow').click();
+    ok('domani si apre, con la striscia', /Stai pianificando domani, venerdì 11 dicembre/.test(await a.text('#day-banner-text')) && (await a.text('#kcal-eaten-label')) === 'Pianificate');
+    ok('attività, umore e acqua non si pianificano', !(await a.$('#exercise-section').isVisible()) && !(await a.$('#journal-open').isVisible()) && !(await a.$('#today-brief').isVisible()));
+    await a.$('[data-repeat-meal=lunch]').click();
+    ok('«Come oggi» copia nel piano, non nel diario', (await a.stored('plans'))[tomorrow].lunch.length === 1 && !(tomorrow in (await a.stored('logs'))) && /copiati 1 alimento di oggi/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    ok('etichetta «Pianificato»', /Pranzo Pianificato/.test(await a.text('#meal-list')));
+    await a.$('[data-meal-id=dinner]').click(); await a.page.waitForTimeout(200);
+    ok('il foglio alimenti dice domani', (await a.text('#food-dialog-title')) === 'Cena · domani');
+    await a.page.fill('#food-search', 'mela'); await a.page.waitForTimeout(400);
+    await a.$('#food-results button').first().click(); await a.page.waitForTimeout(150);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape');
+    await a.$('#day-banner-back').click();
+    ok('oggi non cambia', (await a.text('#kcal-eaten')) === '600' && /Domani: \d aliment/.test(await a.text('#plan-tomorrow')), await a.text('#plan-tomorrow'));
+    await a.go('#diary');
+    ok('il Diario lo mostra a parte', /Domani · venerdì 11 dic\s*Pianificato/.test(await a.text('#diary-tomorrow')) && (await a.$('#diary-days li').count()) === 1);
+    // Il giorno arriva
+    const plans = { [dayKey(0)]: day({ lunch: [entry(500, { name: 'Riso' })], dinner: [entry(400), entry(100)] }) };
+    const b = await start({ seed: { plans } });
+    ok('non confermato non conta', (await b.text('#kcal-eaten')) === '0' && (await b.text('#streak-badge-count')) === '0' && /3 alimenti · 1\.000 kcal/.test(await b.text('#plan-banner')));
+    await b.$('[data-confirm-meal=lunch]').click();
+    ok('«Segna come mangiato» registra solo quel pasto', (await b.text('#kcal-eaten')) === '500' && (await b.stored('plans'))[dayKey(0)].dinner.length === 2 && !('planned' in (await b.stored('logs'))[dayKey(0)].lunch[0]));
+    await b.$('#app-toast [data-undo]').click();
+    ok('«Annulla» lo rimette tra i pianificati', (await b.text('#kcal-eaten')) === '0' && (await b.$('[data-planned-meal=lunch]').count()) === 1);
+    await b.$('[data-drop-meal=lunch]').click();
+    ok('si può togliere', (await b.$('[data-planned-meal=lunch]').count()) === 0);
+    await b.$('#plan-confirm-all').click();
+    ok('«Conferma tutto»', (await b.text('#kcal-eaten')) === '500' && !(await b.$('#plan-banner').isVisible()) && (await b.text('#streak-badge-count')) === '1');
+  },
 };
 
 (async () => {

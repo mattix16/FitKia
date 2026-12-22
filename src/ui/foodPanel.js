@@ -17,7 +17,7 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros } from './format.js';
+import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, dayBeforeWords } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { foodSource } from '../data/foodSource.js';
@@ -146,7 +146,7 @@ function flashAdded(id) {
 }
 const dayLog = () => getDayLog(currentDay);
 /** "di ieri" se si lavora su oggi, altrimenti "del giorno prima" (si copia dal giorno precedente a quello aperto). */
-const fromDayBefore = () => (currentDay === todayKey() ? 'di ieri' : 'del giorno prima');
+const fromDayBefore = () => dayBeforeWords(currentDay, todayKey()).of;
 const readGrams = () => {
   const grams = parseNumber($('food-grams').value);
   return grams >= LIMITS.grams.min && grams <= LIMITS.grams.max ? grams : null; // null = non valido
@@ -510,7 +510,7 @@ function renderQuick() {
 
   const count = picking ? 0 : previousDayCount(currentMeal, currentDay);
   $('food-repeat').classList.toggle('hidden', count === 0);
-  $('food-repeat').textContent = `↻ Copia ${currentDay === todayKey() ? 'da ieri' : 'dal giorno prima'} (${formatFoodCount(count)})`;
+  $('food-repeat').textContent = `↻ Copia ${dayBeforeWords(currentDay, todayKey()).from} (${formatFoodCount(count)})`;
   $('food-recents-block').classList.toggle('hidden', recents.length === 0);
   $('food-favorites-block').classList.toggle('hidden', favorites.length === 0);
   $('food-quick').classList.toggle('hidden', $('food-search').value.trim() !== '' || (recents.length === 0 && count === 0 && favorites.length === 0));
@@ -764,7 +764,7 @@ function syncTitle() {
   $('food-dialog-title').textContent = view === 'recipe' ? recipeTitle() : view === 'custom' ? customFoodTitle() : view === 'favorite' ? favoriteTitle()
     : view === 'quick' ? quickTitle() : view === 'copy' ? copyTitle()
     : picking ? 'Scegli un ingrediente'
-    : currentDay === todayKey() ? label : `${label} · ${formatWeekdayDate(currentDay)}`;   // su un giorno passato lo dice
+    : currentDay === todayKey() ? label : `${label} · ${currentDay > todayKey() ? 'domani' : formatWeekdayDate(currentDay)}`;   // su un altro giorno lo dice
 }
 
 /** Il pulsante «Ricetta» in alto: solo nella vista Aggiungi e non mentre si sceglie un ingrediente (una ricetta dentro una ricetta si fa salvando la prima: poi si cerca

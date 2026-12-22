@@ -1,10 +1,11 @@
 // Elenco dei pasti nella home. Ogni pasto: card che apre il pannello + (se il giorno è vuoto e quello prima no) "Come ieri" con un tocco.
 // Su un giorno passato "ieri" diventa "il giorno prima" (si copia dal giorno precedente a quello mostrato).
 import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
-import { mealTotals, mealMacroTotals, mealExtendedTotals, isQuickEntry, unknownMacros } from '../log.js';
-import { repeatPreviousDay, removeFood, getViewedDay, isViewingToday } from '../store.js';
+import { todayKey, mealTotals, mealMacroTotals, mealExtendedTotals, isQuickEntry, unknownMacros } from '../log.js';
+import { repeatPreviousDay, removeFood, getViewedDay } from '../store.js';
 import { showUndo } from './toast.js';
-import { formatInt, formatFoodCount, formatAmount, formatNutrientGrams } from './format.js';
+import { PLANNED_BADGE, plannedMealMarkup } from './plans.js';
+import { formatInt, dayBeforeWords, formatFoodCount, formatAmount, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const MACROS = [{ key: 'protein', label: 'Proteine' }, { key: 'carbs', label: 'Carboidrati' }, { key: 'fat', label: 'Grassi' }];
@@ -25,19 +26,21 @@ export function mealNutrientsMarkup(entries, macros, extended) {
     quick === 0 ? '' : `<p class="mt-2.5 text-xs text-muted">${quick === 1 ? 'Una voce «Solo calorie» non dice' : `${quick} voci «Solo calorie» non dicono`} tutti i macro: qui non li conto come zero.</p>`}`;
 }
 
-export function renderMeals(container, day, yesterday = {}, { isToday = true } = {}) {
-  const dayBefore = isToday ? 'ieri' : 'il giorno prima';
+/** `plan` = ciò che era pianificato per questo giorno e non è ancora confermato; `planning` = si guarda domani: tutto quello che c'è è pianificato. */
+export function renderMeals(container, day, yesterday = {}, { before = 'ieri', plan = {}, planning = false } = {}) {
+  const frame = planning ? 'border border-dashed border-deep/50' : 'hairline';
   container.innerHTML = MEALS.map(meal => {
     const entries = day[meal.id] ?? [];
     const previous = yesterday[meal.id] ?? [];
     // I nomi degli alimenti possono essere personali (scritti dall'utente): textContent dopo, non innerHTML.
-    const canRepeat = entries.length === 0 && previous.length > 0;
+    const waiting = plan[meal.id] ?? [];
+    const canRepeat = entries.length === 0 && previous.length > 0 && waiting.length === 0;
 
     return `<li class="flex flex-col gap-1.5">
-      <div class="hairline rounded-2xl bg-surface">
+      <div class="${frame} rounded-2xl bg-surface">
       <button type="button" class="meal-button${entries.length > 0 ? ' !pb-1' : ''}" data-meal-id="${meal.id}">
         ${toneIcon(meal.id)}
-        <span class="flex-1 min-w-0"><span class="block text-[0.9375rem] font-semibold">${meal.label}</span>
+        <span class="flex-1 min-w-0"><span class="block text-[0.9375rem] font-semibold">${meal.label}${planning && entries.length > 0 ? ` ${PLANNED_BADGE}` : ''}</span>
           <span class="mt-0.5 line-clamp-2 text-xs text-muted" data-summary-for="${meal.id}"></span>
           ${entries.length > 0 ? '' : '<span class="mt-0.5 block text-xs font-semibold tabular-nums">0 <span class="font-medium text-muted">kcal</span></span>'}</span>
         <span aria-hidden="true" class="pill-add">
@@ -45,9 +48,10 @@ export function renderMeals(container, day, yesterday = {}, { isToday = true } =
       </button>
       ${entries.length > 0 ? nutrientsToggle(meal, day, entries) : ''}
       </div>
+      ${plannedMealMarkup(meal.id, waiting)}
       ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip self-start ml-2 tabular-nums"
-          aria-label="Copia ${meal.label.toLowerCase()} di ${dayBefore}: ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
-          <span aria-hidden="true">↻</span> Come ${dayBefore} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
+          aria-label="Copia ${meal.label.toLowerCase()}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
+          <span aria-hidden="true">↻</span> Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
     </li>`;
   }).join('');
 
@@ -87,7 +91,7 @@ export function mountMeals(container, onSelect) {
     if (repeat) {
       const mealId = repeat.dataset.repeatMeal;
       const date = getViewedDay();                         // il giorno su cui si copia, fissato ORA: l'annulla agirà su quello
-      const from = isViewingToday() ? 'di ieri' : 'del giorno prima';
+      const from = dayBeforeWords(date, todayKey()).of;
       const copies = repeatPreviousDay(mealId, date);      // snapshot copiati con id nuovi: i totali si ricalcolano da soli
       const label = MEALS.find(meal => meal.id === mealId).label;
       showUndo(document.getElementById('app-toast'), `${label}: copiati ${formatFoodCount(copies.length)} ${from}`,

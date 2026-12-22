@@ -16,7 +16,7 @@ export function mountProgress() {
 export function renderProgress(state) {
   // Il peso si scrive sul giorno aperto (non sempre su oggi): con un giorno passato aperto la striscia lo dice, in alto, prima delle schede.
   const viewed = state.viewedDay ?? todayKey();
-  const isToday = viewed === todayKey();
+  const isToday = viewed >= todayKey();                  // pianificando domani le misure restano quelle di oggi
   $('progress-banner').classList.toggle('hidden', isToday);
   if (!isToday) $('progress-banner-text').textContent = formatEditingDay(viewed);
   renderStats(state);

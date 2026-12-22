@@ -17,15 +17,17 @@ import { normalizeJournal, setNote, setMood } from './journal.js';
 import { normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto } from './labelPhoto.js';
 import { normalizeMeasures, setMeasures as setMeasuresOn } from './measures.js';
 import { normalizeExercises, makeExercise, insertExercise, replaceExercise, removeExercise, exercisesOn } from './exercise.js';
+import { normalizePlans, plannedOn, planDay, withPlan, confirmPlan, asEaten } from './plans.js';
 import { emptyStreakMeta, normalizeStreakMeta } from './streak.js';
 
 const listeners = new Set();
 // logs:   { '2026-11-12': { breakfast: [...], ... } }   habits: acqua, peso, integratori (vedi habits.js)
 // meta:   promemoria del dispositivo (vedi meta.js)   saveFailed: l'ultimo salvataggio su disco non è riuscito (NON si salva)
 // journal: note e umore per giorno (vedi journal.js)   labelPhotos: foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js)
+// plans: i pasti pianificati per domani, FUORI dal diario finché non si confermano (vedi plans.js)
 // streak: ciò che la serie non ricava dal diario (vedi streak.js)
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, plans: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false });
 let state = initialState();
 
 export const getState = () => state;
@@ -34,18 +36,18 @@ export const getState = () => state;
 /** Il giorno del diario su cui lavora la Home: quello scelto, o oggi. */
 export const getViewedDay = () => state.viewedDay ?? todayKey();
 export const isViewingToday = () => getViewedDay() === todayKey();
-/** Il diario di un giorno (vuoto se non c'è). Senza argomento: il giorno mostrato. */
-export const getDayLog = (date = getViewedDay()) => state.logs[date] ?? emptyDay();
+/** I pasti di un giorno (vuoto se non ce ne sono): il diario, o ciò che è pianificato se il giorno deve ancora venire. Senza argomento: il giorno mostrato. */
+export const getDayLog = (date = getViewedDay()) => (date > todayKey() ? plannedOn(state.plans, date) : state.logs[date] ?? emptyDay());
 export const getPreviousDayLog = (date = getViewedDay()) => getDayLog(shiftDayKey(date, -1));
 /** Selettore: quanti alimenti ha il giorno prima il pasto `mealId` (0 = niente da copiare). */
 export const previousDayCount = (mealId, date = getViewedDay()) => getPreviousDayLog(date)[mealId]?.length ?? 0;
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
-/** Sceglie il giorno da mostrare. `null` o oggi = oggi. Rifiuta (false) formati sbagliati, date inesistenti (2026-02-31) e giorni futuri:
- *  nel futuro non si registra nulla. Le chiavi 'YYYY-MM-DD' si confrontano come testo. Non viene salvato. */
+/** Sceglie il giorno da mostrare. `null` o oggi = oggi. Rifiuta (false) formati sbagliati, date inesistenti (2026-02-31) e i giorni dopo domani:
+ *  domani si può pianificare, più avanti no. Le chiavi 'YYYY-MM-DD' si confrontano come testo. Non viene salvato. */
 export function setViewedDay(date) {
   if (date === null || date === todayKey()) { setState({ viewedDay: null }); return true; }
-  if (typeof date !== 'string' || !DAY_KEY.test(date) || shiftDayKey(date, 0) !== date || date > todayKey()) return false;
+  if (typeof date !== 'string' || !DAY_KEY.test(date) || shiftDayKey(date, 0) !== date || date > planDay(todayKey())) return false;
   setState({ viewedDay: date });
   return true;
 }
@@ -64,12 +66,13 @@ export function hydrate() {
     streak: normalizeStreakMeta(load(STORAGE_KEYS.streak)),
     measures: normalizeMeasures(load(STORAGE_KEYS.measures, [])),
     exercises: normalizeExercises(load(STORAGE_KEYS.exercises, {})),
+    plans: normalizePlans(load(STORAGE_KEYS.plans, {})),
   };
   // Le foto di alimenti eliminati (dopo il tempo dell'«Annulla») si lasciano qui: restano fuori dallo stato e alla prossima scrittura spariscono dal disco.
   state.labelPhotos = normalizeLabelPhotos(load(STORAGE_KEYS.labelPhotos, {}), state.customFoods);
 }
 
-const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures', 'exercises']; // le chiavi dello stato che finiscono su disco (non `view`)
+const PERSISTED = ['profile', 'logs', 'habits', 'customFoods', 'favorites', 'meta', 'journal', 'labelPhotos', 'streak', 'measures', 'exercises', 'plans']; // le chiavi dello stato che finiscono su disco (non `view`)
 
 export function setState(patch) {
   const next = { ...state, ...patch };                  // nuovo oggetto: mai modificare lo stato "sul posto"
@@ -162,7 +165,15 @@ export function savePersonalData(value) {
 // ---------- diario pasti ----------
 // Ogni azione lavora su `date` (ultimo parametro, di default il giorno mostrato). Chi crea un "annulla" cattura la data nel momento
 // dell'azione e la ripassa: se nel frattempo si cambia giorno, l'annulla agisce comunque sul giorno giusto.
-const setDay = (date, day) => setState({ logs: { ...state.logs, [date]: day } });
+// Un giorno che deve ancora venire si scrive nel piano, gli altri nel diario (dove una voce non è mai «pianificata»).
+const setDay = (date, day) => (date > todayKey() ? setPlan(date, day)
+  : setState({ logs: { ...state.logs, [date]: Object.fromEntries(Object.entries(day).map(([mealId, entries]) => [mealId, entries.map(entry => (entry.planned ? asEaten(entry) : entry))])) } }));
+const setPlan = (date, day) => setState({ plans: withPlan(state.plans, date, day) });
+/** Dove sta una voce: nei pasti del giorno o, se il giorno è arrivato senza che si confermasse, ancora nel piano. { day, write } per leggerla e riscriverla. */
+const placeOf = (mealId, entryId, date) => {
+  const plan = plannedOn(state.plans, date);
+  return plan[mealId]?.some(entry => entry.id === entryId) ? { day: plan, write: next => setPlan(date, next) } : { day: getDayLog(date), write: next => setDay(date, next) };
+};
 
 /** Restituisce la voce creata: serve a chi vuole poterla annullare. */
 export function addFood(mealId, food, grams, date = getViewedDay()) {
@@ -173,27 +184,52 @@ export function addFood(mealId, food, grams, date = getViewedDay()) {
 
 /** Restituisce la voce rimossa (o null): serve a chi vuole poterla ripristinare. */
 export function removeFood(mealId, entryId, date = getViewedDay()) {
-  const removed = getDayLog(date)[mealId]?.find(entry => entry.id === entryId) ?? null;
-  setDay(date, removeEntry(getDayLog(date), mealId, entryId));
+  const { day, write } = placeOf(mealId, entryId, date);
+  const removed = day[mealId]?.find(entry => entry.id === entryId) ?? null;
+  write(removeEntry(day, mealId, entryId));
   return removed;
 }
 
-/** Rimette una voce già esistente (annulla di una rimozione). */
-export const restoreEntry = (mealId, entry, date = getViewedDay()) => setDay(date, addEntry(getDayLog(date), mealId, entry));
+/** Rimette una voce già esistente (annulla di una rimozione): nel piano se era pianificata, altrimenti nel diario. */
+export const restoreEntry = (mealId, entry, date = getViewedDay()) => (entry.planned
+  ? setPlan(date, addEntry(plannedOn(state.plans, date), mealId, entry)) : setDay(date, addEntry(getDayLog(date), mealId, entry)));
 
 /** Cambia i grammi di una voce del giorno (kcal e macro si scalano in proporzione). Restituisce la voce COM'ERA prima
  *  (serve all'annulla), o null se la voce non esiste o i grammi non sono validi: in quel caso non cambia nulla. */
 export function updateEntry(mealId, entryId, grams, date = getViewedDay()) {
-  const day = getDayLog(date);
+  const { day, write } = placeOf(mealId, entryId, date);
   const previous = day[mealId]?.find(entry => entry.id === entryId) ?? null;
   const next = previous && scaleEntry(previous, grams);
   if (!next) return null;
-  setDay(date, replaceEntryIn(day, mealId, next));
+  write(replaceEntryIn(day, mealId, next));
   return previous;
 }
 
 /** Rimette una voce com'era (annulla di updateEntry): lo snapshot ESATTO, senza ricalcoli, quindi nessun arrotondamento perso. */
-export const replaceEntry = (mealId, entry, date = getViewedDay()) => setDay(date, replaceEntryIn(getDayLog(date), mealId, entry));
+export function replaceEntry(mealId, entry, date = getViewedDay()) {
+  const { day, write } = placeOf(mealId, entry.id, date);
+  write(replaceEntryIn(day, mealId, entry));
+}
+
+/** «Segna come mangiato» (`mealId`) o «Conferma tutto» (null): le voci pianificate di `date` entrano nel diario. Solo se il giorno è arrivato.
+ *  Restituisce le voci spostate [{ mealId, entry }] (per «Annulla»: unconfirmPlanned); [] se non c'era nulla (secondo tocco). */
+export function confirmPlanned(date, mealId = null) {
+  if (date > todayKey()) return [];
+  const { plans, day, moved } = confirmPlan(state.plans, getDayLog(date), date, mealId);
+  if (moved.length > 0) setState({ plans, logs: { ...state.logs, [date]: day } });
+  return moved;
+}
+
+/** Annulla di confirmPlanned: le voci ancora nel diario tornano nel piano (quelle tolte nel frattempo no). */
+export function unconfirmPlanned(date, moved) {
+  let day = getDayLog(date), plan = plannedOn(state.plans, date);
+  for (const { mealId, entry } of moved) {
+    if (!day[mealId].some(other => other.id === entry.id)) continue;
+    day = removeEntry(day, mealId, entry.id);
+    plan = addEntry(plan, mealId, entry);
+  }
+  setState({ logs: { ...state.logs, [date]: day }, plans: withPlan(state.plans, date, plan) });
+}
 
 /** Aggiunta rapida: registra una voce con solo kcal e macro (`value` = esito di validateQuickAdd). Restituisce la voce creata (per l'annulla). */
 export function addQuickEntry(mealId, value, date = getViewedDay()) {
@@ -381,13 +417,14 @@ export const setStatsPeriod = id => setState({ meta: setStatsPeriodOn(state.meta
 // ---------- ripristino da backup ----------
 /** `data` = value di validateBackup (già controllato e ripulito). Chiamare SOLO se ok === true.
  *  Un solo setState: un solo render e un solo salvataggio per chiave. I normalize sono una seconda rete di sicurezza. */
-export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, streak, measures = [], exercises = {} }) {
+export function restoreAll({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, streak, measures = [], exercises = {}, plans = {} }) {
   setState({
     labelPhotos: normalizeLabelPhotos(labelPhotos, customFoods),
     journal: normalizeJournal(journal),
     streak: normalizeStreakMeta(streak),
     measures: normalizeMeasures(measures),
     exercises: normalizeExercises(exercises),
+    plans: normalizePlans(plans),
     profile: normalizeProfile(profile),
     logs: normalizeLogs(logs),
     habits: normalizeHabits(habits),

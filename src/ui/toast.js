@@ -1,5 +1,12 @@
 import { escapeHtml } from './forms.js';
 
+/** Messaggio breve senza pulsanti (es. «Si può pianificare solo fino a domani.»). */
+export function showMessage(container, message, ms = 4000) {
+  clearTimeout(timers.get(container));
+  container.innerHTML = `<span class="animate-toast flex-1">${escapeHtml(message)}</span>`;
+  timers.set(container, setTimeout(() => { container.textContent = ''; }, ms));
+}
+
 const timers = new WeakMap(); // un timer per contenitore: il toast della home non cancella quello del pannello
 
 /** Messaggio breve con "Annulla" dentro `container` (un elemento role="status"). Sparisce da solo dopo `ms`.
@@ -7,7 +14,7 @@ const timers = new WeakMap(); // un timer per contenitore: il toast della home n
 export function showUndo(container, message, onUndo, ms = 5000) {
   clearTimeout(timers.get(container));
   container.innerHTML = `<span class="animate-toast flex-1">${escapeHtml(message)}</span>
-    <button type="button" data-undo class="min-h-9 px-1 font-bold text-deep underline">Annulla</button>`;
+    <button type="button" data-undo class="-my-2 min-h-11 px-2 font-bold text-deep underline">Annulla</button>`;
   container.querySelector('[data-undo]').addEventListener('click', () => {
     clearTimeout(timers.get(container));
     container.textContent = '';

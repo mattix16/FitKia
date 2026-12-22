@@ -19,6 +19,7 @@ import { unitField } from './units.js';
 import { normalizeStreakMeta } from './streak.js';
 import { normalizeMeasures } from './measures.js';
 import { cleanExercise } from './exercise.js';
+import { normalizePlans } from './plans.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -457,6 +458,12 @@ function cleanLogs(raw = {}) {
   return { value: logs };
 }
 
+/** I pasti pianificati (1.2) hanno la forma del diario: stessi controlli. */
+function cleanPlans(raw) {
+  const { error, value } = cleanLogs(raw);
+  return error ? { error: 'Pasti pianificati: valori non validi.' } : { value: normalizePlans(value) };
+}
+
 function cleanHabits(raw = {}) {
   if (!isPlainObject(raw)) return { error: 'Acqua, peso e integratori hanno un formato sconosciuto.' };
   const { water = {}, weight = [], supplements = [], checks = {} } = raw;
@@ -626,6 +633,7 @@ export function validateBackup(raw) {
     journal: cleanJournal(data.journal),
     measures: cleanMeasures(data.measures),
     exercises: cleanExercises(data.exercises),
+    plans: cleanPlans(data.plans),
     streak: { value: normalizeStreakMeta(data.streak) },   // promemoria della serie: assenti o rovinati = da capo, mai un motivo per rifiutare il file
   };
   sections.labelPhotos = cleanLabelPhotos(data.labelPhotos, sections.customFoods.value ?? []);

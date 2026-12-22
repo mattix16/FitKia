@@ -9,6 +9,7 @@ import { todayKey, shiftDayKey } from '../log.js';
 import { setViewedDay } from '../store.js';
 import { escapeHtml as esc } from './forms.js';
 import { formatInt, formatWeekdayDate } from './format.js';
+import { renderDiaryTomorrow } from './plans.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -49,7 +50,7 @@ export function dayCardMarkup(day, baseGoal, today) {
       ${day.mood ? toneIcon(`mood${day.mood}`, { size: 20, box: 'h-9 w-9 rounded-xl' }) : ''}${CHEVRON}
     </span>
     <span aria-hidden="true" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><span class="block h-1.5 rounded-full ${over ? 'bg-danger' : band === 'in' ? 'bg-ok' : 'bg-brand'}" style="width:${width}%"></span></span>
-    <span class="mt-3 flex flex-col gap-1.5 text-sm">${meals}${exercise}</span>${note}
+    <span class="mt-3 flex flex-col gap-1.5 text-sm">${meals}${exercise}</span>${day.planned > 0 ? `<span class="mt-2.5 block text-xs font-medium text-deep">Da confermare: ${day.planned === 1 ? '1 alimento pianificato' : `${day.planned} alimenti pianificati`}</span>` : ''}${note}
   </button></li>`;
 }
 
@@ -73,5 +74,6 @@ export function mountDiary({ onRender }) {
 }
 
 export function renderDiary(state) {
+  renderDiaryTomorrow(state, todayKey());
   renderDays(state);
 }

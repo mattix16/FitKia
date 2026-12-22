@@ -19,6 +19,7 @@ export function buildBackup(state, now = new Date()) {
     journal: state.journal ?? {},
     measures: state.measures ?? [],
     exercises: state.exercises ?? {},
+    plans: state.plans ?? {},
     streak: normalizeStreakMeta(state.streak),            // Recuperi confermati, ultima accensione, badge nascosto: la serie si ricalcola dal diario
     labelPhotos: normalizeLabelPhotos(state.labelPhotos ?? {}, state.customFoods),
   };

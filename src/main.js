@@ -17,6 +17,7 @@ import { mountFoodPanel, openFoodPanel, openFoodPanelOn } from './ui/foodPanel.j
 import { mountNotices, renderNotices } from './ui/notices.js';
 import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountPlans } from './ui/plans.js';
 import { mountExercise } from './ui/exercise.js';
 import { mountJournal } from './ui/journal.js';
 import { applyAppearance } from './ui/appearance.js';
@@ -96,6 +97,7 @@ function init() {
   mountMeals($('meal-list'), openFoodPanel);
   mountJournal();
   mountExercise();
+  mountPlans();
   mountDashboard(openFoodPanel);
   mountStreak({ onAdd: () => { setViewedDay(null); openFoodPanel(defaultMealId()); } });   // la serie parla di oggi: anche il pasto va su oggi
   mountFoodPanel();

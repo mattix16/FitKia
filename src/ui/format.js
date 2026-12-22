@@ -29,6 +29,11 @@ const dateWithYear = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: '
 export const formatLongDate = key => longDate.format(parseKey(key));
 /** "Stai modificando giovedì 19 novembre": il testo della striscia (Home e Progressi) quando il giorno aperto non è oggi. */
 export const formatEditingDay = key => `Stai modificando ${formatLongDate(key)}`;
+/** Il giorno prima di `key`, a parole: { name, of, from } = «ieri / di ieri / da ieri», per domani «oggi…», per gli altri «il giorno prima…». */
+export function dayBeforeWords(key, today) {
+  const name = key === today ? 'ieri' : key > today ? 'oggi' : null;
+  return name ? { name, of: `di ${name}`, from: `da ${name}` } : { name: 'il giorno prima', of: 'del giorno prima', from: 'dal giorno prima' };
+}
 /** Il titolo di una scheda che segue il giorno aperto: "Acqua" per oggi, "Acqua · giovedì 19 novembre" per un giorno passato. */
 export const titleForDay = (title, key, today) => (key === today ? title : `${title} · ${formatLongDate(key)}`);
 /** "di oggi" / "di giovedì 19 novembre": per le frasi come «Acqua di oggi» (etichette per chi usa un lettore di schermo). */

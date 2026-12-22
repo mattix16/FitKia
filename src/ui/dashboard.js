@@ -12,9 +12,11 @@ import { daySummary, summaryVisible } from '../daySummary.js';
 import { daySummaryMarkup } from './daySummary.js';
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
+import { renderPlans } from './plans.js';
+import { plannedOn, planTotals } from '../plans.js';
 import { renderExercise } from './exercise.js';
-import { showUndo } from './toast.js';
-import { formatInt, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
+import { showUndo, showMessage } from './toast.js';
+import { formatInt, dayBeforeWords, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -64,6 +66,13 @@ export function mountDashboard(onOpenMeal) {
     showUndo($('app-toast'), `${mealLabel(mealId)}: copiati ${formatFoodCount(copies.length)} di ieri`,
       () => copies.forEach(copy => removeFood(mealId, copy.id, date)));
   });
+  // I pallini della settimana aprono il loro giorno: uno passato, oggi, o domani per pianificarlo. Più avanti no, e si dice.
+  $('week-dots').addEventListener('click', event => {
+    const date = event.target.closest('[data-week-day]')?.dataset.weekDay;
+    if (!date) return;
+    if (!setViewedDay(date)) { showMessage($('app-toast'), 'Si può pianificare solo fino a domani.'); return; }
+    $('week-dots').querySelector(`[data-week-day="${date}"]`)?.focus({ preventScroll: true });   // la lista si è ridisegnata: il fuoco non si perde
+  });
   $('day-banner-back').addEventListener('click', () => setViewedDay(null));
   // «Copia su oggi»: tutti i pasti del giorno passato aperto finiscono in quelli di oggi (dopo ciò che c'è già); poi si torna a oggi, con «Annulla».
   $('day-banner-copy').addEventListener('click', () => {
@@ -84,7 +93,9 @@ export function renderDashboard(state) {
   const today = todayKey();
   const viewed = state.viewedDay ?? today;               // il giorno che la Home mostra (e modifica): oggi, o uno passato scelto nel Diario
   const isToday = viewed === today;
-  const day = state.logs[viewed] ?? emptyDay();
+  const isPlanning = viewed > today;                     // domani: quello che si vede è pianificato, non registrato
+  const day = isPlanning ? plannedOn(state.plans, viewed) : state.logs[viewed] ?? emptyDay();
+  const waiting = isPlanning ? emptyDay() : plannedOn(state.plans, viewed);   // pianificato per questo giorno e non ancora confermato
   const yesterday = state.logs[shiftDayKey(viewed, -1)] ?? emptyDay();   // "ieri" = il giorno prima di quello mostrato
   const totals = dayTotals(day);                         // "consumate" è DERIVATO dal diario, non un numero a parte
   const goals = dayGoal(profile, state.exercises, viewed);   // base, attività e obiettivo di QUEL giorno
@@ -94,8 +105,11 @@ export function renderDashboard(state) {
   setText('date-header', formatLongDate(viewed));
   // Giorno passato: striscia ben visibile ("Stai modificando...") e si nasconde ciò che riguarda solo OGGI (suggerimento, acqua, integratori, peso).
   $('day-banner').classList.toggle('hidden', isToday);
-  if (!isToday) setText('day-banner-text', formatEditingDay(viewed));
-  $('day-banner-copy').classList.toggle('hidden', isToday || Object.values(day).every(entries => entries.length === 0));
+  if (!isToday) setText('day-banner-text', isPlanning ? `Stai pianificando domani, ${formatLongDate(viewed)}. Non conta finché non lo confermi.` : formatEditingDay(viewed));
+  $('day-banner-copy').classList.toggle('hidden', isToday || isPlanning || Object.values(day).every(entries => entries.length === 0));
+  $('day-banner-copy-today').classList.toggle('hidden', !isPlanning || planTotals(state.plans, viewed).count > 0 || Object.values(yesterday).every(entries => entries.length === 0));
+  for (const id of ['exercise-section', 'journal-open']) $(id).classList.toggle('hidden', isPlanning);   // attività, umore e note non si pianificano
+  setText('kcal-eaten-label', isPlanning ? 'Pianificate' : 'Consumate');
   $('today-brief').classList.toggle('hidden', !isToday);
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
   setText('kcal-goal', formatInt(goal));
@@ -103,7 +117,7 @@ export function renderDashboard(state) {
   setText('kcal-burned', formatInt(goals.activity));
   $('kcal-burned-row').classList.toggle('hidden', goals.activity === 0);
   $('kcal-formula').textContent = goals.counted && goals.activity > 0 ? `Base ${formatInt(goals.base)} + Attività ${formatInt(goals.activity)} = Obiettivo ${formatInt(goal)}` : '';
-  const view = ringView(eaten, goal);
+  const view = ringView(eaten, goal, isPlanning);
   setText('kcal-remaining', formatInt(Math.abs(goal - eaten)));
   setText('kcal-remaining-label', view.label);
   setText('kcal-status', view.status);
@@ -137,7 +151,8 @@ export function renderDashboard(state) {
     ? daySummary({ day, goalKcal: goal, macros, nutrientGoals, waterMl: waterOn(habits, viewed), waterGoalMl: waterGoalMl(profile.weightKg), isToday }) : null;
   $('day-summary').classList.toggle('hidden', !summary);
   $('day-summary-body').innerHTML = summary ? daySummaryMarkup(summary) : '';
-  renderMeals($('meal-list'), day, yesterday, { isToday });
+  renderMeals($('meal-list'), day, yesterday, { before: dayBeforeWords(viewed, today).name, plan: waiting, planning: isPlanning });
+  renderPlans(state, viewed, today);
   renderExercise(state, viewed, goals);
   renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
 
@@ -161,7 +176,7 @@ export function renderDashboard(state) {
   setText('home-weight-hint', hasWeightToday ? 'Oggi ✓' : 'Registra →');
 
   // --- Prossimo passo (uno solo, o nessuno)
-  const step = isToday ? nextStep({ hour: new Date().getHours(), day, yesterday, waterMl, waterGoalMl: waterGoal, hasWeightToday, supplementsLeft }) : null;
+  const step = isToday ? nextStep({ hour: new Date().getHours(), day: withWaiting(day, waiting), yesterday, waterMl, waterGoalMl: waterGoal, hasWeightToday, supplementsLeft }) : null;
   const card = $('next-step');
   card.classList.toggle('hidden', !step);
   if (step) {
@@ -182,13 +197,16 @@ const RING_TONES = {
 };
 const STATUS = { empty: '', under: '', in: 'In target', over: 'Sopra il target' };
 
+/** Un pasto già pianificato non si propone di nuovo nel suggerimento: c'è già «Segna come mangiato». */
+const withWaiting = (day, waiting) => Object.fromEntries(Object.entries(day).map(([mealId, entries]) => [mealId, [...entries, ...waiting[mealId]]]));
+
 /** L'anello delle calorie a parole: { state, label (sotto il numero), status («In target»…), aria (la frase per chi ascolta) }. Pura. */
-export function ringView(eaten, goal) {
+export function ringView(eaten, goal, planned = false) {
   const state = bandState(eaten, goal);
   const label = eaten <= goal ? 'kcal rimanenti' : state === 'over' ? 'kcal in eccesso' : 'kcal oltre';
   const status = STATUS[state];
-  const aria = state === 'empty' ? `Niente registrato. Obiettivo ${formatInt(goal)} kcal.`
-    : `${formatInt(eaten)} kcal su ${formatInt(goal)}. ${status ? `${status}, ` : ''}${formatInt(Math.abs(goal - eaten))} ${label}.`;
+  const aria = state === 'empty' ? `Niente ${planned ? 'pianificato' : 'registrato'}. Obiettivo ${formatInt(goal)} kcal.`
+    : `${formatInt(eaten)} kcal${planned ? ' pianificate' : ''} su ${formatInt(goal)}. ${status ? `${status}, ` : ''}${formatInt(Math.abs(goal - eaten))} ${label}.`;
   return { state, label, status, aria };
 }
 
@@ -207,8 +225,8 @@ const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 export function weekDotsMarkup(week) {
   return week.map((day, i) => {
     const { box, mark, say } = DOTS[day.state];
-    return `<li class="flex flex-1 flex-col items-center gap-1"><span aria-hidden="true" class="text-xs ${day.isViewed ? 'font-bold text-ink' : 'font-medium text-muted'}">${WEEKDAYS[i]}</span>
-      <span aria-hidden="true" class="week-dot ${box}">${mark}</span><span class="sr-only">${day.isToday ? 'oggi' : formatWeekdayDate(day.date)}: ${say}</span></li>`;
+    return `<li class="flex min-w-0 flex-1"><button type="button" data-week-day="${day.date}"${day.isViewed ? ' aria-current="date"' : ''} class="flex min-h-11 w-full flex-col items-center gap-1 rounded-xl py-0.5"><span aria-hidden="true" class="text-xs ${day.isViewed ? 'font-bold text-ink' : 'font-medium text-muted'}">${WEEKDAYS[i]}</span>
+      <span aria-hidden="true" class="week-dot ${box}">${mark}</span><span class="sr-only">${day.isToday ? 'oggi' : formatWeekdayDate(day.date)}: ${say}</span></button></li>`;
   }).join('');
 }
 
