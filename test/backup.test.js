@@ -70,7 +70,7 @@ test('schema 3: il backup porta la versione corrente e peso obiettivo e ritmo to
   const withTarget = { ...state, profile: { ...profile, goal: 'gain', targetWeightKg: 85.5, weeklyRateKg: 0.75 } };
   const backup = buildBackup(withTarget);
   assert.equal(backup.schema, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(SCHEMA_VERSION, 4);
   const { ok, value } = validateBackup(JSON.stringify(backup));
   assert.equal(ok, true);
   assert.deepEqual(value.profile, withTarget.profile);

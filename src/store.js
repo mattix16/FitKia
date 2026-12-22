@@ -109,11 +109,29 @@ export function refreshAdaptiveTdee(today = todayKey()) {
   return estimate;
 }
 
-/** Accende o spegne il fabbisogno adattivo. Spegnendolo si torna alla formula e si dimentica il valore (riaccendendolo si ricalcola da capo). */
+/** Accende o spegne il fabbisogno adattivo. Spegnendolo si torna alla formula e si dimentica il valore (riaccendendolo si ricalcola da capo).
+ *  Accendendolo si toglie l'obiettivo scritto a mano; se era stato quello a spegnerlo, l'adattivo riparte dal valore che aveva. */
 export function setAdaptiveTdeeOn(on) {
   if (!state.profile) return;
-  saveProfile({ ...state.profile, adaptiveTdee: { on: on === true, kcal: null, updatedAt: null } });
+  const { manualKcal, adaptiveTdee, ...profile } = state.profile;
+  const paused = on && manualKcal !== undefined && adaptiveTdee ? adaptiveTdee : { kcal: null, updatedAt: null };
+  saveProfile({ ...profile, ...(on ? {} : manualKcal !== undefined ? { manualKcal } : {}), adaptiveTdee: { ...paused, on: on === true } });
   if (on) refreshAdaptiveTdee();
+}
+
+/** Mette l'obiettivo di kcal scritto a mano (già controllato da validateManualKcal) o lo toglie (null = si torna al calcolato). Il fabbisogno adattivo si spegne
+ *  (normalizeProfile) ma tiene il suo ultimo valore. Restituisce true se lo ha spento: chi chiama lo dice. */
+export function setManualKcal(kcal) {
+  const { manualKcal: _, ...profile } = state.profile;
+  const adaptiveWasOn = kcal !== null && profile.adaptiveTdee?.on === true;
+  saveProfile(kcal === null ? profile : { ...profile, manualKcal: kcal });
+  return adaptiveWasOn;
+}
+
+/** Salva i macro personalizzati (esito di validateMacroGoals), o torna al default Fitkia (null). */
+export function setMacroGoals(macroGoals) {
+  const { macroGoals: _, ...profile } = state.profile;
+  saveProfile(macroGoals === null ? profile : { ...profile, macroGoals });
 }
 
 /** Cambia solo alcuni campi del profilo (es. { goal, activity }), tenendo gli altri. */

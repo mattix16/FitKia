@@ -2,7 +2,7 @@
 // I conti dei giorni sono in diaryDays.js; qui solo il disegno. Toccare un giorno lo apre nella Home, per rivederlo o correggerlo.
 import { DIARY_PAGE_DAYS, TARGET_BAND } from '../config.js';
 import { diaryDays } from '../diaryDays.js';
-import { calculateTargets, toPercent } from '../nutrition.js';
+import { effectiveKcal, toPercent } from '../nutrition.js';
 import { todayKey, shiftDayKey } from '../log.js';
 import { setViewedDay } from '../store.js';
 import { escapeHtml as esc } from './forms.js';
@@ -49,7 +49,7 @@ export function dayCardMarkup(day, goal, today) {
 
 function renderDays(state) {
   const today = todayKey();
-  const goal = calculateTargets(state.profile)[state.profile.goal];
+  const goal = effectiveKcal(state.profile);
   const { days, more } = diaryDays(state, { today, limit });
   $('diary-days').innerHTML = days.map(day => dayCardMarkup(day, goal, today)).join('');
   $('diary-more').classList.toggle('hidden', !more);

@@ -1,5 +1,7 @@
 import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
-import { calculateTargets, calculateMacroTargets, ringDashArray, toPercent } from '../nutrition.js';
+import { effectiveKcal, ringDashArray, toPercent } from '../nutrition.js';
+import { macroTargets } from '../macroGoals.js';
+import { manualKcalWarning } from '../targets.js';
 import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
@@ -7,12 +9,11 @@ import { addWater, repeatPreviousDay, removeFood, setViewedDay, copyDayFrom, get
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
 import { showUndo } from './toast.js';
-import { formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal, formatNutrientGrams } from './format.js';
+import { formatInt, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const setText = (id, text) => { $(id).textContent = text; };
-const fmt = new Intl.NumberFormat('it-IT');
 // Mette una delle due classi in base alla condizione (e toglie l'altra). toggle(classe, condizione) aggiunge o toglie.
 const swapClass = (el, condition, whenTrue, whenFalse) => {
   el.classList.toggle(whenTrue, condition);
@@ -81,7 +82,7 @@ export function renderDashboard(state) {
   const day = state.logs[viewed] ?? emptyDay();
   const yesterday = state.logs[shiftDayKey(viewed, -1)] ?? emptyDay();   // "ieri" = il giorno prima di quello mostrato
   const totals = dayTotals(day);                         // "consumate" è DERIVATO dal diario, non un numero a parte
-  const goal = calculateTargets(profile)[profile.goal];
+  const goal = effectiveKcal(profile);
   const eaten = totals.kcal;
   const over = eaten > goal;
 
@@ -92,9 +93,9 @@ export function renderDashboard(state) {
   $('day-banner-copy').classList.toggle('hidden', isToday || Object.values(day).every(entries => entries.length === 0));
   $('today-brief').classList.toggle('hidden', !isToday);
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
-  setText('kcal-goal', fmt.format(goal));
-  setText('kcal-eaten', fmt.format(eaten));
-  setText('kcal-remaining', fmt.format(Math.abs(goal - eaten)));
+  setText('kcal-goal', formatInt(goal));
+  setText('kcal-eaten', formatInt(eaten));
+  setText('kcal-remaining', formatInt(Math.abs(goal - eaten)));
   setText('kcal-remaining-label', over ? 'kcal in eccesso' : 'kcal rimanenti');
 
   const ring = $('ring-progress');
@@ -104,7 +105,10 @@ export function renderDashboard(state) {
   swapClass($('kcal-remaining'), over, 'text-danger', 'text-ink');
   swapClass($('kcal-remaining-label'), over, 'text-danger', 'text-muted');
 
-  $('macros').innerHTML = macroBarsMarkup(totals, calculateMacroTargets(goal, profile.weightKg));
+  const kcalWarning = manualKcalWarning(profile);
+  $('manual-kcal-warning').textContent = kcalWarning && `${kcalWarning} Rivedilo →`;
+  swapClass($('manual-kcal-warning'), Boolean(kcalWarning), 'flex', 'hidden');
+  $('macros').innerHTML = macroBarsMarkup(totals, macroTargets(profile, goal));
   const extended = dayExtendedTotals(day);
   const nutrientGoals = resolveNutrientGoals(profile.nutrientGoals, goal);
   $('nutrient-details-list').innerHTML = extendedDetailsMarkup(extended, nutrientGoals);   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento

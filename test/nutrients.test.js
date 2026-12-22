@@ -15,7 +15,7 @@ const apple = { id: 'mela', name: 'Mela', per100g: { kcal: 52, protein: 0.3, car
 const withoutId = entry => { const { id, ...rest } = entry; return rest; };
 
 test('schema 3: la versione è 3 e i quattro nutrienti hanno la chiave con l\'unità nel nome, l\'etichetta e i decimali', () => {
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(SCHEMA_VERSION, 4);
   assert.deepEqual(EXTENDED_KEYS, ['fiberG', 'satFatG', 'saltG', 'sugarsG']);
   assert.deepEqual(EXTENDED_NUTRIENTS.map(nutrient => nutrient.label), ['Fibre', 'Grassi saturi', 'Sale', 'Zuccheri']);
   assert.ok(EXTENDED_NUTRIENTS.every(nutrient => /G$/.test(nutrient.key) && Number.isInteger(nutrient.decimals)));

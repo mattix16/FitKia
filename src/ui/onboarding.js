@@ -3,15 +3,23 @@ import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, DEFAULT_SETTINGS } from '.
 import { fillChoices, showFieldErrors, watchFieldErrors } from './forms.js';
 import { describeTargets } from './format.js';
 import { openSheet } from './sheetStack.js';
+import { mountManualKcal, renderManualKcal } from './manualKcal.js';
+import { getState } from '../store.js';
 
 const $ = id => document.getElementById(id);
 
 /** Riepilogo subito dopo "Salva e inizia": i target appena calcolati (stessa stringa di Impostazioni). Tutti testi nostri o numeri. */
-function showWelcome(profile) {
+function renderWelcome(profile) {
   const goal = GOAL_OPTIONS.find(option => option.id === profile.goal)?.label ?? '';
   const activity = ACTIVITY_OPTIONS.find(option => option.id === profile.activity)?.label.toLowerCase() ?? '';
   $('welcome-summary').textContent = `${goal} · attività: ${activity}`;
   $('welcome-targets').textContent = describeTargets(profile);
+}
+
+function showWelcome() {
+  const { profile } = getState();                          // quello salvato (normalizzato), non quello del modulo
+  renderWelcome(profile);
+  renderManualKcal($('welcome-manual-kcal'), profile, { force: true });
   openSheet($('welcome-dialog'));
 }
 
@@ -22,6 +30,7 @@ export function mountOnboarding(form, onValid) {
   fillChoices($('onboarding-sex'), 'sex', SEX_OPTIONS, undefined, 'segmented');   // nessuna scelta iniziale: se manca, la validazione lo dice
   fillChoices($('onboarding-goal'), 'goal', GOAL_OPTIONS, DEFAULT_SETTINGS.goal);
   fillChoices($('onboarding-activity'), 'activity', ACTIVITY_OPTIONS, DEFAULT_SETTINGS.activity);
+  mountManualKcal($('welcome-manual-kcal'), () => renderWelcome(getState().profile));   // il riepilogo sopra segue subito
   $('welcome-close').addEventListener('click', () => $('welcome-dialog').close());
   watchFieldErrors(form, validateProfile);                 // un errore sparisce appena il campo diventa valido (non resta fino al nuovo invio)
   form.addEventListener('submit', event => {
@@ -31,7 +40,7 @@ export function mountOnboarding(form, onValid) {
     showFieldErrors(form, errors);
     if (ok) {
       onValid(value);                                      // salva: la home appare dietro...
-      showWelcome(value);                                  // ...e sopra c'è il riepilogo del piano
+      showWelcome();                                       // ...e sopra c'è il riepilogo del piano
     }
   });
 }

@@ -6,21 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const root = path.join(__dirname, '..');
-const BASE = process.env.BASE_URL || 'http://fitkia.test/';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.tsv': 'text/tab-separated-values', '.txt': 'text/plain', '.md': 'text/plain' };
+const { root, BASE, serveFiles } = require('./serve.cjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fitkia-e2e-'));
-
-async function serveFiles(ctx) {
-  if (process.env.BASE_URL) return;
-  await ctx.route(BASE + '**', route => {
-    const rel = decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/+/, '') || 'index.html';
-    const file = path.join(root, rel);
-    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: 'non trovato' });
-    return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
-  });
-}
 
 const results = [];
 const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.log((cond ? 'OK  ' : 'FAIL') + ' ' + label + (extra ? '  -> ' + extra : '')); };
@@ -351,7 +338,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForFunction(() => /79,4/.test(document.getElementById('weight-list').textContent));
   ok('peso registrato nello storico', true);
   ok('statistiche: la scheda c\'è con il periodo', await $('#stats-card').isVisible() && (await text('#stats-body')).length > 0, (await text('#stats-title-period')));
-  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo \d+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
+  ok('statistiche: senza un giorno scelto, sopra il grafico la media e l\'obiettivo', /Media al giorno · obiettivo [\d.]+ kcal/.test(await text('#stats-readout')), await text('#stats-readout'));
   const todayColumn = $(`#stats-body button[data-kcal-day="${await page.evaluate(() => new Date().toLocaleDateString('sv-SE'))}"]`);
   await todayColumn.click();
   ok('statistiche: il tocco su una colonna mostra le kcal di quel giorno', /Oggi · in corso/.test(await text('#stats-readout'))

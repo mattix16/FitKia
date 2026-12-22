@@ -1,7 +1,7 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
   DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD } from './config.js';
-import { isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
+import { manualKcalOf, isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
 import { scaleEntry, isQuickEntry } from './log.js';
@@ -11,7 +11,9 @@ import { sameBarcode } from './customFood.js';
 const isBarcodeText = code => typeof code === 'string' && barcodeOf(code) === code;
 import { cleanNutrientGoals } from './nutrientGoals.js';
 import { normalizeAdaptiveTdee } from './adaptiveTdee.js';
+import { normalizeMacroGoals } from './macroGoals.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
+import { formatInt } from './numbers.js';
 import { unitField } from './units.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
@@ -316,7 +318,7 @@ export function validateQuickAdd(raw) {
   const typedKcal = String(raw.kcal ?? '').trim();
   const kcal = Math.round(parseNumber(typedKcal));
   if (typedKcal === '') errors.kcal = 'Scrivi le kcal.';
-  else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatLimit(QUICK_ADD.kcalMax)}.`;
+  else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatInt(QUICK_ADD.kcalMax)}.`;
   const macros = {};
   for (const key of ['protein', 'carbs', 'fat']) {
     const typed = String(raw[key] ?? '').trim();
@@ -327,7 +329,6 @@ export function validateQuickAdd(raw) {
   const ok = Object.keys(errors).length === 0;
   return { ok, errors, value: ok ? { name, kcal, ...macros } : null };
 }
-const formatLimit = n => n.toLocaleString('it-IT');
 
 /** Nome di un pasto preferito: ripulito, non vuoto, non troppo lungo, senza doppioni; il pasto non deve essere vuoto. */
 export function validateFavoriteName(raw, existingNames = [], itemCount = 0) {
@@ -422,7 +423,10 @@ function cleanProfile(raw) {
   // Obiettivi dei nutrienti: facoltativi (i backup di prima non li hanno); se ci sono devono essere tutti validi, come il resto del file.
   // Fabbisogno adattivo (v1.1): facoltativo; se il campo è rovinato si lascia fuori (= spento, si usa la formula) invece di rifiutare tutto il backup.
   const adaptive = normalizeAdaptiveTdee(raw.adaptiveTdee);
-  const value = adaptive ? { ...result.value, adaptiveTdee: adaptive } : result.value;
+  // Obiettivo a mano e macro personalizzati (schema 4): stessa regola, rovinati = si usa il valore calcolato e il default.
+  const manualKcal = manualKcalOf(raw);
+  const macroGoals = normalizeMacroGoals(raw.macroGoals);
+  const value = { ...result.value, ...(adaptive ? { adaptiveTdee: adaptive } : {}), ...(manualKcal !== null ? { manualKcal } : {}), ...(macroGoals ? { macroGoals } : {}) };
   if (raw.nutrientGoals === undefined) return { value };
   const nutrientGoals = cleanNutrientGoals(raw.nutrientGoals);
   return nutrientGoals ? { value: { ...value, nutrientGoals } } : { error: 'Gli obiettivi dei nutrienti nel profilo non sono validi.' };

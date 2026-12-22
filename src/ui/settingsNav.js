@@ -1,7 +1,7 @@
 // Impostazioni a elenco: con #settings si vede l'elenco delle sezioni (index.html, #settings-list), con #settings/<sezione> solo le schede di quella sezione
 // (data-settings-section). Le schede e il loro codice (ui/settings.js, ui/reminders.js) non cambiano: qui si sceglie solo cosa mostrare.
 import { THEME_OPTIONS, PALETTE_OPTIONS, DEFAULT_APPEARANCE } from '../config.js';
-import { calculateTargets } from '../nutrition.js';
+import { effectiveKcal } from '../nutrition.js';
 import { formatInt } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -13,7 +13,7 @@ export const SECTION_TITLES = {
 
 /** Il valore attuale accanto ad alcune righe (testo semplice: va in textContent). Le altre righe restano senza. */
 export function settingsRowValues({ profile, meta }) {
-  const kcal = calculateTargets(profile)[profile.goal];
+  const kcal = effectiveKcal(profile);
   const { theme, palette } = { ...DEFAULT_APPEARANCE, ...meta?.appearance };
   const themeLabel = THEME_OPTIONS.find(option => option.id === theme)?.label ?? '';
   // Il colore si dice solo se non è quello di sempre: «Scuro · Rosa».

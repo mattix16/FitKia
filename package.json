@@ -15,7 +15,7 @@
     "build:curated-extended": "node scripts/curated-extended.mjs",
     "audit:dataset": "node scripts/audit-dataset.mjs",
     "test": "node --test",
-    "e2e": "node e2e/browser.cjs"
+    "e2e": "node e2e/browser.cjs && node e2e/upgrade.cjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",

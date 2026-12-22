@@ -63,10 +63,10 @@ test('migrate: un passo assente vale come identità; stesso input = stesso risul
 // ---------- la migrazione vera: v1 -> v2 (il profilo ottiene peso obiettivo e ritmo) ----------
 const OLD_PROFILE = { name: 'M', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'gain', activity: 'light' };
 
-test('migrazione v1 -> v3: il profilo riceve peso obiettivo (nessuno) e il ritmo proposto per il suo obiettivo; l\'input non cambia', () => {
-  assert.equal(SCHEMA_VERSION, 3);
+test('migrazione v1 -> versione corrente: il profilo riceve peso obiettivo (nessuno) e il ritmo proposto per il suo obiettivo; l\'input non cambia', () => {
+  assert.equal(SCHEMA_VERSION, 4);
   const result = migrate({ v: 1, data: OLD_PROFILE }, STORAGE_KEYS.profile);
-  assert.deepEqual(result, { ok: true, data: { ...OLD_PROFILE, targetWeightKg: null, weeklyRateKg: 0.25 }, from: 1, to: 3, future: false });
+  assert.deepEqual(result, { ok: true, data: { ...OLD_PROFILE, targetWeightKg: null, weeklyRateKg: 0.25 }, from: 1, to: SCHEMA_VERSION, future: false });
   assert.equal('targetWeightKg' in OLD_PROFILE, false);
   assert.equal(migrate({ v: 1, data: { ...OLD_PROFILE, goal: 'lose' } }, STORAGE_KEYS.profile).data.weeklyRateKg, 0.5);
   assert.equal(migrate({ v: 1, data: { ...OLD_PROFILE, goal: 'boh' } }, STORAGE_KEYS.profile).data.weeklyRateKg, 0.5);   // obiettivo rovinato: predefinito di lose
@@ -153,10 +153,10 @@ const OLD_LOGS = { '2026-11-12': { breakfast: [OLD_ENTRY], lunch: [], dinner: []
 const OLD_FOODS = [{ id: 'custom-1', name: 'Torta', per100g: { kcal: 380, protein: 6, carbs: 50, fat: 17 }, custom: true }];
 const OLD_FAVORITES = [{ id: 'f1', name: 'Colazione', mealId: 'breakfast', items: [{ foodId: 'pane', name: 'Pane', grams: 100, kcal: 260, protein: 9, carbs: 49, fat: 3 }] }];
 
-test('migrazione v2 -> v3: diario, alimenti personali e preferiti restano uguali (stesso riferimento: nessuna copia) e senza i nuovi valori; la versione sale', () => {
+test('migrazione v2 -> versione corrente: diario, alimenti personali e preferiti restano uguali (stesso riferimento: nessuna copia) e senza i nuovi valori; la versione sale', () => {
   for (const [key, data] of [[STORAGE_KEYS.logs, OLD_LOGS], [STORAGE_KEYS.customFoods, OLD_FOODS], [STORAGE_KEYS.favorites, OLD_FAVORITES], [STORAGE_KEYS.habits, { water: {} }], [STORAGE_KEYS.meta, {}]]) {
     const result = migrate({ v: 2, data }, key);
-    assert.deepEqual(result, { ok: true, data, from: 2, to: 3, future: false }, key);
+    assert.deepEqual(result, { ok: true, data, from: 2, to: SCHEMA_VERSION, future: false }, key);
     assert.equal(result.data, data, key);
   }
   assert.equal('fiberG' in OLD_ENTRY, false);                                                // nessun «0» inventato: il giorno dirà «—»
@@ -177,7 +177,7 @@ test('dati v3 letti da un\'app con schema più vecchio (future: true) si leggono
   assert.equal(result.data, v3Logs);
 });
 
-test('load: diario e alimenti salvati con la versione 2 si leggono senza errori; salvati ora portano la versione 3 e i nuovi valori', () => {
+test('load: diario e alimenti salvati con la versione 2 si leggono senza errori; salvati ora portano la versione corrente e i nuovi valori', () => {
   const stub = installStorage();
   stub.items.set(STORAGE_KEYS.logs, JSON.stringify({ v: 2, data: OLD_LOGS }));
   stub.items.set(STORAGE_KEYS.customFoods, JSON.stringify({ v: 1, data: OLD_FOODS }));
@@ -185,7 +185,7 @@ test('load: diario e alimenti salvati con la versione 2 si leggono senza errori;
   assert.deepEqual(load(STORAGE_KEYS.customFoods), OLD_FOODS);
   const withNew = { '2026-11-13': { breakfast: [{ ...OLD_ENTRY, id: 'e2', fiberG: 2.5, satFatG: 0.5, saltG: 1.25, sugarsG: 3 }], lunch: [], dinner: [], snack: [] } };
   save(STORAGE_KEYS.logs, withNew);
-  assert.equal(JSON.parse(stub.items.get(STORAGE_KEYS.logs)).v, 3);
+  assert.equal(JSON.parse(stub.items.get(STORAGE_KEYS.logs)).v, SCHEMA_VERSION);
   assert.deepEqual(load(STORAGE_KEYS.logs), withNew);
 });
 

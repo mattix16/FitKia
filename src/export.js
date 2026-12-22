@@ -2,16 +2,17 @@
 // Scaricare o condividere il file è compito della UI (ui/export.js). Nessuna rete: tutto si genera sul dispositivo.
 import { MEALS, EXTENDED_NUTRIENTS, EXPORT_RANGES } from './config.js';
 import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, isQuickEntry } from './log.js';
-import { calculateTargets, calculateMacroTargets, roundTo } from './nutrition.js';
+import { effectiveKcal, roundTo } from './nutrition.js';
+import { macroTargets } from './macroGoals.js';
 import { journalOn, moodLabel } from './journal.js';
 import { PdfDocument } from './pdf.js';
+import { formatInt } from './numbers.js';
 import { unitOf } from './units.js';
 
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 const longDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortDate = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
 const plainDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
-const int = new Intl.NumberFormat('it-IT');
 const one = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -104,14 +105,14 @@ export function describePeriod(dates) {
 export function buildPdf(state, dates, now = new Date()) {
   const { profile, habits } = state;
   const journal = state.journal ?? {};
-  const goal = calculateTargets(profile)[profile.goal];
-  const macros = calculateMacroTargets(goal, profile.weightKg);
+  const goal = effectiveKcal(profile);
+  const macros = macroTargets(profile, goal);
   const doc = new PdfDocument({ title: `Diario alimentare di ${profile.name}`, footer: `Fitkia · ${profile.name}` });
 
   doc.text(`Diario alimentare di ${profile.name}`, { size: 18, bold: true });
   doc.gap(2);
   doc.text(`${capitalize(describePeriod(dates))} · ${dates.length} ${dates.length === 1 ? 'giorno' : 'giorni'} con dati`, { size: 10, color: [90, 90, 100] });
-  doc.text(`Obiettivo giornaliero: ${int.format(goal)} kcal · Proteine ${macros.protein} g · Carboidrati ${macros.carbs} g · Grassi ${macros.fat} g`, { size: 10, color: [90, 90, 100] });
+  doc.text(`Obiettivo giornaliero: ${formatInt(goal)} kcal · Proteine ${macros.protein} g · Carboidrati ${macros.carbs} g · Grassi ${macros.fat} g`, { size: 10, color: [90, 90, 100] });
   doc.text(`Creato con Fitkia il ${plainDate.format(now)}. I valori sono stime calcolate dagli alimenti registrati.`, { size: 8, color: [120, 120, 128] });
   doc.gap(10);
 
@@ -123,12 +124,12 @@ export function buildPdf(state, dates, now = new Date()) {
     const hasFood = dayEntries(state.logs[date] ?? emptyDay()).length > 0;
     const water = waterOn(habits, date);
     const weight = weightOn(habits, date);
-    return [capitalize(shortDate.format(parseKey(date))), hasFood ? int.format(totals.kcal) : '—', hasFood ? one.format(totals.protein) : '—',
-      hasFood ? one.format(totals.carbs) : '—', hasFood ? one.format(totals.fat) : '—', water > 0 ? `${int.format(water)} ml` : '—',
+    return [capitalize(shortDate.format(parseKey(date))), hasFood ? formatInt(totals.kcal) : '—', hasFood ? one.format(totals.protein) : '—',
+      hasFood ? one.format(totals.carbs) : '—', hasFood ? one.format(totals.fat) : '—', water > 0 ? `${formatInt(water)} ml` : '—',
       weight !== null ? `${one.format(weight)} kg` : '—', moodLabel(journalOn(journal, date).mood) || '—'];
   });
   if (average) {
-    summaryRows.push({ bold: true, cells: [`Media (${average.count} ${average.count === 1 ? 'giorno' : 'giorni'})`, int.format(Math.round(average.kcal)),
+    summaryRows.push({ bold: true, cells: [`Media (${average.count} ${average.count === 1 ? 'giorno' : 'giorni'})`, formatInt(Math.round(average.kcal)),
       one.format(average.protein), one.format(average.carbs), one.format(average.fat), '', '', ''] });
   }
   doc.table([
@@ -145,20 +146,20 @@ export function buildPdf(state, dates, now = new Date()) {
     doc.gap(8);
     doc.ensure(60);                                                  // il titolo del giorno non resta da solo in fondo alla pagina
     doc.rule();
-    doc.text(`${capitalize(longDate.format(parseKey(date)))} · ${int.format(dayTotals(day).kcal)} kcal`, { size: 11, bold: true });
+    doc.text(`${capitalize(longDate.format(parseKey(date)))} · ${formatInt(dayTotals(day).kcal)} kcal`, { size: 11, bold: true });
     for (const meal of MEALS) {
       const entries = day[meal.id] ?? [];
       if (entries.length === 0) continue;
       doc.gap(2);
       doc.ensure(12 * Math.min(entries.length + 1, 4));             // il nome del pasto non resta da solo in fondo alla pagina
-      doc.text(`${meal.label} · ${int.format(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
+      doc.text(`${meal.label} · ${formatInt(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
       for (const entry of entries) {
-        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${int.format(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
+        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${formatInt(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
           { size: 9, x: 18 });
       }
     }
     const extras = [
-      waterOn(habits, date) > 0 ? `Acqua ${int.format(waterOn(habits, date))} ml` : '',
+      waterOn(habits, date) > 0 ? `Acqua ${formatInt(waterOn(habits, date))} ml` : '',
       weightOn(habits, date) !== null ? `Peso ${one.format(weightOn(habits, date))} kg` : '',
       mood !== null ? `Umore: ${moodLabel(mood)}` : '',
     ].filter(Boolean);

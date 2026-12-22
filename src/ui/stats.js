@@ -1,7 +1,8 @@
 // Card «Statistiche» (pagina Progressi): calorie, macro e peso di una settimana o di un mese, con il confronto con il periodo prima.
 // I conti li fa stats.js (puro); qui si sceglie il periodo e si scrive il markup. Solo numeri, date e testi nostri: innerHTML è sicuro.
 import { STATS_PERIODS, MAX_STATS_BACK, TARGET_BAND } from '../config.js';
-import { calculateTargets, calculateMacroTargets, toPercent } from '../nutrition.js';
+import { effectiveKcal, toPercent } from '../nutrition.js';
+import { macroTargets } from '../macroGoals.js';
 import { periodBounds, periodSummary, comparePeriods, kcalChart } from '../stats.js';
 import { todayKey } from '../log.js';
 import { setStatsPeriod, getState } from '../store.js';
@@ -133,7 +134,7 @@ const statRow = (label, value, delta = '') => `<div class="flex items-baseline j
 /**
  * Il corpo della card (testo HTML: si prova senza DOM).
  * @param {{ kind: 'week' | 'month', summary: ReturnType<typeof periodSummary>, previous: ReturnType<typeof periodSummary>, goalKcal: number,
- *   macroTargets?: { protein: number, carbs: number, fat: number }, selected?: string | null }} view macroTargets = gli obiettivi del giorno (calculateMacroTargets)
+ *   macroTargets?: { protein: number, carbs: number, fat: number }, selected?: string | null }} view macroTargets = gli obiettivi del giorno (macroTargets)
  */
 export function statsBodyMarkup({ kind, summary, previous, goalKcal, macroTargets = null, selected = null, animate = false }) {
   const versus = kind === 'month' ? 'sul mese prima' : 'sulla settimana prima';
@@ -239,7 +240,7 @@ let drawnSignature = '';
 export function renderStats(state) {
   const kind = state.meta.statsPeriod === 'month' ? 'month' : 'week';
   const today = todayKey();
-  const goalKcal = calculateTargets(state.profile)[state.profile.goal];
+  const goalKcal = effectiveKcal(state.profile);
   const bounds = periodBounds(kind, today, offset);
   const summary = periodSummary(state.logs, state.habits.weight, bounds, goalKcal, today);
   const previous = periodSummary(state.logs, state.habits.weight, periodBounds(kind, today, offset - 1), goalKcal, today);
@@ -251,10 +252,10 @@ export function renderStats(state) {
   $('stats-next').disabled = offset >= 0;
   if (!summary.days.some(day => day.date === selectedDay && day.state !== 'future')) selectedDay = null;
   lastView = { summary, goalKcal };
-  const macroTargets = calculateMacroTargets(goalKcal, state.profile.weightKg);
+  const targets = macroTargets(state.profile, goalKcal);
   // Le colonne crescono solo quando cambiano i dati o il periodo, non a ogni ridisegno della pagina.
   const signature = `${kind}|${bounds.start}|${goalKcal}|${summary.days.map(day => day.kcal).join(',')}`;
   const animate = signature !== drawnSignature;
   drawnSignature = signature;
-  $('stats-body').innerHTML = statsBodyMarkup({ kind, summary, previous, goalKcal, macroTargets, selected: selectedDay, animate });
+  $('stats-body').innerHTML = statsBodyMarkup({ kind, summary, previous, goalKcal, macroTargets: targets, selected: selectedDay, animate });
 }

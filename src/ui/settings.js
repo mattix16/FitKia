@@ -1,6 +1,6 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE } from '../config.js';
-import { dailyEnergyDelta, effectiveWeeklyRateKg, calculateTargets, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
+import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
 import { estimateTdee } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
@@ -13,6 +13,8 @@ import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
+import { mountManualKcal, renderManualKcal } from './manualKcal.js';
+import { manualKcalWarning } from '../targets.js';
 import { showUndo } from './toast.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
 
@@ -109,7 +111,7 @@ export function nutrientGoalFieldsMarkup() {
 function renderNutrientGoals(profile) {
   const form = $('nutrient-goals-form');
   const choices = normalizeNutrientGoals(profile.nutrientGoals);
-  const kcalGoal = calculateTargets(profile)[profile.goal];
+  const kcalGoal = effectiveKcal(profile);
   for (const spec of NUTRIENT_GOALS) {
     const choice = choices[spec.key];
     const grams = referenceGrams(spec, kcalGoal);
@@ -169,6 +171,7 @@ export function askRestore(text) {
 export function mountSettings() {
   mountAppearance();
   mountExport();
+  mountManualKcal($('settings-manual-kcal'));
   // --- obiettivi dei nutrienti: righe disegnate una volta; la casella «Segui» accende o spegne il campo dei grammi
   const nutrientForm = $('nutrient-goals-form');
   $('nutrient-goals-fields').innerHTML = nutrientGoalFieldsMarkup();
@@ -214,12 +217,20 @@ export function mountSettings() {
     const { ok, value } = validateGoalSettings(Object.fromEntries(new FormData(goalForm)));
     if (!ok) { $('goal-preview').textContent = ''; return; }
     const profile = { ...getState().profile, ...value };
+    if (manualKcalOf(profile) !== null) {                  // con un obiettivo scritto a mano cambia solo il valore calcolato
+      $('goal-preview').textContent = `Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`;
+      return;
+    }
     const pace = value.goal === 'maintain' ? '' : ` · circa ${formatRate(effectiveWeeklyRateKg(profile))} kg a settimana`;
     $('goal-preview').textContent = `Con queste scelte: ${describeTargets(profile)}${pace}`;
   });
 
   // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
-  $('adaptive-tdee-on').addEventListener('change', event => setAdaptiveTdeeOn(event.target.checked));
+  $('adaptive-tdee-on').addEventListener('change', event => {
+    const hadManual = manualKcalOf(getState().profile) !== null;
+    setAdaptiveTdeeOn(event.target.checked);
+    if (event.target.checked && hadManual) flashStatus($('adaptive-tdee-notice'), 'Ho tolto il tuo obiettivo: ora conta il fabbisogno adattivo.', 6000);
+  });
 
   // --- dati personali: validati con le STESSE regole dell'onboarding
   const personalForm = $('personal-form');
@@ -231,7 +242,8 @@ export function mountSettings() {
     showFieldErrors(personalForm, errors);
     if (!ok) return;
     const weightLogged = savePersonalData(value);          // i target si ricalcolano; se il peso è cambiato registra anche la pesata
-    flashStatus($('personal-status'), weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓');
+    const warning = manualKcalWarning(getState().profile);  // solo se il nuovo metabolismo basale ha superato l'obiettivo scritto a mano
+    flashStatus($('personal-status'), [weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓', warning].filter(Boolean).join('. '), warning ? 8000 : 2500);
   });
 
   // --- import: FileReader -> validateBackup (Result Pattern) -> conferma -> restoreAll SOLO se ok === true
@@ -299,6 +311,7 @@ export function renderSettings(state) {
   $('goal-form').elements.targetWeightKg.value = profile.targetWeightKg ?? '';
   showRateField();
   $('goal-current').textContent = describeTargets(profile);
+  renderManualKcal($('settings-manual-kcal'), profile);
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
   $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));

@@ -4,10 +4,9 @@ import { MEALS } from '../config.js';
 import { mealTotals, isQuickEntry } from '../log.js';
 import { repeatPreviousDay, removeFood, getViewedDay, isViewingToday } from '../store.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatAmount } from './format.js';
+import { formatInt, formatFoodCount, formatAmount } from './format.js';
 import { toneIcon } from './icons.js';
 
-const fmt = new Intl.NumberFormat('it-IT');
 
 export function renderMeals(container, day, yesterday = {}, { isToday = true } = {}) {
   const dayBefore = isToday ? 'ieri' : 'il giorno prima';
@@ -22,13 +21,13 @@ export function renderMeals(container, day, yesterday = {}, { isToday = true } =
         ${toneIcon(meal.id)}
         <span class="flex-1 min-w-0"><span class="block text-[0.9375rem] font-semibold">${meal.label}</span>
           <span class="mt-0.5 line-clamp-2 text-xs text-muted" data-summary-for="${meal.id}"></span>
-          <span class="mt-0.5 block text-xs font-semibold tabular-nums">${fmt.format(mealTotals(day, meal.id).kcal)} <span class="font-medium text-muted">kcal</span></span></span>
+          <span class="mt-0.5 block text-xs font-semibold tabular-nums">${formatInt(mealTotals(day, meal.id).kcal)} <span class="font-medium text-muted">kcal</span></span></span>
         <span aria-hidden="true" class="pill-add">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Aggiungi</span>
       </button>
       ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip self-start ml-2 tabular-nums"
-          aria-label="Copia ${meal.label.toLowerCase()} di ${dayBefore}: ${formatFoodCount(previous.length)}, ${fmt.format(mealTotals(yesterday, meal.id).kcal)} kcal">
-          <span aria-hidden="true">↻</span> Come ${dayBefore} · ${formatFoodCount(previous.length)} · ${fmt.format(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
+          aria-label="Copia ${meal.label.toLowerCase()} di ${dayBefore}: ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
+          <span aria-hidden="true">↻</span> Come ${dayBefore} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
     </li>`;
   }).join('');
 
@@ -36,7 +35,7 @@ export function renderMeals(container, day, yesterday = {}, { isToday = true } =
   MEALS.forEach(meal => {
     const entries = day[meal.id] ?? [];
     container.querySelector(`[data-summary-for="${meal.id}"]`).textContent = entries.length > 0
-      ? entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${fmt.format(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', ')   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
+      ? entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${formatInt(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', ')   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
       : meal.empty;                                            // es. "Aggiungi il pranzo": invita invece di dire "vuoto"
   });
 }

@@ -2,7 +2,8 @@
 // 3 = alimenti, voci del diario e preferiti possono avere i nutrienti estesi (EXTENDED_NUTRIENTS): campi OPZIONALI, quindi nessun dato cambia forma (passo 2 -> 3 in storage.js),
 // ma una versione più vecchia dell'app che trova dati v3 li legge così come sono e non li butta (vedi `migrate`).
 // Gli altri campi opzionali che non cambiano la forma di ciò che c'è già NON alzano la versione (vedi `favorites` e `meta` sotto).
-export const SCHEMA_VERSION = 3;
+// 4 = il profilo può avere l'obiettivo di kcal scritto a mano (manualKcal) e i macro personalizzati (macroGoals): campi OPZIONALI, nessun dato cambia forma (passo 3 -> 4).
+export const SCHEMA_VERSION = 4;
 
 // Nutrienti oltre alle kcal e ai tre macro (schema 3). Tutti in GRAMMI, tutti OPZIONALI: un valore assente (undefined, o la chiave mancante) vuol dire «sconosciuto»,
 // MAI zero: «0 g di fibre» è un dato (l'olio non ne ha), «nessun dato» no. Le chiavi portano l'unità nel nome; `decimals` è l'arrotondamento di una porzione
@@ -103,6 +104,20 @@ export const ACTIVITY_OPTIONS = [
   { id: 'moderate',  label: 'Moderato',   hint: '3-5 allenamenti a settimana' },
   { id: 'active',    label: 'Intenso',    hint: '6-7 allenamenti a settimana' },
 ];
+// Obiettivo di kcal scritto a mano (targets.js). Il minimo è il metabolismo basale della persona; `min` serve solo a scartare un valore rovinato letto dal disco.
+export const MANUAL_KCAL = { min: 500, max: 6000 };
+
+// Macro personalizzati (macroGoals.js). Preset = quote delle kcal: bilanciato sta nelle fasce di riferimento per un adulto (LARN: carboidrati 45-60%, grassi 20-35%).
+export const MACRO_KEYS = ['protein', 'carbs', 'fat'];
+export const MACRO_KCAL = { protein: 4, carbs: 4, fat: 9 };
+export const MACRO_PRESETS = [
+  { id: 'balanced', label: 'Bilanciato',          protein: 25, carbs: 45, fat: 30 },
+  { id: 'protein',  label: 'Più proteine',        protein: 35, carbs: 35, fat: 30 },
+  { id: 'lowcarb',  label: 'Meno carboidrati',    protein: 30, carbs: 25, fat: 45 },
+];
+export const MACRO_GRAM_LIMITS = { protein: 500, carbs: 1000, fat: 400 };
+export const MACRO_WARNINGS = { minFatShare: 0.2, maxDelta: 0.05 };       // grassi sotto il 20% delle kcal, totale lontano più del 5%: si avvisa, non si blocca
+
 export const DEFAULT_SETTINGS = { goal: 'lose', activity: 'sedentary' };
 
 // Ritmo di peso: kg a settimana -> kcal al giorno. ~7700 kcal per kg è una regola pratica, una STIMA e non una prescrizione.

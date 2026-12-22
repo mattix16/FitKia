@@ -370,7 +370,7 @@ function renderBrandChips() {
   const row = $('food-brands');
   row.classList.toggle('hidden', $('food-search').value.trim() === '' || bigBrands.length < 2);
   const markup = bigBrands.map(({ key, label, count }) => `<button type="button" data-brand-key="${esc(key)}" aria-pressed="false"
-      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(label)} · ${count.toLocaleString('it-IT')}</button>`).join('');
+      class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(label)} · ${formatInt(count)}</button>`).join('');
   if (markup !== brandChipsMarkup) {
     row.innerHTML = markup;
     brandChipsMarkup = markup;

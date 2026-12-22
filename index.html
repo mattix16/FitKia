@@ -143,6 +143,9 @@
 
       </section>
 
+      <!-- Solo se il metabolismo basale (cambiato con il peso) ha superato l'obiettivo scritto a mano (targets.js) -->
+      <a id="manual-kcal-warning" href="#settings/goal" class="hairline hidden -mt-2 min-h-11 items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-sm"></a>
+
       <!-- Macro e diario: il contenuto lo GENERA il JS da array di dati (niente markup copiato) -->
       <section id="macros" aria-label="Macronutrienti" class="reveal card flex gap-5" style="--i:2"></section>
 
@@ -331,6 +334,27 @@
             <li><a href="#settings/privacy" data-settings-row="privacy" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7 3v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9v-5z"/></svg></span><span class="min-w-0 flex-1 font-medium">Privacy e fonti dei dati</span><span id="settings-value-privacy" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
         </nav>
+        <!-- Obiettivo di kcal: quello calcolato, quello scritto a mano (ui/manualKcal.js) e il fabbisogno adattivo. Gli ultimi due si escludono a vicenda. -->
+        <section id="kcal-card" data-settings-section="goal" aria-labelledby="kcal-title" class="reveal card" style="--i:1">
+          <h2 id="kcal-title" class="text-[1.0625rem] font-semibold tracking-tight">Calorie al giorno</h2>
+          <div class="mt-4 flex flex-col gap-3">
+            <div class="rounded-2xl bg-tint px-4 py-3">
+              <p class="text-xs font-medium text-muted">Obiettivo giornaliero attuale</p>
+              <p id="goal-current" class="mt-0.5 text-sm font-semibold text-deep"></p>
+            </div>
+            <div id="settings-manual-kcal" class="flex flex-col gap-3"></div>
+          </div>
+          <!-- Fabbisogno adattivo (adaptiveTdee.js): si accende e si spegne subito, senza «Salva». Il testo lo scrive ui/settings.js. -->
+          <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
+            <label class="flex min-h-11 items-center gap-3">
+              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="h-5 w-5 shrink-0 accent-action">
+              <span class="text-sm font-semibold">Fabbisogno adattivo</span>
+            </label>
+            <p id="adaptive-tdee-hint" class="text-xs text-muted">Ogni settimana ricalcolo quante kcal consumi davvero, dal diario e dal peso delle ultime 3 settimane, e aggiorno l'obiettivo. Funziona se registri i pasti quasi ogni giorno e ti pesi almeno una volta a settimana.</p>
+            <p id="adaptive-tdee-status" role="status" class="text-sm empty:hidden"></p>
+            <p id="adaptive-tdee-notice" role="status" class="text-sm font-semibold text-deep empty:hidden"></p>
+          </div>
+        </section>
         <section id="goal-card" data-settings-section="goal" aria-labelledby="goal-title" class="reveal card" style="--i:1">
           <h2 id="goal-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivo e attività</h2>
           <form id="goal-form" novalidate class="mt-4 flex flex-col gap-5">
@@ -354,24 +378,11 @@
                 <span id="rate-hint" class="px-1 text-xs text-muted"></span>
               </fieldset>
             </div>
-            <div class="rounded-2xl bg-tint px-4 py-3">
-              <p class="text-xs font-medium text-muted">Obiettivo giornaliero attuale</p>
-              <p id="goal-current" class="mt-0.5 text-sm font-semibold text-deep"></p>
-            </div>
             <p id="goal-preview" class="px-1 text-sm text-muted empty:hidden"></p>
             <p id="goal-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
             <p id="goal-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
             <button type="submit" class="btn-primary mt-1">Salva</button>
           </form>
-          <!-- Fabbisogno adattivo (adaptiveTdee.js): si accende e si spegne subito, senza «Salva». Il testo lo scrive ui/settings.js. -->
-          <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
-            <label class="flex min-h-11 items-center gap-3">
-              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="h-5 w-5 shrink-0 accent-action">
-              <span class="text-sm font-semibold">Fabbisogno adattivo</span>
-            </label>
-            <p id="adaptive-tdee-hint" class="text-xs text-muted">Ogni settimana ricalcolo quante kcal consumi davvero, dal diario e dal peso delle ultime 3 settimane, e aggiorno l'obiettivo. Funziona se registri i pasti quasi ogni giorno e ti pesi almeno una volta a settimana.</p>
-            <p id="adaptive-tdee-status" role="status" class="text-sm empty:hidden"></p>
-          </div>
         </section>
         <!-- Obiettivi giornalieri per fibre, grassi saturi, sale e zuccheri: le righe le genera ui/settings.js da NUTRIENT_GOALS (config.js). Vuoto = valore consigliato. -->
         <section id="nutrient-goals-card" data-settings-section="nutrients" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
@@ -939,6 +950,12 @@
         <p class="text-xs font-medium text-muted">Obiettivo giornaliero</p>
         <p id="welcome-targets" class="mt-0.5 text-sm font-semibold text-deep"></p>
       </div>
+      <!-- Obiettivo scritto a mano e macro: facoltativi, si cambiano anche dopo in Impostazioni -->
+      <details class="hairline rounded-2xl px-4">
+        <summary class="disclosure-summary"><span>Hai già un obiettivo tuo?</span>
+          <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></summary>
+        <div id="welcome-manual-kcal" class="flex flex-col gap-3 pb-2"></div>
+      </details>
       <p class="text-sm text-muted">Sono stime indicative (formula di Mifflin-St Jeor), non consigli medici. Puoi cambiarle quando vuoi in Impostazioni.</p>
       <button id="welcome-close" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Inizia</button>
     </div>

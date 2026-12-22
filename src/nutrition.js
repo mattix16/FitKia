@@ -1,4 +1,5 @@
 import { SEX_OFFSET, ACTIVITY, RING_CIRCUMFERENCE, MOVING_AVERAGE_DAYS, WEIGHT_CHART, KCAL_PER_KG, RATES, DEFAULT_RATE, TARGET_BAND,
+  MANUAL_KCAL,
   WEIGHT_TREND_DAYS, MIN_TREND_KG_PER_WEEK, MAX_ETA_WEEKS, TARGET_SCALE_GAP_KG, EXTENDED_NUTRIENTS, EXTENDED_KEYS, LIMITS, BACKUP } from './config.js';
 
 export function calculateBmr({ weightKg, heightCm, age, sex }) {
@@ -38,11 +39,23 @@ export function calculateTargets(profile) {
   };
 }
 
+/** L'obiettivo di kcal calcolato (formula o fabbisogno adattivo, con il ritmo scelto). C'è sempre, anche quando conta quello scritto a mano. */
+export const computedKcal = profile => calculateTargets(profile)[profile.goal];
+
+/** L'obiettivo scritto a mano (profile.manualKcal), o null. */
+export const manualKcalOf = profile => {
+  const kcal = profile?.manualKcal;
+  return Number.isFinite(kcal) && kcal >= MANUAL_KCAL.min && kcal <= MANUAL_KCAL.max ? Math.round(kcal) : null;
+};
+
+/** L'obiettivo di kcal che vale: quello scritto a mano se c'è, altrimenti quello calcolato. Tutta l'app passa da qui. */
+export const effectiveKcal = profile => manualKcalOf(profile) ?? computedKcal(profile);
+
 /** Il ritmo che l'obiettivo giornaliero produce DAVVERO, in kg a settimana con il segno (negativo = dimagrire). Differisce da quello
- *  scelto quando scatta il minimo (mai sotto il BMR). 0 per 'maintain'. */
+ *  scelto quando scatta il minimo (mai sotto il BMR) o quando l'obiettivo è scritto a mano. 0 per 'maintain' senza un obiettivo a mano. */
 export function effectiveWeeklyRateKg(profile) {
-  if (profile.goal === 'maintain') return 0;
-  const gap = calculateTargets(profile)[profile.goal] - calculateTdee(profile);
+  if (profile.goal === 'maintain' && manualKcalOf(profile) === null) return 0;
+  const gap = effectiveKcal(profile) - calculateTdee(profile);
   return Math.round(((gap * 7) / KCAL_PER_KG) * 100) / 100;
 }
 
