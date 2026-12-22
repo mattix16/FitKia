@@ -36,18 +36,20 @@ export function photoChanges(before, after) {
 
 /**
  * Chi salva le foto delle etichette: scrive solo ciò che è cambiato, una scrittura alla volta, nell'ordine. `stored` = ciò che è già su disco.
+ * onSaved = una foto nuova è su disco; onSynced = su disco c'è esattamente ciò che si è chiesto, anche se non c'era niente da scrivere.
  * Se una scrittura non riesce chiama onFail e la volta dopo ci riprova (il confronto si fa sempre con ciò che è davvero su disco).
  */
-export function createLabelSaver(db, stored, { onFail, onSaved = () => {} }) {
+export function createLabelSaver(db, stored, { onFail, onSaved = () => {}, onSynced = () => {} }) {
   let last = Promise.resolve();
   return {
     save(photos) {
       last = last.then(async () => {
         const changes = photoChanges(stored, photos);
-        if (changes.put.length + changes.remove.length === 0) return;
+        if (changes.put.length + changes.remove.length === 0) return onSynced();
         await db.apply({ labels: changes });
         stored = photos;
         if (changes.put.length > 0) onSaved();
+        onSynced();
       }).catch(onFail);
       return last;
     },

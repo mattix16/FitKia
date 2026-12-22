@@ -25,6 +25,9 @@ export function buildBackup(state, now = new Date()) {
   };
 }
 
+/** Il testo del file: senza spazi, che dopo anni di diario sarebbero più di un terzo del peso. */
+export const serializeBackup = backup => JSON.stringify(backup);
+
 /** fitkia-backup-YYYY-MM-DD.json con la data LOCALE ('sv-SE' formatta già come ISO). */
 export const backupFileName = (now = new Date()) => `fitkia-backup-${now.toLocaleDateString('sv-SE')}.json`;
 

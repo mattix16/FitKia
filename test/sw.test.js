@@ -43,6 +43,7 @@ function loadServiceWorker({ addAll = async () => {}, add = async () => {}, matc
   const context = {
     self: { addEventListener: (type, handler) => { handlers[type] = handler; }, location: { origin: 'https://fitkia.test' } },
     caches: { open: async () => cache, keys: async () => [], match, delete: async () => true }, URL, fetch: fetchFn,
+    Request: class { constructor(url, options) { Object.assign(this, { url, ...options }); } },
   };
   vm.runInNewContext(sw, context);
   return { handlers, calls };
@@ -57,11 +58,16 @@ const install = async options => {
 
 test('installazione: il precache è obbligatorio, il dizionario grande no (se il download cade l\'app si installa lo stesso)', async () => {
   const ok = await install();
-  assert.deepEqual(ok.addAll.map(urls => [...urls]), [precache]);                                                      // (l'elenco nasce nel contesto di sw.js: si copia per confrontarlo)
-  assert.deepEqual(ok.add, ['./src/data/foods-it.tsv']);
+  assert.deepEqual(ok.addAll.map(requests => [...requests].map(request => request.url)), [precache]);                                                      // (l'elenco nasce nel contesto di sw.js: si copia per confrontarlo)
+  assert.deepEqual(ok.add.map(request => request.url), ['./src/data/foods-it.tsv']);
   const offline = await install({ add: async () => { throw new TypeError('Failed to fetch'); } });                     // il dizionario non arriva: l'installazione riesce
-  assert.deepEqual(offline.add, ['./src/data/foods-it.tsv']);
+  assert.deepEqual(offline.add.map(request => request.url), ['./src/data/foods-it.tsv']);
   await assert.rejects(install({ addAll: async () => { throw new TypeError('Failed to fetch'); } }), /fetch/);          // un file dell'app che manca invece sì: meglio accorgersene
+});
+
+test('installazione: ogni file si chiede alla rete, non alla cache HTTP del browser (sennò una versione nuova può tenersi pezzi della vecchia)', async () => {
+  const { addAll, add } = await install();
+  for (const request of [...addAll[0], ...add]) assert.equal(request.cache, 'reload', request.url);
 });
 
 test('il dizionario grande non arrivato all\'installazione si salva la prima volta che serve (cache-first: poi funziona senza rete)', async () => {

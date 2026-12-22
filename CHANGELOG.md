@@ -2,6 +2,22 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json` e `versionName` in `android/app/build.gradle` (devono coincidere: un test lo controlla); la PWA si aggiorna quando cambia `VERSION` in `sw.js`.
 
+## Non ancora pubblicato
+
+Controllo approfondito di sicurezza e affidabilità: nessuna funzione nuova.
+
+### Correzioni
+- **Salvataggi falliti**: se il diario non entra nella memoria del browser l'avviso resta acceso finché non è davvero salvato, e ogni salvataggio successivo ci riprova. Prima bastava segnare un bicchiere d'acqua per spegnerlo.
+- **Due finestre aperte** (la scheda e l'app installata): ognuna vede subito ciò che scrive l'altra, invece di sovrascriverlo.
+- **Backup sempre ripristinabili**: il file pesa circa il 40% in meno, il limite passa da 8 a 16 MB e un nome del profilo troppo lungo si accorcia invece di bloccare il ripristino. Il nome ha un massimo di 60 caratteri.
+- **«Annulla» dopo un ripristino** fatto appena aperta l'app: rimette anche le foto delle etichette.
+- **Date inesistenti** (31 febbraio) in un backup si rifiutano.
+- **Aggiornamenti dell'app installata**: i file nuovi arrivano sempre dalla rete, mai un misto di vecchi e nuovi.
+
+### Sicurezza
+- **Content-Security-Policy** nella pagina e nell'informativa: solo codice di Fitkia, nessuna connessione verso altri siti.
+- **Strumenti di sviluppo** aggiornati (`cross-spawn`, `tar`, `minimatch`, Capacitor CLI 8.7.1). Non fanno parte dell'app.
+
 ## 1.2.0 · 22 dicembre 2026
 
 Obiettivi più tuoi, una serie di giorni registrati, misure, attività e foto. Tutto resta sul dispositivo, senza account.

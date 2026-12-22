@@ -1,7 +1,7 @@
 // Backup automatico settimanale (solo nell'app Android): la casella in Impostazioni › Backup, l'elenco delle copie salvate e il backup vero e proprio,
 // che parte all'apertura dell'app e quando torna in primo piano (runAutoBackup). Le regole sono in autoBackup.js, i file li scrive native.js.
 import { autoBackupDue, backupDateOf } from '../autoBackup.js';
-import { buildBackup, backupFileName } from '../backup.js';
+import { buildBackup, serializeBackup, backupFileName } from '../backup.js';
 import { getState, setAutoBackupOn, markAutoBackupDone, markAutoBackupFailed, photosReady } from '../store.js';
 import { autoBackupSupported, listBackupFiles, writeBackupFile, readBackupFile } from '../native.js';
 import { flashStatus } from './forms.js';
@@ -26,7 +26,7 @@ export function runAutoBackup({ force = false } = {}) {
     try {
       await photosReady();
       if (getState().photos.labelsUnreachable) throw new Error('foto non leggibili');   // un backup senza le foto prenderebbe il posto di uno completo: si dice e si riprova alla prossima apertura
-      await writeBackupFile(backupFileName(), JSON.stringify(buildBackup(getState()), null, 2));
+      await writeBackupFile(backupFileName(), serializeBackup(buildBackup(getState())));
       markAutoBackupDone();
       return 'done';
     } catch {

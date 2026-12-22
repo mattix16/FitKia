@@ -35,6 +35,7 @@ export function validateProfile(raw) {
   const sex = String(raw.sex ?? '').trim();
 
   if (!name) errors.name = 'Inserisci il tuo nome.';
+  else if (name.length > LIMITS.profileName.max) errors.name = `Il nome può avere al massimo ${LIMITS.profileName.max} caratteri.`;
   if (!inRange(age, LIMITS.age)) errors.age = `Età tra ${LIMITS.age.min} e ${LIMITS.age.max} anni.`;
   if (!inRange(weightKg, LIMITS.weightKg)) errors.weightKg = `Peso tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`;
   if (!inRange(heightCm, LIMITS.heightCm)) errors.heightCm = `Altezza tra ${LIMITS.heightCm.min} e ${LIMITS.heightCm.max} cm.`;
@@ -384,7 +385,7 @@ const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'];
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = v => typeof v === 'string' && v.trim().length > 0 && v.length <= BACKUP.maxTextLength;
 const isAmount = (v, max = Infinity) => Number.isFinite(v) && v >= 0 && v <= max;
-const isDateKey = key => DATE_KEY.test(key) && !Number.isNaN(new Date(`${key}T00:00:00`).getTime());
+const isDateKey = key => DATE_KEY.test(key) && new Date(`${key}T00:00:00Z`).toJSON()?.slice(0, 10) === key;   // il 31 febbraio non esiste: diventerebbe il 3 marzo
 const MAX_ENTRY_KCAL = (LIMITS.customFood.kcalMax * LIMITS.grams.max) / 100;   // 900 kcal/100 g x 2000 g
 const MAX_ENTRY_MACRO = (LIMITS.customFood.macroMax * LIMITS.grams.max) / 100;
 const isNutrientSnapshot = e => isAmount(e.kcal, MAX_ENTRY_KCAL) && ['protein', 'carbs', 'fat'].every(k => isAmount(e[k], MAX_ENTRY_MACRO));
@@ -418,10 +419,11 @@ function cleanEntry(e, withId = true) {
 
 function cleanProfile(raw) {
   if (!isPlainObject(raw)) return { error: 'Il backup non contiene un profilo.' };
-  if (typeof raw.name !== 'string' || raw.name.length > BACKUP.maxTextLength) return { error: 'Il nome nel profilo non è valido.' };
+  if (typeof raw.name !== 'string') return { error: 'Il nome nel profilo non è valido.' };
   // Retrocompatibilità: i primi backup non avevano obiettivo e attività -> valori di default.
   const result = validateProfile({
     ...raw,
+    name: raw.name.trim().slice(0, LIMITS.profileName.max),   // fino alla 1.2.0 il nome non aveva un tetto: un nome lungo si accorcia, non blocca il ripristino
     goal: GOALS.includes(raw.goal) ? raw.goal : DEFAULT_SETTINGS.goal,
     activity: Object.hasOwn(ACTIVITY, raw.activity) ? raw.activity : DEFAULT_SETTINGS.activity,
   });

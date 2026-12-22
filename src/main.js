@@ -1,5 +1,5 @@
 // main.js COORDINA: collega i pezzi, non conosce i dettagli. Ordine di avvio in init().
-import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, connectPhotos, getDayLog, isViewingToday, settleViewedDay, refreshAdaptiveTdee } from './store.js';
+import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, connectPhotos, getDayLog, isViewingToday, settleViewedDay, refreshAdaptiveTdee, syncFromStorage } from './store.js';
 import { defaultMealId, firstEmptyMealId, todayKey } from './log.js';
 import { mountOnboarding } from './ui/onboarding.js';
 import { mountDashboard, renderDashboard } from './ui/dashboard.js';
@@ -24,7 +24,7 @@ import { applyAppearance } from './ui/appearance.js';
 import { mountStreak, renderStreak, syncStreak } from './ui/streak.js';
 import { requestPersistence } from './storage.js';
 import { onHardwareBack, onReminderTap } from './native.js';
-import { MEALS } from './config.js';
+import { MEALS, STORAGE_KEYS } from './config.js';
 import { mountReminders, renderReminders, syncReminders } from './ui/reminders.js';
 import { runAutoBackup } from './ui/autoBackup.js';
 
@@ -143,6 +143,13 @@ function init() {
     syncStreak(getState());
     refreshAdaptiveTdee();                                // fabbisogno adattivo: si aggiorna da solo una volta a settimana, se acceso
     runAutoBackup();
+  });
+  // Due finestre aperte (la scheda e l'app installata): ciò che scrive l'altra si rilegge subito. Un ripristino o una cancellazione scrivono molte chiavi, un evento
+  // per ognuna: si raccolgono e si rileggono insieme. `key` null = l'altra ha svuotato tutto.
+  let written = [];
+  window.addEventListener('storage', ({ key }) => {
+    if (written.length === 0) setTimeout(() => { const keys = written; written = []; syncFromStorage(keys); }, 50);
+    written.push(...(key === null ? Object.values(STORAGE_KEYS) : [key]));
   });
   // Tocco su un promemoria: quello di un pasto apre il foglio alimenti su quel pasto di OGGI; quello dell'acqua porta alla Home.
   onReminderTap(extra => {
