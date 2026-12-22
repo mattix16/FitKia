@@ -1,5 +1,5 @@
 // main.js COORDINA: collega i pezzi, non conosce i dettagli. Ordine di avvio in init().
-import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, connectPhotos, getDayLog, isViewingToday, refreshAdaptiveTdee } from './store.js';
+import { hydrate, getState, setState, createProfile, subscribe, setViewedDay, connectPhotos, getDayLog, isViewingToday, settleViewedDay, refreshAdaptiveTdee } from './store.js';
 import { defaultMealId, firstEmptyMealId, todayKey } from './log.js';
 import { mountOnboarding } from './ui/onboarding.js';
 import { mountDashboard, renderDashboard } from './ui/dashboard.js';
@@ -138,6 +138,7 @@ function init() {
   // Tornando in primo piano si fa anche il backup automatico settimanale, se è ora (app Android; altrove non fa nulla).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    settleViewedDay();
     if (todayKey() !== shownDay) render(getState());
     syncStreak(getState());
     refreshAdaptiveTdee();                                // fabbisogno adattivo: si aggiorna da solo una volta a settimana, se acceso

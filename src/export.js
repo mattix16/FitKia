@@ -1,7 +1,7 @@
 // Esportazione del diario per il nutrizionista: CSV (per Excel) e PDF (da leggere). Logica PURA: riceve lo stato e restituisce il contenuto del file.
 // Scaricare o condividere il file è compito della UI (ui/export.js). Nessuna rete: tutto si genera sul dispositivo.
 import { MEALS, EXTENDED_NUTRIENTS, EXPORT_RANGES, MEASURES } from './config.js';
-import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, isQuickEntry } from './log.js';
+import { dayTotals, sumEntries, sumExtended, emptyDay, shiftDayKey, todayKey, isQuickEntry, unknownMacros } from './log.js';
 import { effectiveKcal, roundTo } from './nutrition.js';
 import { macroTargets } from './macroGoals.js';
 import { journalOn, moodLabel } from './journal.js';
@@ -74,8 +74,7 @@ export function buildCsv(state, dates) {
     for (const meal of MEALS) {
       for (const entry of day[meal.id] ?? []) {
         rows.push([shownDate, 'Alimento', meal.label, entry.name, ...(isQuickEntry(entry) ? ['', ''] : [csvNumber(entry.grams), unitOf(entry)]),   // aggiunta rapida: niente quantità (i grammi salvati sono finti)
-          csvNumber(entry.kcal, 0), csvNumber(entry.protein), csvNumber(entry.carbs),
-          csvNumber(entry.fat), ...extendedCells(entry), '', '', '', '', ...MEASURES.map(() => ''), '', '']);
+          csvNumber(entry.kcal, 0), ...['protein', 'carbs', 'fat'].map(key => (unknownMacros(entry).includes(key) ? '' : csvNumber(entry[key]))), ...extendedCells(entry), '', '', '', '', ...MEASURES.map(() => ''), '', '']);
       }
     }
     const totals = dayTotals(day);
@@ -93,6 +92,9 @@ export function buildCsv(state, dates) {
 }
 
 // ---------------------------------------------------------------- PDF
+
+/** Un macro di una voce: «—» se «Solo calorie» non lo dice. */
+const macroText = (entry, key) => (unknownMacros(entry).includes(key) ? '—' : one.format(entry[key]));
 
 /** La media di kcal e macro sui giorni CON alimenti (un giorno senza nulla registrato non è un giorno a 0 kcal). null se non ce n'è nessuno. */
 export function averageTotals(state, dates) {
@@ -162,7 +164,7 @@ export function buildPdf(state, dates, now = new Date()) {
       doc.ensure(12 * Math.min(entries.length + 1, 4));             // il nome del pasto non resta da solo in fondo alla pagina
       doc.text(`${meal.label} · ${formatInt(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
       for (const entry of entries) {
-        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${formatInt(entry.kcal)} kcal · P ${one.format(entry.protein)} · C ${one.format(entry.carbs)} · G ${one.format(entry.fat)}`,
+        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${formatInt(entry.kcal)} kcal · P ${macroText(entry, 'protein')} · C ${macroText(entry, 'carbs')} · G ${macroText(entry, 'fat')}`,
           { size: 9, x: 18 });
       }
     }

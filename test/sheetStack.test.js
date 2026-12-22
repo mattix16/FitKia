@@ -104,3 +104,10 @@ test('il pulsante di Android: true se c\'era una finestra, false se no; un popst
   navigate(); userBack();
   assert.equal(entries.length, 1);
 });
+
+test('dopo una ricarica con una finestra aperta la voce c\'è già: aprirne una non ne aggiunge un\'altra', () => {
+  const entries = [null, { sheet: true }];
+  const stack = createSheetStack({ history: { get state() { return entries.at(-1); }, pushState: state => entries.push(state), back() {} }, listen() {}, later: fn => fn() });
+  stack.opened({ key: 'a', close() {}, isOpen: () => true });
+  assert.equal(entries.length, 2);
+});

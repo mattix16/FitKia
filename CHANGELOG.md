@@ -7,7 +7,7 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 Obiettivi più tuoi, una serie di giorni registrati, misure, attività e foto. Tutto resta sul dispositivo, senza account.
 
 ### Novità
-- **Obiettivo di kcal scritto a mano** (Impostazioni › Obiettivo): si leggono insieme il valore calcolato e il tuo; sotto il metabolismo basale non si salva. Scrivendolo si spegne il fabbisogno adattivo, «Torna al calcolato» lo rimette.
+- **Obiettivo di kcal scritto a mano** (Impostazioni › Obiettivo): si leggono insieme il valore calcolato e il tuo; sotto il metabolismo basale non si salva. Scrivendolo si spegne il fabbisogno adattivo, «Torna al calcolato» toglie il tuo valore (l'adattivo si riaccende a parte).
 - **Macro personalizzati** (Impostazioni › Macro): in percentuale o in grammi, con tre preset e «Ripristina default Fitkia».
 - **Serie di giorni registrati**, con fiamma, record, traguardi e Recuperi: un Recupero (uno ogni 7 giorni registrati di fila, al massimo uno in riserva) copre da solo un giorno saltato. Si ricava dal diario che c'è già.
 - **Nutrienti di ogni pasto**: toccando le kcal di un pasto si aprono proteine, carboidrati, grassi, fibre, saturi, sale e zuccheri. Un valore mancante resta «—».

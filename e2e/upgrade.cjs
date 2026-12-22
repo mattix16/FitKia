@@ -243,6 +243,10 @@ const scenarios = {
     await a.$('[data-metric=weight]').click(); await a.page.fill('#weight-form [name=weightKg]', '64.5'); await a.$('#weight-form button[type=submit]').click();
     await a.$(`[data-weight-date="${dayKey(0)}"]`).click(); await a.$('#app-toast [data-undo]').click();
     ok('anche il peso si annulla', (await a.stored('habits')).weight.at(-1)?.kg === 64.5);
+    // Lasciata aperta oltre la mezzanotte: il modulo passa al giorno nuovo, la misura di ieri resta.
+    await a.page.clock.setSystemTime(new Date('2026-12-11T08:00:00'));
+    await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    ok('dopo mezzanotte la data del modulo è quella nuova', (await a.$('#measures-form [name=date]').inputValue()) === '2026-12-11', await a.$('#measures-form [name=date]').inputValue());
   },
 
   async attivita({ start, ok }) {

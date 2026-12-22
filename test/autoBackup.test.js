@@ -5,7 +5,7 @@ import { AUTO_BACKUP_FILE, emptyAutoBackup, normalizeAutoBackup, autoBackupDue, 
 import { emptyMeta, normalizeMeta, setAutoBackupOn, markAutoBackupDone, markAutoBackupFailed, backupReminder } from '../src/meta.js';
 import { autoBackupSupported, listBackupFiles, writeBackupFile, readBackupFile } from '../src/native.js';
 import { runAutoBackup } from '../src/ui/autoBackup.js';
-import { getState, resetAll, saveProfile, setAutoBackupOn as storeSetAutoBackupOn } from '../src/store.js';
+import { getState, setState, resetAll, saveProfile, setAutoBackupOn as storeSetAutoBackupOn } from '../src/store.js';
 import { validateBackup } from '../src/validation.js';
 import { AUTO_BACKUP } from '../src/config.js';
 
@@ -124,6 +124,14 @@ test('runAutoBackup: scrive un backup valido una volta a settimana, solo se acce
   await withDocuments({ failWrite: true }, async () => {
     assert.equal(await runAutoBackup({ force: true }), 'failed');
     assert.ok(getState().meta.autoBackup.failedAt);
+  });
+  await withDocuments({}, async ({ files }) => {                               // le foto delle etichette ci sono ma non si leggono: niente copia incompleta, e si dice
+    assert.equal(await runAutoBackup({ force: true }), 'done');
+    const before = files.size;
+    setState({ photos: { status: 'unavailable', labelsUnreachable: true }, meta: { ...getState().meta, autoBackup: { ...getState().meta.autoBackup, failedAt: null } } });
+    assert.equal(await runAutoBackup({ force: true }), 'failed');
+    assert.ok(getState().meta.autoBackup.failedAt);
+    assert.equal(files.size, before);
   });
   resetAll();
 });

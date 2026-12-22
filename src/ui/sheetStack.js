@@ -14,7 +14,7 @@ const MARK = { sheet: true };
  */
 export function createSheetStack({ history, listen, later = fn => setTimeout(fn, 0) }) {
   let stack = [];
-  let armed = false;                                       // la nostra voce è nella cronologia
+  let armed = history.state?.sheet === true;               // la nostra voce è nella cronologia (c'è già se la pagina è stata ricaricata con una finestra aperta)
   let leaving = false;                                     // abbiamo chiamato back() noi: il popstate che arriva non è un «indietro» dell'utente
 
   function sync() {

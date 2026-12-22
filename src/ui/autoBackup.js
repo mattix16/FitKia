@@ -25,7 +25,7 @@ export function runAutoBackup({ force = false } = {}) {
   running = (async () => {
     try {
       await photosReady();
-      if (getState().photos.labelsUnreachable) return 'skipped';   // un backup senza le foto prenderebbe il posto di uno completo: si riprova alla prossima apertura
+      if (getState().photos.labelsUnreachable) throw new Error('foto non leggibili');   // un backup senza le foto prenderebbe il posto di uno completo: si dice e si riprova alla prossima apertura
       await writeBackupFile(backupFileName(), JSON.stringify(buildBackup(getState()), null, 2));
       markAutoBackupDone();
       return 'done';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hydrate, getState, setState, saveProfile, createProfile, addWater, persistAll, resetAll, subscribe,
   markBackupDone, snoozeBackupReminder, dismissInstallHint, setWeightRange,
-  getViewedDay, isViewingToday, setViewedDay, getDayLog, getPreviousDayLog, previousDayCount,
+  getViewedDay, settleViewedDay, isViewingToday, setViewedDay, getDayLog, getPreviousDayLog, previousDayCount,
   addFood, removeFood, updateEntry, replaceEntry, repeatPreviousDay, addQuickEntry, copyMealFrom, copyDayFrom, addCustomFood, updateCustomFood, deleteCustomFood, restoreAll, toggleSupplement, addSupplementItem, logWeight } from '../src/store.js';
 import { waterOn, isChecked } from '../src/habits.js';
 import { todayKey, shiftDayKey, makeEntry, dayTotals, recentFoods } from '../src/log.js';
@@ -107,13 +107,14 @@ const daysAgo = n => shiftDayKey(todayKey(), -n);
 
 test('viewedDay: di default è oggi (null), non si salva su disco e resetAll lo azzera', () => {
   const stub = freshStore();
+  const before = stub.items.size;
   assert.equal(getState().viewedDay, null);
   assert.equal(getViewedDay(), todayKey());
   assert.equal(isViewingToday(), true);
   assert.equal(setViewedDay(daysAgo(1)), true);
   assert.equal(getViewedDay(), daysAgo(1));
   assert.equal(isViewingToday(), false);
-  assert.equal(stub.items.size, 0);                                    // scegliere un giorno non scrive nulla
+  assert.equal(stub.items.size, before);                                    // scegliere un giorno non scrive nulla
   resetAll();
   assert.equal(getState().viewedDay, null);
 });
@@ -458,4 +459,18 @@ test('aggiunta rapida, copia di un pasto da un giorno qualsiasi e copia di un gi
   Object.entries(copied).forEach(([mealId, entries]) => entries.forEach(entry => removeFood(mealId, entry.id, todayKey())));   // l'annulla
   assert.equal(getDayLog(todayKey()).lunch.length, 1);
   assert.equal(getDayLog(todayKey()).dinner.length, 0);
+});
+
+test('settleViewedDay: domani, una volta diventato oggi o ieri, non resta aperto; un giorno passato scelto sì', t => {
+  freshStore();
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-10T12:00:00') });
+  setViewedDay('2026-12-11');
+  settleViewedDay();
+  assert.equal(getViewedDay(), '2026-12-11');
+  t.mock.timers.setTime(new Date('2026-12-12T08:00:00').getTime());
+  settleViewedDay();
+  assert.equal(getViewedDay(), '2026-12-12');
+  setViewedDay('2026-12-09');
+  settleViewedDay();
+  assert.equal(getViewedDay(), '2026-12-09');
 });

@@ -275,6 +275,7 @@ const ICONS = {
 };
 const rowButton = (attribute, date, label, path) => `<button type="button" ${attribute}="${esc(date)}" aria-label="${label}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted transition active:scale-90"><svg aria-hidden="true" class="mx-auto" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg></button>`;
 
+let measuresDay = null;                                  // il giorno su cui il modulo delle misure si è allineato
 export function renderWeight(state) {
   const today = todayKey();
   const day = dayOf(state);                              // il modulo registra il peso del giorno aperto: su un giorno passato lo dice
@@ -292,7 +293,8 @@ export function renderWeight(state) {
   $('measures-form').classList.toggle('flex', !isWeight);
   const dateField = $('measures-form').elements.date;
   dateField.max = today;
-  if (!dateField.value) dateField.value = day;
+  if (!dateField.value || day !== measuresDay) dateField.value = day;   // cambiato giorno (mezzanotte, o un giorno passato aperto): il modulo lo segue
+  measuresDay = day;
   $('weight-legend-label').textContent = metric.label;
   $('weight-label').textContent = `Peso ${ofDay(day, today)} (kg)`;
   $('weight-form').elements.weightKg.placeholder = day === today ? 'Peso di oggi (kg)' : 'Peso (kg)';   // il titolo ha già il giorno: il segnaposto resta corto

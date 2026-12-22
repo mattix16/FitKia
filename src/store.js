@@ -1,5 +1,5 @@
 // Stato dell'app + pub/sub. La UI NON legge mai localStorage: passa da qui.
-import { STORAGE_KEYS, LABELS_MOVED_KEY } from './config.js';
+import { STORAGE_KEYS, LABELS_MOVED_KEY, PHOTOS_WIPE_KEY } from './config.js';
 import { load, save, remove } from './storage.js';
 import { normalizeProfile } from './profile.js';
 import { estimateTdee, nextAdaptiveTdee } from './adaptiveTdee.js';
@@ -46,13 +46,20 @@ export const getPreviousDayLog = (date = getViewedDay()) => getDayLog(shiftDayKe
 export const previousDayCount = (mealId, date = getViewedDay()) => getPreviousDayLog(date)[mealId]?.length ?? 0;
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+let plannedAhead = false;                                // il giorno mostrato era ancora da venire quando è stato scelto
 /** Sceglie il giorno da mostrare. `null` o oggi = oggi. Rifiuta (false) formati sbagliati, date inesistenti (2026-02-31) e i giorni dopo domani:
  *  domani si può pianificare, più avanti no. Le chiavi 'YYYY-MM-DD' si confrontano come testo. Non viene salvato. */
 export function setViewedDay(date) {
-  if (date === null || date === todayKey()) { setState({ viewedDay: null }); return true; }
+  if (date === null || date === todayKey()) { plannedAhead = false; setState({ viewedDay: null }); return true; }
   if (typeof date !== 'string' || !DAY_KEY.test(date) || shiftDayKey(date, 0) !== date || date > planDay(todayKey())) return false;
+  plannedAhead = date > todayKey();
   setState({ viewedDay: date });
   return true;
+}
+
+/** Domani, scelto per pianificare, col passare dei giorni diventa oggi e poi ieri: non resta aperto come se si volesse correggere il passato. Al ritorno in primo piano. */
+export function settleViewedDay() {
+  if (plannedAhead && state.viewedDay !== null && state.viewedDay <= todayKey()) setViewedDay(null);
 }
 
 export function hydrate() {
@@ -87,6 +94,7 @@ export function connectPhotos(open = openPhotoDb) {
     const db = await open();
     try {
       if (!db) throw new Error('IndexedDB non disponibile');
+      if (load(PHOTOS_WIPE_KEY) === true) { await db.clearAll(); remove(PHOTOS_WIPE_KEY); }   // una cancellazione rimasta a metà (resetAll)
       const { photos } = await moveLabelPhotos(db, {
         read: () => load(STORAGE_KEYS.labelPhotos), remove: () => remove(STORAGE_KEYS.labelPhotos), markMoved: () => save(LABELS_MOVED_KEY, true),
       });
@@ -95,6 +103,7 @@ export function connectPhotos(open = openPhotoDb) {
       labelSaver = saver;
       const merged = { ...normalizeLabelPhotos(photos, state.customFoods), ...state.labelPhotos };   // ciò che è cambiato nel frattempo vince
       state = { ...state, labelPhotos: merged, photos: { status: 'ready', labelsUnreachable: false } };
+      saver.save(merged);                                    // se non è cambiato niente non scrive
     } catch {
       photoDb = labelSaver = null;
       state = { ...state, photos: { status: 'unavailable', labelsUnreachable: load(LABELS_MOVED_KEY) === true } };
@@ -475,13 +484,24 @@ export function restoreAll({ profile, logs, habits, customFoods, favorites = [],
 
 // ---------- cancellazione ----------
 /** Cancella TUTTI i dati dell'utente (disco e memoria, foto comprese): l'app riparte dall'onboarding. Le foto finiscono di cancellarsi un attimo dopo:
- *  la Promise dice se è andata bene. */
+ *  la Promise dice se è andata bene. Se l'archivio delle foto non risponde resta scritto di svuotarlo alla prossima apertura (connectPhotos). */
 export function resetAll() {
   Object.values(STORAGE_KEYS).forEach(remove);
   remove(LABELS_MOVED_KEY);
-  state = { ...initialState(), photos: photoDb ? state.photos : initialState().photos };
+  save(PHOTOS_WIPE_KEY, true);
+  state = { ...initialState(), photos: { ...state.photos, labelsUnreachable: false } };
   notify();
-  if (!photoDb) return Promise.resolve(true);
-  labelSaver.save({});
-  return photoDb.clearAll().then(() => { labelSaver.forget(); return true; }, () => false);
+  return wipePhotos();
+}
+async function wipePhotos() {
+  await connecting;                                        // l'archivio potrebbe essere ancora in apertura
+  if (!photoDb) return false;
+  try {
+    await labelSaver.save({});
+    await photoDb.clearAll();
+    labelSaver.forget();
+    remove(LABELS_MOVED_KEY);
+    remove(PHOTOS_WIPE_KEY);
+    return true;
+  } catch { return false; }
 }

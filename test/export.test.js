@@ -115,3 +115,9 @@ test('exportFileName: fitkia-diario-AAAA-MM-GG con la data locale', () => {
   assert.equal(exportFileName('pdf', new Date(2026, 11, 6, 23, 30)), 'fitkia-diario-2026-12-06.pdf');
   assert.equal(exportFileName('csv', new Date(2026, 0, 2)), 'fitkia-diario-2026-01-02.csv');
 });
+
+test('buildCsv: i macro non specificati di «Solo calorie» sono celle vuote, non zeri', () => {
+  const entry = { id: 'q', foodId: null, quick: true, name: 'Panino', grams: 100, kcal: 500, protein: 0, carbs: 0, fat: 0, missing: ['carbs', 'fat'] };
+  const csv = buildCsv({ logs: { '2026-12-10': { breakfast: [], lunch: [entry], dinner: [], snack: [] } }, habits: { water: {}, weight: [], supplements: { items: [], checks: {} } } }, ['2026-12-10']);
+  assert.match(csv, /;Panino;;;500;0;;;/);
+});

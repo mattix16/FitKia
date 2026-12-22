@@ -42,6 +42,8 @@ export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:log
 // Le foto stanno in IndexedDB (idb.js, photoStore.js); `labelPhotos` in localStorage resta per chi aggiorna (si sposta da sola) e per i browser senza IndexedDB.
 // Questo segno dice che lo spostamento è avvenuto: se IndexedDB non si apre, le foto non sono perse, sono solo irraggiungibili.
 export const LABELS_MOVED_KEY = 'fitkia:v1:labels-moved';
+// «Elimina tutti i dati» con l'archivio delle foto che non risponde: si cancella alla prossima apertura, prima di leggere qualunque foto.
+export const PHOTOS_WIPE_KEY = 'fitkia:v1:photos-wipe';
 
 // `streak` = ciò che la serie non può ricavare dal diario (vedi streak.js): Recuperi già confermati, ultima accensione vista, badge nascosto. Opzionale, entra nel backup.
 
@@ -53,7 +55,7 @@ export const MEASURES = [
 ];
 
 // Attività scritte a mano (exercise.js). Il massimo ferma solo gli errori di battitura.
-export const EXERCISE = { maxKcal: 5000, maxName: 60, maxNote: 200, maxPerDay: 50 };
+export const EXERCISE = { maxKcal: 5000, maxName: 60, maxNote: 200, maxPerDay: 500 };
 
 // Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
 export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };

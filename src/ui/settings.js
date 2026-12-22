@@ -18,7 +18,7 @@ import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
 import { mountManualKcal, renderManualKcal } from './manualKcal.js';
 import { mountMacroGoals, renderMacroGoals } from './macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
-import { showUndo } from './toast.js';
+import { showUndo, showMessage } from './toast.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
@@ -300,7 +300,7 @@ export function mountSettings() {
   $('delete-cancel').addEventListener('click', () => $('delete-dialog').close());
   $('delete-confirm').addEventListener('click', () => {
     forgetProgressPhotos();
-    resetAll();                                            // anche le foto (etichette e progressi) in IndexedDB
+    resetAll().then(ok => { if (!ok) showMessage($('app-toast'), 'Dati eliminati. L\'archivio delle foto ora non risponde: se ce ne sono, si cancellano alla prossima apertura.', 8000); });   // anche le foto (etichette e progressi) in IndexedDB
     removeBackupCopies();                                  // in Android anche le copie dei backup rimaste nella cache (best effort, in background)
     goFromSheet('');                                       // chiude la conferma e torna alla home (e quindi all'onboarding)
   });

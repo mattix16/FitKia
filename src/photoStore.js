@@ -10,11 +10,17 @@ import { normalizeLabelPhotos } from './labelPhoto.js';
  * @returns {Promise<{ photos: Record<string, string>, moved: number }>} rifiuta se la copia o la verifica non riescono: allora localStorage non è stato toccato
  */
 export async function moveLabelPhotos(db, local) {
-  const raw = local.read();
-  const waiting = Object.entries(normalizeLabelPhotos(raw));
-  if (waiting.length > 0) await db.apply({ labels: { put: waiting } });
-  const stored = new Map(await db.entries('labels'));
-  if (waiting.some(([id, photo]) => stored.get(id) !== photo)) throw new Error('verifica della copia non riuscita');
+  let raw = local.read();
+  let waiting, stored;
+  for (;;) {
+    waiting = Object.entries(normalizeLabelPhotos(raw));
+    if (waiting.length > 0) await db.apply({ labels: { put: waiting } });
+    stored = new Map(await db.entries('labels'));
+    if (waiting.some(([id, photo]) => stored.get(id) !== photo)) throw new Error('verifica della copia non riuscita');
+    const now = local.read();                               // una foto aggiunta mentre si copiava: si ricopia, prima di togliere l'originale
+    if (JSON.stringify(now) === JSON.stringify(raw)) break;
+    raw = now;
+  }
   if (stored.size > 0) local.markMoved();                 // d'ora in poi, se IndexedDB non si apre, l'app sa che le foto ci sono ma non si leggono
   if (raw !== null) local.remove();
   return { photos: normalizeLabelPhotos(Object.fromEntries(stored)), moved: waiting.length };

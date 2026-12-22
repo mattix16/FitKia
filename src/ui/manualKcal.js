@@ -40,11 +40,12 @@ export function mountManualKcal(root, onChange = () => {}) {
     flashStatus(part(root, 'status'), adaptiveOff ? 'Salvato ✓ · il fabbisogno adattivo si è spento: ora conta il tuo obiettivo.' : 'Salvato ✓', adaptiveOff ? 6000 : 2500);
   });
   part(root, 'reset').addEventListener('click', () => {
+    const paused = getState().profile.adaptiveTdee?.kcal != null;   // lo aveva spento l'obiettivo a mano
     setManualKcal(null);
     renderManualKcal(root, getState().profile, { force: true });
     onChange();
     form.elements.manualKcal.focus();                    // il pulsante premuto è sparito: il focus non deve perdersi
-    flashStatus(part(root, 'status'), 'Ora conta l\'obiettivo calcolato.');
+    flashStatus(part(root, 'status'), paused ? 'Ora conta l\'obiettivo calcolato. Il fabbisogno adattivo resta spento: se lo vuoi, riaccendilo qui sotto.' : 'Ora conta l\'obiettivo calcolato.', paused ? 6000 : 2500);
   });
 }
 

@@ -85,6 +85,39 @@ test('senza IndexedDB: le foto restano in localStorage e funzionano; se erano gi
   assert.equal(photoWarning({ status: 'ready' }), '');
 });
 
+test('«Elimina tutti i dati» con l\'archivio che non risponde: lo dice, e le foto si cancellano appena si riapre', async () => {
+  startWith({ a: photo('AAAA') });
+  const db = memoryDb();
+  db.stores.progress.set('p', { id: 'p' });
+  await store.connectPhotos(async () => null);
+  assert.equal(await store.resetAll(), false);
+  await store.connectPhotos(async () => db);
+  assert.equal(db.stores.progress.size, 0);
+  db.stores.progress.set('q', { id: 'q' });                                    // una foto fatta DOPO non si tocca
+  await store.connectPhotos(async () => db);
+  assert.equal(db.stores.progress.size, 1);
+});
+
+test('«Elimina tutti i dati» mentre l\'archivio si sta ancora aprendo: si aspetta e si cancella tutto', async () => {
+  startWith({ a: photo('AAAA') });
+  const db = memoryDb();
+  db.stores.progress.set('p', { id: 'p' });
+  store.connectPhotos(async () => { await new Promise(resolve => setTimeout(resolve, 5)); return db; });
+  assert.equal(await store.resetAll(), true);
+  assert.equal(db.stores.progress.size + db.stores.labels.size, 0);
+  assert.deepEqual(store.getState().labelPhotos, {});
+});
+
+test('una foto aggiunta durante lo spostamento non si perde', async () => {
+  startWith({ a: photo('AAAA') }, ['a', 'b']);
+  const db = memoryDb(), entries = db.entries;
+  let first = true;
+  db.entries = async function (name) { const found = await entries.call(this, name); if (first) { first = false; store.setFoodLabelPhoto('b', photo('BBBB')); } return found; };
+  await store.connectPhotos(async () => db);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.deepEqual([...db.stores.labels.keys()].sort(), ['a', 'b']);
+});
+
 test('una scrittura non riuscita si ritenta la volta dopo', async () => {
   let full = true, failed = 0;
   const db = memoryDb({ failApply: () => full });
