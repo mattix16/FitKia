@@ -97,6 +97,10 @@
         <p id="date-header" class="text-[0.8125rem] font-semibold uppercase tracking-wide text-muted"></p>
         <h1 id="welcome-header" class="mt-1 text-[2.125rem] font-bold leading-tight tracking-tight"></h1>
       </div>
+      <!-- La serie di giorni registrati (ui/streak.js): fiamma e numero, sempre di oggi. Si nasconde da Impostazioni › Aspetto. -->
+      <button id="streak-badge" type="button" aria-haspopup="dialog" class="hairline mt-1 flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-surface pl-2.5 pr-3.5 transition-transform duration-150 active:scale-95">
+        <span id="streak-badge-icon" class="flex"></span><span id="streak-badge-count" class="text-[0.9375rem] font-bold tabular-nums">0</span>
+      </button>
       <a href="#settings" id="settings-link" aria-label="Impostazioni" class="hairline mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-deep transition-transform duration-150 active:scale-95">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></a>
     </header>
@@ -118,6 +122,14 @@
 
       <!-- Avviso discreto: "Aggiungi alla Home" (iOS) oppure promemoria backup. Uno alla volta (ui/notices.js) -->
       <section id="notice" aria-live="polite" class="reveal hidden" style="--i:0"></section>
+
+      <!-- Un Recupero ha salvato la giornata di ieri: si dice una volta sola (ui/streak.js) -->
+      <section id="streak-notice" role="status" class="hidden">
+        <div class="hairline flex items-center gap-3 rounded-2xl bg-surface p-4">
+          <p id="streak-notice-text" class="min-w-0 flex-1 text-sm font-semibold text-ice"></p>
+          <button id="streak-notice-ok" type="button" class="btn-soft h-11 shrink-0 px-4 text-sm">Ho capito</button>
+        </div>
+      </section>
 
       <!-- Card calorie -->
       <section aria-label="Calorie del giorno" class="reveal card" style="--i:1">
@@ -463,6 +475,12 @@
               <div id="appearance-contrast"></div>
               <span class="px-1 text-xs text-muted">«Alto» scurisce il testo secondario e mostra i bordi di card e campi.</span></fieldset>
           </form>
+          <!-- La serie (ui/streak.js): si salva subito e finisce nel backup -->
+          <label class="mt-5 flex min-h-11 items-center gap-3 rounded-2xl bg-tint/60 px-4 py-3">
+            <input id="streak-visible" type="checkbox" checked class="h-5 w-5 shrink-0 accent-action">
+            <span class="min-w-0"><span class="block text-sm font-semibold">Mostra la serie in Home</span>
+              <span class="block text-xs text-muted">La fiamma con i giorni registrati di fila. Se la nascondi, continua a contare.</span></span>
+          </label>
         </section>
         <!-- Esportazione per il nutrizionista: CSV e PDF generati sul dispositivo (export.js, pdf.js), senza rete. ui/export.js -->
         <section id="export-card" data-settings-section="export" aria-labelledby="export-title" class="reveal card" style="--i:4">
@@ -955,6 +973,17 @@
   </dialog>
 
   <!-- FINESTRA «Note del giorno»: umore (5 volti SVG, ui/icons.js) e nota libera del giorno mostrato. Si salvano da sole: «Fatto» chiude e basta. -->
+  <!-- La serie: fogli in basso sul telefono, finestra al centro sugli schermi larghi. Il contenuto lo scrive ui/streak.js. -->
+  <dialog id="streak-dialog" aria-labelledby="streak-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:my-auto sm:rounded-3xl">
+    <div class="flex flex-col gap-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="streak-title" class="text-[1.375rem] font-bold tracking-tight">La tua serie</h2>
+        <button id="streak-close" type="button" aria-label="Chiudi" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+      </div>
+      <div id="streak-content" class="flex flex-col gap-5"></div>
+    </div>
+  </dialog>
+
   <dialog id="journal-dialog" aria-labelledby="journal-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
     <div class="flex flex-col gap-4 p-5">
       <div>

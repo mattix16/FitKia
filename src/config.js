@@ -31,11 +31,17 @@ export const DEFAULT_NUTRIENT_GOAL = 'auto';
 // Un limite massimo è «quasi raggiunto» dal 90% in su: la Home lo dice prima che si superi.
 export const NUTRIENT_NEAR_SHARE = 0.9;
 export const STORAGE_KEYS = { profile: 'fitkia:v1:profile', logs: 'fitkia:v1:logs', habits: 'fitkia:v1:habits', customFoods: 'fitkia:v1:foods', favorites: 'fitkia:v1:favorites',
-  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels' };
+  meta: 'fitkia:v1:meta', journal: 'fitkia:v1:journal', labelPhotos: 'fitkia:v1:labels', streak: 'fitkia:v1:streak' };
 // Una chiave nuova = dati OPZIONALI: chi aggiorna l'app trova [] al posto dei preferiti (o i valori vuoti di `meta`) e nient'altro cambia (SCHEMA_VERSION resta 1).
 // `meta` = promemoria del dispositivo (ultimo backup, suggerimenti già chiusi): non fa parte del backup (vedi meta.js).
 // `journal` = note e umore di ogni giorno (vedi journal.js): opzionale come i preferiti, quindi SCHEMA_VERSION non sale. Entra nel backup.
 // `labelPhotos` = foto dell'etichetta degli alimenti tuoi (vedi labelPhoto.js): opzionale, entra nel backup.
+
+// `streak` = ciò che la serie non può ricavare dal diario (vedi streak.js): Recuperi già confermati, ultima accensione vista, badge nascosto. Opzionale, entra nel backup.
+
+// La serie di giorni registrati (streak.js). Un Recupero ogni `freezeEvery` giorni di fila, al massimo `maxFreezes` in riserva; `keepFreezes` = quante date tiene il registro.
+export const MAX_FREEZES = 1;
+export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [3, 7, 14, 30, 60, 100, 180, 365], calendarWeeks: 4, keepFreezes: 200 };
 
 // Foto dell'etichetta (labelPhoto.js): JPEG ridotto a `maxSide` px, al massimo `maxLength` caratteri l'una, `maxPhotos` in tutto e `budget` caratteri insieme
 // (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).

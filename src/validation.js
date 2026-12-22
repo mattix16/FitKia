@@ -16,6 +16,7 @@ import { normalizeMacroGoals } from './macroGoals.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
 import { formatInt } from './numbers.js';
 import { unitField } from './units.js';
+import { normalizeStreakMeta } from './streak.js';
 
 /** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
 export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
@@ -597,6 +598,7 @@ export function validateBackup(raw) {
     customFoods: cleanCustomFoods(data.customFoods),
     favorites: cleanFavorites(data.favorites),
     journal: cleanJournal(data.journal),
+    streak: { value: normalizeStreakMeta(data.streak) },   // promemoria della serie: assenti o rovinati = da capo, mai un motivo per rifiutare il file
   };
   sections.labelPhotos = cleanLabelPhotos(data.labelPhotos, sections.customFoods.value ?? []);
   const errors = Object.fromEntries(Object.entries(sections).filter(([, s]) => s.error).map(([key, s]) => [key, s.error]));

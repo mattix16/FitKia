@@ -19,6 +19,7 @@ import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
 import { mountJournal } from './ui/journal.js';
 import { applyAppearance } from './ui/appearance.js';
+import { mountStreak, renderStreak, syncStreak } from './ui/streak.js';
 import { requestPersistence } from './storage.js';
 import { onHardwareBack, onReminderTap } from './native.js';
 import { MEALS } from './config.js';
@@ -53,6 +54,7 @@ function render(state) {
   shownSection = section;
   renderNav(state.view);
   if (state.view === 'home') renderDashboard(state);
+  renderStreak(state);
   renderWater(state);                                    // finestre Acqua e Integratori: si aprono dalla Home, ma restano aggiornate anche se aperte
   renderSupplements(state);
   if (state.view === 'diary') renderDiary(state);
@@ -93,6 +95,7 @@ function init() {
   mountMeals($('meal-list'), openFoodPanel);
   mountJournal();
   mountDashboard(openFoodPanel);
+  mountStreak({ onAdd: () => { setViewedDay(null); openFoodPanel(defaultMealId()); } });   // la serie parla di oggi: anche il pasto va su oggi
   mountFoodPanel();
   mountSettings();
   mountReminders();                                      // promemoria (notifiche dell'app Android); nel browser la card dice che servono l'app
@@ -132,6 +135,7 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (todayKey() !== shownDay) render(getState());
+    syncStreak(getState());
     refreshAdaptiveTdee();                                // fabbisogno adattivo: si aggiorna da solo una volta a settimana, se acceso
     runAutoBackup();
   });
@@ -145,7 +149,9 @@ function init() {
   syncView(false);                                                            // vista iniziale dall'indirizzo (senza animazione)
   subscribe(render);                                                          // 3. ogni cambio di stato -> render
   subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
+  subscribe(syncStreak);                                                      //    la serie: registro dei Recuperi e accensione della fiamma
   render(getState());                                                         // 4. primo render
+  syncStreak(getState());
   syncReminders();
   runAutoBackup();                                                            // backup automatico settimanale, se acceso e se è ora (in background)
   registerServiceWorker();

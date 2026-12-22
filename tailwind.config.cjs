@@ -3,7 +3,7 @@
 
 // I colori leggono variabili CSS (definite in src/styles/input.css): cambiano da sole in modalità scura.
 // <alpha-value> permette es. text-muted/60.
-const COLORS = ['canvas', 'surface', 'ink', 'muted', 'faint', 'track', 'brand', 'brand-hover', 'deep', 'tint', 'action', 'on-action', 'danger', 'ok', 'ice',
+const COLORS = ['canvas', 'surface', 'ink', 'muted', 'faint', 'track', 'brand', 'brand-hover', 'deep', 'tint', 'action', 'on-action', 'danger', 'ok', 'ice', 'flame',
   'accent', 'water', 'protein', 'carbs', 'fat', 'line'];
 
 /** @type {import('tailwindcss').Config} */

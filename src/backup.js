@@ -2,6 +2,7 @@
 // (validation.js); scaricare e leggere il file (Blob, FileReader) è compito della UI.
 import { SCHEMA_VERSION, BACKUP } from './config.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
+import { normalizeStreakMeta } from './streak.js';
 
 /** Fotografia di tutti i dati persistiti (non la vista corrente): profilo, diario, acqua/peso/integratori, alimenti, preferiti, note del giorno,
  *  foto delle etichette (solo quelle di alimenti tuoi che ci sono ancora). */
@@ -16,6 +17,7 @@ export function buildBackup(state, now = new Date()) {
     customFoods: state.customFoods,
     favorites: state.favorites ?? [],
     journal: state.journal ?? {},
+    streak: normalizeStreakMeta(state.streak),            // Recuperi confermati, ultima accensione, badge nascosto: la serie si ricalcola dal diario
     labelPhotos: normalizeLabelPhotos(state.labelPhotos ?? {}, state.customFoods),
   };
 }

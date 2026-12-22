@@ -147,6 +147,45 @@ const scenarios = {
     ok('e dice «Modificato da te»', /Modificato da te/.test(await a.text('#food-source')), await a.text('#food-source'));
     ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
   },
+
+  async serie({ start, ok }) {
+    const logs = backs => Object.fromEntries(backs.map(back => [dayKey(back), day({ lunch: [entry(500)] })]));
+    const badge = a => a.$('#streak-badge').getAttribute('aria-label');
+    // Serie di 6 giorni fino a ieri: oggi il settimo.
+    const a = await start({ seed: { logs: logs([6, 5, 4, 3, 2, 1]) } });
+    ok('in attesa: 6 giorni, oggi da registrare', /6 giorni, oggi non ancora/.test(await badge(a)) && (await a.$('#streak-badge .streak-pending').count()) === 1);
+    ok('badge di almeno 44 px', (await a.$('#streak-badge').boundingBox()).height >= 44);
+    await a.$('#streak-badge').click();
+    const sheet = await a.text('#streak-content');
+    ok('il foglio dice serie, record, traguardo e Recupero', /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /6 \/ 7 giorni/.test(sheet) && /6\/7 giorni al prossimo Recupero/.test(sheet), sheet.slice(0, 200));
+    ok('nessun overflow nel foglio', await a.$('#streak-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
+    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
+    ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
+    await a.$('#streak-badge').click(); await a.page.mouse.click(180, 5); ok('tocco fuori chiude', !(await a.isOpen('#streak-dialog')));
+    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.$('[data-streak-add]').click();
+    ok('«Aggiungi pasto» apre il foglio alimenti', await a.isOpen('#food-dialog') && !(await a.isOpen('#streak-dialog')));
+    await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
+    await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
+    ok('finché il foglio copre la Home la fiamma aspetta', (await a.stored('streak'))?.ignitedOn == null);
+    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
+    ok('chiuso il foglio si accende, una volta, e dice il traguardo', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /Traguardo: 7 giorni/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    await a.page.clock.runFor(1500);
+    await a.page.reload(); await a.page.waitForSelector('#streak-badge');
+    ok('riaprendo non si riaccende', (await a.$('#streak-badge .streak-ignite').count()) === 0 && /7 giorni, oggi registrato/.test(await badge(a)));
+    await a.go('#settings/appearance'); await a.$('#streak-visible').click(); await a.go('#home');
+    ok('si nasconde dalle Impostazioni', !(await a.$('#streak-badge').isVisible()) && (await a.stored('streak')).hidden === true);
+    // Ieri saltato con un Recupero in riserva, oggi registrato: conferma una volta sola.
+    const b = await start({ seed: { logs: logs([8, 7, 6, 5, 4, 3, 2, 0]) } });
+    ok('Recupero: conferma chiara e fiamma ghiaccio', /ho usato un Recupero.*8 giorni/.test(await b.text('#streak-notice')) && (await b.$('#streak-badge .streak-frozen').count()) === 1, await b.text('#streak-notice'));
+    await b.$('#streak-notice-ok').click(); await b.page.reload(); await b.page.waitForSelector('#streak-badge');
+    ok('una volta confermato non torna', !(await b.$('#streak-notice').isVisible()) && (await b.stored('streak')).freezes.join() === dayKey(1));
+    // «Riduci animazioni»
+    const c = await start({ seed: { logs: logs([2, 1]) }, context: { reducedMotion: 'reduce', viewport: { width: 1000, height: 800 } } });
+    ok('riduci animazioni: il respiro non gira', await c.$('#streak-badge .streak-body').evaluate(el => getComputedStyle(el).animationIterationCount === '1'));
+    await c.$('#streak-badge').click(); await c.page.waitForTimeout(350);
+    ok('su uno schermo largo è una finestra al centro', await c.$('#streak-dialog').evaluate(d => { const r = d.getBoundingClientRect(); return r.bottom < innerHeight && r.top > 0; }));
+  },
 };
 
 (async () => {

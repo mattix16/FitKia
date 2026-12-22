@@ -73,11 +73,13 @@ for (const [name, selectors] of Object.entries(SCENARIOS)) {
       // Testo: primario e secondario (AAA con il contrasto alto), accento come testo, errori e testo tenue.
       check('ink', bg, high ? 7 : 4.5);
       check('muted', bg, high ? 7 : 4.5);
-      for (const fg of ['deep', 'danger', 'faint', 'ok', 'ice']) check(fg, bg, 4.5);
+      for (const fg of ['deep', 'danger', 'faint', 'ok', 'ice', 'flame']) check(fg, bg, 4.5);
     }
     // Il segno dentro il pallino pieno della settimana (verde, rosso).
     check('surface', 'ok', 4.5);
     check('surface', 'danger', 4.5);
+    check('surface', 'flame', 4.5);
+    check('surface', 'ice', 4.5);
     // Il testo dei pulsanti pieni.
     check('on-action', 'action', 4.5);
   });
