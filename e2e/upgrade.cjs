@@ -117,6 +117,21 @@ const scenarios = {
     await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
     ok('2.200 su 2.000 è rosso', /stroke-danger/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
   },
+
+  async pasti({ start, ok }) {
+    const a = await start({ seed: { logs: { [dayKey(0)]: day({ lunch: [entry(300, { fiberG: 4 }), entry(200, { fiberG: 0, saltG: 0.5 }), entry(100)], snack: [] }) } } });
+    const toggle = a.$('[data-meal-nutrients=lunch]'), panel = a.$('#meal-nutrients-lunch');
+    ok('chiuso all\'inizio, e il pasto vuoto non ha niente da aprire', (await toggle.getAttribute('aria-expanded')) === 'false' && !(await panel.isVisible()) && (await a.$('[data-meal-nutrients]').count()) === 1);
+    ok('bersaglio di almeno 44 px', (await toggle.boundingBox()).height >= 44);
+    await toggle.focus(); await a.page.keyboard.press('Enter'); await a.page.waitForTimeout(350);
+    ok('si apre da tastiera e il fuoco resta', (await toggle.getAttribute('aria-expanded')) === 'true' && await panel.isVisible() && await toggle.evaluate(el => el === document.activeElement));
+    ok('fibre 4 g su 2 alimenti di 3, zuccheri assenti', /Fibre\s*4 g\s*2\/3 alimenti/.test(await a.text('#meal-nutrients-lunch')) && !/Zuccheri/.test(await a.text('#meal-nutrients-lunch')), await a.text('#meal-nutrients-lunch'));
+    await a.$('[data-meal-id=lunch]').click(); await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
+    await a.page.fill('#quick-form [name=kcal]', '500'); await a.$('#quick-save').click(); await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(150);
+    const text = await a.text('#meal-nutrients-lunch');
+    ok('dopo «Solo calorie» resta aperto e dice che i macro non sono specificati', await panel.isVisible() && /Proteine\s*30 g\s*3\/4 alimenti/.test(text) && /«Solo calorie» non dice/.test(text), text);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+  },
 };
 
 (async () => {

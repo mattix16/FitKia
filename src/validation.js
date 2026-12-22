@@ -1,10 +1,10 @@
 // Validation.js => riceve i valori grezzi del form e restituisce { ok, errors, value }.
 import { LIMITS, SEX_OFFSET, GOALS, ACTIVITY, MAX_SUPPLEMENTS, MAX_CUSTOM_FOODS, MAX_FAVORITES, MAX_FAVORITE_ITEMS,
-  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD } from './config.js';
+  DEFAULT_SETTINGS, SCHEMA_VERSION, MEALS, WATER, BACKUP, RATES, DEFAULT_RATE, EXTENDED_NUTRIENTS, EXTENDED_KEYS, MOODS, NOTE_MAX_LENGTH, NUTRIENT_GOALS, LABEL_PHOTO, QUICK_ADD, MACRO_KEYS } from './config.js';
 import { manualKcalOf, isPlausibleFood, extendedMismatches, isPer100Amount, isPortion, roundTo } from './nutrition.js';
 import { computeRecipe, recipePortions } from './recipes.js';
 import { barcodeOf } from './data/barcode.js';
-import { scaleEntry, isQuickEntry } from './log.js';
+import { scaleEntry, isQuickEntry, missingField } from './log.js';
 import { sameBarcode } from './customFood.js';
 
 /** Un codice a barre come si salva: solo cifre, 8, 12, 13 o 14 (la forma che dà barcodeOf). */
@@ -319,15 +319,16 @@ export function validateQuickAdd(raw) {
   const kcal = Math.round(parseNumber(typedKcal));
   if (typedKcal === '') errors.kcal = 'Scrivi le kcal.';
   else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatInt(QUICK_ADD.kcalMax)}.`;
-  const macros = {};
-  for (const key of ['protein', 'carbs', 'fat']) {
+  const macros = {}, missing = [];                       // un macro lasciato vuoto non è «0 g»: si segna che non lo sappiamo
+  for (const key of MACRO_KEYS) {
     const typed = String(raw[key] ?? '').trim();
+    if (typed === '') missing.push(key);
     const value = typed === '' ? 0 : roundTo(parseNumber(typed), 1);
     if (!inRange(value, { min: 0, max: QUICK_ADD.macroMax })) errors[key] = `Da 0 a ${QUICK_ADD.macroMax} g.`;
     macros[key] = value;
   }
   const ok = Object.keys(errors).length === 0;
-  return { ok, errors, value: ok ? { name, kcal, ...macros } : null };
+  return { ok, errors, value: ok ? { name, kcal, ...macros, missing } : null };
 }
 
 /** Nome di un pasto preferito: ripulito, non vuoto, non troppo lungo, senza doppioni; il pasto non deve essere vuoto. */
@@ -406,7 +407,7 @@ function cleanEntry(e, withId = true) {
   const extended = cleanExtended(e, MAX_ENTRY_MACRO);
   if (extended === null) return null;
   if (e.unit != null && e.unit !== 'g' && e.unit !== 'ml') return null;   // l'unità (2026-12-08) è facoltativa: assente = grammi
-  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true } : {}), name: e.name, grams: e.grams, ...unitField(e), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
+  const clean = { foodId: e.foodId ?? null, ...(e.quick === true ? { quick: true, ...missingField(e.missing) } : {}), name: e.name, grams: e.grams, ...unitField(e), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, ...extended };
   return withId ? { id: e.id, ...clean } : clean;
 }
 

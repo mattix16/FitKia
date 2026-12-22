@@ -1,5 +1,5 @@
 // Logica PURA del diario: niente DOM, niente localStorage. Un "giorno" è { breakfast: [...], lunch: [...], ... }
-import { MEALS, EXTENDED_NUTRIENTS, QUICK_ADD } from './config.js';
+import { MEALS, MACRO_KEYS, EXTENDED_NUTRIENTS, QUICK_ADD } from './config.js';
 import { nutrientsFor, pickExtended, isKnownAmount, roundTo } from './nutrition.js';
 import { newId } from './id.js';
 import { foldText } from './data/searchText.js';
@@ -30,14 +30,30 @@ export function makeEntry(food, grams) {
   return { id: newId(), foodId: food.id, name: food.name, grams, ...unitField(food), ...nutrientsFor(food, grams) };
 }
 
-/** Aggiunta rapida: una voce con solo kcal e macro (quelli non scritti valgono 0), senza un alimento dietro. `foodId` null (non finisce nei Recenti), `quick: true`
+/** Aggiunta rapida: una voce con solo kcal e macro, senza un alimento dietro. I macro non scritti valgono 0 nei totali ma stanno in `missing` (es. ['carbs', 'fat']): non li sappiamo.
+ *  `foodId` null (non finisce nei Recenti), `quick: true`
  *  (l'app non mostra i grammi e non li fa cambiare) e grammi finti QUICK_ADD.grams, perché ogni voce del diario ha i grammi (backup e versioni precedenti). */
-export function makeQuickEntry({ name = QUICK_ADD.defaultName, kcal, protein = 0, carbs = 0, fat = 0 }) {
-  return { id: newId(), foodId: null, quick: true, name, grams: QUICK_ADD.grams, kcal, protein, carbs, fat };
+export function makeQuickEntry({ name = QUICK_ADD.defaultName, kcal, protein = 0, carbs = 0, fat = 0, missing }) {
+  return { id: newId(), foodId: null, quick: true, name, grams: QUICK_ADD.grams, kcal, protein, carbs, fat, ...missingField(missing) };
+}
+
+/** Il campo `missing` da copiare insieme alla voce ({} se la voce non lo ha): solo chiavi dei macro, senza doppioni.
+ *  Un elenco vuoto si tiene: vuol dire «li ho scritti tutti», anche se sono zero. */
+export function missingField(missing) {
+  return Array.isArray(missing) ? { missing: MACRO_KEYS.filter(key => missing.includes(key)) } : {};
 }
 
 /** Una voce dell'aggiunta rapida (vedi makeQuickEntry). */
 export const isQuickEntry = entry => entry?.quick === true;
+
+/** I macro che NON conosciamo di una voce. Le «Solo calorie» salvate prima della 1.2 non dicevano quali macro erano stati lasciati vuoti: se sono tutti e tre a zero
+ *  ma le kcal no, erano vuoti (nessun alimento con kcal ha zero macro, a parte l'alcol: anche lì «non specificati» è la risposta onesta). */
+export function unknownMacros(entry) {
+  if (!isQuickEntry(entry)) return [];
+  const { missing } = missingField(entry.missing);
+  if (missing) return missing;
+  return entry.kcal > 0 && MACRO_KEYS.every(key => entry[key] === 0) ? [...MACRO_KEYS] : [];
+}
 
 /** Restituisce un NUOVO giorno (non modifica l'originale: lo store ragiona per sostituzione). */
 export function addEntry(day, mealId, entry) {
@@ -78,6 +94,13 @@ export function sumEntries(entries) {
     (total, e) => ({ kcal: total.kcal + e.kcal, protein: total.protein + e.protein, carbs: total.carbs + e.carbs, fat: total.fat + e.fat }),
     { kcal: 0, protein: 0, carbs: 0, fat: 0 },
   );
+}
+
+/** I tre macro di un elenco di voci con la copertura, come sumExtended: una voce «Solo calorie» senza proteine non conta tra quelle che le dichiarano. */
+export function sumMacros(entries) {
+  const sums = sumEntries(entries);
+  return Object.fromEntries(MACRO_KEYS.map(key => [key,
+    { value: roundTo(sums[key], 1), knownCount: entries.filter(entry => !unknownMacros(entry).includes(key)).length, totalCount: entries.length }]));
 }
 
 /** Somma fibre, grassi saturi, sale e zuccheri di un elenco di voci, con la COPERTURA: per ogni nutriente { value, knownCount, totalCount } = la somma dei valori NOTI,
@@ -162,7 +185,7 @@ export function mealSources(logs, mealId, date, days, limit) {
 }
 
 // ---------- Pasti preferiti: un nome + gli SNAPSHOT degli alimenti (senza id: gli id nascono quando li rimetti nel diario) ----------
-const snapshot = item => ({ foodId: item.foodId, ...(isQuickEntry(item) ? { quick: true } : {}), name: item.name, grams: item.grams, ...unitField(item), kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
+const snapshot = item => ({ foodId: item.foodId, ...(isQuickEntry(item) ? { quick: true, ...missingField(item.missing) } : {}), name: item.name, grams: item.grams, ...unitField(item), kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, ...pickExtended(item) });
 
 /** Crea un preferito dalle voci di un pasto. favorite = { id, name, mealId, items: [{ foodId, name, grams, kcal, ... }] } */
 export const makeFavorite = (name, mealId, entries) => ({ id: newId(), name, mealId, items: entries.map(snapshot) });
@@ -217,6 +240,8 @@ export function normalizeLogs(raw) {
 }
 
 export const mealTotals = (day, mealId) => sumEntries(day[mealId] ?? []);
+/** Proteine, carboidrati e grassi di un pasto con la copertura (vedi sumMacros). */
+export const mealMacroTotals = (day, mealId) => sumMacros(day[mealId] ?? []);
 export const dayTotals = day => sumEntries(Object.values(day).flat());
 /** Fibre, saturi, sale e zuccheri di un pasto o di un giorno, con la copertura (vedi sumExtended). */
 export const mealExtendedTotals = (day, mealId) => sumExtended(day[mealId] ?? []);

@@ -78,9 +78,9 @@ test('mealSources: i giorni prima con quel pasto pieno, dal più recente', () =>
 });
 
 test('validateQuickAdd: kcal obbligatorie, macro e nome facoltativi', () => {
-  assert.deepEqual(validateQuickAdd({ kcal: '350' }).value, { name: 'Aggiunta rapida', kcal: 350, protein: 0, carbs: 0, fat: 0 });
+  assert.deepEqual(validateQuickAdd({ kcal: '350' }).value, { name: 'Aggiunta rapida', kcal: 350, protein: 0, carbs: 0, fat: 0, missing: ['protein', 'carbs', 'fat'] });
   assert.deepEqual(validateQuickAdd({ name: '  Pizza   al bar ', kcal: '812,6', protein: '30,25', carbs: '', fat: '20' }).value,
-    { name: 'Pizza al bar', kcal: 813, protein: 30.3, carbs: 0, fat: 20 });
+    { name: 'Pizza al bar', kcal: 813, protein: 30.3, carbs: 0, fat: 20, missing: ['carbs'] });
   assert.equal(validateQuickAdd({ kcal: '' }).errors.kcal, 'Scrivi le kcal.');
   assert.ok(validateQuickAdd({ kcal: '0' }).errors.kcal);
   assert.ok(validateQuickAdd({ kcal: 'tante' }).errors.kcal);
