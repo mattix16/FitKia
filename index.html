@@ -120,8 +120,9 @@
       <section id="notice" aria-live="polite" class="reveal hidden" style="--i:0"></section>
 
       <!-- Card calorie -->
-      <section aria-label="Calorie di oggi" class="reveal card flex items-center gap-6" style="--i:1">
-        <div class="relative h-[148px] w-[148px] shrink-0">
+      <section aria-label="Calorie del giorno" class="reveal card" style="--i:1">
+       <div class="flex items-center gap-6">
+        <div id="kcal-ring" role="img" class="relative h-[148px] w-[148px] shrink-0">
 
           <svg aria-hidden="true" class="-rotate-90" width="148" height="148" viewBox="0 0 150 150">
             <circle cx="75" cy="75" r="64" fill="none" class="stroke-track" stroke-width="12"/>
@@ -131,6 +132,8 @@
           <div class="absolute inset-0 flex flex-col items-center justify-center">
             <p id="kcal-remaining" class="text-[2rem] font-bold leading-none tracking-tight tabular-nums">–</p>
             <p id="kcal-remaining-label" class="mt-1 text-xs font-medium text-muted">kcal rimanenti</p>
+            <!-- «In target» / «Sopra il target»: lo stato si legge, non è solo il colore dell'anello (targetBand.js) -->
+            <p id="kcal-status" class="mt-1 hidden text-xs font-semibold"></p>
           </div>
         </div>
 
@@ -140,6 +143,9 @@
           <div><dt class="text-xs font-medium text-muted">Consumate</dt>
                <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight text-deep tabular-nums"><span id="kcal-eaten">–</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
         </dl>
+       </div>
+        <!-- La settimana del giorno aperto, da lunedì a domenica, con gli stessi stati dell'anello (dashboard.js, weekDotsMarkup) -->
+        <ul id="week-dots" aria-label="La settimana" class="mt-5 flex justify-between border-t border-line/5 pt-4"></ul>
 
       </section>
 

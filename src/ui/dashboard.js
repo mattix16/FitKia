@@ -2,6 +2,7 @@ import { MEALS, EXTENDED_NUTRIENTS } from '../config.js';
 import { effectiveKcal, ringDashArray, toPercent } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
+import { bandState, weekStates } from '../targetBand.js';
 import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
@@ -9,7 +10,7 @@ import { addWater, repeatPreviousDay, removeFood, setViewedDay, copyDayFrom, get
 import { renderMeals } from './meals.js';
 import { renderJournal } from './journal.js';
 import { showUndo } from './toast.js';
-import { formatInt, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, describeExtendedTotal, formatNutrientGrams } from './format.js';
+import { formatInt, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -84,7 +85,6 @@ export function renderDashboard(state) {
   const totals = dayTotals(day);                         // "consumate" è DERIVATO dal diario, non un numero a parte
   const goal = effectiveKcal(profile);
   const eaten = totals.kcal;
-  const over = eaten > goal;
 
   setText('date-header', formatLongDate(viewed));
   // Giorno passato: striscia ben visibile ("Stai modificando...") e si nasconde ciò che riguarda solo OGGI (suggerimento, acqua, integratori, peso).
@@ -95,15 +95,22 @@ export function renderDashboard(state) {
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
   setText('kcal-goal', formatInt(goal));
   setText('kcal-eaten', formatInt(eaten));
+  const view = ringView(eaten, goal);
   setText('kcal-remaining', formatInt(Math.abs(goal - eaten)));
-  setText('kcal-remaining-label', over ? 'kcal in eccesso' : 'kcal rimanenti');
+  setText('kcal-remaining-label', view.label);
+  setText('kcal-status', view.status);
+  $('kcal-ring').setAttribute('aria-label', view.aria);
 
   const ring = $('ring-progress');
   ring.style.strokeDasharray = ringDashArray(eaten, goal);   // via CSS: così la transizione .ring lo anima
-  swapClass(ring, over, 'stroke-danger', 'stroke-brand');
-  // Oltre l'obiettivo anche il numero e l'etichetta al centro diventano rossi.
-  swapClass($('kcal-remaining'), over, 'text-danger', 'text-ink');
-  swapClass($('kcal-remaining-label'), over, 'text-danger', 'text-muted');
+  for (const [state, { stroke, text }] of Object.entries(RING_TONES)) {
+    ring.classList.toggle(stroke, state === view.state);
+    $('kcal-status').classList.toggle(text, state === view.state);
+  }
+  $('kcal-status').classList.toggle('hidden', view.status === '');
+  // Solo oltre la fascia anche il numero al centro diventa rosso.
+  swapClass($('kcal-remaining'), view.state === 'over', 'text-danger', 'text-ink');
+  $('week-dots').innerHTML = weekDotsMarkup(weekStates(viewed, today, date => dayTotals(state.logs[date] ?? emptyDay()).kcal, goal));
 
   const kcalWarning = manualKcalWarning(profile);
   $('manual-kcal-warning').textContent = kcalWarning && `${kcalWarning} Rivedilo →`;
@@ -152,13 +159,52 @@ export function renderDashboard(state) {
   }
 }
 
-/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre l'obiettivo la barra e il numero diventano rossi, come l'anello delle calorie
+/** Colori dell'anello e della parola sotto il numero (classi intere: Tailwind le trova solo così). */
+const RING_TONES = {
+  empty: { stroke: 'stroke-track', text: 'text-muted' },
+  under: { stroke: 'stroke-brand', text: 'text-deep' },
+  in: { stroke: 'stroke-ok', text: 'text-ok' },
+  over: { stroke: 'stroke-danger', text: 'text-danger' },
+};
+const STATUS = { empty: '', under: '', in: 'In target', over: 'Sopra il target' };
+
+/** L'anello delle calorie a parole: { state, label (sotto il numero), status («In target»…), aria (la frase per chi ascolta) }. Pura. */
+export function ringView(eaten, goal) {
+  const state = bandState(eaten, goal);
+  const label = eaten <= goal ? 'kcal rimanenti' : state === 'over' ? 'kcal in eccesso' : 'kcal oltre';
+  const status = STATUS[state];
+  const aria = state === 'empty' ? `Niente registrato. Obiettivo ${formatInt(goal)} kcal.`
+    : `${formatInt(eaten)} kcal su ${formatInt(goal)}. ${status ? `${status}, ` : ''}${formatInt(Math.abs(goal - eaten))} ${label}.`;
+  return { state, label, status, aria };
+}
+
+const dotIcon = path => `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+// Ogni stato ha un segno suo, non solo un colore: spunta = in target, freccia in su = sopra, trattino = sotto, vuoto = niente registrato, tratteggio = futuro.
+const DOTS = {
+  in: { box: 'bg-ok text-surface', mark: dotIcon('<path d="M2.5 6.5l2.3 2.3 4.7-5"/>'), say: 'in target' },
+  over: { box: 'bg-danger text-surface', mark: dotIcon('<path d="M6 10V2.5M3 5.2l3-3 3 3"/>'), say: 'sopra il target' },
+  under: { box: '!border-deep/60 text-deep', mark: dotIcon('<path d="M3.5 6h5"/>'), say: 'sotto il target' },
+  empty: { box: 'bg-track', mark: '', say: 'niente registrato' },
+  future: { box: 'border-dashed !border-faint/50', mark: '', say: 'deve ancora venire' },
+};
+const WEEKDAYS = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+
+/** I sette pallini della settimana (da weekStates), con l'iniziale del giorno. Solo testi nostri. */
+export function weekDotsMarkup(week) {
+  return week.map((day, i) => {
+    const { box, mark, say } = DOTS[day.state];
+    return `<li class="flex flex-1 flex-col items-center gap-1"><span aria-hidden="true" class="text-xs ${day.isViewed ? 'font-bold text-ink' : 'font-medium text-muted'}">${WEEKDAYS[i]}</span>
+      <span aria-hidden="true" class="week-dot ${box}">${mark}</span><span class="sr-only">${day.isToday ? 'oggi' : formatWeekdayDate(day.date)}: ${say}</span></li>`;
+  }).join('');
+}
+
+/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre la fascia dell'obiettivo (105%, come le calorie) la barra e il numero diventano rossi
  *  (Beta Testing Report, S13): la barra resta piena al 100%, il valore sì supera il massimo (265 su 187), e chi usa un lettore di schermo lo sente a parole.
- *  «Oltre» si decide sul numero arrotondato che si legge: 187,4 su 187 è pari, 187,6 (si legge 188) è oltre. Solo numeri e testi nostri: innerHTML è sicuro. */
+ *  Superare un macro di pochi grammi è normale: fino al 105% la barra resta del suo colore. Solo numeri e testi nostri: innerHTML è sicuro. */
 export function macroBarsMarkup(totals, targets) {
   return MACROS.map(({ key, label, colorClass }) => {
     const eaten = Math.round(totals[key]);
-    const over = eaten > targets[key];
+    const over = bandState(eaten, targets[key]) === 'over';
     return `<div class="flex-1 flex flex-col gap-1.5">
       <span class="text-xs font-medium text-muted">${label}</span>
       <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}"${over ? ` aria-valuetext="${eaten} g su ${targets[key]} g: oltre l'obiettivo"` : ''} class="h-1.5 overflow-hidden rounded-full bg-track">

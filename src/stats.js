@@ -2,7 +2,7 @@
 // Niente DOM, niente storage. Le date sono chiavi 'YYYY-MM-DD' in ora locale, come nel diario (vedi log.js).
 //   Settimana = da lunedì a domenica (come il calendario italiano). Mese = mese di calendario.
 //   Le medie contano solo i giorni COMPLETI, come la card «Ultimi 7 giorni»: un giorno senza alimenti non è un giorno a 0 kcal, e oggi è ancora in corso.
-import { TARGET_BAND } from './config.js';
+import { bandState, targetRange } from './targetBand.js';
 import { dayTotals, emptyDay, shiftDayKey } from './log.js';
 
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -53,7 +53,7 @@ export function periodSummary(logs, weights, bounds, goalKcal, today) {
   const complete = days.filter(day => day.state === 'complete');
   const average = key => Math.round(complete.reduce((sum, day) => sum + day[key], 0) / complete.length);
   const avg = complete.length === 0 ? null : { kcal: average('kcal'), protein: average('protein'), carbs: average('carbs'), fat: average('fat') };
-  const daysInTarget = complete.filter(day => day.kcal >= goalKcal * TARGET_BAND.min && day.kcal <= goalKcal * TARGET_BAND.max).length;
+  const daysInTarget = complete.filter(day => bandState(day.kcal, goalKcal) === 'in').length;
 
   const inPeriod = (Array.isArray(weights) ? weights : [])
     .filter(entry => entry && typeof entry.date === 'string' && Number.isFinite(entry.kg) && entry.date >= bounds.start && entry.date <= bounds.end)
@@ -84,7 +84,7 @@ export function comparePeriods(current, previous) {
 /**
  * Il grafico delle kcal giorno per giorno: scala, fascia del target e una colonna per giorno. Tutto in percentuale dell'altezza del grafico.
  *   top      = il valore in cima: almeno il 130% dell'obiettivo, di più se un giorno lo supera (così nessuna colonna esce dal grafico)
- *   goal     = dove sta la linea dell'obiettivo; bandLow/bandHigh = la fascia «in target» (TARGET_BAND, 85%-105%)
+ *   goal     = dove sta la linea dell'obiettivo; bandLow/bandHigh = la fascia «in target» (85%-105%, targetBand.js)
  *   bars     = i giorni con `height` (0 per i giorni futuri, un trattino per quelli vuoti) e `tone`:
  *              'in' (nel target), 'under' (sotto), 'over' (sopra), 'empty' (passato e vuoto), 'today' (in corso), 'future'
  * @param {ReturnType<typeof periodSummary>['days']} days
@@ -93,10 +93,10 @@ export function kcalChart(days, goalKcal, headroom = 1.3) {
   const top = Math.max(goalKcal * headroom, ...days.map(day => day.kcal * 1.08), 1);
   const pct = value => Math.round((value / top) * 1000) / 10;
   const bars = days.map(day => {
-    const tone = day.state === 'future' ? 'future' : day.state === 'today' ? 'today' : day.kcal === 0 ? 'empty'
-      : day.kcal > goalKcal * TARGET_BAND.max ? 'over' : day.kcal < goalKcal * TARGET_BAND.min ? 'under' : 'in';
+    const tone = day.state === 'future' ? 'future' : day.state === 'today' ? 'today' : bandState(day.kcal, goalKcal);
     const height = day.kcal > 0 ? Math.max(4, pct(day.kcal)) : day.state === 'future' ? 0 : 3;
     return { ...day, tone, height };
   });
-  return { top: Math.round(top), goal: pct(goalKcal), bandLow: pct(goalKcal * TARGET_BAND.min), bandHigh: pct(goalKcal * TARGET_BAND.max), bars };
+  const { low, high } = targetRange(goalKcal);
+  return { top: Math.round(top), goal: pct(goalKcal), bandLow: pct(low), bandHigh: pct(high), bars };
 }

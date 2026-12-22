@@ -1,6 +1,7 @@
 // Card «Statistiche» (pagina Progressi): calorie, macro e peso di una settimana o di un mese, con il confronto con il periodo prima.
 // I conti li fa stats.js (puro); qui si sceglie il periodo e si scrive il markup. Solo numeri, date e testi nostri: innerHTML è sicuro.
-import { STATS_PERIODS, MAX_STATS_BACK, TARGET_BAND } from '../config.js';
+import { STATS_PERIODS, MAX_STATS_BACK } from '../config.js';
+import { bandState } from '../targetBand.js';
 import { effectiveKcal, toPercent } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
 import { periodBounds, periodSummary, comparePeriods, kcalChart } from '../stats.js';
@@ -39,9 +40,9 @@ export const periodDates = (kind, bounds) => (kind === 'month' ? monthYear.forma
 /** Una differenza col segno: «+120», «−5», «0». `decimals` 1 per il peso. */
 const signed = (n, decimals = 0) => (decimals ? formatSigned(n) : `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatInt(Math.abs(n))}`);
 
-/** Colore di una colonna (classi intere: Tailwind le trova solo così). Nel target = colore pieno, sotto = più chiaro, sopra = rosso come l'anello della Home. */
+/** Colore di una colonna (classi intere: Tailwind le trova solo così). Nel target = verde, sotto = tinta chiara del tema, sopra = rosso: la stessa codifica dell'anello della Home. */
 const BAR_TONES = {
-  in: 'bg-brand', under: 'bg-brand/45', over: 'bg-danger', today: 'bg-brand/25 ring-1 ring-inset ring-brand', empty: 'bg-track', future: '',
+  in: 'bg-ok', under: 'bg-brand/45', over: 'bg-danger', today: 'bg-brand/25 ring-1 ring-inset ring-brand', empty: 'bg-track', future: '',
 };
 
 /** Il giorno sotto il dito, a parole: { value, note }. «2.150» + «lunedì 7 dic · 370 kcal sopra l'obiettivo». */
@@ -50,8 +51,9 @@ export function kcalDayText(day, goalKcal) {
   if (day.state === 'today') return { value: formatInt(day.kcal), note: `Oggi · in corso, ${day.kcal >= goalKcal ? 'obiettivo raggiunto' : `${formatInt(goalKcal - day.kcal)} kcal rimanenti`}` };
   if (day.kcal === 0) return { value: '—', note: `${when} · niente registrato` };
   const diff = day.kcal - goalKcal;
-  const where = day.kcal > goalKcal * TARGET_BAND.max ? `${formatInt(diff)} kcal sopra l'obiettivo`
-    : day.kcal < goalKcal * TARGET_BAND.min ? `${formatInt(-diff)} kcal sotto l'obiettivo`
+  const band = bandState(day.kcal, goalKcal);
+  const where = band === 'over' ? `${formatInt(diff)} kcal sopra l'obiettivo`
+    : band === 'under' ? `${formatInt(-diff)} kcal sotto l'obiettivo`
     : `nel target (${diff === 0 ? 'pari' : `${signed(diff)} kcal`})`;
   return { value: formatInt(day.kcal), note: `${when} · ${where}` };
 }

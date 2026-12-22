@@ -1,6 +1,7 @@
 // La pagina Diario (route #diary): cosa hai mangiato giorno per giorno, dal più recente. Ricette, pasti salvati e alimenti tuoi hanno la loro pagina (ui/recipesPage.js).
 // I conti dei giorni sono in diaryDays.js; qui solo il disegno. Toccare un giorno lo apre nella Home, per rivederlo o correggerlo.
-import { DIARY_PAGE_DAYS, TARGET_BAND } from '../config.js';
+import { DIARY_PAGE_DAYS } from '../config.js';
+import { bandState } from '../targetBand.js';
 import { diaryDays } from '../diaryDays.js';
 import { effectiveKcal, toPercent } from '../nutrition.js';
 import { todayKey, shiftDayKey } from '../log.js';
@@ -27,7 +28,8 @@ export function dayTitle(date, today) {
 /** Una scheda del giorno (testo HTML: si prova senza DOM). Nomi degli alimenti e nota li scrive l'utente: SEMPRE escapeHtml.
  *  È un solo pulsante (tutta la scheda apre il giorno): dentro solo <span>, niente elenchi (un <button> contiene solo testo). */
 export function dayCardMarkup(day, goal, today) {
-  const over = day.kcal > goal * TARGET_BAND.max;
+  const band = bandState(day.kcal, goal);
+  const over = band === 'over';
   const width = Math.min(100, toPercent(day.kcal, goal));
   const meals = day.meals.length
     ? day.meals.map(meal => `<span class="flex gap-2"><span class="w-[4.75rem] shrink-0 font-semibold">${meal.label}</span>
@@ -38,11 +40,11 @@ export function dayCardMarkup(day, goal, today) {
     <span class="flex items-center gap-3">
       <span class="min-w-0 flex-1">
         <span class="block text-[1.0625rem] font-semibold tracking-tight">${dayTitle(day.date, today)}</span>
-        <span class="block text-sm text-muted"><span class="font-semibold ${over ? 'text-danger' : 'text-ink'}">${formatInt(day.kcal)}</span> / ${formatInt(goal)} kcal</span>
+        <span class="block text-sm text-muted"><span class="font-semibold ${over ? 'text-danger' : 'text-ink'}">${formatInt(day.kcal)}</span> / ${formatInt(goal)} kcal${band === 'in' ? ' · <span class="font-semibold text-ok">In target</span>' : ''}</span>
       </span>
       ${day.mood ? toneIcon(`mood${day.mood}`, { size: 20, box: 'h-9 w-9 rounded-xl' }) : ''}${CHEVRON}
     </span>
-    <span aria-hidden="true" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><span class="block h-1.5 rounded-full ${over ? 'bg-danger' : 'bg-brand'}" style="width:${width}%"></span></span>
+    <span aria-hidden="true" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><span class="block h-1.5 rounded-full ${over ? 'bg-danger' : band === 'in' ? 'bg-ok' : 'bg-brand'}" style="width:${width}%"></span></span>
     <span class="mt-3 flex flex-col gap-1.5 text-sm">${meals}</span>${note}
   </button></li>`;
 }

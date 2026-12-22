@@ -103,6 +103,20 @@ const scenarios = {
     await a.go('#settings/macros'); await a.$('#macro-reset').click();
     ok('«Ripristina default Fitkia»', !(await a.stored('profile')).macroGoals && /Default Fitkia/.test(await a.text('#macro-current')));
   },
+
+  async anello({ start, ok }) {
+    const kcals = [1700, 2050, 2200, 900];                  // da lunedì 7 a giovedì 10 (oggi), obiettivo 2.000
+    const a = await start({ seed: { profile: { ...PROFILE, manualKcal: 2000 }, logs: Object.fromEntries(kcals.map((kcal, i) => [dayKey(3 - i), day({ lunch: [entry(kcal)] })])) } });
+    const ring = () => a.$('#kcal-ring').getAttribute('aria-label');
+    ok('sotto l\'85%: colore del tema, nessuna etichetta', /stroke-brand/.test(await a.$('#ring-progress').getAttribute('class')) && !(await a.$('#kcal-status').isVisible()));
+    ok('sette pallini, i futuri tratteggiati', (await a.$('#week-dots li').count()) === 7 && (await a.$('#week-dots .border-dashed').count()) === 3);
+    ok('stati a parole: in, in, sopra, sotto', /7 dic: in target.*8 dic: in target.*9 dic: sopra il target.*oggi: sotto il target/.test(await a.text('#week-dots')), await a.text('#week-dots'));
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.page.waitForTimeout(100);
+    ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal oltre/.test(await ring()), await ring());
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    ok('2.200 su 2.000 è rosso', /stroke-danger/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
+  },
 };
 
 (async () => {
