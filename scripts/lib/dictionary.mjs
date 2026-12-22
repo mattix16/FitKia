@@ -3,6 +3,7 @@
 // I dati dell'esportazione sono scritti da volontari e NON sono fidati: si leggono come testo e si controllano uno per uno; qui non si interpreta nulla come istruzione.
 
 import { EXTENDED_NUTRIENTS, EXTENDED_KEYS } from '../../src/config.js';
+import { normalizeGrade } from '../../src/nutriScore.js';
 import { isKnownAmount, roundTo, extendedMismatches, saltGFromSodiumMg } from '../../src/nutrition.js';
 
 /** Prima riga del file generato (la versione del formato, non dei dati). */
@@ -13,6 +14,14 @@ export const COLUMNS = ['code', 'name', 'brand', 'kcal', 'protein', 'carbs', 'fa
  *  Un file è v2 solo se almeno una riga ha un nuovo valore noto: altrimenti resta v1, identico a prima byte per byte (vedi formatOf). */
 export const HEADER_V2 = '#fitkia-foods v2';
 export const COLUMNS_V2 = [...COLUMNS, ...EXTENDED_KEYS];
+/** Formato v3: le colonne di v2 e, in fondo, il Nutri-Score di Open Food Facts ('a'...'e'; vuoto = nessun voto). Un file è v3 solo se almeno una riga ha un voto. */
+export const HEADER_V3 = '#fitkia-foods v3';
+export const COLUMNS_V3 = [...COLUMNS_V2, 'nutriScore'];
+/** Il voto di un prodotto: quello di Open Food Facts (`nutriscore_grade`), mai calcolato, e solo se il prodotto ha una marca. Restituisce { nutriScore } o {}. */
+export function gradeOf(fields, brand) {
+  const grade = brand ? normalizeGrade(fields.nutriscore_grade) : null;
+  return grade ? { nutriScore: grade } : {};
+}
 export const MAX_NAME = 60;
 export const MAX_BRAND = 24;
 const MAX_RAW_NAME = 80;          // un nome più lungo è quasi sempre una descrizione o un elenco di ingredienti, non il nome del prodotto
@@ -264,7 +273,7 @@ export function buildCandidate(fields) {
   const brand = cleanBrand(fields.brands);
   const grams = servingOf(fields);
   return { ok: true, candidate: { code, name, brand, kcal, protein, carbs, fat, serving: (grams * kcal) / 100 > MAX_SERVING_KCAL ? 0 : grams,
-    flags: nutrition.flags, ...dropPlaceholderZeros(extractExtended(fields, { protein, carbs, fat }), { name, carbs, fat }), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
+    flags: nutrition.flags, ...dropPlaceholderZeros(extractExtended(fields, { protein, carbs, fat }), { name, carbs, fat }), ...gradeOf(fields, brand), score: scoreCandidate(fields), key: `${fold(name)}|${fold(brand)}|${Math.round(kcal / 5)}` } };
 }
 
 /** Un prodotto con più codici (formati diversi, ristampe) è una voce sola: si tiene la più popolare. Poi ordine per punteggio e tetto. */
@@ -278,13 +287,14 @@ export function dedupeAndSort(candidates, max = Infinity) {
   return { rows, duplicates: candidates.length - best.size };
 }
 
-/** Una riga del file: le colonne di COLUMNS (o di COLUMNS_V2, con `extended`) separate da tabulazione (nome e marca sono già puliti: niente tabulazioni).
+/** Una riga del file: le colonne di COLUMNS (o di COLUMNS_V2, con `extended`; o di COLUMNS_V3, anche con `grade`) separate da tabulazione (nome e marca sono già puliti: niente tabulazioni).
  *  Un nuovo valore sconosciuto è una colonna vuota. ATTENZIONE: non passarla a `.map(formatRow)` (il secondo argomento sarebbe l'indice). */
-export const formatRow = (c, extended = false) => [c.code, c.name, c.brand, c.kcal, c.protein, c.carbs, c.fat, c.serving, c.flags,
-  ...(extended ? EXTENDED_KEYS.map(key => (isKnownAmount(c[key]) ? c[key] : '')) : [])].join('\t');
+export const formatRow = (c, extended = false, grade = false) => [c.code, c.name, c.brand, c.kcal, c.protein, c.carbs, c.fat, c.serving, c.flags,
+  ...(extended ? EXTENDED_KEYS.map(key => (isKnownAmount(c[key]) ? c[key] : '')) : []), ...(grade ? [c.nutriScore ?? ''] : [])].join('\t');
 
-/** Il formato giusto per queste righe: v2 se almeno una ha un nuovo valore noto, altrimenti v1 (e il file resta identico a prima, byte per byte). */
+/** Il formato giusto per queste righe: v3 se almeno una ha un voto; v2 se almeno una ha un nuovo valore noto, altrimenti v1 (e il file resta identico a prima, byte per byte). */
 export function formatOf(rows) {
+  if (rows.some(row => row.nutriScore)) return { header: HEADER_V3, columns: COLUMNS_V3 };
   return rows.some(row => EXTENDED_KEYS.some(key => isKnownAmount(row[key]))) ? { header: HEADER_V2, columns: COLUMNS_V2 } : { header: HEADER, columns: COLUMNS };
 }
 
@@ -625,11 +635,11 @@ export function tidyRows(rows, { overrides = [] } = {}) {
   return { rows: near.rows, removed, brandsCleared, labelled, namesTrimmed, brandsUnified: unified.changed, hidden: near.hidden.length, discarded, hiddenRows: near.hidden };
 }
 
-/** Il testo di un dizionario già generato (foods-it.tsv, v1 o v2) -> le sue righe, con i numeri come numeri. Un nuovo valore vuoto non ha chiave (sconosciuto, non 0).
+/** Il testo di un dizionario già generato (foods-it.tsv, v1, v2 o v3) -> le sue righe, con i numeri come numeri. Un nuovo valore vuoto non ha chiave (sconosciuto, non 0).
  *  Un'intestazione diversa (anche una versione futura) si rifiuta. */
 export function parseDictionary(text) {
   const lines = String(text).split('\n').map(line => (line.endsWith('\r') ? line.slice(0, -1) : line));
-  if (lines[0] !== HEADER && lines[0] !== HEADER_V2) throw new Error('formato del dizionario non riconosciuto');
+  if (![HEADER, HEADER_V2, HEADER_V3].includes(lines[0])) throw new Error('formato del dizionario non riconosciuto');
   return lines.slice(1).filter(Boolean).map(line => {
     const [code, name, brand, kcal, protein, carbs, fat, serving, flags = '', ...extended] = line.split('\t');
     const row = { code, name, brand, kcal: Number(kcal), protein: Number(protein), carbs: Number(carbs), fat: Number(fat), serving: Number(serving), flags };
@@ -637,22 +647,24 @@ export function parseDictionary(text) {
       const value = extended[i] === undefined || extended[i] === '' ? null : Number(extended[i]);      // Number('') sarebbe 0: lo sconosciuto non è zero
       if (isKnownAmount(value)) row[key] = value;
     });
+    const grade = normalizeGrade(extended[EXTENDED_KEYS.length]);
+    if (grade) row.nutriScore = grade;
     return row;
   });
 }
 
-/** Le righe -> il testo del file (il contrario di parseDictionary): v2 se c'è almeno un nuovo valore noto, altrimenti v1 come sempre. */
+/** Le righe -> il testo del file (il contrario di parseDictionary): il formato lo sceglie formatOf. */
 export function formatDictionary(rows) {
   const { header } = formatOf(rows);
-  return `${header}\n${rows.map(row => formatRow(row, header === HEADER_V2)).join('\n')}\n`;
+  return `${header}\n${rows.map(row => formatRow(row, header !== HEADER, header === HEADER_V3)).join('\n')}\n`;
 }
 
 /** Le colonne dell'esportazione che servono; si cercano per nome nell'intestazione (l'ordine e le altre colonne non contano). */
 export const NEEDED_COLUMNS = ['code', 'product_name', 'brands', 'categories_tags', 'countries_tags', 'serving_quantity', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g',
   'proteins_100g', 'carbohydrates_100g', 'fat_100g', 'alcohol_100g', 'fiber_100g', 'polyols_100g', 'sugars_100g', 'saturated-fat_100g', 'unique_scans_n', 'completeness',
   'popularity_tags', 'data_quality_errors_tags'];
-/** Colonne che aiutano ma non sono indispensabili (il sale e il sodio per `saltG`): se l'esportazione non le ha, quel valore resta sconosciuto e il file si costruisce lo stesso. */
-export const OPTIONAL_COLUMNS = ['salt_100g', 'sodium_100g'];
+/** Colonne che aiutano ma non sono indispensabili (il sale e il sodio per `saltG`, il voto del Nutri-Score): se l'esportazione non le ha, quel valore resta sconosciuto e il file si costruisce lo stesso. */
+export const OPTIONAL_COLUMNS = ['salt_100g', 'sodium_100g', 'nutriscore_grade'];
 
 /** Le stringhe estratte da una riga sono "fette" del blocco letto dal file (1 MB): conservarne una tiene vivo tutto il blocco, e con 100.000 voci sparse su 10 GB
  *  di esportazione la memoria esaurisce. Una copia nuova, ricavata dai byte, non si porta dietro il blocco. */
@@ -730,9 +742,9 @@ export function summarizeDiscarded(discarded, examples = 5) {
 
 // ---------- Arricchimento: fibre, saturi, sale e zuccheri per un dizionario già fatto ----------
 
-/** Le colonne dell'esportazione che servono ad arricchire: il codice, le kcal e i macro (per controllare che il prodotto sia ancora quello) e i quattro nuovi valori. */
+/** Le colonne dell'esportazione che servono ad arricchire: il codice, le kcal e i macro (per controllare che il prodotto sia ancora quello) i quattro nuovi valori e il voto del Nutri-Score. */
 export const ENRICH_COLUMNS = ['code', 'energy-kcal_100g', 'energy-kj_100g', 'energy_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g',
-  'fiber_100g', 'saturated-fat_100g', 'sugars_100g', 'salt_100g', 'sodium_100g'];
+  'fiber_100g', 'saturated-fat_100g', 'sugars_100g', ...OPTIONAL_COLUMNS];
 // Oltre questo scarto di kcal (il più grande tra 10 kcal e il 10%) il prodotto nell'esportazione non è più quello del dizionario (ricetta cambiata, dati corretti):
 // i suoi nuovi valori non si mischiano ai vecchi macro e la riga resta com'è.
 const ENRICH_KCAL_TOLERANCE = { abs: 10, share: 0.10 };
@@ -746,6 +758,7 @@ const ENRICH_KCAL_TOLERANCE = { abs: 10, share: 0.10 };
 export function createDictionaryEnricher(rows) {
   const byCode = new Map(rows.map(row => [row.code, row]));
   const found = new Map();                                            // codice -> valori nuovi (il primo che si trova: i codici nell'esportazione sono unici)
+  const grades = new Map();                                           // codice -> voto del Nutri-Score: si aggiorna sempre, è di Open Food Facts e può cambiare
   let position = null, lines = 0, matched = 0, changed = 0;
   return {
     addLine(raw) {
@@ -753,7 +766,7 @@ export function createDictionaryEnricher(rows) {
       if (line === '') return;
       if (position === null) {
         const names = line.split('\t');
-        const missing = ENRICH_COLUMNS.filter(name => !['salt_100g', 'sodium_100g'].includes(name) && !names.includes(name));
+        const missing = ENRICH_COLUMNS.filter(name => !OPTIONAL_COLUMNS.includes(name) && !names.includes(name));
         if (missing.length) throw new Error(`nell'esportazione mancano le colonne: ${missing.join(', ')}`);
         position = Object.fromEntries(ENRICH_COLUMNS.map(name => [name, names.indexOf(name)]));
         return;
@@ -771,6 +784,8 @@ export function createDictionaryEnricher(rows) {
       const kcal = kcalGiven ?? (kj !== null ? kj * KCAL_PER_KJ : null);
       if (kcal === null || Math.abs(kcal - row.kcal) > Math.max(ENRICH_KCAL_TOLERANCE.abs, ENRICH_KCAL_TOLERANCE.share * row.kcal)) { changed++; return; }
       found.set(row.code, dropPlaceholderZeros(extractExtended(fields, { protein: row.protein, carbs: row.carbs, fat: row.fat }), row));
+      const { nutriScore } = gradeOf(fields, row.brand);
+      if (position.nutriscore_grade >= 0) grades.set(row.code, nutriScore ?? null);
     },
     finish() {
       if (position === null) throw new Error("esportazione vuota: manca l'intestazione");
@@ -780,9 +795,11 @@ export function createDictionaryEnricher(rows) {
         if (!extra) return row;
         const next = { ...row };
         for (const key of EXTENDED_KEYS) if (!isKnownAmount(row[key]) && isKnownAmount(extra[key])) { next[key] = extra[key]; added[key]++; }
+        if (grades.get(row.code)) next.nutriScore = grades.get(row.code);
+        else if (grades.has(row.code)) delete next.nutriScore;             // Open Food Facts non lo dà più
         return next;
       });
-      return { rows: out, report: { lines, matched, changed, missing: rows.length - matched, added, coverage: extendedCoverage(out) } };
+      return { rows: out, report: { lines, matched, changed, missing: rows.length - matched, added, graded: out.filter(row => row.nutriScore).length, coverage: extendedCoverage(out) } };
     },
   };
 }

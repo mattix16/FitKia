@@ -149,6 +149,31 @@ const scenarios = {
     ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
   },
 
+  async nutriscore({ start, ok }) {
+    // Il dizionario in repo non ha ancora i voti: qui se ne serve uno piccolo in formato v3, con un voto vero e un prodotto che non l'ha.
+    const TSV = ['#fitkia-foods v3', '8000500310427\tBarretta prova\tKinder\t572\t8.6\t49.5\t37\t22\t\t2\t17.3\t0.27\t41.2\te',
+      '8076800195057\tSpaghetti prova\tBarilla\t359\t13\t71\t2\t85\t\t3\t0.5\t0.01\t3.2\t'].join('\n') + '\n';
+    const logs = { [dayKey(1)]: day({ lunch: [entry(126, { foodId: 'off-8000500310427', name: 'Kinder Bueno', grams: 22 })] }) };
+    const a = await start({ seed: { logs } });
+    await a.ctx.route('**/foods-it.tsv', route => route.fulfill({ status: 200, contentType: 'text/tab-separated-values', body: TSV }));
+    await a.page.reload(); await a.page.waitForSelector('#app-section', { state: 'visible' });
+    const score = () => a.$('#food-nutri-score');
+    const pick = async (query, id) => { await a.$('#food-search').fill(query); await a.page.clock.runFor(600); await a.page.waitForTimeout(150); await a.$(`[data-food-id="${id}"]`).first().click(); await a.page.waitForTimeout(80); };
+    await a.$('[data-meal-id=lunch]').click();
+    await a.page.clock.runFor(600);
+    await a.$('[data-recent-id="off-8000500310427"]').first().click(); await a.page.waitForTimeout(300);
+    ok('dai Recenti il voto si chiede al dizionario', await score().isVisible());
+    await pick('barretta prova', 'off-8000500310427');
+    ok('prodotto di marca con il voto: testo e attribuzione', /^Nutri-Score: E\s*voto di Open Food Facts$/.test(await a.text('#food-nutri-score')), await a.text('#food-nutri-score'));
+    ok('nessuna immagine: solo testo', (await a.$('#food-nutri-score img, #food-nutri-score svg').count()) === 0);
+    if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
+    ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await pick('spaghetti prova', 'off-8076800195057');
+    ok('prodotto senza voto: non si mostra niente', !(await score().isVisible()));
+    await pick('uovo', 'uovo');
+    ok('voce curata: non si mostra niente', !(await score().isVisible()));
+  },
+
   async serie({ start, ok }) {
     const logs = backs => Object.fromEntries(backs.map(back => [dayKey(back), day({ lunch: [entry(500)] })]));
     const badge = a => a.$('#streak-badge').getAttribute('aria-label');

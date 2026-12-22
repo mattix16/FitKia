@@ -257,7 +257,7 @@ test('parseDictionary e formatDictionary: il file letto e riscritto è identico;
   assert.deepEqual(rows[0], { code: '8013355501520', name: 'Pavesini', brand: 'Pavesi', kcal: 389, protein: 7, carbs: 83, fat: 2.5, serving: 25, flags: '' });
   assert.equal(rows[1].flags, 'a');
   assert.equal(formatDictionary(rows), text);
-  assert.throws(() => parseDictionary('#fitkia-foods v3\n'), /formato/);
+  assert.throws(() => parseDictionary('#fitkia-foods v4\n'), /formato/);
   assert.throws(() => parseDictionary('code\tname\n'), /formato/);
 });
 
@@ -501,7 +501,7 @@ test('parseDictionary: legge anche il formato v2 (vuoto = sconosciuto, non 0); r
   assert.equal('sugarsG' in rows[0], false);                                                                       // vuoto: sconosciuto, non 0
   assert.deepEqual(rows[1], { code: '8006890300246', name: 'Birra', brand: 'Messina', kcal: 37, protein: 0.5, carbs: 2.9, fat: 0.1, serving: 0, flags: 'a' });
   assert.equal(formatDictionary(rows), text);
-  assert.throws(() => parseDictionary('#fitkia-foods v3\n'), /formato/);
+  assert.throws(() => parseDictionary('#fitkia-foods v4\n'), /formato/);
 });
 
 test('tidyRows: i nuovi valori viaggiano con la riga, anche quando il nome prende «(preparato)»', () => {
@@ -528,7 +528,7 @@ test('createDictionaryBuilder: con le colonne salt_100g e sodium_100g (facoltati
 });
 
 test('createDictionaryBuilder: sale e sodio sono colonne facoltative (un\'esportazione senza non si ferma); senza nuovi valori il file è v1 come prima', () => {
-  assert.deepEqual(OPTIONAL_COLUMNS, ['salt_100g', 'sodium_100g']);
+  assert.deepEqual(OPTIONAL_COLUMNS, ['salt_100g', 'sodium_100g', 'nutriscore_grade']);
   for (const name of OPTIONAL_COLUMNS) assert.equal(NEEDED_COLUMNS.includes(name), false, name);
   const builder = createDictionaryBuilder({ max: 10 });
   for (const input of [header, exportLine({})]) builder.addLine(input);                                            // nessuna colonna del sale e nessun nuovo valore

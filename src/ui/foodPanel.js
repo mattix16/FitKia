@@ -3,6 +3,7 @@
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
 import { listFoods, findFood, hasVariants, resolveFoodVariant, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
+import { nutriScoreText } from '../nutriScore.js';
 import { nameKey, parseQuery, wordsOf } from '../data/searchText.js';
 import { isRealQuery } from '../data/spelling.js';
 import { barcodeOf, findByBarcode, barcodeOutcome, barcodeMessage, scannedBarcode } from '../data/barcode.js';
@@ -627,9 +628,21 @@ function showCustomActions(food, editable = true) {
   const { label, note } = foodSource(food);
   $('food-source-label').textContent = food.custom && getState().labelPhotos[food.id] ? `${label} · con foto dell'etichetta` : label;
   $('food-source-note').textContent = note;
+  showNutriScore(food);
   $('custom-edit').classList.toggle('hidden', !editable);
   $('custom-edit').textContent = food.custom ? 'Modifica' : 'Copia e correggi';
   $('custom-edit').setAttribute('aria-label', food.custom ? `Modifica ${food.name}` : `Copia ${food.name} tra i tuoi alimenti e correggi i valori`);
+}
+
+/** Il Nutri-Score di Open Food Facts, se il prodotto ce l'ha. Una voce dei Recenti si ricostruisce dal diario e il voto non lo sa: si chiede al dizionario. */
+let scoreFor = null;
+async function showNutriScore(food) {
+  scoreFor = food.id;
+  const draw = text => { $('food-nutri-score').classList.toggle('hidden', !text); $('food-nutri-score-value').textContent = text ?? ''; };
+  draw(nutriScoreText(food));
+  if (!isBigId(food.id) || nutriScoreText(food)) return;
+  const found = await bigDictionary.find(food.id.slice('off-'.length));
+  if (found && scoreFor === food.id) draw(nutriScoreText(found));
 }
 
 /** Tocco sulla fonte: la spiegazione di una riga compare (o sparisce) sotto. */

@@ -25,7 +25,7 @@ const DRINK_PORTIONS = new Set(['1 bicchiere', '1 bottiglia', '1 calice']);
  *  `name` è quello che finisce nel diario ("Nutella (Ferrero)": la marca si aggiunge se il nome non la contiene già); `label` e `brand` servono alla riga
  *  della lista, che mostra il nome e la marca in grigio. La porzione è quella scritta sulla confezione, se c'è ed è credibile; altrimenti, per le famiglie che si riconoscono
  *  dal nome (pasta, biscotti, yogurt...), la porzione tipica (vedi portions.js); per il resto non c'è e l'app propone 100 g. */
-export function bigFood({ code, name, brand, per100g, serving, alcohol }) {
+export function bigFood({ code, name, brand, per100g, serving, alcohol, nutriScore }) {
   const brandInName = brand !== '' && ` ${nameKey(name)} `.includes(` ${nameKey(brand)} `);
   const shownBrand = brandInName ? '' : brand;
   const portion = portionFor({ name, kcal: per100g.kcal, serving });
@@ -38,6 +38,7 @@ export function bigFood({ code, name, brand, per100g, serving, alcohol }) {
     ...(portion && DRINK_PORTIONS.has(portion.label) ? { unit: 'ml' } : {}),
     ...(portion ? { portions: [portion] } : {}),
     ...(alcohol ? { alcohol: true } : {}),
+    ...(nutriScore && brand !== '' ? { nutriScore } : {}),      // il voto di Open Food Facts, solo per un prodotto di marca (nutriScore.js)
     big: true,
   };
 }

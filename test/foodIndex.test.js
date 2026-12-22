@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFoodIndex } from '../src/data/foodIndex.js';
 import { foldText, stemWord, nameKey, wordForms } from '../src/data/searchText.js';
-import { HEADER, HEADER_V2 } from '../scripts/lib/dictionary.mjs';
+import { HEADER, HEADER_V2, HEADER_V3 } from '../scripts/lib/dictionary.mjs';
 
 const ROWS = [
   ['80177173', 'Nutella', 'Ferrero', 539, 6.3, 57.5, 30.9, 15, ''],
@@ -30,7 +30,7 @@ test('createFoodIndex: legge le righe, conta i prodotti, ignora righe vuote e ri
   assert.equal(createFoodIndex(`${FIXTURE}\n\nriga rotta senza colonne\n`).size, 12);
   assert.equal(createFoodIndex(FIXTURE.replace(/\n/g, '\r\n')).search('nutella').items[0].name, 'Nutella');          // file con fine riga di Windows
   assert.throws(() => createFoodIndex('code\tname\n1\tx'), /formato/);
-  assert.throws(() => createFoodIndex('#fitkia-foods v3\n80177173\tNutella\t\t1\t1\t1\t1\t1\t'), /formato/);           // un file di una versione futura non si legge a metà
+  assert.throws(() => createFoodIndex('#fitkia-foods v4\n80177173\tNutella\t\t1\t1\t1\t1\t1\t'), /formato/);           // un file di una versione futura non si legge a metà
 });
 
 test('search: la forma di una voce (codice, nome, marca, valori per 100 g, porzione, alcol)', () => {
@@ -343,8 +343,8 @@ test('un file v1 non cambia (kcal e macro e basta); un file v2 può avere righe 
 });
 
 test('le intestazioni che la pipeline scrive (v1 e v2) sono quelle che l\'indice legge; una versione futura si rifiuta', () => {
-  for (const firstLine of [HEADER, HEADER_V2]) assert.equal(createFoodIndex(`${firstLine}\n80177173\tNutella\tFerrero\t539\t6.3\t57.5\t30.9\t15\t\n`).size, 1, firstLine);
-  assert.throws(() => createFoodIndex('#fitkia-foods v3\n'), /formato/);
+  for (const firstLine of [HEADER, HEADER_V2, HEADER_V3]) assert.equal(createFoodIndex(`${firstLine}\n80177173\tNutella\tFerrero\t539\t6.3\t57.5\t30.9\t15\t\n`).size, 1, firstLine);
+  assert.throws(() => createFoodIndex('#fitkia-foods v4\n'), /formato/);
 });
 
 test('search: i doppioni (stesso nome, stessa marca, kcal entro il 5%) restano una riga sola, la più rilevante; con kcal diverse sono prodotti diversi', () => {
