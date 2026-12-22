@@ -66,6 +66,10 @@ export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [3,
 // (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).
 export const LABEL_PHOTO = { maxSide: 1000, quality: 0.6, maxLength: 200_000, maxPhotos: 30, budget: 2_500_000 };
 
+// Foto dei progressi (progressPhotos.js), solo in IndexedDB: lato lungo e qualità dell'immagine e della miniatura; maxImageLength = il massimo accettato per foto importando un file (caratteri).
+export const PROGRESS_PHOTO = { maxSide: 1280, quality: 0.8, thumbSide: 320, thumbQuality: 0.78, maxNote: 120, maxImageLength: 6_000_000, maxFileBytes: 200_000_000 };
+export const PHOTO_ANGLES = [{ id: 'front', label: 'Fronte' }, { id: 'side', label: 'Lato' }, { id: 'back', label: 'Schiena' }];
+
 // Umore del giorno (journal.js): l'id si salva (1..5); etichetta e tinta servono solo alla UI (l'icona è un volto SVG in ui/icons.js, `mood1`..`mood5`)
 // e all'esportazione (nel PDF e nel CSV si scrive l'etichetta). `tone` = token della palette, come le altre icone tinte.
 export const MOODS = [

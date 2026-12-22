@@ -370,6 +370,36 @@
           </figure>
           <ul id="weight-list" class="mt-4 flex flex-col gap-2"></ul>
         </section>
+        <!-- Foto dei progressi (ui/progressPhotos.js): solo in IndexedDB, su questo dispositivo, fuori dal backup principale -->
+        <section id="photos-card" aria-labelledby="photos-title" class="reveal card flex flex-col gap-4" style="--i:4">
+          <div>
+            <h2 id="photos-title" class="text-[1.0625rem] font-semibold tracking-tight">Foto dei progressi</h2>
+            <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.2a2.5 2.5 0 0 1 5 0V6"/></svg>Salvate solo su questo dispositivo</p>
+          </div>
+          <p id="photos-unavailable" class="hidden text-sm text-muted">Questo browser non apre l'archivio delle foto (succede in navigazione privata), quindi qui non si possono salvare.</p>
+          <div id="photos-body" class="flex flex-col gap-4">
+            <p id="photos-empty" class="hidden text-sm text-muted">Una foto ogni due o tre settimane, con la stessa luce e la stessa posa, mostra cambiamenti che la bilancia non dice.</p>
+            <div class="flex gap-2">
+              <label class="btn-soft relative inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center px-3 text-sm focus-within:ring-2 focus-within:ring-deep">Scatta
+                <input id="photo-camera" type="file" accept="image/*" capture="environment" aria-label="Scatta una foto" class="sr-only"></label>
+              <label class="btn-soft relative inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center px-3 text-sm focus-within:ring-2 focus-within:ring-deep">Dalla galleria
+                <input id="photo-file" type="file" accept="image/*" aria-label="Scegli una foto dalla galleria" class="sr-only"></label>
+            </div>
+            <p id="photos-status" role="status" class="text-sm font-semibold text-deep empty:hidden"></p>
+            <div id="photos-list" class="flex flex-col gap-4 empty:hidden"></div>
+            <button id="photos-compare" type="button" class="btn-primary hidden">Confronta due foto</button>
+            <details class="hairline rounded-2xl px-4">
+              <summary class="disclosure-summary"><span>Esporta o importa le foto</span>
+                <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></summary>
+              <div class="flex flex-col gap-3 pb-4">
+                <p class="text-xs text-muted">Il backup dei dati non contiene queste foto: per portarle su un altro telefono serve questo file a parte. <span id="photos-size" class="font-semibold"></span></p>
+                <button id="photos-export" type="button" class="btn-soft min-h-11 px-4 text-sm disabled:opacity-50">Esporta solo le foto</button>
+                <label class="btn-soft relative inline-flex min-h-11 cursor-pointer items-center justify-center px-4 text-sm focus-within:ring-2 focus-within:ring-deep">Importa solo le foto
+                  <input id="photos-restore" type="file" accept=".json,application/json" class="sr-only"></label>
+              </div>
+            </details>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -1065,6 +1095,67 @@
         </div>
       </div>
       <button id="journal-done" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Fatto</button>
+    </div>
+  </dialog>
+
+  <!-- Foto dei progressi: modulo, vista grande, conferma e confronto (ui/progressPhotos.js) -->
+  <dialog id="photo-view-dialog" aria-labelledby="photo-view-title" class="sheet m-auto w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+    <div class="flex flex-col gap-3 p-4">
+      <div class="flex items-center justify-between gap-3"><div class="min-w-0"><h2 id="photo-view-title" class="text-[1.125rem] font-bold tracking-tight"></h2><p id="photo-view-details" class="text-sm text-muted empty:hidden"></p></div><button type="button" data-close-dialog aria-label="Chiudi" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
+      <img id="photo-view-image" alt="" class="max-h-[60vh] w-full rounded-2xl bg-tint object-contain">
+      <p id="photo-view-note" class="break-words text-sm empty:hidden"></p>
+      <div class="grid grid-cols-3 gap-2">
+        <button id="photo-view-edit" type="button" class="btn-soft min-h-11 px-2 text-sm">Modifica</button>
+        <button id="photo-view-compare" type="button" class="btn-soft min-h-11 px-2 text-sm">Confronta</button>
+        <button id="photo-view-delete" type="button" class="btn-soft min-h-11 px-2 text-sm !text-danger">Elimina</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="photo-form-dialog" aria-labelledby="photo-form-title" class="sheet m-auto w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+    <form id="photo-form" novalidate class="flex flex-col gap-3 p-5">
+      <h2 id="photo-form-title" class="text-[1.375rem] font-bold tracking-tight">Nuova foto</h2>
+      <img id="photo-form-preview" alt="Anteprima della foto" class="mx-auto h-40 rounded-xl bg-tint object-contain">
+      <label class="flex flex-col gap-1.5 text-sm font-medium">Giorno<input name="date" type="date" class="field-input">
+        <p data-error-for="date" role="alert" class="text-sm font-normal text-danger empty:hidden"></p></label>
+      <fieldset class="min-w-0"><legend class="mb-1.5 text-sm font-medium">Angolazione <span class="font-normal text-muted">· facoltativa</span></legend><div id="photo-form-angle" class="segmented"></div></fieldset>
+      <label class="flex flex-col gap-1.5 text-sm font-medium"><span>Nota <span class="font-normal text-muted">· facoltativa</span></span><input name="note" type="text" maxlength="120" autocomplete="off" class="field-input">
+        <p data-error-for="note" role="alert" class="text-sm font-normal text-danger empty:hidden"></p></label>
+      <p id="photo-form-weight" class="text-xs text-muted"></p>
+      <p id="photo-form-error" role="alert" class="text-sm text-danger empty:hidden"></p>
+      <button type="submit" class="btn-primary">Salva foto</button>
+      <button type="button" data-close-dialog class="btn-soft min-h-11 px-4 text-sm">Annulla</button>
+    </form>
+  </dialog>
+
+  <dialog id="photo-delete-dialog" aria-labelledby="photo-delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+    <div class="flex flex-col gap-3 p-5">
+      <h2 id="photo-delete-title" class="text-[1.375rem] font-bold tracking-tight">Eliminare la foto?</h2>
+      <p class="text-sm text-muted">Sparisce da questo dispositivo e non si può recuperare.</p>
+      <button id="photo-delete-confirm" type="button" class="h-12 rounded-full border border-danger/40 font-semibold text-danger transition active:scale-[.97]">Elimina foto</button>
+      <button type="button" data-close-dialog class="btn-soft min-h-11 px-4 text-sm">Annulla</button>
+    </div>
+  </dialog>
+
+  <dialog id="compare-dialog" aria-labelledby="compare-title" class="sheet m-auto w-[calc(100%-1rem)] max-w-3xl overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+    <div class="flex flex-col gap-3 p-4">
+      <div class="flex items-center justify-between gap-3"><h2 id="compare-title" class="text-[1.125rem] font-bold tracking-tight">Confronta</h2><button type="button" data-close-dialog aria-label="Chiudi" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
+      <div class="flex gap-3">
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <p class="text-sm font-semibold">Prima</p>
+          <img id="compare-before-image" alt="" class="aspect-[3/4] w-full rounded-xl bg-tint object-contain">
+          <p id="compare-before-caption" class="text-xs text-muted"></p>
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <p class="text-sm font-semibold">Dopo</p>
+          <img id="compare-after-image" alt="" class="aspect-[3/4] w-full rounded-xl bg-tint object-contain">
+          <p id="compare-after-caption" class="text-xs text-muted"></p>
+        </div>
+      </div>
+      <p id="compare-distance" role="status" class="text-center text-sm font-semibold tabular-nums"></p>
+      <!-- Si sceglie quale delle due cambiare, poi la foto nella striscia -->
+      <div id="compare-side" role="group" aria-label="Quale foto cambiare" class="flex gap-1 rounded-full bg-tint p-1"></div>
+      <ul id="compare-strip" aria-label="Le tue foto" class="-mx-4 flex gap-2 overflow-x-auto overscroll-contain px-4 pb-1"></ul>
     </div>
   </dialog>
 

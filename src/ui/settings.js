@@ -1,4 +1,5 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
+import { forgetProgressPhotos } from './progressPhotos.js';
 import { renderStorageInfo } from './storageInfo.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
@@ -298,7 +299,8 @@ export function mountSettings() {
   $('privacy-close').addEventListener('click', () => $('privacy-dialog').close());
   $('delete-cancel').addEventListener('click', () => $('delete-dialog').close());
   $('delete-confirm').addEventListener('click', () => {
-    resetAll();
+    forgetProgressPhotos();
+    resetAll();                                            // anche le foto (etichette e progressi) in IndexedDB
     removeBackupCopies();                                  // in Android anche le copie dei backup rimaste nella cache (best effort, in background)
     goFromSheet('');                                       // chiude la conferma e torna alla home (e quindi all'onboarding)
   });

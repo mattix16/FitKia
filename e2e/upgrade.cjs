@@ -313,6 +313,65 @@ const scenarios = {
     await c.page.waitForTimeout(200);
     ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
   },
+
+  async foto({ start, ok }) {
+    const a = await start({ hash: '#progress', seed: { habits: { water: {}, weight: [{ date: dayKey(0), kg: 64.5 }, { date: dayKey(60), kg: 67 }], supplements: [], checks: {} } } });
+    // Un'immagine vera (2000x3000) con un blocco EXIF finto, fatta nel browser
+    const make = color => a.page.evaluate(async c => { const x = document.createElement('canvas'); x.width = 2000; x.height = 3000; const g = x.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 2000, 3000);
+      const b = await new Promise(r => x.toBlob(r, 'image/jpeg', 0.9)); return [...new Uint8Array(await b.arrayBuffer())]; }, color)
+      .then(bytes => { const exif = Buffer.from('Exif\0\0GPS-SEGRETO'); const head = Buffer.from([0xff, 0xe1, 0, exif.length + 2]); return Buffer.concat([Buffer.from(bytes.slice(0, 2)), head, exif, Buffer.from(bytes.slice(2))]); });
+    const add = async (color, date, angle) => {
+      await a.$('#photo-file').setInputFiles({ name: 'f.jpg', mimeType: 'image/jpeg', buffer: await make(color) });
+      await a.page.waitForSelector('#photo-form-dialog[open]');
+      if (date) { await a.$('#photo-form [name=date]').fill(date); await a.$('#photo-form [name=date]').dispatchEvent('change'); }
+      await a.page.locator('#photo-form-angle label', { hasText: angle }).click();
+      const weight = await a.text('#photo-form-weight');
+      await a.$('#photo-form button[type=submit]').click();
+      await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
+      return weight;
+    };
+    ok('badge e invito', /Salvate solo su questo dispositivo/.test(await a.text('#photos-card')) && await a.$('#photos-empty').isVisible());
+    await a.$('#photo-file').setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('non è una foto') });
+    await a.page.waitForFunction(() => /Non riesco a leggere/.test(document.querySelector('#photos-status').textContent));
+    ok('un file che non è una foto: lo dice e non apre niente', !(await a.isOpen('#photo-form-dialog')));
+    ok('il peso del giorno si prende da solo', /64,5 kg/.test(await add('#336699', null, 'Fronte')));
+    await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
+    ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
+    const stored = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progressFull').objectStore('progressFull').getAll(); q.onsuccess = async () => { r.result.close();
+      const bitmap = await createImageBitmap(q.result[0]); done({ type: q.result[0].type, w: bitmap.width, h: bitmap.height, text: await q.result[0].text() }); }; }; }));
+    ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.$('#photos-compare').click(); await a.page.waitForTimeout(300);
+    ok('confronto: la più recente con la più vecchia di fronte', /60 giorni dopo · −2,5 kg/.test(await a.text('#compare-distance')) && await a.$('#compare-before-image').evaluate(i => i.naturalHeight === 1280), await a.text('#compare-distance'));
+    ok('affiancate anche a 360 px', await a.page.evaluate(() => { const [x, y] = ['before', 'after'].map(s => document.querySelector(`#compare-${s}-image`).getBoundingClientRect()); return x.top === y.top && y.right <= innerWidth && x.width > 130; }));
+    await a.$('#compare-strip button').nth(1).click();
+    ok('dalla striscia si cambia la foto «Prima»', /30 giorni dopo/.test(await a.text('#compare-distance')) && /Lato/.test(await a.text('#compare-before-caption')), await a.text('#compare-distance'));
+    if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
+    await a.page.goBack(); await a.page.waitForTimeout(100);
+    ok('«indietro» chiude il confronto e resta nella pagina', !(await a.isOpen('#compare-dialog')) && a.page.url().endsWith('#progress'));
+    // Riavvio: ci sono ancora; backup senza foto; esporta e importa
+    await a.page.reload(); await a.page.waitForSelector('#photos-list img');
+    await a.$('#photos-card details summary').click();
+    const [file] = await Promise.all([a.page.waitForEvent('download'), a.$('#photos-export').click()]);
+    const text = require('fs').readFileSync(await file.path(), 'utf8');
+    ok('esportazione separata', /^fitkia-foto-progressi-/.test(file.suggestedFilename()) && JSON.parse(text).photos.length === 3 && /3 foto, un file di circa/.test(await a.text('#photos-size')));
+    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click();
+    ok('eliminare chiede conferma', /non si può recuperare/.test(await a.text('#photo-delete-dialog')) && (await a.$('#photos-list img').count()) === 3);
+    await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
+    ok('ed elimina', (await a.$('#photos-list img').count()) === 2 && !(await a.isOpen('#photo-view-dialog')));
+    await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
+    ok('importare rimette solo quella che manca', /1 foto aggiunta · 2 c'erano già/.test(await a.text('#photos-status')), await a.text('#photos-status'));
+    await a.go('#settings/data');
+    const [backup] = await Promise.all([a.page.waitForEvent('download'), a.$('#export-button').click()]);
+    ok('il backup dei dati non le contiene', !/image\/webp|progress/i.test(require('fs').readFileSync(await backup.path(), 'utf8')));
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
+    const left = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => done(q.result); }; }));
+    ok('«Elimina tutti i dati» le toglie', left === 0);
+    const b = await start({ hash: '#progress', noIdb: true });
+    await b.page.waitForTimeout(200);
+    ok('senza IndexedDB lo dice e nasconde i pulsanti', await b.$('#photos-unavailable').isVisible() && !(await b.$('#photos-body').isVisible()));
+  },
 };
 
 (async () => {
