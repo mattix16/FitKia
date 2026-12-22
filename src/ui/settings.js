@@ -14,6 +14,7 @@ import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
 import { mountManualKcal, renderManualKcal } from './manualKcal.js';
+import { mountMacroGoals, renderMacroGoals } from './macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
 import { showUndo } from './toast.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
@@ -172,6 +173,7 @@ export function mountSettings() {
   mountAppearance();
   mountExport();
   mountManualKcal($('settings-manual-kcal'));
+  mountMacroGoals();
   // --- obiettivi dei nutrienti: righe disegnate una volta; la casella «Segui» accende o spegne il campo dei grammi
   const nutrientForm = $('nutrient-goals-form');
   $('nutrient-goals-fields').innerHTML = nutrientGoalFieldsMarkup();
@@ -312,6 +314,7 @@ export function renderSettings(state) {
   showRateField();
   $('goal-current').textContent = describeTargets(profile);
   renderManualKcal($('settings-manual-kcal'), profile);
+  renderMacroGoals(profile);
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
   $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));

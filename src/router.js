@@ -6,7 +6,7 @@
 //   #progress  = Progressi: statistiche e peso (barra in basso)
 //   #settings  = Impostazioni (dall'icona in alto nella Home); #settings/<sezione> = una sezione aperta da sola (vedi SETTINGS_SECTIONS)
 export const VIEWS = ['home', 'diary', 'recipes', 'progress', 'settings'];
-export const SETTINGS_SECTIONS = ['goal', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'];
+export const SETTINGS_SECTIONS = ['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'];
 
 const parts = hash => String(hash ?? '').replace(/^#/, '').split('/');
 

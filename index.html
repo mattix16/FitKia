@@ -319,6 +319,7 @@
           <h2 class="section-label mt-5 first:mt-0">Tu e il tuo piano</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
             <li><a href="#settings/goal" data-settings-row="goal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivo e attività</span><span id="settings-value-goal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/macros" data-settings-row="macros" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v8l6 5.3"/><path d="M12 12l-7.4 3"/><circle cx="12" cy="12" r="8"/></svg></span><span class="min-w-0 flex-1 font-medium">Macro</span><span id="settings-value-macros" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
             <li><a href="#settings/nutrients" data-settings-row="nutrients" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivi dei nutrienti</span><span id="settings-value-nutrients" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
             <li><a href="#settings/personal" data-settings-row="personal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Dati personali</span><span id="settings-value-personal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
@@ -341,6 +342,7 @@
             <div class="rounded-2xl bg-tint px-4 py-3">
               <p class="text-xs font-medium text-muted">Obiettivo giornaliero attuale</p>
               <p id="goal-current" class="mt-0.5 text-sm font-semibold text-deep"></p>
+              <a href="#settings/macros" class="-mb-2 inline-flex min-h-11 items-center text-sm font-semibold text-deep underline">Personalizza i macro</a>
             </div>
             <div id="settings-manual-kcal" class="flex flex-col gap-3"></div>
           </div>
@@ -382,6 +384,26 @@
             <p id="goal-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
             <p id="goal-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
             <button type="submit" class="btn-primary mt-1">Salva</button>
+          </form>
+        </section>
+        <!-- Macro personalizzati (ui/macroGoals.js): percentuale o grammi, preset e default Fitkia -->
+        <section id="macro-card" data-settings-section="macros" aria-labelledby="macro-title" class="reveal card" style="--i:1">
+          <h2 id="macro-title" class="text-[1.0625rem] font-semibold tracking-tight">Macro</h2>
+          <p class="mt-1 text-sm text-muted">Come dividere <a id="macro-kcal" href="#settings/goal" class="font-semibold text-deep underline"></a> tra proteine, carboidrati e grassi.</p>
+          <p id="macro-current" class="mt-3 rounded-2xl bg-tint px-4 py-3 text-sm font-medium text-deep"></p>
+          <form id="macro-form" novalidate class="mt-4 flex flex-col gap-4">
+            <fieldset class="min-w-0"><legend class="mb-2 text-sm font-medium">Scrivi i macro in</legend><div id="macro-mode"></div></fieldset>
+            <div role="group" aria-label="Preset" id="macro-presets" class="flex flex-wrap gap-2"></div>
+            <div id="macro-fields" class="flex flex-col gap-3"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p id="macro-total" aria-live="polite" class="text-sm font-semibold tabular-nums"></p>
+              <button id="macro-balance" type="button" class="btn-soft hidden min-h-11 px-4 text-sm">Porta a 100%</button>
+            </div>
+            <ul id="macro-warnings" aria-live="polite" class="flex flex-col gap-1 rounded-2xl bg-tint px-4 py-3 text-sm empty:hidden"></ul>
+            <p id="macro-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
+            <p id="macro-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
+            <button type="submit" class="btn-primary">Salva</button>
+            <button id="macro-reset" type="button" class="btn-soft min-h-11 px-4 text-sm disabled:opacity-50">Ripristina default Fitkia</button>
           </form>
         </section>
         <!-- Obiettivi giornalieri per fibre, grassi saturi, sale e zuccheri: le righe le genera ui/settings.js da NUTRIENT_GOALS (config.js). Vuoto = valore consigliato. -->
@@ -955,6 +977,7 @@
         <summary class="disclosure-summary"><span>Hai già un obiettivo tuo?</span>
           <svg aria-hidden="true" class="disclosure-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></summary>
         <div id="welcome-manual-kcal" class="flex flex-col gap-3 pb-2"></div>
+        <button id="welcome-macros" type="button" class="min-h-11 pb-1 text-left text-sm font-semibold text-deep underline">Personalizza i macro</button>
       </details>
       <p class="text-sm text-muted">Sono stime indicative (formula di Mifflin-St Jeor), non consigli medici. Puoi cambiarle quando vuoi in Impostazioni.</p>
       <button id="welcome-close" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Inizia</button>

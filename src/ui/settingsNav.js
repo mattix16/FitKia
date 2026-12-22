@@ -2,12 +2,13 @@
 // (data-settings-section). Le schede e il loro codice (ui/settings.js, ui/reminders.js) non cambiano: qui si sceglie solo cosa mostrare.
 import { THEME_OPTIONS, PALETTE_OPTIONS, DEFAULT_APPEARANCE } from '../config.js';
 import { effectiveKcal } from '../nutrition.js';
+import { normalizeMacroGoals } from '../macroGoals.js';
 import { formatInt } from './format.js';
 
 const $ = id => document.getElementById(id);
 
 export const SECTION_TITLES = {
-  goal: 'Obiettivo e attività', nutrients: 'Obiettivi dei nutrienti', personal: 'Dati personali', appearance: 'Aspetto',
+  goal: 'Obiettivo e attività', macros: 'Macro', nutrients: 'Obiettivi dei nutrienti', personal: 'Dati personali', appearance: 'Aspetto',
   reminders: 'Promemoria', export: 'Esporta il diario', data: 'Backup e ripristino', privacy: 'Privacy e fonti dei dati',
 };
 
@@ -20,6 +21,7 @@ export function settingsRowValues({ profile, meta }) {
   const paletteLabel = palette === DEFAULT_APPEARANCE.palette ? '' : PALETTE_OPTIONS.find(option => option.id === palette)?.label ?? '';
   return {
     goal: Number.isFinite(kcal) ? `${formatInt(kcal)} kcal` : '',
+    macros: { percent: 'In percentuale', grams: 'In grammi' }[normalizeMacroGoals(profile.macroGoals)?.mode] ?? 'Default Fitkia',
     personal: profile.name,
     appearance: [themeLabel, paletteLabel].filter(Boolean).join(' · '),
     export: 'PDF, CSV',

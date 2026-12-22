@@ -352,7 +352,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
   // --- Impostazioni: esportazioni e backup
   await goTo('settings');
-  ok('Impostazioni: un elenco di sezioni, con i valori attuali, e nessuna scheda aperta', (await $('#settings-list [data-settings-row]').count()) === 8
+  ok('Impostazioni: un elenco di sezioni, con i valori attuali, e nessuna scheda aperta', (await $('#settings-list [data-settings-row]').count()) === 9
     && /kcal/.test(await text('#settings-value-goal')) && (await text('#settings-value-personal')) === 'Mattia' && !(await $('#goal-card').isVisible()));
   await openSettings('export');
   ok('Impostazioni: una sezione si apre da sola, con il suo titolo e «‹ Impostazioni»', (await text('#settings-heading')) === 'Esporta il diario'

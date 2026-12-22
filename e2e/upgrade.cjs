@@ -72,6 +72,36 @@ const scenarios = {
     await a.$('#welcome-manual-kcal input').fill('1650'); await a.$('#welcome-manual-kcal button[type=submit]').click();
     ok('riepilogo: l\'obiettivo a mano aggiorna subito i target', /^1\.650 kcal/.test(await a.text('#welcome-targets')) && (await a.stored('profile')).manualKcal === 1650, await a.text('#welcome-targets'));
     ok('nessun overflow nella finestra', await a.$('#welcome-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await a.$('#welcome-macros').click(); await a.page.waitForTimeout(100);
+    ok('«Personalizza i macro» apre la scheda e chiude la finestra', !(await a.isOpen('#welcome-dialog')) && await a.$('#macro-card').isVisible());
+    await a.page.goBack(); await a.page.waitForTimeout(100);
+    ok('«indietro» torna alla Home in un passo', (await a.page.evaluate(() => location.hash)) === '' && await a.$('[data-view=home]').isVisible());
+  },
+
+  async macro({ start, ok }) {
+    const a = await start({ hash: '#settings/macros', seed: { profile: { ...PROFILE, manualKcal: 2000 } } });
+    const fields = async () => [await a.$('#macro-protein').inputValue(), await a.$('#macro-carbs').inputValue(), await a.$('#macro-fat').inputValue()].join('/');
+    await a.$('[data-preset=balanced]').click();
+    ok('preset Bilanciato', (await fields()) === '25/45/30' && (await a.$('[data-preset=balanced]').getAttribute('aria-pressed')) === 'true');
+    await a.$('#macro-protein').fill('30');
+    ok('totale sbagliato: lo dice e offre «Porta a 100%»', /105% · 5 di troppo/.test(await a.text('#macro-total')) && await a.$('#macro-balance').isVisible());
+    await a.$('#macro-form button[type=submit]').click();
+    ok('con un totale sbagliato non salva', /deve fare 100%/.test(await a.text('#macro-error')) && !(await a.stored('profile')).macroGoals);
+    await a.$('#macro-balance').click();
+    ok('bilanciato sui carboidrati', (await fields()) === '30/40/30');
+    await a.$('#macro-form button[type=submit]').click();
+    ok('salvato in percentuale', (await a.stored('profile')).macroGoals?.carbs === 40);
+    await a.$('#macro-mode label').nth(1).click();
+    ok('passando a Grammi i valori si convertono', (await fields()) === '150/199/67', await fields());
+    await a.$('#macro-fat').fill('20');
+    ok('grammi: scostamento e avvisi che non bloccano', /kcal rispetto all'obiettivo/.test(await a.text('#macro-total')) && (await a.$('#macro-warnings li').count()) === 2, await a.text('#macro-total'));
+    await a.$('#macro-form button[type=submit]').click();
+    ok('salvato in grammi', (await a.stored('profile')).macroGoals?.mode === 'grams');
+    ok('nessun overflow a 360 px', await a.noOverflow());
+    await a.go('#home');
+    ok('la Home usa i grammi scelti', /\/ 20 g/.test(await a.text('#macros')));
+    await a.go('#settings/macros'); await a.$('#macro-reset').click();
+    ok('«Ripristina default Fitkia»', !(await a.stored('profile')).macroGoals && /Default Fitkia/.test(await a.text('#macro-current')));
   },
 };
 
