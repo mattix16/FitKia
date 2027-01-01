@@ -18,17 +18,18 @@ export const PORTION_LABEL = '1 porzione';
 /**
  * Le regole, in ordine: la prima che vale decide.
  * `terms`: parole (o frasi di parole di fila) del nome, ne basta una; `first`: deve essere la prima parola; `with`: ne serve anche una di queste;
- * `not`: parole che escludono; `kcal`: intervallo di kcal per 100 g; `label`: il nome della porzione (di norma PORTION_LABEL, «1 porzione»).
+ * `not`: parole che escludono; `kcal`: intervallo di kcal per 100 g; `label`: il nome della porzione (di norma PORTION_LABEL, «1 porzione»);
+ * `state`: di che peso parla l'etichetta, per le famiglie in cui le kcal lo dicono (pasta e legumi secchi 'raw', legumi in scatola 'drained'; vedi foodState.js).
  */
 const RULES = [
   // Pasta e cereali: la pasta secca si riconosce dalle kcal (300-400), la cotta o fresca ne ha molte meno.
-  rule(['tortellini', 'tortelli', 'tortelloni', 'ravioli', 'raviolini', 'agnolotti', 'cappelletti', 'cappellacci', 'anolini', 'casoncelli', 'pansotti', 'culurgiones', 'plin'], 125, { not: ['sugo', 'brodo', 'zuppa'] }),
-  rule(['gnocchi', 'gnocchetti'], 150, { not: ['sugo', 'salsa'] }),
+  rule(['tortellini', 'tortelli', 'tortelloni', 'ravioli', 'raviolini', 'agnolotti', 'cappelletti', 'cappellacci', 'anolini', 'casoncelli', 'pansotti', 'culurgiones', 'plin'], 125, { state: 'raw', not: ['sugo', 'brodo', 'zuppa'] }),
+  rule(['gnocchi', 'gnocchetti'], 150, { state: 'raw', not: ['sugo', 'salsa'] }),
   rule(['pasta', 'spaghetti', 'spaghettoni', 'spaghetto', 'penne', 'pennette', 'fusilli', 'fusilloni', 'rigatoni', 'mezzi rigatoni', 'farfalle', 'maccheroni', 'mezze maniche', 'linguine', 'bucatini', 'paccheri', 'orecchiette',
     'conchiglie', 'conchigliette', 'ditalini', 'tagliatelle', 'tagliolini', 'casarecce', 'trofie', 'fettuccine', 'gemelli', 'cavatappi', 'tortiglioni', 'sedanini', 'vermicelli', 'capellini', 'strozzapreti', 'pappardelle', 'pastina', 'stelline'], 80,
-  { kcal: [300, 400], not: [...DISH, 'frolla', 'brisee', 'mandorle', 'nocciole', 'pistacchio', 'acciughe', 'condimento', 'biscotti', 'lievito', 'madre', 'pane', 'dado', 'zuppa', 'minestra'] }),
+  { state: 'raw', kcal: [300, 400], not: [...DISH, 'frolla', 'brisee', 'mandorle', 'nocciole', 'pistacchio', 'acciughe', 'condimento', 'biscotti', 'lievito', 'madre', 'pane', 'dado', 'zuppa', 'minestra'] }),
   rule(['riso', 'farro', 'couscous', 'cous cous', 'quinoa', 'bulgur', 'miglio', 'orzo perlato', 'orzo', 'kamut', 'grano saraceno'], 80,
-    { kcal: [300, 400], not: [...DISH, 'soffiato', 'soffiati', 'latte', 'bevanda', 'farina', 'cracker', 'crackers', 'gallette', 'biscotti', 'cotto', 'pronto', 'solubile', 'tostato', 'caffe', 'espresso', 'istantaneo', 'macinato', 'capsule', 'cialde', 'cereali', 'fiocchi',
+    { state: 'raw', kcal: [300, 400], not: [...DISH, 'soffiato', 'soffiati', 'latte', 'bevanda', 'farina', 'cracker', 'crackers', 'gallette', 'biscotti', 'cotto', 'pronto', 'solubile', 'tostato', 'caffe', 'espresso', 'istantaneo', 'macinato', 'capsule', 'cialde', 'cereali', 'fiocchi',
       'fette', 'fetta', 'malto', 'zuppa', 'minestra'] }),
   // Panetteria e dolci da colazione
   rule(['fette biscottate', 'fetta biscottata', 'fette malto', 'fette integrali', 'fette dorate', 'fette croccanti', 'fette cereali'], 30, { kcal: [300, 450] }),
@@ -61,9 +62,9 @@ const RULES = [
   rule(['noci', 'mandorle', 'nocciole', 'arachidi', 'pistacchi', 'anacardi', 'pinoli', 'noccioline', 'frutta secca', 'semi'], 30,
     { kcal: [400, 750], not: [...DISH, 'burro', 'cioccolato', 'torrone', 'biscotti', 'farina', 'latte', 'olio', 'tavoletta', 'barretta', 'pasta', 'spalmabile', 'dragee', 'ricoperti', 'cacao', 'pesto', 'cereali'] }),
   rule(['lenticchie', 'lenticchia', 'ceci', 'fagioli', 'piselli', 'fave', 'borlotti', 'cannellini', 'cicerchie'], 50,
-    { kcal: [250, 400], not: [...DISH, 'pasta', 'farina', 'zuppa', 'minestra', 'hummus', 'burger', 'polpette', 'snack', 'chips', 'cracker', 'crackers'] }),
+    { state: 'raw', kcal: [250, 400], not: [...DISH, 'pasta', 'farina', 'zuppa', 'minestra', 'hummus', 'burger', 'polpette', 'snack', 'chips', 'cracker', 'crackers'] }),
   rule(['lenticchie', 'lenticchia', 'ceci', 'fagioli', 'piselli', 'fave', 'borlotti', 'cannellini', 'cicerchie'], 150,
-    { kcal: [50, 180], not: [...DISH, 'pasta', 'farina', 'zuppa', 'minestra', 'hummus', 'burger', 'polpette', 'snack', 'chips', 'cracker', 'crackers'] }),
+    { state: 'drained', kcal: [50, 180], not: [...DISH, 'pasta', 'farina', 'zuppa', 'minestra', 'hummus', 'burger', 'polpette', 'snack', 'chips', 'cracker', 'crackers'] }),
   // Dolci, snack e condimenti: poche decine di grammi
   rule(['cioccolato', 'fondente', 'tavoletta'], 25,
     { kcal: [450, 650], not: ['crema', 'spalmabile', 'bevanda', 'biscotti', 'torta', 'gelato', 'uova', 'budino', 'mousse', 'barretta', 'wafer', 'cereali', 'granella', 'caffe', 'cappuccino'] }),
@@ -94,23 +95,28 @@ const RULES = [
 
 const hasTerm = (padded, term) => padded.includes(` ${term} `);
 
+/** La prima regola che vale per un prodotto con questo nome e queste kcal per 100 g, oppure null. */
+function familyOf(name, kcal) {
+  const words = wordsOf(name);
+  if (words.length === 0) return null;
+  const padded = ` ${words.join(' ')} `;
+  return RULES.find(candidate => (!candidate.kcal || (kcal >= candidate.kcal[0] && kcal <= candidate.kcal[1]))
+    && candidate.terms.some(term => (candidate.first ? padded.startsWith(` ${term} `) : hasTerm(padded, term)))
+    && (!candidate.with || candidate.with.some(term => hasTerm(padded, term)))
+    && !candidate.not?.some(term => hasTerm(padded, term))) ?? null;
+}
+
 /**
  * La porzione che si mangia di solito di un prodotto con questo nome e queste kcal per 100 g, oppure null se non si riconosce una famiglia (e allora resta 100 g).
  * @returns {{ grams: number, label: string } | null}
  */
 export function typicalPortion(name, kcal) {
-  const words = wordsOf(name);
-  if (words.length === 0) return null;
-  const padded = ` ${words.join(' ')} `;
-  for (const candidate of RULES) {
-    if (candidate.kcal && !(kcal >= candidate.kcal[0] && kcal <= candidate.kcal[1])) continue;
-    if (!candidate.terms.some(term => (candidate.first ? padded.startsWith(` ${term} `) : hasTerm(padded, term)))) continue;
-    if (candidate.with && !candidate.with.some(term => hasTerm(padded, term))) continue;
-    if (candidate.not?.some(term => hasTerm(padded, term))) continue;
-    return { grams: candidate.grams, label: candidate.label ?? PORTION_LABEL };
-  }
-  return null;
+  const family = familyOf(name, kcal);
+  return family ? { grams: family.grams, label: family.label ?? PORTION_LABEL } : null;
 }
+
+/** Di che peso parla l'etichetta di un prodotto ('raw', 'drained'), se la sua famiglia lo dice; altrimenti null (vedi foodState.js). */
+export const typicalState = (name, kcal) => familyOf(name, kcal)?.state ?? null;
 
 /**
  * La porzione da proporre per un prodotto: quella scritta sulla confezione se è credibile (non più del doppio della tipica della sua famiglia: «200 g» di pasta secca

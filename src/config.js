@@ -219,6 +219,8 @@ export const WATER = { stepMl: 250, maxMl: 10000, minGoalMl: 1500, maxGoalMl: 40
 // Risultati mostrati nella ricerca alimenti (a ricerca vuota l'elenco ha solo gli alimenti tuoi: vedi listFoods in data/foods.js).
 // Serve solo a non disegnare migliaia di righe: una ricerca corta come "a" trova centinaia di voci.
 export const MAX_RESULTS = 500;
+export const USED_RESULTS_SHOWN = 4;  // righe «Già usati» in cima a una ricerca: gli alimenti registrati di recente che la ricerca nomina
+export const SEARCH_PAUSE_MS = 150;   // i prodotti di marca si cercano quando si smette di scrivere per un attimo: i tuoi alimenti e quelli curati invece si vedono subito a ogni lettera
 
 // Tastiera del telefono (keyboard.js): di quanto deve ridursi l'altezza visibile, con un campo di testo attivo, perché la si consideri aperta.
 // Più di una barra degli indirizzi che si ritira (~60 px), meno di qualunque tastiera (200 px e oltre).

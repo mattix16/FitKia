@@ -814,6 +814,27 @@ export function matchFoods(query, foods, { used = null } = {}) {
       : alias ? { ...food, matchedAlias: alias.charAt(0).toUpperCase() + alias.slice(1) } : food));
 }
 
+let variantNames = null;       // id di un tipo -> i sinonimi suoi e del suo gruppo («spaghetti» per Pasta (Cruda)): un tipo appiattito non li porta con sé
+const aliasesOf = food => food.aliases
+  ?? (variantNames ??= new Map(FOODS.flatMap(group => (group.variants ?? []).map(variant => [variant.id, [...(group.aliases ?? []), ...(variant.aliases ?? [])]])))).get(food.id) ?? [];
+
+/**
+ * «Già usati», in cima ai risultati: tra gli alimenti registrati di recente (`usedFoods`, dal più usato, anche prodotti di marca) quelli che la ricerca nomina. Chi riscrive
+ * «yogurt greco» cerca quasi sempre il suo. Se in `foods` c'è qualcosa che corrisponde a parola intera valgono solo le parole intere: «mela» non porta in cima le melanzane.
+ */
+export function matchUsed(query, usedFoods, foods, limit = Infinity) {
+  const folded = foldText(query);
+  if (!folded || usedFoods.length === 0) return [];
+  const forms = queryWords(query).map(wordForms);
+  const best = Math.max(0, ...foods.map(food => (hasVariants(food) ? matchGroup(food, folded, forms) : matchTier(food, folded, forms)).tier));
+  return usedFoods
+    .map((food, index) => ({ food, index, tier: matchTier({ name: food.name, aliases: aliasesOf(food) }, folded, forms).tier }))
+    .filter(({ tier }) => tier > 0 && tier >= Math.min(best, 4))
+    .sort((a, b) => b.tier - a.tier || a.index - b.index)
+    .slice(0, limit)
+    .map(({ food }) => food);
+}
+
 /** Cerca per nome. Async di proposito: domani sarà un fetch. */
 export async function searchFoods(query, customFoods = [], options = {}) {
   return matchFoods(query, allFoods(customFoods), options);

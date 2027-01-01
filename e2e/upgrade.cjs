@@ -80,6 +80,46 @@ const scenarios = {
     }
   },
 
+  // Già usati in cima (anche un prodotto di marca), di che peso si parla, e scrivendo in fretta una ricerca sola nel dizionario grande.
+  async ricerca({ start, ok }) {
+    const off = entry(95, { foodId: 'off-5201054017432', name: 'Yogurt greco 0% (Fage)', grams: 170, protein: 17.5, carbs: 5.1, fat: 0 });
+    const turkey = entry(156, { foodId: 'petto-tacchino', name: 'Petto di tacchino', grams: 150, protein: 36, carbs: 0, fat: 1.5 });
+    const a = await start({ seed: { logs: { [dayKey(1)]: day({ lunch: [turkey], snack: [off] }) } } });
+    await a.page.evaluate(() => {
+      window.searches = [];
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) { if (message?.type === 'search') window.searches.push(message.query); return post.call(this, message, ...rest); };
+    });
+    await a.$('[data-meal-id=lunch]').click();
+    const search = a.$('#food-search');
+    const row = i => a.text(`#food-results li:nth-child(${i})`);
+    await search.fill('yogurt greco');
+    await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1, null, { timeout: 20000 });
+    ok('«Già usati» è la prima sezione, con il prodotto di marca registrato ieri e la sua porzione', (await row(1)) === 'Già usati' && /^Yogurt greco 0% \(Fage\) 170 g · 95 kcal/.test(await row(2)), `${await row(1)} / ${await row(2)}`);
+    ok('sotto, prima gli alimenti comuni e poi i prodotti di marca, senza ripetere il già usato', (await a.$('#food-results [data-section]').evaluateAll(all => all.map(x => x.textContent).join('|'))) === 'Già usati|Alimenti comuni|Prodotti di marca'
+      && (await a.$('#food-results [data-food-id="off-5201054017432"]').count()) === 1);
+    await search.fill('tacchino');
+    ok('la riga dice che il petto di tacchino si pesa a crudo', /Petto di tacchino 150 g · 156 kcal · a crudo/.test(await row(2)), await row(2));
+    await a.$('#food-results [data-food-id=petto-tacchino]').click();
+    ok('e accanto ai grammi pure', (await a.text('#food-state')) === 'Peso a crudo, prima della cottura.', await a.text('#food-state'));
+    await a.$('#food-picker-close').click();
+    await search.fill('pasta');
+    ok('un gruppo dice il tipo che il «+» aggiunge', /^Pasta · Cruda/.test(await a.text('#food-results [data-food-id=gruppo-pasta]')), await a.text('#food-results [data-food-id=gruppo-pasta]'));
+    await a.$('#food-results [data-food-id=gruppo-pasta]').click();
+    await a.$('#food-variants label', { hasText: 'Cotta' }).filter({ hasText: /^Cotta$/ }).click();
+    ok('cambiando tipo cambia la frase', (await a.text('#food-state')) === 'Peso da cotto, dopo la cottura.', await a.text('#food-state'));
+    await a.$('#food-picker-close').click();
+    await a.page.waitForTimeout(400);
+    await a.page.evaluate(() => { window.searches.length = 0; });
+    await search.fill('');
+    await search.pressSequentially('mozzarella', { delay: 40 });
+    await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1 && /mozzarella/i.test(document.querySelector('#food-results').textContent), null, { timeout: 20000 });
+    await a.page.waitForTimeout(300);
+    const asked = await a.page.evaluate(() => window.searches);
+    ok('scrivendo dieci lettere in fretta il dizionario grande si cerca una volta sola', asked.length === 1 && asked[0] === 'mozzarella', JSON.stringify(asked));
+    ok('nessun overflow a 360 px', await a.noOverflow());
+  },
+
   async onboarding({ start, ok }) {
     const a = await start({ profile: null });
     await a.page.fill('#onboarding-form [name=name]', 'Ada'); await a.page.fill('#onboarding-form [name=age]', '30');

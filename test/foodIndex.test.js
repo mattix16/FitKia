@@ -382,3 +382,31 @@ test('file vero: con «pasta» il primo chip non è più «La Pasta di Camerino�
   const { brands } = real.search('pasta', { facets: 8 });
   assert.ok(brands.length >= 2 && !/camerino/i.test(brands[0].label), brands.map(brand => brand.label).join(' | '));
 });
+
+// ---------- Dati completi prima dei parziali (Fitkia 2.0) ----------
+const V2_ROW = (code, name, extended) => [code, name, 'Prova', 60, 10, 4, 0.4, 0, '', ...extended].join('\t');
+test('search: a parità di corrispondenza vengono prima i prodotti con i valori obbligatori in etichetta (saturi, sale, zuccheri), poi quelli a metà; le fibre non contano', () => {
+  const file = ['#fitkia-foods v2',
+    V2_ROW('80000000000011', 'Skyr bianco', ['', '', '', '']),                       // il più venduto, ma senza dettaglio
+    V2_ROW('80000000000028', 'Skyr al limone', ['0', '0.2', '', '4']),               // manca il sale
+    V2_ROW('80000000000035', 'Skyr alla vaniglia', ['', '0.1', '0.1', '9']),         // le fibre sull'etichetta sono facoltative: è completo
+    V2_ROW('80000000000042', 'Skyr ai mirtilli', ['0.5', '0.1', '0', '8']),          // zero sale è un dato, non un buco
+    V2_ROW('80000000000059', 'Torta con skyr', ['1', '2', '0.3', '20'])].join('\n'); // completo, ma corrisponde meno bene
+  const found = createFoodIndex(file).search('skyr').items.map(item => item.name);
+  assert.deepEqual(found, ['Skyr alla vaniglia', 'Skyr ai mirtilli', 'Skyr bianco', 'Skyr al limone', 'Torta con skyr']);
+  const half = createFoodIndex(file).search('sky').items.map(item => item.name);       // anche scrivendo a metà
+  assert.deepEqual(half.slice(0, 2), ['Skyr alla vaniglia', 'Skyr ai mirtilli']);
+});
+
+test('search: un prodotto che registri di solito resta in cima anche se il suo dettaglio è parziale', () => {
+  const file = ['#fitkia-foods v2', V2_ROW('80000000000011', 'Skyr bianco', ['', '', '', '']), V2_ROW('80000000000042', 'Skyr ai mirtilli', ['0.5', '0.1', '0', '8'])].join('\n');
+  assert.deepEqual(createFoodIndex(file).search('skyr', { prefer: ['80000000000011'] }).items.map(item => item.name), ['Skyr bianco', 'Skyr ai mirtilli']);
+});
+
+test('file vero: nella prima pagina delle ricerche comuni i dettagli ci sono tutti', () => {
+  for (const query of ['yogurt', 'latte', 'pasta', 'biscotti', 'mozzarella', 'tonno']) {
+    const items = real.search(query, { limit: 12 }).items;
+    assert.equal(items.length, 12, query);
+    for (const { name, per100g } of items) for (const key of ['satFatG', 'saltG', 'sugarsG']) assert.ok(key in per100g, `«${query}»: ${name} senza ${key}`);
+  }
+});
