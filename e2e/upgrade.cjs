@@ -199,10 +199,22 @@ const scenarios = {
     ok('voce curata', /Curato Fitkia/.test(await a.text('#food-source')) && !(await a.$('#food-source-note').isVisible()));
     await a.$('#food-source').click();
     ok('la spiegazione si apre al tocco', await a.$('#food-source-note').isVisible() && (await a.$('#food-source').getAttribute('aria-expanded')) === 'true');
+    await a.$('#food-report').click();
+    ok('«Segnala errore su questo alimento» prepara il testo con id, fonte e valori', await a.isOpen('#report-dialog') && /ID: uovo\nFonte: Curato Fitkia/.test(await a.$('#report-text').inputValue()) && /- Proteine: 12,6 g/.test(await a.$('#report-text').inputValue()));
+    ok('una voce curata non manda a Open Food Facts', !(await a.$('#report-off').isVisible()));
+    const report = await a.$('#report-text').inputValue();
+    await a.$('#report-copy').click(); await a.page.waitForTimeout(100);
+    const said = await a.text('#report-status');
+    await a.$('#report-text').fill(''); await a.$('#report-text').press('Control+V');
+    ok('il testo finisce negli appunti', (await a.$('#report-text').inputValue()) === report && /Testo copiato/.test(said), said);
+    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
+    ok('Esc chiude la segnalazione e lascia aperto l\'alimento', !(await a.isOpen('#report-dialog')) && await a.isOpen('#food-dialog') && await a.$('#food-picker').isVisible());
     await a.$('#custom-edit').click(); await a.$('#custom-food-save').click(); await a.page.waitForTimeout(100);
     const [copy] = await a.stored('foods');
     ok('la copia ricorda da dove viene', copy?.copiedFrom === 'curated', JSON.stringify(copy));
     ok('e dice «Modificato da te»', /Modificato da te/.test(await a.text('#food-source')), await a.text('#food-source'));
+    await a.$('#food-source').click();
+    ok('un alimento tuo non si segnala', await a.$('#food-source-note').isVisible() && !(await a.$('#food-report').isVisible()));
     ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
   },
 

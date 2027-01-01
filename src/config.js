@@ -1,3 +1,8 @@
+// La versione mostrata in Impostazioni e nelle segnalazioni: la stessa di package.json (un test lo controlla), del nome di versione Android e del CHANGELOG.
+export const APP_VERSION = '1.2.0';
+/** Dove finiscono domande e segnalazioni: l'app non invia nulla da sola, si apre solo toccando il link (lo stesso dell'informativa sulla privacy). */
+export const PROJECT_ISSUES_URL = 'https://github.com/mattix16/FitKia/issues';
+
 // Versione della FORMA dei dati salvati. 2 = il profilo ha anche targetWeightKg e weeklyRateKg (passo 1 -> 2 in storage.js).
 // 3 = alimenti, voci del diario e preferiti possono avere i nutrienti estesi (EXTENDED_NUTRIENTS): campi OPZIONALI, quindi nessun dato cambia forma (passo 2 -> 3 in storage.js),
 // ma una versione più vecchia dell'app che trova dati v3 li legge così come sono e non li butta (vedi `migrate`).

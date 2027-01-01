@@ -26,6 +26,7 @@ import { foodSource } from '../data/foodSource.js';
 import { stateHint, stateTag } from '../data/foodState.js';
 import { mountCustomFoodPanel, openCustomFoodEditor, leaveCustomFoodEditor, customFoodTitle } from './customFoodPanel.js';
 import { mountFavoritePanel, openFavoriteEditor, leaveFavoriteEditor, favoriteTitle } from './favoritePanel.js';
+import { mountFoodReport, openFoodReport } from './foodReport.js';
 import { mountQuickAddPanel, openQuickAdd, leaveQuickAdd, isEditingQuick, quickTitle, openCopy, copyTitle } from './quickAddPanel.js';
 import { addFood, removeFood, restoreEntry, updateEntry, replaceEntry, repeatPreviousDay, updateCustomFood, deleteCustomFood, restoreCustomFood, getState, getDayLog, getViewedDay,
   subscribe, previousDayCount, saveFavorite, deleteFavorite, restoreFavorite, updateFavorite, addFavoriteToMeal } from '../store.js';
@@ -652,6 +653,7 @@ function showCustomActions(food, editable = true) {
   $('food-custom-actions').classList.toggle('hidden', !show);
   $('food-source').setAttribute('aria-expanded', 'false');
   $('food-source-note').classList.add('hidden');
+  $('food-report').classList.add('hidden');
   if (!show) return;
   const { label, note } = foodSource(food);
   $('food-source-label').textContent = food.custom && getState().labelPhotos[food.id] ? `${label} · con foto dell'etichetta` : label;
@@ -673,11 +675,12 @@ async function showNutriScore(food) {
   if (found && scoreFor === food.id) draw(nutriScoreText(found));
 }
 
-/** Tocco sulla fonte: la spiegazione di una riga compare (o sparisce) sotto. */
+/** Tocco sulla fonte: la spiegazione di una riga compare (o sparisce) sotto, e con lei «Segnala errore su questo alimento» (non per un alimento tuo). */
 function toggleSourceNote() {
   const open = $('food-source').getAttribute('aria-expanded') !== 'true';
   $('food-source').setAttribute('aria-expanded', String(open));
   $('food-source-note').classList.toggle('hidden', !open);
+  $('food-report').classList.toggle('hidden', !open || Boolean(selected?.custom));
 }
 
 function showPicker({ title, food, grams }) {
@@ -1193,6 +1196,8 @@ export function mountFoodPanel() {
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
   $('food-source').addEventListener('click', toggleSourceNote);
+  mountFoodReport();
+  $('food-report').addEventListener('click', () => openFoodReport(chosenFood()));
   $('recipe-new').addEventListener('click', openNewRecipe);
   $('recipe-edit').addEventListener('click', editSelectedRecipe);
   $('recipe-picking-bar').addEventListener('click', finishPicking);
