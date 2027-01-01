@@ -10,6 +10,7 @@ import { validateGoalSettings, validateProfile, validateBackup, validateNutrient
 import { buildBackup, serializeBackup, backupFileName, describeBackup } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
+import { formatInput } from '../numbers.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { mountAppearance, renderAppearance } from './appearance.js';
@@ -93,7 +94,7 @@ const labelOf = key => EXTENDED_NUTRIENTS.find(nutrient => nutrient.key === key)
 /** Le righe del modulo «Obiettivi dei nutrienti» (testo HTML: si prova senza DOM). Una casella «Segui» e un campo dei grammi per nutriente; il segnaposto del campo è il valore
  *  consigliato, che renderSettings aggiorna (saturi e zuccheri dipendono dall'obiettivo di kcal). Solo testi nostri. */
 export function nutrientGoalFieldsMarkup() {
-  return NUTRIENT_GOALS.map(({ key, reference, limits }) => {
+  return NUTRIENT_GOALS.map(({ key, reference }) => {
     const label = labelOf(key);
     return `<div class="flex flex-col gap-1">
       <div class="flex items-center gap-3">
@@ -101,7 +102,7 @@ export function nutrientGoalFieldsMarkup() {
           <input type="checkbox" name="${key}On" class="h-5 w-5 shrink-0 accent-action">
           <span class="text-sm font-medium">${label}</span>
         </label>
-        <input name="${key}" type="number" step="0.1" min="${limits.min}" max="${limits.max}" inputmode="decimal" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
+        <input name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
           class="field-input !w-24 text-right tabular-nums">
         <span aria-hidden="true" class="w-3 text-sm text-muted">g</span>
       </div>
@@ -120,7 +121,7 @@ function renderNutrientGoals(profile) {
     const choice = choices[spec.key];
     const grams = referenceGrams(spec, kcalGoal);
     form.elements[`${spec.key}On`].checked = choice !== 'off';
-    form.elements[spec.key].value = typeof choice === 'number' ? String(choice) : '';   // type=number vuole il punto (la virgola lo svuoterebbe)
+    form.elements[spec.key].value = typeof choice === 'number' ? formatInput(choice) : '';
     form.elements[spec.key].placeholder = formatNutrientGrams(grams);
     form.elements[spec.key].disabled = choice === 'off';
     form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? `, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal` : '';
@@ -320,7 +321,7 @@ export function renderSettings(state) {
   setChoice($('goal-form'), 'goal', profile.goal);
   setChoice($('goal-form'), 'activity', profile.activity);
   setChoice($('goal-form'), 'weeklyRateKg', profile.weeklyRateKg);
-  $('goal-form').elements.targetWeightKg.value = profile.targetWeightKg ?? '';
+  $('goal-form').elements.targetWeightKg.value = formatInput(profile.targetWeightKg);
   showRateField();
   $('goal-current').textContent = describeTargets(profile);
   renderManualKcal($('settings-manual-kcal'), profile);
@@ -332,7 +333,7 @@ export function renderSettings(state) {
   $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));
   $('goal-preview').textContent = '';
-  PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = profile[field]; });
+  PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = typeof profile[field] === 'number' ? formatInput(profile[field]) : profile[field]; });
   renderAppearance(state);
   renderExport(state);
   renderAutoBackup(state);

@@ -1,6 +1,7 @@
 // Misure del corpo in centimetri: vita, fianchi, braccio (PURO: niente DOM, niente storage).
 //   measures = [{ date: 'YYYY-MM-DD', waist?: cm, hips?: cm, arm?: cm }] una voce per giorno, ordinate per data; una misura non presa NON c'è (mai 0).
 import { MEASURES } from './config.js';
+import { parseNumber } from './numbers.js';
 
 const KEYS = MEASURES.map(measure => measure.id);
 const round1 = n => Math.round(n * 10) / 10;
@@ -51,7 +52,7 @@ export function validateMeasures(raw) {
   for (const { id, min, max } of MEASURES) {
     const typed = String(raw[id] ?? '').trim();
     if (typed === '') continue;
-    const cm = round1(Number(typed.replace(',', '.')));
+    const cm = round1(parseNumber(typed, max));
     if (inRange(id, cm)) value[id] = cm; else errors[id] = `Tra ${min} e ${max} cm.`;
   }
   if (Object.keys(errors).length === 0 && Object.keys(value).length === 0) errors[MEASURES[0].id] = 'Scrivi almeno una misura.';

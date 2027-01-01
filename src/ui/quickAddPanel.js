@@ -5,6 +5,7 @@
 // più le righe (copySourceMarkup) che si provano senza DOM.
 import { MEALS, QUICK_ADD, COPY_SOURCE_DAYS, COPY_SOURCES_SHOWN } from '../config.js';
 import { mealSources, shiftDayKey, todayKey, unknownMacros, missingField } from '../log.js';
+import { formatInput } from '../numbers.js';
 import { validateQuickAdd } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
 import { formatFoodCount, formatInt, formatWeekdayDate } from './format.js';
@@ -31,9 +32,9 @@ export function openQuickAdd(entry = null) {
   const form = $('quick-form');
   form.reset();
   if (entry) {
-    form.elements.kcal.value = entry.kcal;
+    form.elements.kcal.value = formatInput(entry.kcal);
     const unknown = unknownMacros(entry);
-    for (const key of ['protein', 'carbs', 'fat']) form.elements[key].value = unknown.includes(key) ? '' : entry[key];   // uno zero scritto resta «0», un macro non specificato resta vuoto
+    for (const key of ['protein', 'carbs', 'fat']) form.elements[key].value = unknown.includes(key) ? '' : formatInput(entry[key]);   // uno zero scritto resta «0», un macro non specificato resta vuoto
     form.elements.name.value = entry.name === QUICK_ADD.defaultName ? '' : entry.name;
   }
   showFieldErrors(form, {});

@@ -3,7 +3,8 @@
 // Le regole sono pure (validateFavorite in validation.js, scaleEntry e makeFavorite in log.js); qui c'è solo il DOM, più la riga (favoriteItemMarkup) che si prova senza DOM.
 import { LIMITS } from '../config.js';
 import { makeFavorite, scaleEntry, sumEntries, isQuickEntry } from '../log.js';
-import { parseNumber, validateFavorite } from '../validation.js';
+import { formatInput, parseNumber } from '../numbers.js';
+import { validateFavorite } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatInt, formatGrams, formatFoodCount } from './format.js';
@@ -26,7 +27,7 @@ export function favoriteItemMarkup(item, index, invalid = false) {
       <span class="block text-xs text-muted" data-favorite-item-kcal="${index}">${formatInt(item.kcal)} kcal</span>
     </span>
     ${isQuickEntry(item) ? '<span class="w-28 shrink-0 text-right text-xs text-muted">solo kcal</span>' : `<span class="relative w-28 shrink-0">
-      <input type="number" inputmode="decimal" step="0.1" min="${LIMITS.grams.min}" max="${LIMITS.grams.max}" value="${item.grams}" data-favorite-item-grams="${index}" aria-invalid="${invalid}" aria-label="${unitName(item)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
+      <input type="text" inputmode="decimal" autocomplete="off" value="${esc(item.grams)}" data-favorite-item-grams="${index}" aria-invalid="${invalid}" aria-label="${unitName(item)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
       <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-muted">${unitOf(item)}</span>
     </span>`}
     <button type="button" data-remove-favorite-item="${index}" aria-label="Togli ${name} dal pasto salvato" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${REMOVE_ICON}</button></li>`;
@@ -35,7 +36,7 @@ export function favoriteItemMarkup(item, index, invalid = false) {
 /** Lo snapshot di una riga con i grammi scritti ora (valori riscalati), o null se i grammi non sono validi. */
 function rowNow({ item, grams }) {
   if (isQuickEntry(item)) return item;                   // un'aggiunta rapida non ha grammi da cambiare
-  const value = parseNumber(grams);
+  const value = parseNumber(grams, LIMITS.grams.max);
   if (!(value >= LIMITS.grams.min && value <= LIMITS.grams.max)) return null;
   return value === item.grams ? item : scaleEntry(item, value);
 }
@@ -66,7 +67,7 @@ export const favoriteTitle = () => 'Modifica pasto salvato';
 export function openFavoriteEditor(favoriteId) {
   const favorite = getState().favorites.find(f => f.id === favoriteId);
   if (!favorite) return false;
-  draft = { id: favorite.id, rows: favorite.items.map(item => ({ item, grams: String(item.grams) })) };
+  draft = { id: favorite.id, rows: favorite.items.map(item => ({ item, grams: formatInput(item.grams) })) };
   $('favorite-edit-form').elements.name.value = favorite.name;
   showFieldErrors($('favorite-edit-form'), {});
   renderRows();
@@ -135,7 +136,7 @@ export function mountFavoritePanel(callbacks) {
     if (entries.length === 0) return;
     const current = draft;
     const before = draft.rows;
-    draft.rows = makeFavorite('', null, entries).items.map(item => ({ item, grams: String(item.grams) }));   // gli snapshot di adesso, senza id
+    draft.rows = makeFavorite('', null, entries).items.map(item => ({ item, grams: formatInput(item.grams) }));   // gli snapshot di adesso, senza id
     renderRows();
     showUndo($('food-undo'), `Alimenti sostituiti con ${hooks.mealLabel()} di adesso`, () => {
       if (draft !== current) return;

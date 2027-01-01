@@ -11,7 +11,8 @@ import { canScanBarcodes, scanBarcode, cancelBarcodeScan, isScanning, setScanZoo
 import { foodSheetBack } from '../router.js';
 import { openSheet } from './sheetStack.js';
 import { nutrientsFor } from '../nutrition.js';
-import { parseNumber, validateFavoriteName } from '../validation.js';
+import { formatInput, parseNumber } from '../numbers.js';
+import { validateFavoriteName } from '../validation.js';
 import { recentFoods, todayKey, favoriteKcal, scaleEntry, mealTotals, shiftDayKey, matchFavorites, isQuickEntry } from '../log.js';
 import { MEALS, LIMITS, MAX_RESULTS, RECENT_FOODS_SHOWN, RECENT_DAYS, FREQUENT_DAYS, QUICK_ADD } from '../config.js';
 import { findCustomByBarcode } from '../customFood.js';
@@ -149,7 +150,7 @@ const dayLog = () => getDayLog(currentDay);
 /** "di ieri" se si lavora su oggi, altrimenti "del giorno prima" (si copia dal giorno precedente a quello aperto). */
 const fromDayBefore = () => dayBeforeWords(currentDay, todayKey()).of;
 const readGrams = () => {
-  const grams = parseNumber($('food-grams').value);
+  const grams = parseNumber($('food-grams').value, LIMITS.grams.max);
   return grams >= LIMITS.grams.min && grams <= LIMITS.grams.max ? grams : null; // null = non valido
 };
 
@@ -457,11 +458,11 @@ const PENCIL_ICON = '<svg aria-hidden="true" class="mx-auto" width="14" height="
 
 /** Una riga di pasto salvato: il tocco li aggiunge tutti al pasto aperto, la matita apre la vista per correggerlo. Nomi scelti dall'utente: SEMPRE escapeHtml (anche negli aria-label). */
 const favoriteRowMarkup = f => `<li class="flex items-center gap-2">
-      <button type="button" data-favorite-id="${esc(f.id)}" aria-label="Aggiungi il pasto salvato ${esc(f.name)}: ${formatFoodCount(f.items.length)}, ${favoriteKcal(f)} kcal"
+      <button type="button" data-favorite-id="${esc(f.id)}" aria-label="Aggiungi il pasto salvato ${esc(f.name)}: ${formatFoodCount(f.items.length)}, ${formatInt(favoriteKcal(f))} kcal"
         class="flex min-h-11 flex-1 items-center gap-3 hairline rounded-xl bg-tint/60 px-4 text-left transition active:scale-[.98]">
         <span aria-hidden="true" class="text-fat">★</span>
         <span class="min-w-0 flex-1 truncate text-sm font-semibold">${esc(f.name)}</span>
-        <span class="text-xs text-muted">${f.items.length} · ${favoriteKcal(f)} kcal</span></button>
+        <span class="text-xs text-muted">${f.items.length} · ${formatInt(favoriteKcal(f))} kcal</span></button>
       <button type="button" data-edit-favorite-id="${esc(f.id)}" aria-label="Modifica il pasto salvato ${esc(f.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${PENCIL_ICON}</button></li>`;
 
 /** I pasti salvati che corrispondono alla ricerca (solo il nome, vedi matchFavorites): in cima ai risultati. Non mentre si sceglie un ingrediente, né con un codice a barre. */
@@ -590,7 +591,7 @@ function stepPortions(direction) {
   const next = Math.round(stepPortionCount(count, direction) * portion.grams * 10) / 10;
   if (next < LIMITS.grams.min || next > LIMITS.grams.max) return;
   activePortion = portion;
-  $('food-grams').value = next;
+  $('food-grams').value = formatInput(next);
   showPreview();
 }
 
@@ -654,7 +655,7 @@ function toggleSourceNote() {
 
 function showPicker({ title, food, grams }) {
   $('food-selected').textContent = title;
-  $('food-grams').value = grams;
+  $('food-grams').value = formatInput(grams);
   renderVariants(food);
   renderPortions(variantFood(food, variantId), editing ? editing.entry : variantFood(food, variantId));   // per un gruppo: le porzioni del tipo scelto
   syncUnit();
@@ -748,12 +749,12 @@ function renderEntries() {
 function renderMealBar() {
   const entries = dayLog()[currentMeal] ?? [];
   const label = MEALS.find(meal => meal.id === currentMeal).label;
-  const kcal = mealTotals(dayLog(), currentMeal).kcal;
+  const kcal = `${formatInt(mealTotals(dayLog(), currentMeal).kcal)} kcal`;
   const count = formatFoodCount(entries.length);
   $('food-meal-bar').classList.toggle('hidden', view !== 'add' || picking || entries.length === 0 || Boolean(selected || editing));
   $('food-meal-bar-label').textContent = `${label} · ${count}`;
-  $('food-meal-bar-kcal').textContent = `${kcal} kcal`;
-  $('food-meal-bar').setAttribute('aria-label', `Vedi gli alimenti di ${label}: ${count}, ${kcal} kcal`);
+  $('food-meal-bar-kcal').textContent = kcal;
+  $('food-meal-bar').setAttribute('aria-label', `Vedi gli alimenti di ${label}: ${count}, ${kcal}`);
   renderRecipeBars();                                    // le barre del piede sono tutte qui: quando cambia una, cambiano le altre
 }
 
@@ -1213,7 +1214,7 @@ export function mountFoodPanel() {
     const chip = event.target.closest('[data-portion-grams]');
     if (!chip) return;
     activePortion = portionList[Number(chip.dataset.portionIndex)] ?? null;   // «−» e «+» contano su questa
-    $('food-grams').value = chip.dataset.portionGrams;
+    $('food-grams').value = formatInput(Number(chip.dataset.portionGrams));
     showPreview();
   });
   $('food-count-minus').addEventListener('click', () => stepPortions(-1));

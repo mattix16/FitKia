@@ -169,7 +169,7 @@ test('ricetta: il peso dopo la cottura è OBBLIGATORIO (vuoto, spazi, testo o ma
     assert.equal(result.value, null);
   }
   for (const cookedWeightG of ['0', '-5', '9', '10001']) {
-    assert.equal(validateRecipe(recipeInput({ cookedWeightG })).errors.cookedWeightG, 'Il peso dopo la cottura va da 10 a 10000 g.', `peso ${cookedWeightG}`);
+    assert.equal(validateRecipe(recipeInput({ cookedWeightG })).errors.cookedWeightG, 'Il peso dopo la cottura va da 10 a 10.000 g.', `peso ${cookedWeightG}`);
   }
   assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10', ingredients: [makeIngredient(R_PASSATA, 10)] })).ok, true);       // i due estremi del peso sono validi
   assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10000' })).ok, true);
@@ -222,7 +222,7 @@ test('ricetta: una porzione non può pesare più di una voce del diario (2000 g)
   for (const [cookedWeightG, servings] of [['4002', '2'], ['2500', '1'], ['10000', '4']]) {
     const result = big(cookedWeightG, servings);
     assert.equal(result.ok, false, `${cookedWeightG} g in ${servings} porzioni`);
-    assert.equal(result.errors.servings, 'Una porzione non può superare i 2000 g: scrivi più porzioni.');
+    assert.equal(result.errors.servings, 'Una porzione non può superare i 2.000 g: scrivi più porzioni.');
     assert.equal(result.value, null);
   }
   assert.equal(big('10000', '').ok, true);                                                          // senza porzioni dichiarate, un piatto grande va bene
@@ -260,7 +260,7 @@ test('readCookedWeight: grammi con un decimale e la virgola; vuoto, spazi o test
   assert.deepEqual(readCookedWeight('10'), { value: 10 });
   assert.deepEqual(readCookedWeight('10000'), { value: 10000 });
   for (const blank of ['', '   ', undefined, null, 'abc', NaN]) assert.deepEqual(readCookedWeight(blank), { error: 'Scrivi il peso totale dopo la cottura, in grammi.' }, String(blank));
-  for (const outside of ['0', '-5', '9', '9,9', '10001', 0]) assert.deepEqual(readCookedWeight(outside), { error: 'Il peso dopo la cottura va da 10 a 10000 g.' }, String(outside));
+  for (const outside of ['0', '-5', '9', '9,9', '10001', 0]) assert.deepEqual(readCookedWeight(outside), { error: 'Il peso dopo la cottura va da 10 a 10.000 g.' }, String(outside));
 });
 
 test('readServings: facoltative (vuote = nessun valore, senza errore); altrimenti un intero da 1 a 50', () => {

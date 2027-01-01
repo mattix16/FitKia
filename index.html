@@ -49,19 +49,19 @@
 
       <label class="flex flex-col gap-1.5">
         <span class="text-sm font-medium">Età</span>
-        <input name="age" type="number" inputmode="numeric" placeholder="Anni" class="field-input">
+        <input name="age" type="text" inputmode="numeric" placeholder="Anni" autocomplete="off" class="field-input">
         <p data-error-for="age" role="alert" class="min-h-5 text-sm text-danger"></p>
       </label>
 
       <label class="flex flex-col gap-1.5">
         <span class="text-sm font-medium">Peso (kg)</span>
-        <input name="weightKg" type="number" step="0.1" inputmode="decimal" placeholder="Es. 72,5" class="field-input">
+        <input name="weightKg" type="text" inputmode="decimal" placeholder="Es. 72,5" autocomplete="off" class="field-input">
         <p data-error-for="weightKg" role="alert" class="min-h-5 text-sm text-danger"></p>
       </label>
 
       <label class="flex flex-col gap-1.5">
         <span class="text-sm font-medium">Altezza (cm)</span>
-        <input name="heightCm" type="number" inputmode="numeric" placeholder="Es. 175" class="field-input">
+        <input name="heightCm" type="text" inputmode="numeric" placeholder="Es. 175" autocomplete="off" class="field-input">
         <p data-error-for="heightCm" role="alert" class="min-h-5 text-sm text-danger"></p>
       </label>
 
@@ -348,7 +348,7 @@
           <div id="body-metric" role="group" aria-label="Cosa guardare" class="mt-4 flex gap-1 rounded-full bg-tint p-1"></div>
           <form id="weight-form" novalidate class="mt-4 flex items-start gap-2">
             <label class="flex-1"><span id="weight-label" class="sr-only">Peso di oggi (kg)</span>
-              <input name="weightKg" type="number" step="0.1" inputmode="decimal" placeholder="Peso di oggi (kg)" class="field-input"></label>
+              <input name="weightKg" type="text" inputmode="decimal" placeholder="Peso di oggi (kg)" autocomplete="off" class="field-input"></label>
             <button type="submit" class="btn-primary !w-auto px-5">Salva</button>
           </form>
           <p id="weight-error" role="alert" class="min-h-5 text-sm text-danger empty:min-h-0"></p>
@@ -486,7 +486,7 @@
             </fieldset>
             <label class="flex flex-col gap-1.5">
               <span class="text-sm font-medium">Peso obiettivo (kg) <span class="font-normal text-muted">· facoltativo</span></span>
-              <input name="targetWeightKg" type="number" step="0.1" inputmode="decimal" placeholder="Es. 72" class="field-input">
+              <input name="targetWeightKg" type="text" inputmode="decimal" placeholder="Es. 72" autocomplete="off" class="field-input">
             </label>
             <!-- Il ritmo (kg a settimana) c'è solo se si dimagrisce o si ingrassa: lo nasconde ui/settings.js -->
             <div id="rate-field">
@@ -542,13 +542,13 @@
               <input name="name" type="text" autocomplete="given-name" class="field-input">
               <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Età</span>
-              <input name="age" type="number" inputmode="numeric" class="field-input">
+              <input name="age" type="text" inputmode="numeric" autocomplete="off" class="field-input">
               <p data-error-for="age" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Peso (kg)</span>
-              <input name="weightKg" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="weightKg" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="weightKg" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Altezza (cm)</span>
-              <input name="heightCm" type="number" inputmode="numeric" class="field-input">
+              <input name="heightCm" type="text" inputmode="numeric" autocomplete="off" class="field-input">
               <p data-error-for="heightCm" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Sesso</legend>
               <div id="settings-sex"></div>
@@ -782,15 +782,15 @@
           <p class="text-sm text-muted">Per quando non trovi l'alimento o mangi fuori: scrivi le kcal, i macro se li sai.</p>
           <label class="flex flex-col gap-1.5">
             <span class="text-sm font-semibold">Kcal</span>
-            <input name="kcal" type="number" inputmode="numeric" min="1" step="1" autocomplete="off" aria-describedby="quick-kcal-error" class="field-input">
+            <input name="kcal" type="text" inputmode="numeric" autocomplete="off" aria-describedby="quick-kcal-error" class="field-input">
           </label>
           <p id="quick-kcal-error" data-error-for="kcal" role="alert" class="-mt-3 text-sm text-danger empty:hidden"></p>
           <fieldset class="flex flex-col gap-1.5">
             <legend class="text-sm font-semibold">Macro <span class="font-normal text-muted">(facoltativi, in grammi)</span></legend>
             <div class="grid grid-cols-3 gap-2">
-              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Proteine</span><input name="protein" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-protein-error" class="field-input"></label>
-              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Carboidrati</span><input name="carbs" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-carbs-error" class="field-input"></label>
-              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Grassi</span><input name="fat" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-fat-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Proteine</span><input name="protein" type="text" inputmode="decimal" autocomplete="off" aria-describedby="quick-protein-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Carboidrati</span><input name="carbs" type="text" inputmode="decimal" autocomplete="off" aria-describedby="quick-carbs-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Grassi</span><input name="fat" type="text" inputmode="decimal" autocomplete="off" aria-describedby="quick-fat-error" class="field-input"></label>
             </div>
             <p id="quick-protein-error" data-error-for="protein" role="alert" class="text-sm text-danger empty:hidden"></p>
             <p id="quick-carbs-error" data-error-for="carbs" role="alert" class="text-sm text-danger empty:hidden"></p>
@@ -852,10 +852,10 @@
             <p data-error-for="ingredients" role="alert" class="min-h-5 text-sm text-danger"></p>
           </section>
           <label class="flex flex-col gap-1"><span class="text-sm font-medium">Peso totale dopo la cottura (g)</span>
-            <input name="cookedWeightG" type="number" step="0.1" inputmode="decimal" placeholder="es. 220" aria-describedby="recipe-summary" class="field-input">
+            <input name="cookedWeightG" type="text" inputmode="decimal" placeholder="es. 220" aria-describedby="recipe-summary" autocomplete="off" class="field-input">
             <p data-error-for="cookedWeightG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
           <label class="flex flex-col gap-1"><span class="text-sm font-medium">Porzioni <span class="font-medium text-muted">(facoltativo)</span></span>
-            <input name="servings" type="number" step="1" inputmode="numeric" placeholder="es. 4: così trovi «1 porzione» già pronta" enterkeyhint="done" class="field-input">
+            <input name="servings" type="text" inputmode="numeric" placeholder="es. 4: così trovi «1 porzione» già pronta" enterkeyhint="done" autocomplete="off" class="field-input">
             <p data-error-for="servings" role="alert" class="min-h-5 text-sm text-danger"></p></label>
           <div id="recipe-summary" class="rounded-2xl bg-tint/60 px-4 py-3 text-sm"></div>
           <button id="recipe-reset" type="button" class="hidden min-h-11 self-start rounded-full px-3 text-sm font-semibold text-muted underline underline-offset-4">Svuota la ricetta</button>
@@ -881,16 +881,16 @@
               <p id="custom-food-unit-hint" class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
             </fieldset>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
-              <input name="kcal" type="number" inputmode="decimal" class="field-input">
+              <input name="kcal" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Proteine (g)</span>
-              <input name="protein" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="protein" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="protein" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Carboidrati (g)</span>
-              <input name="carbs" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="carbs" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="carbs" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
-              <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="fat" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <!-- Facoltativi: se sull'etichetta non ci sono si lasciano vuoti («non lo so» non è «0»: un campo vuoto resta sconosciuto, non diventa 0).
                  Un errore qui dentro apre la sezione da solo (vedi il submit in ui/foodPanel.js), sennò non si vedrebbe. -->
@@ -902,16 +902,16 @@
               <div class="flex flex-col gap-2 pb-2">
                 <p class="text-xs text-muted">Se sull'etichetta non ci sono, lasciali vuoti: «non lo so» non è «0».</p>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Fibre (g)</span>
-                  <input name="fiberG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="fiberG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="fiberG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi saturi (g)</span>
-                  <input name="satFatG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="satFatG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="satFatG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Sale (g)</span>
-                  <input name="saltG" type="number" step="0.01" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="saltG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="saltG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Zuccheri (g)</span>
-                  <input name="sugarsG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="sugarsG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </details>
@@ -923,7 +923,7 @@
                   <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" data-placeholder-g="es. 1 barretta" data-placeholder-ml="es. 1 shaker" class="field-input">
                   <p data-error-for="portionLabel" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex w-28 shrink-0 flex-col gap-1"><span id="custom-food-portion-unit" class="text-xs text-muted">Grammi</span>
-                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" data-placeholder-g="35" data-placeholder-ml="300" class="field-input">
+                  <input name="portionGrams" type="text" inputmode="decimal" placeholder="35" data-placeholder-g="35" data-placeholder-ml="300" autocomplete="off" class="field-input">
                   <p data-error-for="portionGrams" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </fieldset>
@@ -1036,7 +1036,7 @@
       </div>
       <div class="flex items-center gap-2">
         <div class="relative flex-1">
-          <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-11">
+          <input id="food-grams" type="text" inputmode="decimal" value="100" aria-label="Grammi" autocomplete="off" class="field-input pr-11">
           <span id="food-grams-unit" aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-medium text-muted">g</span>
         </div>
         <button id="food-add" type="button" class="btn-primary !w-auto px-7 disabled:opacity-40">Aggiungi</button>

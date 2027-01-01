@@ -159,7 +159,6 @@ test('alimento tuo: dopo i grassi, in un <details id="custom-food-extra"> chiuso
     assert.equal(/\brequired\b/.test(form.slice(form.lastIndexOf('<input', at), form.indexOf('>', at))), false, `${name} non è obbligatorio`);
   }
   assert.equal(/<details id="custom-food-extra"[^>]*\bopen\b/.test(form), false);
-  assert.match(form, /name="saltG"[^>]*step="0\.01"/);                                                          // il sale ha due decimali
   const panel = readFileSync(join(ROOT, 'src', 'ui', 'customFoodPanel.js'), 'utf8');
   assert.match(panel, /custom-food-extra'\)\.open = true/);                                                    // un errore là dentro lo apre (sennò non si vede)
   assert.match(panel, /custom-food-extra'\)\.open = false/);                                                   // salvato: si richiude
@@ -194,9 +193,7 @@ test('ricette: il peso dopo la cottura è un numero con decimali, scritto per es
   const form = recipeForm();
   assert.match(form, /Peso totale dopo la cottura \(g\)/);
   const weight = form.slice(form.indexOf('<input name="cookedWeightG"'), form.indexOf('>', form.indexOf('<input name="cookedWeightG"')));
-  assert.match(weight, /type="number"/);
-  assert.match(weight, /step="0\.1"/);
-  assert.match(weight, /inputmode="decimal"/);
+  assert.match(weight, /type="text" inputmode="decimal"/);
   assert.equal(/\brequired\b/.test(weight), false);
   const servings = form.slice(form.indexOf('<input name="servings"'), form.indexOf('>', form.indexOf('<input name="servings"')));
   assert.match(servings, /inputmode="numeric"/);                                                               // intere: niente tastiera con la virgola
@@ -268,7 +265,7 @@ test('Impostazioni: la card «Obiettivi dei nutrienti» tra «Obiettivo e attivi
   const markup = nutrientGoalFieldsMarkup();
   for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) {
     assert.match(markup, new RegExp(`name="${key}On"`));
-    assert.match(markup, new RegExp(`name="${key}" type="number"`));
+    assert.match(markup, new RegExp(`name="${key}" type="text" inputmode="decimal"`));
     assert.match(markup, new RegExp(`data-error-for="${key}"`));
   }
 });

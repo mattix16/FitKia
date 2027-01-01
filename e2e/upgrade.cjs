@@ -1,5 +1,5 @@
-// Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto): scenari indipendenti, ognuno col suo
-// contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
+// Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto) e della 2.0 (numeri con la virgola):
+// scenari indipendenti, ognuno col suo contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
 const { chromium } = require('playwright');
 const { BASE, serveFiles } = require('./serve.cjs');
 
@@ -61,6 +61,23 @@ const scenarios = {
     await a.$(mk('reset')).click();
     ok('«Torna al calcolato»', !('manualKcal' in (await a.stored('profile'))) && (await a.text(mk('compare'))) === '');
     ok('nessun overflow a 360 px', await a.noOverflow());
+  },
+
+  // I numeri si battono sulla tastiera, non con fill(): un <input type="number"> in un browser in inglese buttava via la virgola («72,5» -> 725) e leggeva «1.200» come 1,2.
+  async numeri({ start, ok }) {
+    for (const locale of ['it-IT', 'en-US']) {
+      const a = await start({ context: { locale } });
+      const type = async (selector, text) => { await a.$(selector).click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(text); };
+      await a.go('#progress');
+      await type('#weight-form [name=weightKg]', '64,5'); await a.page.keyboard.press('Enter');
+      ok(`${locale}: peso «64,5» -> 64,5 kg`, (await a.stored('habits')).weight.at(-1)?.kg === 64.5, JSON.stringify((await a.stored('habits')).weight));
+      await a.go('#home');
+      await a.$('[data-meal-id=lunch]').click(); await a.$('#quick-add-open').click();
+      await type('#quick-form [name=kcal]', '1.200'); await type('#quick-form [name=protein]', '12,5'); await a.page.keyboard.press('Enter');
+      const [quick] = Object.values(await a.stored('logs'))[0].lunch;
+      ok(`${locale}: «Solo calorie» 1.200 e 12,5 g`, quick.kcal === 1200 && quick.protein === 12.5, JSON.stringify(quick));
+      ok(`${locale}: la barra del pasto scrive 1.200 kcal`, (await a.text('#food-meal-bar-kcal')) === '1.200 kcal', await a.text('#food-meal-bar-kcal'));
+    }
   },
 
   async onboarding({ start, ok }) {

@@ -13,7 +13,8 @@ import { FOODS } from '../data/foods.js';
 import { LIMITS } from '../config.js';
 import { makeIngredient, ingredientAsFood, computeRecipe, recipePortions } from '../recipes.js';
 import { sumEntries } from '../log.js';
-import { parseNumber, validateRecipe, readCookedWeight, readServings } from '../validation.js';
+import { formatInput, parseNumber } from '../numbers.js';
+import { validateRecipe, readCookedWeight, readServings } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors } from './forms.js';
 import { showUndo } from './toast.js';
 import { formatInt, formatGrams, noBreak, describeMacros, describeExtended, describeExtendedGaps } from './format.js';
@@ -53,7 +54,7 @@ export function ingredientRowMarkup(entry, index) {
       <span class="block text-xs text-muted" data-ingredient-kcal="${index}">${formatInt(entry.kcal)} kcal</span>
     </span>
     <span class="relative w-28 shrink-0">
-      <input type="number" inputmode="decimal" step="0.1" min="${LIMITS.grams.min}" max="${LIMITS.grams.max}" value="${entry.grams}" data-ingredient-grams="${index}" aria-label="${unitName(entry)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
+      <input type="text" inputmode="decimal" autocomplete="off" value="${formatInput(entry.grams)}" data-ingredient-grams="${index}" aria-label="${unitName(entry)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
       <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-muted">${unitOf(entry)}</span>
     </span>
     <button type="button" data-remove-ingredient="${index}" aria-label="Togli ${name} dalla ricetta" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${REMOVE_ICON}</button></li>`;
@@ -138,7 +139,7 @@ export function openRecipeEditor({ recipeId = null, name = '' } = {}) {
     if (!food?.recipe) return false;
     if (draft.editingId === null && draftHasContent()) stash = { draft, fields: readFields() };
     draft = { editingId: food.id, ingredients: food.recipe.ingredients.map(item => ({ food: ingredientAsFood(item), grams: item.grams })) };
-    writeFields({ name: food.name, cookedWeightG: food.recipe.cookedWeightG, servings: food.recipe.servings });
+    writeFields({ name: food.name, cookedWeightG: formatInput(food.recipe.cookedWeightG), servings: formatInput(food.recipe.servings) });
   } else {
     if (draft.editingId !== null) restoreDraft();                      // una modifica rimasta a metà (non dovrebbe succedere: si esce sempre da leaveRecipeEditor)
     if (name && $('recipe-form').elements.name.value.trim() === '') $('recipe-form').elements.name.value = name;
@@ -192,7 +193,7 @@ export function mountRecipePanel(callbacks) {
     const field = event.target.closest?.('[data-ingredient-grams]');
     if (field) {
       const index = Number(field.dataset.ingredientGrams);
-      const grams = parseNumber(field.value);
+      const grams = parseNumber(field.value, LIMITS.grams.max);
       const valid = grams >= LIMITS.grams.min && grams <= LIMITS.grams.max;
       field.setAttribute('aria-invalid', String(!valid));
       if (valid && draft.ingredients[index]) {
@@ -209,7 +210,7 @@ export function mountRecipePanel(callbacks) {
     const field = event.target.closest?.('[data-ingredient-grams]');
     const item = field && draft.ingredients[Number(field.dataset.ingredientGrams)];
     if (!item) return;
-    field.value = item.grams;
+    field.value = formatInput(item.grams);
     field.setAttribute('aria-invalid', 'false');
   });
 

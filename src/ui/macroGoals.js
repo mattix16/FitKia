@@ -5,6 +5,7 @@ import { effectiveKcal } from '../nutrition.js';
 import { normalizeMacroGoals, macroTargets, percentToGrams, gramsToPercent, shareOfTarget, balancePercent, macroDelta, macroWarnings, validateMacroGoals } from '../macroGoals.js';
 import { getState, setMacroGoals } from '../store.js';
 import { fillChoices, setChoice, flashStatus, showFieldErrors } from './forms.js';
+import { parseNumber } from '../numbers.js';
 import { formatInt, formatGrams } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -59,8 +60,7 @@ export function macroStatusText(profile) {
 }
 
 const form = () => $('macro-form');
-const number = raw => { const text = String(raw).trim().replace(',', '.'); return text === '' ? NaN : Math.round(Number(text)); };
-const readValues = () => Object.fromEntries(MACRO_KEYS.map(key => [key, number(form().elements[key].value)]));
+const readValues = () => Object.fromEntries(MACRO_KEYS.map(key => [key, Math.round(parseNumber(form().elements[key].value, 1000))]));
 const write = values => MACRO_KEYS.forEach(key => { form().elements[key].value = String(values[key]); });
 
 /** Riscrive totale, conversioni e avvisi dai valori nei campi. */
