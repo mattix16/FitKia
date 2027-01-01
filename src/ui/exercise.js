@@ -15,10 +15,10 @@ let editing = null;        // { id, date }: l'attività che la finestra corregge
 export function exerciseRowsMarkup(items) {
   return items.map(({ id, name, kcal, time, note }) => {
     const details = [time, note].filter(Boolean).join(' · ');
-    return `<li><button type="button" data-exercise="${esc(id)}" class="flex min-h-12 w-full items-center gap-3 rounded-xl bg-tint/60 px-4 py-2 text-left text-sm">
+    return `<li><button type="button" data-exercise="${esc(id)}" class="flex min-h-12 w-full items-center gap-3 border-t border-line/5 py-2.5 text-left text-sm">
       <span class="min-w-0 flex-1"><span class="block truncate font-semibold">${esc(name)}</span>${details ? `<span class="block truncate text-xs text-muted">${esc(details)}</span>` : ''}</span>
       <span class="shrink-0 font-semibold tabular-nums">${formatInt(kcal)} <span class="text-xs font-medium text-muted">kcal</span></span>
-      <span class="shrink-0 text-muted">${icon('edit', 16)}</span><span class="sr-only">Modifica</span></button></li>`;
+      <span class="shrink-0 text-muted">${icon('edit', 14)}</span><span class="sr-only">Modifica</span></button></li>`;
   }).join('');
 }
 

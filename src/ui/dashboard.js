@@ -108,7 +108,7 @@ export function renderDashboard(state) {
   if (!isToday) setText('day-banner-text', isPlanning ? `Stai pianificando domani, ${formatLongDate(viewed)}. Non conta finché non lo confermi.` : formatEditingDay(viewed));
   $('day-banner-copy').classList.toggle('hidden', isToday || isPlanning || Object.values(day).every(entries => entries.length === 0));
   $('day-banner-copy-today').classList.toggle('hidden', !isPlanning || planTotals(state.plans, viewed).count > 0 || Object.values(yesterday).every(entries => entries.length === 0));
-  for (const id of ['exercise-section', 'journal-open']) $(id).classList.toggle('hidden', isPlanning);   // attività, umore e note non si pianificano
+  $('day-extras').classList.toggle('hidden', isPlanning);   // attività, umore e note non si pianificano
   setText('kcal-eaten-label', isPlanning ? 'Pianificate' : 'Consumate');
   $('today-brief').classList.toggle('hidden', !isToday);
   setText('welcome-header', `Ciao, ${profile.name}`);     // textContent: il nome dell'utente non è mai HTML
