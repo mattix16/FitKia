@@ -32,27 +32,34 @@ function slopePerDay(points) {
   return sxx === 0 ? 0 : sxy / sxx;
 }
 
+/** Sotto queste kcal un giorno è lasciato a metà (di solito manca un pasto) e non conta. */
+export const minDayKcal = (bmr, config = ADAPTIVE_TDEE) => Math.round(bmr * config.minDayBmrShare);
+
 /**
  * Stima il fabbisogno reale dagli ultimi `windowDays` giorni (oggi escluso: è ancora in corso).
- *   - giorni registrati: quelli con almeno 1 kcal nel diario. Un giorno vuoto non è «0 kcal», è un giorno non registrato: non entra nella media.
+ *   - giorni registrati: quelli con almeno il `minDayBmrShare` (60%) del metabolismo basale. Un giorno vuoto non è «0 kcal» e uno con la sola colazione non è una giornata a 300 kcal:
+ *     sono giorni non registrati, o lasciati a metà (`partialDays`), e non entrano nella media. I pasti pianificati stanno fuori dal diario (plans.js); oggi e domani non si guardano.
  *   - peso: la retta delle pesate nella finestra (oggi compreso), con almeno minWeighIns pesate distanti almeno minSpanDays giorni.
  *   - fabbisogno = media delle kcal − variazione del peso al giorno × 7.700, arrotondato a 10 kcal.
  * @param {{ logs: object, weights: { date: string, kg: number }[], today: string, bmr: number }} input
- * @returns {{ status: 'ok', kcal: number, avgKcal: number, kgPerWeek: number, loggedDays: number, weighIns: number }
- *   | { status: 'insufficient', loggedDays: number, weighIns: number, spanDays: number }
- *   | { status: 'unreliable', kcal: number, loggedDays: number, weighIns: number }}
+ * @returns {{ status: 'ok', kcal: number, avgKcal: number, kgPerWeek: number, loggedDays: number, partialDays: number, weighIns: number }
+ *   | { status: 'insufficient', loggedDays: number, partialDays: number, weighIns: number, spanDays: number }
+ *   | { status: 'unreliable', kcal: number, loggedDays: number, partialDays: number, weighIns: number }}
  *   'unreliable' = il calcolo dà un valore impossibile (sotto il metabolismo basale o troppo alto): quasi sempre giorni registrati a metà.
  */
 export function estimateTdee({ logs, weights, today, bmr }, config = ADAPTIVE_TDEE) {
   const first = shiftDayKey(today, -config.windowDays);
+  const minKcal = minDayKcal(bmr, config);
   const intakes = [];
+  let partialDays = 0;
   for (let day = first; day < today; day = shiftDayKey(day, 1)) {
     const kcal = logs[day] ? dayTotals(logs[day]).kcal : 0;
-    if (kcal > 0) intakes.push(kcal);
+    if (kcal >= minKcal) intakes.push(kcal);
+    else if (kcal > 0) partialDays += 1;
   }
   const points = weights.filter(w => w.date >= first && w.date <= today && Number.isFinite(w.kg)).map(w => ({ x: dayNumber(w.date), y: w.kg }));
   const spanDays = points.length > 0 ? Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x)) : 0;
-  const counts = { loggedDays: intakes.length, weighIns: points.length };
+  const counts = { loggedDays: intakes.length, partialDays, weighIns: points.length };
   if (intakes.length < config.minLoggedDays || points.length < config.minWeighIns || spanDays < config.minSpanDays) {
     return { status: 'insufficient', ...counts, spanDays };
   }

@@ -3,7 +3,7 @@ import { forgetProgressPhotos } from './progressPhotos.js';
 import { renderStorageInfo } from './storageInfo.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
-import { estimateTdee } from '../adaptiveTdee.js';
+import { estimateTdee, minDayKcal } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
@@ -144,6 +144,10 @@ export function adaptiveTdeeText(profile, estimate) {
     }
     return parts.join(' e ');
   };
+  // I giorni lasciati a metà si dicono solo quando mancano giorni: è il motivo per cui il conto non torna con quello che si ricorda.
+  const skipped = estimate.partialDays ?? 0;
+  const partial = skipped > 0 && estimate.loggedDays < ADAPTIVE_TDEE.minLoggedDays
+    ? ` ${skipped} ${skipped === 1 ? 'giorno' : 'giorni'} sotto ${formatInt(minDayKcal(calculateBmr(profile)))} kcal non ${skipped === 1 ? 'conta' : 'contano'}: di solito manca un pasto.` : '';
   if (on && used !== null) {
     const date = profile.adaptiveTdee.updatedAt ? shortDayFmt.format(new Date(`${profile.adaptiveTdee.updatedAt}T12:00:00`)) : null;
     const day = date ? ` · aggiornato ${/^(8|11) /.test(date) ? 'l\'' : 'il '}${date}` : '';   // «l'8 dicembre», «l'11 dicembre»
@@ -152,7 +156,7 @@ export function adaptiveTdeeText(profile, estimate) {
   if (estimate.status === 'unreliable') {
     return `Nelle ultime 3 settimane il diario sembra incompleto (verrebbero ${formatInt(estimate.kcal)} kcal): ${on ? 'resto sulla formula' : 'la formula dice'} ${formula} kcal.`;
   }
-  if (on) return `Per ora uso la formula: ${formula} kcal al giorno. Negli ultimi 21 giorni: ${missing()}.`;
+  if (on) return `Per ora uso la formula: ${formula} kcal al giorno. Negli ultimi 21 giorni: ${missing()}.${partial}`;
   if (estimate.status === 'ok') return `Dal tuo diario risulta circa ${formatInt(estimate.kcal)} kcal al giorno (la formula dice ${formula}). Attivalo per usarlo.`;
   return '';
 }
