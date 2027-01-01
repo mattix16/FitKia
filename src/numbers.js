@@ -5,6 +5,9 @@
 const int = new Intl.NumberFormat('it-IT', { useGrouping: true, maximumFractionDigits: 0 });
 export const formatInt = n => int.format(n);
 
+/** Su quanti alimenti c'è un dato: «6 su 9 alimenti». Un posto solo: Home, pasti, riepilogo ed esportazioni lo scrivono uguale. */
+export const formatCoverage = (known, total) => `${known} su ${total} ${total === 1 ? 'alimento' : 'alimenti'}`;
+
 /** «850 KB», «12,4 MB», «1,2 GB». */
 export function formatBytes(bytes) {
   if (!(bytes > 0)) return '0 KB';

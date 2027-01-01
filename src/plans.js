@@ -3,7 +3,7 @@
 //   fabbisogno adattivo ed esportazioni leggono solo il diario, quindi un pasto pianificato non può finirci per sbaglio.
 // Quando il giorno arriva nulla si sposta da solo: contano solo le voci confermate, che passano nel diario senza `planned`. Le altre restano qui, visibili in quel giorno.
 import { MEALS } from './config.js';
-import { emptyDay, normalizeLogs, shiftDayKey, sumEntries } from './log.js';
+import { dayEntries, emptyDay, normalizeLogs, shiftDayKey, sumEntries } from './log.js';
 
 /** Si pianifica solo il giorno dopo oggi. */
 export const planDay = today => shiftDayKey(today, 1);
@@ -11,10 +11,8 @@ export const planDay = today => shiftDayKey(today, 1);
 export const asPlanned = entry => ({ ...entry, planned: true });
 export const asEaten = ({ planned: _, ...entry }) => entry;
 
-const entriesOf = day => Object.values(day ?? {}).flat();
-
 export function normalizePlans(raw) {
-  return Object.fromEntries(Object.entries(normalizeLogs(raw)).filter(([, day]) => entriesOf(day).length > 0)
+  return Object.fromEntries(Object.entries(normalizeLogs(raw)).filter(([, day]) => dayEntries(day).length > 0)
     .map(([date, day]) => [date, Object.fromEntries(MEALS.map(meal => [meal.id, day[meal.id].map(asPlanned)]))]));
 }
 
@@ -23,14 +21,14 @@ export const plannedOn = (plans, date) => plans?.[date] ?? emptyDay();
 
 /** Quanti alimenti e quante kcal sono pianificati in un giorno. */
 export function planTotals(plans, date) {
-  const entries = entriesOf(plans?.[date]);
+  const entries = dayEntries(plans?.[date]);
   return { count: entries.length, kcal: sumEntries(entries).kcal };
 }
 
 /** Scrive il giorno pianificato; un giorno rimasto vuoto sparisce. */
 export function withPlan(plans, date, day) {
   const { [date]: _, ...rest } = plans;
-  return entriesOf(day).length > 0 ? { ...rest, [date]: Object.fromEntries(MEALS.map(meal => [meal.id, (day[meal.id] ?? []).map(asPlanned)])) } : rest;
+  return dayEntries(day).length > 0 ? { ...rest, [date]: Object.fromEntries(MEALS.map(meal => [meal.id, (day[meal.id] ?? []).map(asPlanned)])) } : rest;
 }
 
 /**

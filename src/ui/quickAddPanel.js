@@ -4,7 +4,7 @@
 // Come ui/favoritePanel.js vive dentro il foglio: ui/foodPanel.js le apre e riceve `onDone`. Le regole sono pure (validateQuickAdd, mealSources); qui c'è il DOM,
 // più le righe (copySourceMarkup) che si provano senza DOM.
 import { MEALS, QUICK_ADD, COPY_SOURCE_DAYS, COPY_SOURCES_SHOWN } from '../config.js';
-import { mealSources, shiftDayKey, todayKey, unknownMacros, missingField } from '../log.js';
+import { mealSourceOn, mealSources, shiftDayKey, todayKey, unknownMacros, missingField } from '../log.js';
 import { formatInput } from '../numbers.js';
 import { validateQuickAdd } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
@@ -78,17 +78,10 @@ export function copySourceMarkup(source, fromMealId, toMealId) {
       <span class="line-clamp-2 text-xs text-muted">${esc(source.names.join(', '))}</span></button></li>`;
 }
 
-/** Il pasto `copyFrom` di un giorno qualsiasi (la data scelta a mano), nella forma di mealSources. null se è vuoto. */
-function sourceOn(date) {
-  const entries = getState().logs[date]?.[copyFrom] ?? [];
-  if (entries.length === 0) return null;
-  return { date, count: entries.length, kcal: entries.reduce((total, entry) => total + entry.kcal, 0), names: entries.map(entry => entry.name) };
-}
-
 function renderPicked() {
   const date = $('copy-date').value;
   if (!date) { $('copy-picked').innerHTML = ''; return; }
-  const source = date < hooks.date() ? sourceOn(date) : null;
+  const source = date < hooks.date() ? mealSourceOn(getState().logs, copyFrom, date) : null;
   $('copy-picked').innerHTML = source ? copySourceMarkup(source, copyFrom, hooks.mealId())
     : `<li class="text-sm text-muted">${date < hooks.date() ? `Nessun alimento a ${esc(mealLabel(copyFrom).toLowerCase())} quel giorno.` : 'Scegli un giorno prima di questo.'}</li>`;
 }

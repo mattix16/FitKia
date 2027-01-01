@@ -57,8 +57,8 @@ export const MEASURES = [
 // Attività scritte a mano (exercise.js). Il massimo ferma solo gli errori di battitura.
 export const EXERCISE = { maxKcal: 5000, maxName: 60, maxNote: 200, maxPerDay: 500 };
 
-// Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
-export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };
+// Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; proteine «a posto» dal 90% dell'obiettivo; al massimo `maxGood` cose riuscite.
+export const SUMMARY = { hour: 18, proteinShare: 0.9, maxGood: 2 };
 
 // La serie di giorni registrati (streak.js). Un Recupero ogni `freezeEvery` giorni di fila, al massimo `maxFreezes` in riserva; `keepFreezes` = quante date tiene il registro.
 export const MAX_FREEZES = 1;

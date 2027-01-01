@@ -5,7 +5,7 @@ import { todayKey, mealTotals, mealMacroTotals, mealExtendedTotals, isQuickEntry
 import { repeatPreviousDay, removeFood, getViewedDay } from '../store.js';
 import { showUndo } from './toast.js';
 import { PLANNED_BADGE, plannedMealMarkup } from './plans.js';
-import { formatInt, dayBeforeWords, formatFoodCount, formatAmount, formatNutrientGrams } from './format.js';
+import { formatCoverage, formatInt, dayBeforeWords, formatFoodCount, formatAmount, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const MACROS = [{ key: 'protein', label: 'Proteine' }, { key: 'carbs', label: 'Carboidrati' }, { key: 'fat', label: 'Grassi' }];
@@ -17,7 +17,7 @@ export function mealNutrientsMarkup(entries, macros, extended) {
   const cell = ({ label, key }, { value, knownCount, totalCount }, decimals) => {
     const amount = knownCount === 0 ? '<span class="text-xs font-medium text-muted">non specificati</span>' : `${formatNutrientGrams(value, decimals)} g`;
     const coverage = knownCount > 0 && knownCount < totalCount
-      ? `<span aria-hidden="true" class="block text-xs font-medium text-muted">${knownCount}/${totalCount} alimenti</span><span class="sr-only">, dato noto per ${knownCount} su ${totalCount} alimenti</span>` : '';
+      ? `<span aria-hidden="true" class="block text-xs font-medium text-muted">${knownCount}/${totalCount} alimenti</span><span class="sr-only">, dato noto per ${formatCoverage(knownCount, totalCount)}</span>` : '';
     return `<div data-nutrient="${key}" class="min-w-0"><dt class="text-xs font-medium text-muted">${label}</dt><dd class="font-semibold tabular-nums">${amount}${coverage}</dd></div>`;
   };
   const known = EXTENDED_NUTRIENTS.filter(({ key }) => extended[key].knownCount > 0);

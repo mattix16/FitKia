@@ -9,6 +9,8 @@ import { unitField } from './units.js';
 export const todayKey = () => new Date().toLocaleDateString('sv-SE');
 
 export const emptyDay = () => Object.fromEntries(MEALS.map(meal => [meal.id, []]));
+/** Tutte le voci di un giorno, pasto per pasto ([] se il giorno non c'è). */
+export const dayEntries = day => Object.values(day ?? {}).flat();
 
 /** Pasto proposto dal pulsante "+" centrale, in base all'ora. */
 export function defaultMealId(hour = new Date().getHours()) {
@@ -122,14 +124,6 @@ export function shiftDayKey(key, delta) {
   return new Date(y, m - 1, d + delta).toLocaleDateString('sv-SE');
 }
 
-/** Gli ultimi `count` giorni (oggi per primo) con i totali di kcal e macro; i giorni senza dati valgono 0. */
-export function recentDays(logs, count, today = todayKey()) {
-  return Array.from({ length: count }, (_, i) => {
-    const date = shiftDayKey(today, -i);
-    return { date, ...dayTotals(logs[date] ?? emptyDay()) };
-  });
-}
-
 /** Gli alimenti più ricorrenti negli ultimi `days` giorni, con la porzione dell'ultima volta.
  *  Parità di conteggio: vince il più recente. Il risultato contiene solo id, nome e grammi (non i valori nutrizionali).
  *  Con `mealId` (es. 'breakfast') vengono PRIMA gli alimenti usati in quel pasto (più volte = più in alto), poi gli altri;
@@ -172,14 +166,18 @@ export function copyDay(day, sourceDay) {
   return MEALS.reduce((next, meal) => copyMeal(next, sourceDay, meal.id), day);
 }
 
-/** I giorni da cui copiare il pasto `mealId` nel giorno `date`: quelli PRIMA di `date`, fino a `days` indietro, con quel pasto non vuoto; dal più recente, al massimo `limit`.
- *  Ognuno: { date, count, kcal, names } (names = i nomi degli alimenti, nell'ordine del pasto). */
+/** Il pasto `mealId` del giorno `date` come fonte da cui copiare: { date, count, kcal, names } (names = i nomi degli alimenti, nell'ordine del pasto); null se è vuoto. */
+export function mealSourceOn(logs, mealId, date) {
+  const entries = logs[date]?.[mealId] ?? [];
+  return entries.length === 0 ? null : { date, count: entries.length, kcal: sumEntries(entries).kcal, names: entries.map(entry => entry.name) };
+}
+
+/** I giorni da cui copiare il pasto `mealId` nel giorno `date`: quelli PRIMA di `date`, fino a `days` indietro, con quel pasto non vuoto; dal più recente, al massimo `limit` (vedi mealSourceOn). */
 export function mealSources(logs, mealId, date, days, limit) {
   const sources = [];
   for (let back = 1; back <= days && sources.length < limit; back++) {
-    const key = shiftDayKey(date, -back);
-    const entries = logs[key]?.[mealId] ?? [];
-    if (entries.length > 0) sources.push({ date: key, count: entries.length, kcal: sumEntries(entries).kcal, names: entries.map(entry => entry.name) });
+    const source = mealSourceOn(logs, mealId, shiftDayKey(date, -back));
+    if (source) sources.push(source);
   }
   return sources;
 }
@@ -239,16 +237,16 @@ export function normalizeLogs(raw) {
   return logs;
 }
 
+// I totali di un pasto o di un giorno: kcal e macro (sumEntries), macro con la copertura (sumMacros), fibre, saturi, sale e zuccheri con la copertura (sumExtended).
 export const mealTotals = (day, mealId) => sumEntries(day[mealId] ?? []);
-/** Proteine, carboidrati e grassi di un pasto con la copertura (vedi sumMacros). */
+export const dayTotals = day => sumEntries(dayEntries(day));
 export const mealMacroTotals = (day, mealId) => sumMacros(day[mealId] ?? []);
-export const dayTotals = day => sumEntries(Object.values(day).flat());
-/** Fibre, saturi, sale e zuccheri di un pasto o di un giorno, con la copertura (vedi sumExtended). */
+export const dayMacroTotals = day => sumMacros(dayEntries(day));
 export const mealExtendedTotals = (day, mealId) => sumExtended(day[mealId] ?? []);
-export const dayExtendedTotals = day => sumExtended(Object.values(day).flat());
+export const dayExtendedTotals = day => sumExtended(dayEntries(day));
 
 /** Quanti giorni hanno almeno un alimento (i giorni vuoti non contano): dice se c'è qualcosa che vale la pena salvare. */
-export const daysWithEntries = logs => Object.values(logs).filter(day => Object.values(day).some(entries => entries.length > 0)).length;
+export const daysWithEntries = logs => Object.values(logs).filter(day => dayEntries(day).length > 0).length;
 
 /**
  * "Prossimo passo" della home: UN solo suggerimento, il più utile adesso. Puro: riceve valori semplici, restituisce dati.

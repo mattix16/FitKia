@@ -50,16 +50,16 @@ const rowsOf = markup => markup.match(/<div class="flex[\s\S]*?<\/div>/g) ?? [];
 const NONE = { value: 0, knownCount: 0, totalCount: 9 };
 const DETAILS = { fiberG: { value: 14, knownCount: 6, totalCount: 9 }, satFatG: NONE, saltG: { value: 3.25, knownCount: 9, totalCount: 9 }, sugarsG: { value: 41.5, knownCount: 4, totalCount: 9 } };
 
-test('extendedDetailsMarkup: quattro righe in ordine fisso; il totale con la copertura («Fibre 14 g · 6 alimenti su 9»), da solo se tutti gli alimenti hanno il dato, «—» se nessuno', () => {
+test('extendedDetailsMarkup: quattro righe in ordine fisso; il totale con la copertura («Fibre 14 g · 6 su 9 alimenti»), da solo se tutti gli alimenti hanno il dato, «—» se nessuno', () => {
   const rows = rowsOf(extendedDetailsMarkup(DETAILS));
   assert.equal(rows.length, 4);
-  assert.equal(plainText(rows[0]), 'Fibre 14 g · 6 alimenti su 9');
+  assert.equal(plainText(rows[0]), 'Fibre 14 g · 6 su 9 alimenti');
   assert.equal(plainText(rows[1]), 'Grassi saturi — nessun dato');                                            // «—» per chi vede, «nessun dato» per chi ascolta
   assert.equal(plainText(rows[2]), 'Sale 3,25 g');
-  assert.equal(plainText(rows[3]), 'Zuccheri 41,5 g · 4 alimenti su 9');
+  assert.equal(plainText(rows[3]), 'Zuccheri 41,5 g · 4 su 9 alimenti');
   assert.match(rows[1], /<span aria-hidden="true">—<\/span><span class="sr-only">nessun dato<\/span>/);
   assert.match(rows[0], /<span class="whitespace-nowrap">14 g<\/span>/);                                       // «14 g» non si spezza tra il numero e il g...
-  assert.match(rows[0], /<span class="whitespace-nowrap text-xs font-medium text-muted">· 6 alimenti su 9<\/span>/);   // ...e la copertura va a capo tutta intera o per niente
+  assert.match(rows[0], /<span class="whitespace-nowrap text-xs font-medium text-muted">· 6 su 9 alimenti<\/span>/);   // ...e la copertura va a capo tutta intera o per niente
 });
 
 test('extendedDetailsMarkup: senza dati (giorno vuoto, o i vecchi dati) è «—» ovunque e mai «0 g»; uno zero noto resta «0 g»', () => {
@@ -76,7 +76,7 @@ test('extendedDetailsMarkup senza obiettivi (tutti spenti): nessun avviso rosso,
   for (const totals of [DETAILS, { fiberG: huge, satFatG: huge, saltG: huge, sugarsG: huge }]) {
     const markup = extendedDetailsMarkup(totals);
     assert.equal(/danger|progressbar|aria-valuemax|aria-valuetext|bg-fat|bg-protein|bg-carbs/.test(markup), false);
-    assert.equal(rowsOf(markup).some(row => /\bsu \d+ g\b|\/ \d+ g\b|obiettivo|oltre/i.test(plainText(row))), false);   // «6 alimenti su 9» sì, «14 g su 25 g» no
+    assert.equal(rowsOf(markup).some(row => /\bsu \d+ g\b|\/ \d+ g\b|obiettivo|oltre/i.test(plainText(row))), false);   // «6 su 9 alimenti» sì, «14 g su 25 g» no
   }
 });
 

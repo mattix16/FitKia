@@ -3,7 +3,8 @@
 //   Settimana = da lunedì a domenica (come il calendario italiano). Mese = mese di calendario.
 //   Le medie contano solo i giorni COMPLETI, come la card «Ultimi 7 giorni»: un giorno senza alimenti non è un giorno a 0 kcal, e oggi è ancora in corso.
 import { bandState, targetRange, goalFor } from './targetBand.js';
-import { dayTotals, emptyDay, shiftDayKey } from './log.js';
+import { MACRO_KEYS } from './config.js';
+import { dayMacroTotals, dayTotals, emptyDay, shiftDayKey } from './log.js';
 
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 const toKey = date => date.toLocaleDateString('sv-SE');
@@ -36,7 +37,8 @@ export function periodBounds(kind, today, offset = 0) {
  * Il riepilogo di un periodo.
  *   days          = ogni giorno del periodo con kcal e macro (0 se non registrato) e `state`: 'complete' (passato e con alimenti), 'today', 'empty' (passato e vuoto), 'future'
  *   completeDays  = quanti giorni completi; elapsedDays = quanti giorni del periodo sono già finiti (oggi escluso)
- *   avg           = medie dei giorni completi { kcal, protein, carbs, fat } (kcal intere, macro interi) o null se non ce n'è nessuno
+ *   avg           = medie dei giorni completi { kcal, protein, carbs, fat } (kcal intere, macro interi) o null se non ce n'è nessuno. Le kcal di un alimento si sanno sempre, i macro no
+ *                   (una voce «Solo calorie» può non dirli): la loro media conta solo i giorni in cui ogni alimento li dice, `macroDays`. Nessuno = null, mai 0 g
  *   daysInTarget  = giorni completi con le kcal nella banda 85%-105% dell'obiettivo
  *   weight        = le pesate del periodo: { count, avgKg, firstKg, lastKg, changeKg } (changeKg = ultima − prima, null con meno di due pesate) o null se non ce ne sono
  * @param {Record<string, object>} logs il diario
@@ -46,13 +48,16 @@ export function periodBounds(kind, today, offset = 0) {
  */
 export function periodSummary(logs, weights, bounds, goalKcal, today) {
   const days = bounds.days.map(date => {
-    const totals = dayTotals(logs[date] ?? emptyDay());
+    const day = logs[date] ?? emptyDay();
+    const totals = dayTotals(day), macros = dayMacroTotals(day);
+    const macrosKnown = MACRO_KEYS.every(key => macros[key].knownCount === macros[key].totalCount);
     const state = date > today ? 'future' : date === today ? 'today' : totals.kcal > 0 ? 'complete' : 'empty';
-    return { date, state, goal: goalFor(goalKcal, date), kcal: totals.kcal, protein: totals.protein, carbs: totals.carbs, fat: totals.fat };
+    return { date, state, goal: goalFor(goalKcal, date), kcal: totals.kcal, protein: totals.protein, carbs: totals.carbs, fat: totals.fat, macrosKnown };
   });
   const complete = days.filter(day => day.state === 'complete');
-  const average = key => Math.round(complete.reduce((sum, day) => sum + day[key], 0) / complete.length);
-  const avg = complete.length === 0 ? null : { kcal: average('kcal'), protein: average('protein'), carbs: average('carbs'), fat: average('fat') };
+  const withMacros = complete.filter(day => day.macrosKnown);
+  const average = (list, key) => (list.length === 0 ? null : Math.round(list.reduce((sum, day) => sum + day[key], 0) / list.length));
+  const avg = complete.length === 0 ? null : { kcal: average(complete, 'kcal'), ...Object.fromEntries(MACRO_KEYS.map(key => [key, average(withMacros, key)])) };
   const daysInTarget = complete.filter(day => bandState(day.kcal, day.goal) === 'in').length;
 
   const inPeriod = (Array.isArray(weights) ? weights : [])
@@ -66,7 +71,7 @@ export function periodSummary(logs, weights, bounds, goalKcal, today) {
     changeKg: inPeriod.length < 2 ? null : round1(inPeriod.at(-1).kg - inPeriod[0].kg),
   };
 
-  return { days, completeDays: complete.length, elapsedDays: days.filter(day => day.date < today).length, avg, daysInTarget, weight };
+  return { days, completeDays: complete.length, macroDays: withMacros.length, elapsedDays: days.filter(day => day.date < today).length, avg, daysInTarget, weight };
 }
 
 /**
@@ -74,7 +79,8 @@ export function periodSummary(logs, weights, bounds, goalKcal, today) {
  * Il peso si confronta sulla MEDIA delle pesate di ciascun periodo: una pesata sola non dice molto, la media di più pesate sì.
  */
 export function comparePeriods(current, previous) {
-  const diff = key => (current.avg && previous.avg ? current.avg[key] - previous.avg[key] : null);
+  const average = (period, key) => period.avg?.[key] ?? null;
+  const diff = key => (average(current, key) === null || average(previous, key) === null ? null : current.avg[key] - previous.avg[key]);
   return {
     kcal: diff('kcal'), protein: diff('protein'), carbs: diff('carbs'), fat: diff('fat'),
     weightKg: current.weight && previous.weight ? round1(current.weight.avgKg - previous.weight.avgKg) : null,

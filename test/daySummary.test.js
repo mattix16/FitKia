@@ -37,22 +37,42 @@ test('uno spunto solo, il più importante', () => {
   assert.match(run([food(FULL)], { isToday: true }).improve, /^Ti restano 1\.500 kcal/);
 });
 
-test('sotto il 60% di copertura nessuna lode e nessun «basso»; a 60% sì', () => {
-  const known = n => Array.from({ length: 5 }, (_, i) => food({ kcal: 400, protein: 5, ...(i < n ? { fiberG: 0.1, saltG: 0.1, sugarsG: 0.1 } : {}) }));
-  const macros = { macros: { protein: 0 } };
-  for (const n of [0, 1, 2]) {
-    const summary = run(known(n), macros);
+// Cinque alimenti da 400 kcal; i primi `n` hanno fibre, sale e zuccheri (valori bassi), gli altri no.
+const known = (n, values = { fiberG: 0.1, saltG: 0.1, sugarsG: 0.1 }) => Array.from({ length: 5 }, (_, i) => food({ kcal: 400, protein: 5, ...(i < n ? values : {}) }));
+const NO_PROTEIN = { macros: { protein: 0 } };
+
+test('copertura parziale: nessun complimento su sale e zuccheri e nessun «fibre basse», neanche con 4 alimenti su 5; con tutti e 5 sì', () => {
+  for (const n of [0, 1, 2, 3, 4]) {
+    const summary = run(known(n), NO_PROTEIN);
     assert.doesNotMatch([...summary.good, summary.improve ?? ''].join(' '), /Sale|Zuccheri|Fibre/, `${n} su 5`);
   }
-  assert.match(all(run(known(3), macros)), /Sale entro il limite/);
-  assert.equal(run(known(2), macros).coverage, 'Fibre, sale e zuccheri sono noti per 2 alimenti su 5.');
-  assert.match(run(known(0), macros).coverage, /Nessun alimento/);
+  const full = run(known(5), NO_PROTEIN);
+  assert.match(full.good.join(' '), /Sale entro il limite/);
+  assert.match(full.improve, /^Fibre a 0,5 g/);
+  assert.equal(full.coverage, '');
 });
 
-test('un limite superato si dice anche con dati parziali; coperture diverse si elencano', () => {
-  const summary = run([food({ kcal: 2000, protein: 120, saltG: 7 }), food({ kcal: 0, protein: 0 }), food({ kcal: 0, protein: 0, fiberG: 1 })]);
-  assert.match(summary.improve, /^Sale a 7 g/);
-  assert.equal(summary.coverage, 'Dati noti: fibre per 1, sale per 1, zuccheri per 0 su 3 alimenti.');
+test('la copertura si dichiara sempre come «X su Y alimenti»', () => {
+  assert.equal(run(known(4), NO_PROTEIN).coverage, 'Fibre, sale e zuccheri sono noti per 4 su 5 alimenti: il totale vero può essere più alto.');
+  assert.match(run(known(0), NO_PROTEIN).coverage, /^Nessun alimento/);
+  // Solo quelli incompleti, ognuno col suo conto.
+  assert.equal(run([food({ ...FULL }), food({ fiberG: 1, sugarsG: 1 })]).coverage, 'Il sale è noto per 1 su 2 alimenti: il totale vero può essere più alto.');
+  assert.equal(run([food({ ...FULL }), food({ fiberG: 1 }), food({})]).coverage, 'Dati noti: fibre 2 su 3 alimenti, sale 1 su 3, zuccheri 1 su 3. Il totale vero può essere più alto.');
+  // Di un obiettivo spento non si parla, neanche qui.
+  assert.equal(run([food({ ...FULL }), food({})], { nutrientGoals: { ...GOALS, saltG: null, sugarsG: null } }).coverage, 'Le fibre sono note per 1 su 2 alimenti: il totale vero può essere più alto.');
+  assert.equal(run([food({})], { nutrientGoals: {} }).coverage, '');
+});
+
+test('con dati parziali vale quello che è già certo: un limite superato e un minimo raggiunto', () => {
+  const over = run([food({ kcal: 2000, protein: 120, saltG: 7 }), food({ kcal: 0, protein: 0 }), food({ kcal: 0, protein: 0 })]);
+  assert.match(over.improve, /^Sale a 7 g, oltre il limite di 5 g/);
+  assert.match(run(known(3, { fiberG: 9 }), NO_PROTEIN).good.join(' '), /Fibre raggiunte: 27 g su 25 g/);
+});
+
+test('proteine: se un alimento non le dice, «basse» non si può dire; raggiunte sì', () => {
+  const unknown = makeQuickEntry({ kcal: 100, missing: ['protein'] });
+  assert.doesNotMatch(all(run([...known(5), unknown])), /Proteine/);
+  assert.match(run([food({ ...FULL, protein: 117 }), unknown]).good.join(' '), /Proteine a posto: 117 g su 117 g/);
 });
 
 test('«Solo calorie» senza macro: le proteine non si giudicano', () => {

@@ -110,14 +110,14 @@ export function kcalColumnsMarkup(days, goalKcal, kind, { avgKcal = null, select
 /** I tre macro, media al giorno: barra rispetto all'obiettivo del giorno (come in Home, ma senza il rosso: è una media) e differenza col periodo prima. */
 export function macroAveragesMarkup(avg, targets, diff, versus) {
   const columns = STATS_MACROS.map(({ key, label, colorClass }) => {
-    const value = avg[key];
+    const value = avg[key];                                          // null = nessun giorno li dice tutti: «—», mai 0 g
     const target = targets?.[key];
-    const bar = target ? `<div role="progressbar" aria-label="${label}, media al giorno" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(value, target)}" aria-valuetext="${value} g su ${target} g"
+    const bar = target && value !== null ? `<div role="progressbar" aria-label="${label}, media al giorno" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(value, target)}" aria-valuetext="${value} g su ${target} g"
           class="h-1.5 overflow-hidden rounded-full bg-track"><div class="bar-fill h-1.5 rounded-full ${colorClass}" style="width:${toPercent(value, target)}%"></div></div>` : '';
     const change = diff[key] === null ? '' : diff[key] === 0 ? 'uguale' : `${signed(diff[key])} g`;
     return `<div class="flex flex-1 flex-col gap-1.5">
         <span class="text-xs font-medium text-muted">${label}</span>${bar}
-        <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold text-ink">${formatInt(value)}</b>${target ? ` / ${formatInt(target)}` : ''} g</span>
+        <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold text-ink">${value === null ? '—' : formatInt(value)}</b>${value === null ? '' : `${target ? ` / ${formatInt(target)}` : ''} g`}</span>
         ${change ? `<span class="text-xs font-medium text-muted tabular-nums">${change}</span>` : ''}
       </div>`;
   }).join('');
@@ -164,11 +164,18 @@ export function statsBodyMarkup({ kind, summary, previous, goalKcal, macroTarget
         <a href="#home" data-stats-empty-action class="btn-soft inline-flex min-h-11 items-center px-4 text-sm">Registra i pasti di oggi</a>
       </div>`
     : '';
-  const macros = summary.avg ? macroAveragesMarkup(summary.avg, macroTargets, { protein: diff.protein, carbs: diff.carbs, fat: diff.fat }, versus) : '';
+  const macros = summary.avg ? macroAveragesMarkup(summary.avg, macroTargets, { protein: diff.protein, carbs: diff.carbs, fat: diff.fat }, versus) + macroDaysNote(summary) : '';
   return `${chart}
     ${macros}
     ${rows.length ? `<dl class="flex flex-col divide-y divide-[rgb(var(--ink)/.08)] text-sm">${rows.join('')}</dl>` : ''}
     ${empty}${logged}`;
+}
+
+/** Su quanti giorni è la media dei macro, se non sono tutti quelli registrati (vedi periodSummary); '' altrimenti. */
+function macroDaysNote({ macroDays, completeDays }) {
+  if (macroDays === completeDays) return '';
+  return `<p class="text-xs text-muted">${macroDays === 0 ? 'Ogni giorno ha una voce «Solo calorie» che non dice i macro: qui non c\'è una media.'
+    : `Media su ${macroDays} dei ${completeDays} giorni: negli altri una voce «Solo calorie» non dice i macro.`}</p>`;
 }
 
 /** Il selettore Settimana / Mese (testi nostri, da config.js). */

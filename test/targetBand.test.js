@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { bandState, targetRange, weekStates } from '../src/targetBand.js';
-import { summarizeDays } from '../src/nutrition.js';
 import { kcalChart, periodBounds, periodSummary } from '../src/stats.js';
 import { emptyDay } from '../src/log.js';
 import { ringView, weekDotsMarkup, macroBarsMarkup } from '../src/ui/dashboard.js';
@@ -34,7 +33,6 @@ test('le soglie non sono riscritte altrove: TARGET_BAND si usa solo in config.js
 test('Home, «Ultimi 7 giorni», statistiche e grafico contano gli stessi giorni in target', () => {
   const kcal = [1699, 1700, 2100, 2101, 0];
   const days = kcal.map((value, i) => ({ date: `2026-12-0${i + 1}`, kcal: value, protein: 0 }));
-  assert.equal(summarizeDays(days, 2000, '2026-12-10').daysInTarget, 2);
   const logs = Object.fromEntries(days.map(day => [day.date, { ...emptyDay(), lunch: day.kcal ? [{ id: 'a', name: 'x', grams: 1, kcal: day.kcal, protein: 0, carbs: 0, fat: 0 }] : [] }]));
   const summary = periodSummary(logs, [], periodBounds('month', '2026-12-10'), 2000, '2026-12-10');
   assert.equal(summary.daysInTarget, 2);

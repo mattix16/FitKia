@@ -4,7 +4,7 @@ import { macroTargets } from '../macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
 import { dayGoal } from '../exercise.js';
 import { bandState, weekStates } from '../targetBand.js';
-import { dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
+import { dayEntries, dayTotals, dayExtendedTotals, emptyDay, todayKey, shiftDayKey, nextStep } from '../log.js';
 import { waterOn, waterGoalMl, isChecked, weightHistory } from '../habits.js';
 import { resolveNutrientGoals, nutrientGoalStatus, nutrientWarnings } from '../nutrientGoals.js';
 import { addWater, repeatPreviousDay, removeFood, setViewedDay, copyDayFrom, getViewedDay, isViewingToday } from '../store.js';
@@ -106,7 +106,7 @@ export function renderDashboard(state) {
   // Giorno passato: striscia ben visibile ("Stai modificando...") e si nasconde ciò che riguarda solo OGGI (suggerimento, acqua, integratori, peso).
   $('day-banner').classList.toggle('hidden', isToday);
   if (!isToday) setText('day-banner-text', isPlanning ? `Stai pianificando domani, ${formatLongDate(viewed)}. Non conta finché non lo confermi.` : formatEditingDay(viewed));
-  $('day-banner-copy').classList.toggle('hidden', isToday || isPlanning || Object.values(day).every(entries => entries.length === 0));
+  $('day-banner-copy').classList.toggle('hidden', isToday || isPlanning || dayEntries(day).length === 0);
   $('day-banner-copy-today').classList.toggle('hidden', !isPlanning || planTotals(state.plans, viewed).count > 0 || Object.values(yesterday).every(entries => entries.length === 0));
   $('day-extras').classList.toggle('hidden', isPlanning);   // attività, umore e note non si pianificano
   setText('kcal-eaten-label', isPlanning ? 'Pianificate' : 'Consumate');
@@ -269,7 +269,7 @@ function goalLine(kind, grams, status, decimals) {
 }
 
 /** Le righe di «Dettagli»: fibre, grassi saturi, sale e zuccheri del giorno (testo HTML: si prova senza DOM). Ogni riga è il totale dei soli alimenti che riportano il dato,
- *  e quando sono meno di tutti dice quanti ("Fibre 14 g · 6 alimenti su 9"): una somma parziale non si spaccia per completa. Se nessuno lo riporta c'è «—» (a chi ascolta
+ *  e quando sono meno di tutti dice quanti ("Fibre 14 g · 6 su 9 alimenti"): una somma parziale non si spaccia per completa. Se nessuno lo riporta c'è «—» (a chi ascolta
  *  «nessun dato»), mai «0 g»: «non lo so» non è «0». Niente rosso, niente barre, niente obiettivi: per questi valori non ne imponiamo (sugli zuccheri meno che mai).
  *  `totals` è il risultato di dayExtendedTotals. Solo numeri e testi nostri: innerHTML è sicuro. */
 export function extendedDetailsMarkup(totals, goals = {}) {

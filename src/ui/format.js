@@ -2,10 +2,10 @@
 import { EXTENDED_NUTRIENTS } from '../config.js';
 import { effectiveKcal, pickExtended } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
-import { formatInt } from '../numbers.js';
+import { formatCoverage, formatInt } from '../numbers.js';
 import { unitOf } from '../units.js';
 
-export { formatInt };
+export { formatCoverage, formatInt };
 
 const one = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const liters = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
@@ -74,12 +74,12 @@ export function formatNutrientGrams(n, decimals = 1) {
 }
 
 /** Il totale di un giorno o di un pasto ({ value, knownCount, totalCount }, vedi sumExtended) a parole: `amount` "14 g" e, solo se non tutti gli alimenti hanno il dato,
- *  `coverage` "6 alimenti su 9". Nessun alimento col dato = niente numero (`amount` null): chi scrive deve mettere «—», non «0 g». */
+ *  `coverage` "6 su 9 alimenti". Nessun alimento col dato = niente numero (`amount` null): chi scrive deve mettere «—», non «0 g». */
 export function describeExtendedTotal({ value, knownCount, totalCount }, decimals = 1) {
   if (!(knownCount > 0)) return { amount: null, coverage: null };
   return {
     amount: `${formatNutrientGrams(value, decimals)} g`,
-    coverage: knownCount < totalCount ? `${formatFoodCount(knownCount)} su ${totalCount}` : null,
+    coverage: knownCount < totalCount ? formatCoverage(knownCount, totalCount) : null,
   };
 }
 

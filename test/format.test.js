@@ -54,11 +54,11 @@ test('formatNutrientGrams: virgola italiana, fino a un decimale (due per il sale
   assert.equal(formatNutrientGrams(1234.5, 1), '1234,5');
 });
 
-test('describeExtendedTotal: «14 g · 6 alimenti su 9»; se tutti gli alimenti hanno il dato solo il totale; nessun dato = niente numero (la schermata scrive «—», mai «0 g»)', () => {
-  assert.deepEqual(describeExtendedTotal({ value: 14, knownCount: 6, totalCount: 9 }, 1), { amount: '14 g', coverage: '6 alimenti su 9' });
-  assert.deepEqual(describeExtendedTotal({ value: 3.2, knownCount: 1, totalCount: 4 }, 1), { amount: '3,2 g', coverage: '1 alimento su 4' });
+test('describeExtendedTotal: «14 g · 6 su 9 alimenti»; se tutti gli alimenti hanno il dato solo il totale; nessun dato = niente numero (la schermata scrive «—», mai «0 g»)', () => {
+  assert.deepEqual(describeExtendedTotal({ value: 14, knownCount: 6, totalCount: 9 }, 1), { amount: '14 g', coverage: '6 su 9 alimenti' });
+  assert.deepEqual(describeExtendedTotal({ value: 3.2, knownCount: 1, totalCount: 4 }, 1), { amount: '3,2 g', coverage: '1 su 4 alimenti' });
   assert.deepEqual(describeExtendedTotal({ value: 14, knownCount: 9, totalCount: 9 }, 1), { amount: '14 g', coverage: null });
-  assert.deepEqual(describeExtendedTotal({ value: 0.06, knownCount: 3, totalCount: 5 }, 2), { amount: '0,06 g', coverage: '3 alimenti su 5' });
+  assert.deepEqual(describeExtendedTotal({ value: 0.06, knownCount: 3, totalCount: 5 }, 2), { amount: '0,06 g', coverage: '3 su 5 alimenti' });
   assert.deepEqual(describeExtendedTotal({ value: 0, knownCount: 0, totalCount: 9 }, 1), { amount: null, coverage: null });
   assert.deepEqual(describeExtendedTotal({ value: 0, knownCount: 0, totalCount: 0 }, 1), { amount: null, coverage: null });      // giorno vuoto
   assert.deepEqual(describeExtendedTotal({ value: 0, knownCount: 2, totalCount: 2 }, 1), { amount: '0 g', coverage: null });     // uno zero noto è un dato
