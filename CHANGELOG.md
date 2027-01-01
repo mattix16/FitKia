@@ -6,6 +6,9 @@ Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versi
 
 Controllo approfondito di sicurezza e affidabilità: nessuna funzione nuova.
 
+### Aspetto
+- **Fondo della Home**: attività, umore e note stanno in una scheda sola, «Il resto della giornata», con le stesse misure dei pasti.
+
 ### Correzioni
 - **Salvataggi falliti**: se il diario non entra nella memoria del browser l'avviso resta acceso finché non è davvero salvato, e ogni salvataggio successivo ci riprova. Prima bastava segnare un bicchiere d'acqua per spegnerlo.
 - **Due finestre aperte** (la scheda e l'app installata): ognuna vede subito ciò che scrive l'altra, invece di sovrascriverlo.
