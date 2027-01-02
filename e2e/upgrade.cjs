@@ -937,7 +937,7 @@ const scenarios = {
     await a.$('#import-file').setInputFiles({ name: '<img src=x onerror=window.__bucato=1>.json', mimeType: 'application/json', buffer: require('fs').readFileSync(await saved.path()) });
     await a.page.waitForSelector('#import-dialog[open]').catch(async () => ok(`anteprima: ${await a.text('#import-error')}`, false)); await a.page.waitForTimeout(100);
     ok('l\'anteprima del ripristino mostra solo testo', await clean());
-    await a.$('#import-form [name=importMode][value=replace]').check({ force: true }); await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click(); await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
     for (const hash of ['#home', '#diary', '#recipes', '#progress', '#home']) await a.go(hash);
     ok('e dopo averlo ripristinato anche le pagine', await clean() && (await a.text('#meal-list')).includes(EVIL));
     ok('nessun errore della politica nell\'uso normale', a.errors.length === 0, a.errors.join(' | '));
