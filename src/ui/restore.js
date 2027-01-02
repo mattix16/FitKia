@@ -7,7 +7,7 @@ import { backupPreview, describeAdded, mergeBackup } from '../mergeBackup.js';
 import { formatInt } from '../numbers.js';
 import { getState, photosReady, restoreAll } from '../store.js';
 import { escapeHtml as esc, fillChoices, flashStatus, setChoice } from './forms.js';
-import { openSheet } from './sheetStack.js';
+import { onClosed, openSheet } from './sheetStack.js';
 import { showUndo } from './toast.js';
 
 const $ = id => document.getElementById(id);
@@ -135,8 +135,8 @@ export function mountRestoreButton(button, input, places) {
 /** La finestra: una volta sola. */
 export function mountRestore() {
   fillChoices($('import-mode'), 'importMode', MODES, 'merge');
-  $('import-form').addEventListener('change', renderChoice);
+  $('import-form').addEventListener('change', () => { if (pending) renderChoice(); });
   $('import-form').addEventListener('submit', event => { event.preventDefault(); if (pending) confirmRestore(); });
   $('import-cancel').addEventListener('click', () => $('import-dialog').close());
-  $('import-dialog').addEventListener('close', () => { pending = null; });            // anche con Esc o toccando fuori
+  onClosed($('import-dialog'), () => { pending = null; });                            // anche con Esc o toccando fuori
 }

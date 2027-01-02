@@ -61,6 +61,9 @@ let shared = null;
 const sheets = () => shared ??= createSheetStack({ history: window.history, listen: (type, listener) => window.addEventListener(type, listener) });
 const wired = new WeakSet();
 
+/** Che cosa fare quando una finestra si è chiusa. Il browser lo annuncia un attimo dopo: se intanto si è riaperta (un altro file, un'altra voce) quello che contiene è nuovo, e non si tocca. */
+export const onClosed = (dialog, then) => dialog.addEventListener('close', () => { if (!dialog.open) then(); });
+
 /** Collega UNA volta la finestra: tocco fuori = chiudi (solo se il tocco è iniziato e finito sullo sfondo, non chi trascina per selezionare testo) e uscita dalla pila. */
 function wire(dialog) {
   if (wired.has(dialog)) return;
@@ -69,7 +72,7 @@ function wire(dialog) {
   let pressedBackdrop = false;
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); pressedBackdrop = false; });
-  dialog.addEventListener('close', () => sheets().closed(dialog));
+  onClosed(dialog, () => sheets().closed(dialog));
 }
 
 /** Apre una <dialog> modale dentro la pila. `onBack`: vedi createSheetStack. Se è già aperta non fa nulla.

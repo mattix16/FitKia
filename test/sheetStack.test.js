@@ -1,7 +1,7 @@
 // ui/sheetStack.js: una pila sola per tutte le finestre e UNA voce di cronologia finché almeno una è aperta. Si prova con una cronologia finta.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSheetStack } from '../src/ui/sheetStack.js';
+import { createSheetStack, onClosed } from '../src/ui/sheetStack.js';
 
 /** Una cronologia finta. back() è ASINCRONO come quello vero: il popstate arriva solo con flush(). */
 function setup() {
@@ -110,4 +110,15 @@ test('dopo una ricarica con una finestra aperta la voce c\'è già: aprirne una 
   const stack = createSheetStack({ history: { get state() { return entries.at(-1); }, pushState: state => entries.push(state), back() {} }, listen() {}, later: fn => fn() });
   stack.opened({ key: 'a', close() {}, isOpen: () => true });
   assert.equal(entries.length, 2);
+});
+
+test('onClosed: il browser annuncia la chiusura un attimo dopo; se la finestra si è già riaperta, quello che contiene è nuovo e non si tocca', () => {
+  const dialog = Object.assign(new EventTarget(), { open: true });
+  let cleaned = 0;
+  onClosed(dialog, () => { cleaned += 1; });
+  dialog.dispatchEvent(new Event('close'));                               // l'annuncio della chiusura di prima, a finestra già riaperta
+  assert.equal(cleaned, 0);
+  dialog.open = false;
+  dialog.dispatchEvent(new Event('close'));
+  assert.equal(cleaned, 1);
 });

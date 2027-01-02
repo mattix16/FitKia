@@ -789,8 +789,12 @@ const scenarios = {
     ok('la seconda volta non c\'è più niente da aggiungere', /Hai già tutto/.test(await a.text('#import-effect')));
     await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('e infatti non cambia nulla', JSON.stringify(await a.stored('logs')) === JSON.stringify(merged) && /Avevi già tutto/.test(await a.text('#import-status')));
+    // Il browser annuncia la chiusura di una finestra un attimo dopo: se in quell'attimo si apre un altro file, la scelta è di quello nuovo e non si perde.
     await choose(v1);
+    await a.page.evaluate(async text => { const { askRestore } = await import('/src/ui/restore.js'); document.querySelector('#import-dialog').close(); askRestore(text); }, JSON.stringify(v1));
+    await a.page.waitForTimeout(100);
     await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
+    ok('chiuso un file e aperto subito un altro: si può ancora scegliere', (await a.text('#import-confirm')) === 'Sostituisci');
     await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('sostituito: restano solo i dati del file', (await a.stored('profile')).weightKg === 66 && (await a.stored('habits')).weight.length === 1 && (await a.stored('profile')).goal === 'lose');
     await a.$('#import-status [data-undo]').click(); await a.page.waitForTimeout(150);
