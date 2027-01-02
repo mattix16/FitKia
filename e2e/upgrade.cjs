@@ -407,6 +407,48 @@ const scenarios = {
     ok('con la tastiera il contorno c\'è, e il primo Tab porta al primo pulsante della finestra', typed.ring && typed.name === 'streak-dialog: streak-close', typed.name);
   },
 
+  // Da tastiera o con un lettore di schermo: premuto un comando il fuoco resta lì anche se la sua lista si ridisegna, e se il comando sparisce passa a quello accanto. Mai all'inizio della pagina.
+  async tastiera({ start, ok }) {
+    const food = id => ({ id, name: `Zuppa ${id}`, custom: true, per100g: { kcal: 60, protein: 3, carbs: 8, fat: 2 } });
+    const items = ['Riso', 'Uova'].map(name => ({ foodId: null, name, grams: 100, kcal: 130, protein: 8, carbs: 20, fat: 2 }));
+    const a = await start({ seed: {
+      logs: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [dayKey(i), day({ breakfast: [entry(200), entry(90, { foodId: 'uovo', name: 'Uovo' })] })])), customFoods: [food('mio-1'), food('mio-2')],
+      favorites: [{ id: 'f1', name: 'Cena tipo', items }, { id: 'f2', name: 'Pranzo tipo', items }], exercises: { [dayKey(0)]: [{ id: 'x1', name: 'Corsa', kcal: 200 }, { id: 'x2', name: 'Nuoto', kcal: 100 }] },
+      habits: { water: {}, weight: [0, 3, 6].map(back => ({ date: dayKey(back), kg: 65 })), supplements: [{ id: 's1', name: 'Magnesio' }, { id: 's2', name: 'Vitamina D' }], checks: {} } } });
+    const wrong = [];
+    /** Preme `command` e guarda dove finisce il fuoco: lì, o su `then`. Due fotogrammi: a ciò che si nasconde il browser toglie il fuoco un attimo dopo. */
+    const press = async (command, then = command, key = 'Enter') => {
+      await a.$(command).first().focus(); await a.page.keyboard.press(key);
+      await a.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await a.until(s => document.activeElement.matches(s), then);
+      const at = await a.page.evaluate(s => { const el = document.activeElement; return el.matches(s) ? null : el.getAttribute('aria-label') || el.id || el.outerHTML.slice(0, 90); }, then);
+      if (at !== null) wrong.push(`${command} → ${at}`);
+    };
+    await a.go('#recipes'); await press('[data-library-filter="food"]'); await press('[data-library-filter="all"]');
+    await a.go('#progress'); await press('#stats-period [data-period="month"]'); await press('#weight-range [data-range]:not([aria-pressed="true"])', '#weight-range [aria-pressed="true"]');
+    await press(`[data-weight-date="${dayKey(3)}"]`, `[data-weight-date="${dayKey(6)}"]`); await press(`[data-weight-date="${dayKey(6)}"]`, `[data-weight-date="${dayKey(0)}"]`);
+    await a.go('#diary'); await press('#diary-more', `[data-open-day="${dayKey(14)}"]`);
+    await a.go('#home'); await press('#notice [data-notice="snooze"]', '[data-view="home"] :is(button, a)'); await press(`[data-week-day="${dayKey(1)}"]`); await press('#day-banner-back', '[data-view="home"] :is(button, a)');
+    await press('#plan-tomorrow', '#day-banner-back'); await a.$('#day-banner-back').click();
+    ok('filtri, periodi, righe tolte, avvisi chiusi: il fuoco resta lì o passa a quello accanto', wrong.length === 0, wrong.splice(0).join(' | '));
+    await a.$('[data-exercise="x1"]').focus(); await a.page.keyboard.press('Enter'); await a.page.fill('#exercise-form [name=kcal]', '300'); await press('#exercise-form [type=submit]', '[data-exercise="x1"]');
+    await a.$('[data-open-dialog="supplements-dialog"]').focus(); await a.page.keyboard.press('Enter'); await press('[data-supplement-id="s1"]', '[data-supplement-id="s1"]', 'Space'); await press('[data-remove-id="s1"]', '[data-remove-id="s2"]');
+    await a.page.keyboard.press('Escape'); await a.settled();
+    await a.go('#recipes'); await a.$('[data-library-edit="custom"][data-id="mio-2"]').focus(); await a.page.keyboard.press('Enter'); await press('#food-close', '[data-library-edit="custom"][data-id="mio-2"]'); await a.settled(); await a.go('#home');
+    await a.$('[data-meal-id=dinner]').focus(); await a.page.keyboard.press('Enter'); await press('[data-recent-add-id="uovo"]'); await press('[data-favorite-id="f1"]');
+    await a.page.fill('#food-search', 'zuppa'); await a.page.waitForSelector('[data-delete-food-id="mio-1"]'); await press('[data-delete-food-id="mio-1"]', '#food-results button');
+    await a.page.fill('#food-search', 'yogurt'); await a.page.waitForSelector('#food-more', { state: 'visible' });
+    const shown = await a.$('#food-results [data-food-id]').count();
+    await a.$('#food-more').focus(); await a.page.keyboard.press('Enter'); await a.until(n => document.querySelectorAll('#food-results [data-food-id]').length > n, shown);
+    await a.until(n => document.activeElement === document.querySelectorAll('#food-results [data-food-id]')[n], shown);
+    if (!(await a.page.evaluate(n => document.activeElement === document.querySelectorAll('#food-results [data-food-id]')[n], shown))) wrong.push(`#food-more → ${await a.page.evaluate(() => document.activeElement.id || document.activeElement.tagName)}`);
+    // Scelto e aggiunto: un recente resta nell'elenco, e si torna lì; una riga trovata cercando non c'è più (la ricerca si svuota), e si resta nella finestra come appena aperta.
+    await a.$('#food-results [data-food-id]').first().focus(); await a.page.keyboard.press('Enter'); await press('#food-add', '#food-dialog');
+    await a.$('[data-recent-id="uovo"]').focus(); await a.page.keyboard.press('Enter'); await press('#food-add', '[data-recent-id="uovo"]');
+    await a.page.keyboard.press('Escape'); await a.settled(); await a.$('[data-meal-id=breakfast]').focus(); await a.page.keyboard.press('Enter'); await a.$('#food-meal-bar').click();
+    await a.$('#food-entries [data-edit-entry-id]').first().focus(); await a.page.keyboard.press('Enter'); await a.page.fill('#food-grams', '120'); await press('#food-add', '#food-entries [data-edit-entry-id]');
+    ok('anche nelle finestre, e chiudendole si torna alla riga da cui si era partiti', wrong.length === 0, wrong.join(' | '));
+  },
+
   async onboarding({ start, ok }) {
     const a = await start({ profile: null });
     await a.page.fill('#onboarding-form [name=name]', 'Ada'); await a.page.fill('#onboarding-form [name=age]', '30');

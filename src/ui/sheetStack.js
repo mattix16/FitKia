@@ -6,6 +6,8 @@
 // history.back() è asincrono: una guardia per finestra si pesterebbe i piedi con le altre, per questo la gestisce un posto solo.
 // createSheetStack è pura (cronologia, eventi e «dopo» si passano da fuori: i test usano una cronologia finta); openSheet la collega alle <dialog> vere.
 
+import { focusAt, startingPoint } from './focus.js';
+
 const MARK = { sheet: true };
 
 /**
@@ -60,6 +62,7 @@ export function createSheetStack({ history, listen, later = fn => setTimeout(fn,
 let shared = null;
 const sheets = () => shared ??= createSheetStack({ history: window.history, listen: (type, listener) => window.addEventListener(type, listener) });
 const wired = new WeakSet();
+const openers = new WeakMap();                             // finestra -> da quale comando si è aperta
 
 /** Che cosa fare quando una finestra si è chiusa. Il browser lo annuncia un attimo dopo: se intanto si è riaperta (un altro file, un'altra voce) quello che contiene è nuovo, e non si tocca. */
 export const onClosed = (dialog, then) => dialog.addEventListener('close', () => { if (!dialog.open) then(); });
@@ -72,7 +75,11 @@ function wire(dialog) {
   let pressedBackdrop = false;
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); pressedBackdrop = false; });
-  onClosed(dialog, () => sheets().closed(dialog));
+  onClosed(dialog, () => {
+    sheets().closed(dialog);
+    // Il browser torna da solo al comando da cui si era partiti, se intanto la sua lista non si è ridisegnata. Se no il fuoco resta sulla pagina intera, o dentro la finestra che non si vede più.
+    if (document.activeElement === document.body || dialog.contains(document.activeElement)) focusAt(openers.get(dialog));
+  });
 }
 
 /** Apre una <dialog> modale dentro la pila. `onBack`: vedi createSheetStack. Se è già aperta non fa nulla.
@@ -80,6 +87,7 @@ function wire(dialog) {
 export function openSheet(dialog, { onBack } = {}) {
   if (dialog.open) return;
   wire(dialog);
+  openers.set(dialog, startingPoint());
   dialog.showModal();
   dialog.focus({ preventScroll: true });
   sheets().opened({ key: dialog, close: () => dialog.close(), isOpen: () => dialog.open, onBack });

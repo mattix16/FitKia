@@ -18,6 +18,7 @@ import { mountNotices, renderNotices } from './ui/notices.js';
 import { createAppUpdate } from './ui/appUpdate.js';
 import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountFocus } from './ui/focus.js';
 import { mountPlans } from './ui/plans.js';
 import { mountExercise } from './ui/exercise.js';
 import { mountJournal } from './ui/journal.js';
@@ -110,6 +111,7 @@ function init() {
   });
   mountNotices({ onUpdate: appUpdate.apply });
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
+  mountFocus();                                          // e il fuoco non si perde quando una lista si ridisegna
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.
   $('add-food-button').addEventListener('click', () => openFoodPanel(isViewingToday() ? defaultMealId() : firstEmptyMealId(getDayLog())));
   // La tab Home vuol dire "oggi": toccarla riporta sempre al giorno corrente (un giorno passato si apre dal Diario).

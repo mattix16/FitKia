@@ -442,7 +442,7 @@ function renderBigFooter() {
   const remaining = bigTotal - bigResults.length;
   const more = $('food-more');
   more.classList.toggle('hidden', !(bigState === 'ready' && remaining > 0));
-  more.disabled = bigBusy;
+  more.setAttribute('aria-disabled', String(bigBusy));       // non `disabled`: mentre carica il fuoco resterebbe senza un posto
   more.textContent = bigBusy ? 'Carico…' : 'Mostra altri';   // senza il totale: "2.826" scoraggia e non serve, per vederne meno si sceglie una marca o si scrive di più
   const listEmpty = visibleFoods().length === 0;
   const note = bigState === 'loading' ? (listEmpty ? '' : 'Cerco anche tra i prodotti di marca…')
@@ -751,13 +751,16 @@ function closePicker() {
   renderMealBar();                                       // piede libero: tornano le barre (del pasto, o della ricetta)
 }
 
-/** Scarta la scelta (o la modifica in corso) e torna all'elenco, con la ricerca intatta: la ✕ del picker, Esc e «indietro» passano da qui.
- *  Il focus torna al pulsante che aveva aperto il picker, se c'è ancora (l'elenco si ridisegna e può essere stato sostituito). */
+/** Chiuso il picker il focus torna al pulsante che lo aveva aperto (si cerca di nuovo: le liste si ridisegnano) o, se non c'è più, sulla finestra, come appena aperta.
+ *  Non su «Annulla», che viene subito dopo: un secondo Invio toglierebbe ciò che si è appena aggiunto. */
+const focusOpener = opener => ((opener && $('food-dialog').querySelector(opener)) || $('food-dialog')).focus({ preventScroll: true });
+
+/** Scarta la scelta (o la modifica in corso) e torna all'elenco, con la ricerca intatta: la ✕ del picker, Esc e «indietro» passano da qui. */
 function discardPicker() {
   const opener = pickerOpener;
   closePicker();
   renderEntries();                                       // toglie l'evidenziazione della voce che si stava modificando
-  if (opener) $('food-dialog').querySelector(opener)?.focus({ preventScroll: true });   // si cerca di nuovo: le liste si ridisegnano e l'elemento di prima non c'è più
+  focusOpener(opener);
 }
 
 /** Svuota la ricerca e riporta l'elenco predefinito (Recenti, preferiti, i tuoi alimenti). Scrivere di nuovo rimette anche la correzione dei refusi. */
@@ -1179,9 +1182,11 @@ export function mountFoodPanel() {
   search.addEventListener('mouseup', event => { if (keepSelection) event.preventDefault(); keepSelection = false; });
   $('food-more').addEventListener('click', async () => {  // "Mostra altri": la pagina successiva dei prodotti di marca
     if (bigBusy || bigState !== 'ready') return;
+    const rows = () => $('food-results').querySelectorAll('[data-food-id]'), shown = rows().length;
     bigBusy = true;
     renderBigFooter();
     await loadBigPage(searchToken);
+    if (document.activeElement === $('food-more') || document.activeElement === document.body) rows()[shown]?.focus({ preventScroll: true });   // con la tastiera si prosegue dalla prima riga nuova
   });
   $('food-suggest').addEventListener('click', event => {  // «Cerca «…»»: il testo scritto com'è, senza correzione
     if (!event.target.closest('[data-raw-search]')) return;
@@ -1236,7 +1241,7 @@ export function mountFoodPanel() {
   });
   $('empty-scan').addEventListener('click', startScan);
   $('copy-day-open').addEventListener('click', () => { openCopy(); setView('copy'); });
-  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
+  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
   $('food-source').addEventListener('click', toggleSourceNote);
@@ -1325,8 +1330,8 @@ export function mountFoodPanel() {
     showUndo($('food-undo'), `${formatFoodsDone('Aggiunt', copies.length)} ${from}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
   });
 
-  $('food-add').addEventListener('click', () => {
-    const grams = readGrams();
+  $('food-add').addEventListener('click', async () => {
+    const grams = readGrams(), opener = pickerOpener;
     if (!grams) return;
     if (editing) {                                        // "Aggiorna": cambia i grammi della voce, con "Annulla"
       const { mealId, entry } = editing;
@@ -1337,13 +1342,15 @@ export function mountFoodPanel() {
         if (previous) showUndo($('food-undo'), `${previous.name}: ${formatAmount(previous.grams, previous)} → ${formatAmount(grams, previous)}`, () => replaceEntry(mealId, previous, day));
       }
       renderEntries();
+      focusOpener(opener);
       return;
     }
     if (!selected) return;
     if (!addWithUndo(chosenFood(), grams)) return;       // un gruppo registra il tipo scelto: id del tipo, nome "Gruppo (Tipo)"; false = la ricetta è piena, la scelta resta
     closePicker();
     $('food-search').value = '';
-    showResults();
+    await showResults();                                 // a elenco ridisegnato: una riga trovata cercando non c'è più
+    focusOpener(opener);
   });
 
   $('food-picker-close').addEventListener('click', discardPicker);                        // la ✕ dell'alimento scelto: un tocco e si torna all'elenco, la ricerca resta

@@ -243,8 +243,6 @@ function openCompare(withId = null) {
   openSheet($('compare-dialog'));
   drawCompare();
 }
-/** Dopo un ridisegno il fuoco torna sul pulsante appena usato. */
-const refocus = selector => $('compare-dialog').querySelector(selector)?.focus({ preventScroll: true });
 
 // ---------- esportare e importare ----------
 async function exportPhotos() {
@@ -319,7 +317,6 @@ export function mountProgressPhotos() {
     if (!side) return;
     changing = side;
     drawCompare();
-    refocus(`[data-compare-side="${side}"]`);
   });
   $('compare-strip').addEventListener('click', event => {
     const id = event.target.closest('[data-compare-photo]')?.dataset.comparePhoto;
@@ -328,7 +325,6 @@ export function mountProgressPhotos() {
     const { scrollLeft } = $('compare-strip');
     drawCompare();
     $('compare-strip').scrollLeft = scrollLeft;
-    refocus('#compare-strip [aria-pressed="true"]');
   });
   onClosed($('compare-dialog'), () => { for (const { id } of SIDES) $(`compare-${id}-image`).removeAttribute('src'); if (!$('photo-view-dialog').open) freeFull(); });
   $('photos-export').addEventListener('click', exportPhotos);

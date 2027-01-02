@@ -72,8 +72,7 @@ export function mountDashboard(onOpenMeal) {
   $('week-dots').addEventListener('click', event => {
     const date = event.target.closest('[data-week-day]')?.dataset.weekDay;
     if (!date) return;
-    if (!setViewedDay(date)) { showMessage($('app-toast'), 'Si può pianificare solo fino a domani.'); return; }
-    $('week-dots').querySelector(`[data-week-day="${date}"]`)?.focus({ preventScroll: true });   // la lista si è ridisegnata: il fuoco non si perde
+    if (!setViewedDay(date)) showMessage($('app-toast'), 'Si può pianificare solo fino a domani.');
   });
   $('day-banner-back').addEventListener('click', () => setViewedDay(null));
   // «Copia su oggi»: tutti i pasti del giorno passato aperto finiscono in quelli di oggi (dopo ciò che c'è già); poi si torna a oggi, con «Annulla».
