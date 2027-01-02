@@ -48,14 +48,18 @@ export function restoreEffect(mode, merged) {
   if (mode === 'first') return 'Anche profilo e obiettivi arrivano dal file.';
   if (mode === 'replace') return 'I dati che hai ora su questo dispositivo vengono tolti. Scarica prima un backup, se ti servono.';
   const { added, skipped, changed } = merged;
-  const left = skipped > 0 ? ` ${skipped === 1 ? '1 elemento resta fuori' : `${formatInt(skipped)} elementi restano fuori`} perché i tuoi elenchi sono pieni.` : '';
-  if (!changed) return `Hai già tutto quello che c'è nel file: unire non cambia nulla.${left}`;
+  const left = skipped > 0 ? `${skipped === 1 ? '1 elemento resta fuori' : `${formatInt(skipped)} elementi restano fuori`} perché i tuoi elenchi sono pieni.` : '';
+  if (!changed) return left ? `Unire non cambia nulla: ${left}` : 'Hai già tutto quello che c\'è nel file: unire non cambia nulla.';
   const count = Object.values(added).reduce((sum, n) => sum + n, 0);
-  return `${count === 1 ? 'Si aggiunge' : 'Si aggiungono'} ${describeAdded(added)}.${left}`;
+  return `${count === 1 ? 'Si aggiunge' : 'Si aggiungono'} ${describeAdded(added)}.${left && ` ${left}`}`;
 }
 
 export const restoreActionLabel = mode => ({ merge: 'Unisci', replace: 'Sostituisci', first: 'Ripristina' }[mode]);
-export const restoredMessage = (mode, merged) => (mode === 'merge' ? `Backup unito: ${describeAdded(merged.added)}` : 'Dati ripristinati ✓');
+export function restoredMessage(mode, merged) {
+  if (mode !== 'merge') return 'Dati ripristinati ✓';
+  if (merged.changed) return `Backup unito: ${describeAdded(merged.added)}`;
+  return `${merged.skipped > 0 ? 'I tuoi elenchi sono pieni' : 'Avevi già tutto'}: non è cambiato nulla.`;
+}
 
 let pending = null;          // { backup, merged, first, status }: il file controllato, in attesa della scelta
 
@@ -104,7 +108,7 @@ async function confirmRestore() {
   const before = getState().profile ? buildBackup(getState()) : null;
   const merged = mode === 'merge' ? mergeBackup(before, backup) : null;
   $('import-dialog').close();
-  if (merged && !merged.changed) return flashStatus(status, 'Avevi già tutto: non è cambiato nulla.', 4000);
+  if (merged && !merged.changed) return flashStatus(status, restoredMessage(mode, merged), 4000);
   restoreAll(merged ? merged.data : backup);               // un solo setState: un solo salvataggio e un solo render
   if (!before) return flashStatus(status, restoredMessage(mode, merged), 4000);      // durante l'onboarding non c'era nulla da rimettere
   showUndo(status, restoredMessage(mode, merged), () => {

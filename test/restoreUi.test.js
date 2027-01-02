@@ -31,12 +31,16 @@ test('cosa succede, a parole', () => {
   assert.equal(restoreEffect('merge', { added: { ...added, weights: 1 }, skipped: 0, changed: true }), 'Si aggiunge 1 pesata.');
   assert.equal(restoreEffect('merge', { added, skipped: 0, changed: false }), 'Hai già tutto quello che c\'è nel file: unire non cambia nulla.');
   assert.match(restoreEffect('merge', { added: { ...added, foods: 2 }, skipped: 4, changed: true }), /4 elementi restano fuori perché i tuoi elenchi sono pieni\.$/);
+  // Elenchi pieni e nient'altro da aggiungere: non si può dire «hai già tutto».
+  assert.equal(restoreEffect('merge', { added, skipped: 1, changed: false }), 'Unire non cambia nulla: 1 elemento resta fuori perché i tuoi elenchi sono pieni.');
   assert.match(restoreEffect('replace', null), /Scarica prima un backup/);
   assert.match(restoreEffect('first', null), /profilo/i);
 });
 
 test('il pulsante dice che cosa fa, e dopo si dice che cosa è successo', () => {
   assert.deepEqual(['merge', 'replace', 'first'].map(restoreActionLabel), ['Unisci', 'Sostituisci', 'Ripristina']);
-  assert.equal(restoredMessage('merge', { added: { ...added, days: 3 } }), 'Backup unito: 3 giorni di diario');
+  assert.equal(restoredMessage('merge', { added: { ...added, days: 3 }, skipped: 0, changed: true }), 'Backup unito: 3 giorni di diario');
+  assert.equal(restoredMessage('merge', { added, skipped: 0, changed: false }), 'Avevi già tutto: non è cambiato nulla.');
+  assert.equal(restoredMessage('merge', { added, skipped: 2, changed: false }), 'I tuoi elenchi sono pieni: non è cambiato nulla.');
   assert.equal(restoredMessage('replace', null), 'Dati ripristinati ✓');
 });
