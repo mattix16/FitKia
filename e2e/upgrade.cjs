@@ -681,6 +681,7 @@ const scenarios = {
       for (const hash of PAGES) {
         await a.go(hash);
         if (!(await a.noOverflow())) wide.push(hash);
+        if (hash === '#home' && !(await a.page.evaluate(() => [...document.querySelectorAll('#today-brief > *')].every(el => el.scrollWidth <= el.clientWidth)))) wide.push('un riquadro di «Oggi in breve»');
         if (!textSize) broken.push(...await a.page.evaluate(() => [...document.querySelectorAll('.segmented .choice')].filter(el => el.offsetParent && el.getBoundingClientRect().height > 47).map(el => el.textContent.trim())));
       }
       ok(`${width} px${textSize ? ' con il testo molto grande' : ''}: niente esce di lato`, wide.length === 0, wide.join(', '));

@@ -54,3 +54,10 @@ test('i titoli non gridano: niente maiuscolo forzato (solo la prima lettera di u
   const shouting = (css + sources).match(/(?<!first-letter:)\buppercase\b/g) ?? [];
   assert.deepEqual(shouting, []);
 });
+
+test('il contorno del fuoco guida chi usa la tastiera e non compare dopo ogni tocco: lo mostrano sempre solo i campi di testo', () => {
+  assert.match(css, /(?:^|\n)\s*:focus-visible\s*\{\s*outline: 2px solid/);
+  const always = [...css.matchAll(/(\.[\w-]+)[^{}]*\{[^{}]*(?<![\w-])focus:(?:ring|outline)[^{}]*\}/g)].map(match => match[1]);
+  assert.deepEqual(always, ['.field-input']);
+  assert.equal(/class="[^"]*(?<![\w-])focus:(?:ring|outline)/.test(sources), false);
+});
