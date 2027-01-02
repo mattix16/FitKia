@@ -20,8 +20,8 @@ Più calma da guardare, più attenta ai numeri, più difficile perdere i dati. I
 - **Tre stati senza allarmi**: blu mentre sali, verde salvia nel target, terracotta oltre, sempre con un segno accanto. Il rosso resta solo a errori ed eliminazioni.
 - **Testi più gentili**: «5 in più» invece di «5 di troppo», e ogni errore dice come andare avanti.
 - **Home più ordinata in fondo**: attività, umore e note stanno in «Il resto della giornata». In Attività si tocca tutta la riga; «Com'è andata oggi?» tiene insieme umore, nota e riepilogo.
-- **Testo grande**: fino alla misura più grande, da 360 px in su e con qualsiasi carattere di sistema, niente esce dallo schermo e nessun numero si stacca dalla sua unità.
-- **Movimenti brevi e senza rimbalzi** (tra 150 e 220 ms; l'accensione della fiamma, una volta al giorno, dura meno di un secondo). Chi chiede al telefono di ridurli non ne vede nessuno.
+- **Testo grande**: fino alla misura più grande, da 360 px in su e anche con un carattere di sistema più largo, niente esce dallo schermo e nessun numero si stacca dalla sua unità.
+- **Movimenti brevi e senza rimbalzi** (tra 150 e 250 ms; l'accensione della fiamma, una volta al giorno, dura meno di un secondo). Chi chiede al telefono di ridurli non ne vede nessuno.
 
 ### Modifiche
 - **Primo avvio più corto**: prima la promessa (gratis, senza account, senza pubblicità, offline), poi le domande.
