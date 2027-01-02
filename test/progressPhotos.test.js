@@ -1,7 +1,7 @@
 // Foto dei progressi: dati, ordine, confronto, archivio, esportazione a parte, e il backup principale che NON le contiene.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPhotoItem, validatePhotoForm, sortPhotos, groupByMonth, defaultPair, photoDistance, listPhotos, addPhoto, updatePhoto, deletePhoto,
+import { cleanPhotoItem, validatePhotoForm, sortPhotos, groupByMonth, defaultPair, photoDistance, listPhotos, readPhoto, addPhoto, updatePhoto, deletePhoto,
   exportParts, exportSize, readPhotosFile, importPhotos, dataUrlToBlob } from '../src/progressPhotos.js';
 import { timelineMarkup, photoCaption, distanceText } from '../src/ui/progressPhotos.js';
 import { buildBackup } from '../src/backup.js';
@@ -44,6 +44,30 @@ test('archivio: aggiungere, correggere, togliere; dati e immagine sempre insieme
   assert.equal(full.stores.progress.size + full.stores.progressFull.size, 0);
 });
 
+test('Safari in navigazione privata non scrive i Blob: nell\'archivio vanno i byte, e si rileggono identici', async () => {
+  const db = memoryDb({ refuseBlobs: true });
+  const { id } = await addPhoto(db, meta('2026-12-01'), { ...picture(), thumb: image(30, 'image/jpeg') });
+  const [item] = await listPhotos(db);
+  const full = await readPhoto(db, id);
+  assert.deepEqual([item.thumb.type, item.thumb.size, full.type, full.size], ['image/jpeg', 30, 'image/webp', 300]);
+  assert.deepEqual(new Uint8Array(await full.arrayBuffer()), new Uint8Array(300).fill(7));
+  await updatePhoto(db, item, { note: 'sera' });
+  const [next] = await listPhotos(db);
+  assert.deepEqual([next.note, next.thumb.type, next.thumb.size], ['sera', 'image/jpeg', 30]);
+  assert.equal(await readPhoto(db, 'mai vista'), null);
+});
+
+test('le foto salvate con la 1.2 (Blob nell\'archivio) si vedono, si correggono e si esportano come prima', async () => {
+  const db = memoryDb();
+  const item = { ...cleanPhotoItem({ ...meta('2026-11-20', { weightKg: 70 }), id: 'vecchia', width: 960, height: 1280, bytes: 330, type: 'image/webp', createdAt: 1 }), thumb: image(30) };
+  await db.apply({ progress: { put: [[item.id, item]] }, progressFull: { put: [[item.id, image(300)]] } });
+  const [read] = await listPhotos(db);
+  assert.deepEqual([read.id, read.thumb.size, (await readPhoto(db, 'vecchia')).size], ['vecchia', 30, 300]);
+  assert.equal((await updatePhoto(db, read, { angle: 'back' })).angle, 'back');
+  const { ok, photos } = readPhotosFile(await textOf(exportParts(db, await listPhotos(db), toDataUrl)));
+  assert.deepEqual([ok, photos.length, dataUrlToBlob(photos[0].image).size, dataUrlToBlob(photos[0].thumb).size], [true, 1, 300, 30]);
+});
+
 test('ordine, mesi, coppia di partenza e distanza tra due foto', () => {
   const items = [['a', '2026-09-01', 'front', 80], ['b', '2026-09-20', 'side', null], ['c', '2026-12-01', 'side', 76.4], ['d', '2026-12-01', 'back', 76.4]]
     .map(([id, date, angle, weightKg], i) => cleanPhotoItem({ id, date, angle, weightKg, createdAt: i }));
@@ -80,7 +104,7 @@ test('esportare e importare: tutto torna; importare due volte non raddoppia; la 
   assert.deepEqual(await importPhotos(other, photos), { added: 0, skipped: 2 });
   const back = await listPhotos(other);
   assert.deepEqual(back.map(({ thumb, ...rest }) => rest), items.map(({ thumb, ...rest }) => rest));
-  assert.equal((await other.get('progressFull', items[0].id)).size, 300);
+  assert.equal((await readPhoto(other, items[0].id)).size, 300);
 });
 
 test('un file sbagliato si rifiuta tutto, e si dice perché', async () => {

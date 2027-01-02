@@ -62,21 +62,31 @@ export function photoDistance(a, b) {
 }
 
 // ---------- archivio ----------
+/** Nell'archivio vanno i byte con il loro tipo e non un Blob: Safari in navigazione privata i Blob non li scrive. Le foto salvate con la 1.2 sono Blob, e si leggono come sono. */
+const toStored = async blob => ({ type: blob.type, data: await blob.arrayBuffer() });
+const toBlob = stored => (stored instanceof Blob ? stored : new Blob([stored?.data ?? ''], { type: stored?.type ?? '' }));
+
 export async function listPhotos(db) {
-  return sortPhotos((await db.entries('progress')).flatMap(([, raw]) => { const item = cleanPhotoItem(raw); return item ? [{ ...item, thumb: raw.thumb }] : []; }));
+  return sortPhotos((await db.entries('progress')).flatMap(([, raw]) => { const item = cleanPhotoItem(raw); return item ? [{ ...item, thumb: toBlob(raw.thumb) }] : []; }));
 }
 
 /** Salva i dati e l'immagine in UNA transazione: mai l'una senza l'altra. Restituisce la voce. */
 export async function addPhoto(db, meta, { full, thumb, width, height }, now = Date.now()) {
   const item = { ...cleanPhotoItem({ ...meta, id: meta.id ?? newId(), width, height, bytes: full.size + thumb.size, type: full.type, createdAt: meta.createdAt ?? now }), thumb };
-  await db.apply({ progress: { put: [[item.id, item]] }, progressFull: { put: [[item.id, full]] } });
+  const [small, large] = await Promise.all([toStored(thumb), toStored(full)]);   // prima della transazione: IndexedDB non aspetta
+  await db.apply({ progress: { put: [[item.id, { ...item, thumb: small }]] }, progressFull: { put: [[item.id, large]] } });
   return item;
 }
 /** Cambia giorno, angolazione, nota e peso; l'immagine non si tocca. */
 export async function updatePhoto(db, item, patch) {
   const next = { ...cleanPhotoItem({ ...item, ...patch }), thumb: item.thumb };
-  await db.apply({ progress: { put: [[next.id, next]] } });
+  await db.apply({ progress: { put: [[next.id, { ...next, thumb: await toStored(next.thumb) }]] } });
   return next;
+}
+/** L'immagine grande (si legge solo quando serve); null se non c'è. */
+export async function readPhoto(db, id) {
+  const stored = await db.get('progressFull', id);
+  return stored ? toBlob(stored) : null;
 }
 export const deletePhoto = (db, id) => db.apply({ progress: { remove: [id] }, progressFull: { remove: [id] } });
 
@@ -95,7 +105,7 @@ export async function* exportParts(db, items, toDataUrl, now = new Date()) {
   yield `{"app":${JSON.stringify(BACKUP.appId)},"kind":"${EXPORT_KIND}","schema":${EXPORT_SCHEMA},"exportedAt":"${now.toISOString()}","photos":[`;
   let first = true;
   for (const { thumb, ...meta } of items) {
-    const full = await db.get('progressFull', meta.id);
+    const full = await readPhoto(db, meta.id);
     if (!full) continue;
     yield `${first ? '' : ','}${JSON.stringify({ ...meta, image: await toDataUrl(full), thumb: await toDataUrl(thumb) })}`;
     first = false;

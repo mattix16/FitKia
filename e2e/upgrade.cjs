@@ -731,7 +731,7 @@ const scenarios = {
     await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
     ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
     const stored = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progressFull').objectStore('progressFull').getAll(); q.onsuccess = async () => { r.result.close();
-      const bitmap = await createImageBitmap(q.result[0]); done({ type: q.result[0].type, w: bitmap.width, h: bitmap.height, text: await q.result[0].text() }); }; }; }));
+      const [{ type, data }] = q.result, blob = new Blob([data], { type }), bitmap = await createImageBitmap(blob); done({ type, w: bitmap.width, h: bitmap.height, text: await blob.text() }); }; }; }));
     ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
     ok('nessun overflow a 360 px', await a.noOverflow());
     await a.$('#photos-compare').click(); await a.page.waitForTimeout(300);
@@ -755,6 +755,17 @@ const scenarios = {
     await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
     ok('importare rimette solo quella che manca', /1 foto aggiunta · 2 c'erano già/.test(await a.text('#photos-status')), await a.text('#photos-status'));
+    // Le foto salvate con la 1.2 nell'archivio sono Blob. Con il motore di Safari non si può provare: qui la pagina è sempre privata, e lì i Blob non si scrivono (per questo la 2.0 salva i byte).
+    if (process.env.BROWSER !== 'webkit') {
+      await a.page.evaluate(() => new Promise((done, fail) => { const x = document.createElement('canvas'); x.width = 30; x.height = 40; x.toBlob(blob => { const r = indexedDB.open('fitkia'); r.onsuccess = () => {
+        const tx = r.result.transaction(['progress', 'progressFull'], 'readwrite'), meta = { id: 'dalla-1.2', date: '2026-08-01', angle: 'back', note: '', weightKg: null, width: 30, height: 40, bytes: 2 * blob.size, type: blob.type, createdAt: 1 };
+        tx.objectStore('progress').put({ ...meta, thumb: blob }, meta.id); tx.objectStore('progressFull').put(blob, meta.id);
+        tx.oncomplete = () => { r.result.close(); done(); }; tx.onabort = () => fail(tx.error); }; }, 'image/jpeg'); }));
+      await a.page.reload(); await a.$('[data-photo="dalla-1.2"]').click();
+      const loaded = () => [document.querySelector('[data-photo="dalla-1.2"] img'), document.querySelector('#photo-view-image')].every(image => image.naturalWidth === 30);
+      ok('una foto salvata con la 1.2 si vede e si apre', await a.page.waitForFunction(loaded).then(() => true, () => false));
+      await a.page.keyboard.press('Escape');
+    }
     // La foto di un'etichetta invece sta nel backup dei dati: anche lei rifatta dal canvas, quindi senza la posizione che il telefono scrive nelle foto.
     await a.go('#home'); await a.$('#add-food-button').click(); await a.page.waitForTimeout(150);
     await a.page.fill('#food-search', 'Barretta mia'); await a.page.waitForSelector('#custom-food-offer', { state: 'visible' }); await a.$('#custom-food-offer').click();
