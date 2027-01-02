@@ -756,9 +756,9 @@
       <!-- Vista "Aggiungi": ricerca, risultati e alimento tuo. L'altra vista, "Pasto", sta dietro la barra in fondo (vedi setView in ui/foodPanel.js). -->
       <div id="food-add-view" class="flex flex-col gap-4">
         <!-- Scorciatoie (2026-12-08, vedi ui/quickAddPanel.js): solo kcal senza cercare, e copia del pasto da un giorno qualsiasi. Solo a ricerca vuota e non mentre si sceglie un ingrediente. -->
-        <div id="food-shortcuts" class="grid grid-cols-2 gap-2">
-          <button id="quick-add-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L3 8h4l-1 4.5L11 6H7z"/></svg>Solo calorie</button>
-          <button id="copy-day-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="10" height="9" rx="1.5"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Da un altro giorno</button>
+        <div id="food-shortcuts" class="flex flex-wrap gap-2">
+          <button id="quick-add-open" type="button" class="btn-soft flex min-h-11 flex-auto items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L3 8h4l-1 4.5L11 6H7z"/></svg>Solo calorie</button>
+          <button id="copy-day-open" type="button" class="btn-soft flex min-h-11 flex-auto items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="10" height="9" rx="1.5"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Da un altro giorno</button>
         </div>
         <div id="food-quick" class="hidden flex flex-col gap-3">
           <button id="food-repeat" type="button" class="btn-soft hidden h-11 text-sm"></button>

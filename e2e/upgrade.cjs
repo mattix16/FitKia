@@ -70,6 +70,13 @@ const layoutIssues = () => {
   for (const row of root.querySelectorAll('li, .card')) for (const el of row.querySelectorAll('button, input, a')) {
     if (row.offsetParent && el.offsetParent && el.getBoundingClientRect().right > row.getBoundingClientRect().right + 1 && !el.closest('.overflow-x-auto')) say('un comando esce dalla riga', row);
   }
+  // Con il testo normale l'etichetta di un pulsante sta su una riga (con il testo grande può andare a capo).
+  if (!document.documentElement.dataset.text) for (const el of root.querySelectorAll('.btn-soft, .btn-primary, .chip, .pill-add')) {
+    if (!el.offsetParent || el.closest('.sr-only')) continue;
+    const range = document.createRange(); range.selectNodeContents(el);
+    const tops = [...range.getClientRects()].filter(rect => rect.width > 1).map(rect => rect.top + rect.height / 2);
+    if (tops.length > 0 && Math.max(...tops) - Math.min(...tops) > parseFloat(getComputedStyle(el).fontSize)) say('etichetta su due righe', el);
+  }
   // Un campo, un pulsante o una barra di scelte con un suo fondo si stacca da quello che ha dietro: o il fondo è diverso, o c'è un bordo. I fondi semitrasparenti si sommano.
   const fill = el => { const [r, g, b, alpha = 1] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g).map(Number); return { rgb: [r, g, b], alpha }; };
   const over = (top, rgb) => rgb.map((n, i) => top.rgb[i] * top.alpha + n * (1 - top.alpha));
@@ -769,7 +776,13 @@ const scenarios = {
         await a.$(opener).first().click(); await a.page.waitForTimeout(60); await look(opener); await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(60);
       }
       await a.$('#plan-tomorrow').click(); await a.page.waitForTimeout(60); await look('domani'); await a.$('#day-banner-back').click();
-      await a.$('#add-food-button').click(); await a.page.waitForTimeout(150); await look('aggiungi'); await a.page.keyboard.press('Escape');
+      // Il foglio degli alimenti: elenco, ricerca, porzione, «Solo calorie», copia da un altro giorno, un pasto già registrato.
+      await a.$('#add-food-button').click(); await a.page.waitForTimeout(150); await look('aggiungi');
+      for (const query of ['pasta al forno', 'zzzz', 'yogurt greco']) { await a.$('#food-search').fill(query); await a.page.clock.runFor(600); await a.page.waitForTimeout(150); await look(`ricerca «${query}»`); }
+      await a.$('#food-results [data-food-id]').first().click(); await a.page.waitForTimeout(80); await look('porzione'); await a.$('#food-picker-close').click(); await a.$('#food-search').fill('');
+      for (const opener of ['#quick-add-open', '#copy-day-open']) { await a.$(opener).click(); await a.page.waitForTimeout(80); await look(opener); await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80); }
+      while (await a.isOpen('#food-dialog')) { await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80); }
+      await a.$('[data-meal-id=breakfast]').click(); await a.page.waitForTimeout(100); await look('pasto'); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
       for (const kind of ['recipe', 'edit-favorite', 'custom']) { await a.go('#recipes'); await a.$(`[data-library-edit="${kind}"]`).first().click(); await a.page.waitForTimeout(150); await look(`modifica ${kind}`); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape'); }
       ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: tutto al suo posto`, found.length === 0, [...new Set(found)].join(' | '));
       // Le cifre accanto all'anello: «kcal» sta a fianco di tutte e tre o sotto tutte e tre (solo con il testo più grande su uno schermo stretto), mai una sì e una no.
