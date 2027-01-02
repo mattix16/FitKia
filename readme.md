@@ -1,9 +1,15 @@
 # Fitkia
 
-> Diario alimentare e monitoraggio delle calorie, **mobile-first** e **offline-first**.
-> Versione **1.0.0** (7 dicembre 2026) · novità in [CHANGELOG.md](CHANGELOG.md)
+> Diario alimentare e conteggio delle calorie, **mobile-first** e **offline-first**.
+> Versione **2.0.0** (2 gennaio 2027) · novità in [CHANGELOG.md](CHANGELOG.md)
 
-Un'app gratuita che si differenzia dalle altre tenendo **tutti i dati in locale**, sul dispositivo.
+Un'app gratuita, senza account e senza pubblicità, che tiene **tutti i dati sul tuo dispositivo** e funziona senza rete.
+
+<p>
+  <img src="docs/immagini/home-chiaro.png" width="240" alt="La Home con il tema chiaro: l'anello delle calorie, i pallini della settimana e i macro">
+  <img src="docs/immagini/home-scuro.png" width="240" alt="La stessa Home con il tema scuro">
+  <img src="docs/immagini/serie.png" width="240" alt="Il foglio della serie: la fiamma Zaffiro dei 30 giorni, le tappe dei colori e il calendario delle ultime quattro settimane">
+</p>
 
 ## Indice
 
@@ -29,22 +35,22 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Calcolo del fabbisogno (BMR Mifflin-St Jeor, TDEE, obiettivo perdere/mantenere/aumentare)
 - ✅ Dashboard: anello calorie (obiettivo / consumate / rimanenti) e macro (proteine, carboidrati, grassi)
 - ✅ Diario pasti: colazione, pranzo, cena, snack
-- ✅ Ricerca alimenti nel dizionario locale (oltre 500 voci, senza l'acqua semplice: 0 kcal e già contata nella scheda Acqua; piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori, snack di marca) con calcolo dinamico per grammatura
+- ✅ Ricerca alimenti nel dizionario locale (oltre 1.000 voci, senza l'acqua semplice: 0 kcal e già contata nella scheda Acqua; piatti italiani, formaggi, salumi, pesce, dolci, bevande, integratori, snack di marca) con calcolo dinamico per grammatura
 - ✅ Latte, yogurt, tonno, pasta, riso, pollo e pane sono una riga sola: il tipo (scremato, di soia, crudo, cotto, integrale...) si sceglie con un tocco, e l'app propone quello che usi di più
 - ✅ Aggiunta in un tocco: a ricerca vuota trovi i tuoi recenti; ogni riga mostra la porzione proposta (quella dell'ultima volta, o la porzione tipica) con le sue kcal, e il «+» la aggiunge subito, con «Annulla»
 - ✅ Foglio alimenti più corto: gli alimenti già aggiunti e «Salva come preferito» stanno dietro la barra in fondo («Pranzo · 2 alimenti · 447 kcal»), e «Crea un alimento tuo» compare solo quando cerchi
 - ✅ Più cibi nostrani (ossobuco, pizzoccheri, ricciarelli, caciocavallo...) e snack di marca (Twix, Kinder, Pan di Stelle, Pringles...): i tester non li trovavano. I valori delle marche sono verificati su Open Food Facts
-- ✅ Dizionario grande: circa 75.500 prodotti venduti in Italia (da Open Food Facts, licenza ODbL) cercabili senza rete in pochi millisecondi, con la marca e la porzione scritta sulla confezione; i risultati vengono a pagine («Mostra altri») e dopo i tuoi alimenti e quelli curati. Si rigenera con `npm run build:dictionary`, con controlli automatici sui valori e sui nomi
+- ✅ Dizionario grande: circa 75.000 prodotti venduti in Italia (da Open Food Facts, licenza ODbL) cercabili senza rete in pochi millisecondi, con la marca e la porzione scritta sulla confezione; i risultati vengono a pagine («Mostra altri») e dopo i tuoi alimenti e quelli curati. Si rigenera con `npm run build:dictionary`, con controlli automatici sui valori e sui nomi
 - ✅ Ricerca più capace: i refusi si correggono («pomodorri» → «Forse cercavi «pomodori»?», con il tasto per cercare invece ciò che hai scritto; «Mulino» e le altre marche vere non si toccano), le frasi naturali funzionano («una mela», «100g di pasta», «2 uova» propongono 100 g e 120 g) e quando una voce si trova da un sinonimo la riga lo dice («Crema di nocciole e cacao · Nutella»). Nuovi sinonimi (rughetta, chiara d'uovo, carne trita, french fries, granoturco, pasta fredda, the) e il Big Mac; «supplì» non è più un arancino
 - ✅ Foglio alimenti senza vicoli ciechi: «indietro» (Esc, tasto Indietro di Android e del browser) scarta prima l'alimento scelto, poi svuota la ricerca, poi chiude il foglio, e l'alimento scelto ha una ✕; il «+» di una riga aggiunge subito la porzione proposta (con «Annulla»), toccare la riga apre il dettaglio: sono due pulsanti separati
 - ✅ Foglio alimenti rifinito: Invio nei grammi aggiunge l'alimento; toccando la ricerca dopo un «+» il testo si seleziona (scrivere lo sostituisce); un alimento tuo appena creato si apre pronto da aggiungere, con un messaggio e «Annulla»; righe più basse (più risultati per schermata); decimali sempre con la virgola e «Prot. / Carb. / Gras.» al posto delle sigle P, C e G
-- ✅ Giorni passati senza sorprese: con un giorno passato aperto, acqua, integratori e peso della scheda Progressi scrivono su quel giorno (prima finivano su oggi), con la striscia «Stai modificando…» e «Torna a oggi» anche lì e il giorno nei titoli delle schede; il peso del profilo segue sempre la pesata più recente, quindi correggere un giorno vecchio non sposta i tuoi obiettivi. Le barre dei macro diventano rosse oltre l'obiettivo (come l'anello), la striscia dei sette giorni dice «Lu Ma Me Gi Ve Sa Do» e il riepilogo del backup non scrive più «1 pesi»
+- ✅ Giorni passati senza sorprese: con un giorno passato aperto, acqua, integratori e peso della scheda Progressi scrivono su quel giorno (prima finivano su oggi), con la striscia «Stai modificando…» e «Torna a oggi» anche lì e il giorno nei titoli delle schede; il peso del profilo segue sempre la pesata più recente, quindi correggere un giorno vecchio non sposta i tuoi obiettivi. Le barre dei macro cambiano colore oltre l'obiettivo (come l'anello), i pallini della settimana dicono com'è andato ogni giorno e il riepilogo del backup non scrive più «1 pesi»
 - ✅ Codice a barre scritto o incollato nella ricerca (anche a gruppi, «8000 5003 10427», o un UPC-A di 12 cifre): si trova il prodotto nel dizionario grande e si aggiunge con il «+»; se non c'è, la riga lo dice (cifra di controllo sbagliata = «Il codice non è valido», altrimenti «Nessun prodotto con questo codice») e sotto resta l'alimento tuo da creare
 - ✅ Codice a barre con la fotocamera (solo app Android): il pulsante accanto alla ricerca accende la fotocamera, il codice letto finisce nella ricerca e segue la stessa strada di uno scritto. Funziona senza rete (il modello di ML Kit è dentro l'app); EAN-13, EAN-8, UPC-A e UPC-E (disteso nel suo UPC-A). Nel browser e nella PWA il pulsante non c'è
 - ✅ Primo avvio più curato: dopo «Inizia» la Home si apre in cima (e ogni scheda si apre dall'alto), il peso scritto nell'onboarding diventa la prima pesata (grafico e scheda «Peso» non restano vuoti), e l'errore di un campo sparisce appena il campo è giusto («Scegli il sesso» invece di «Seleziona un sesso valido»)
 - ✅ Porzione tipica: i prodotti di marca senza porzione scritta sulla confezione (l'83% del dizionario grande) non propongono più 100 g. Per le famiglie che si riconoscono dal nome e dalle kcal (pasta e riso 80 g, biscotti e fette biscottate 30 g, yogurt 125 g, latte 200 g, formaggi 50 g, olio 10 g...) il «+» aggiunge la porzione tipica, scritta come le altre («1 porzione · 80 g»: dall'8/12/2026 tutte le porzioni senza un nome proprio si chiamano così); una porzione dichiarata assurda («200 g» di pasta secca, il vasetto di pesto) si sostituisce. Per il resto resta 100 g. Le regole sono in `src/data/portions.js`
 - ✅ Elenco snello: una ricerca larga («yogurt») mostra 12 prodotti veri, non un muro di righe uguali, e le marche in fila come chip, ognuno con il suo numero di prodotti: un tocco e vedi solo quella marca, un altro tocco e torni a tutte. Il dizionario è ripulito dai doppioni quasi identici, dai nomi in francese o tedesco e dalle marche finte («Yogurt», «Bio»)
-- ✅ Fibre, grassi saturi, sale e zuccheri (schema dei dati 3): oltre alle kcal e ai tre macro, un alimento, una voce del diario e un «alimento tuo» possono avere questi quattro valori, **facoltativi** («non lo so» non è «0»). Si scrivono nel modulo «alimento tuo» (sezione «Altri valori», vuoti se sull'etichetta non ci sono), compaiono sotto l'anteprima del foglio alimenti (solo quelli noti) e in Home in una riga chiusa «Dettagli» sotto i macro, che somma il giorno e dice quanti alimenti hanno il dato («Fibre 14 g · 6 alimenti su 9»; «—» se nessuno lo riporta). Niente avvisi rossi e nessun obiettivo, neanche per gli zuccheri. I vecchi dati e i vecchi backup (v1 e v2) si leggono come prima e mostrano «—». Il dizionario grande e quello curato sono pronti a riceverli (vedi «Modello dei dati»)
+- ✅ Fibre, grassi saturi, sale e zuccheri (schema dei dati 3): oltre alle kcal e ai tre macro, un alimento, una voce del diario e un «alimento tuo» possono avere questi quattro valori, **facoltativi** («non lo so» non è «0»). Si scrivono nel modulo «alimento tuo» (sezione «Altri valori», vuoti se sull'etichetta non ci sono), compaiono sotto l'anteprima del foglio alimenti (solo quelli noti) e in Home in una riga chiusa «Dettagli» sotto i macro, che somma il giorno e dice quanti alimenti hanno il dato («Fibre 14 g · 6 su 9 alimenti»; «—» se nessuno lo riporta). Niente avvisi rossi (gli obiettivi di questi quattro valori sono arrivati con la 1.1, e si possono spegnere). I vecchi dati e i vecchi backup (v1 e v2) si leggono come prima e mostrano «—». Il dizionario grande e quello curato sono pronti a riceverli (vedi «Modello dei dati»)
 - ✅ Ricette: un piatto con più ingredienti (pasta e olio) si salva tra i tuoi alimenti dal pulsante «Ricetta» in alto nel foglio alimenti. Scegli gli ingredienti con la ricerca di sempre, scrivi i grammi di ognuno e il **peso totale dopo la cottura** (obbligatorio: la pasta cotta pesa più della cruda): i valori per 100 g si calcolano su quel peso (80 g di pasta + 10 g di olio = 220 g di piatto → 168 kcal per 100 g) e, se dichiari le porzioni, trovi «1 porzione» già pronta. La ricetta si trova in ricerca e nei Recenti, finisce nel backup e si aggiunge a un pasto come ogni alimento: nel diario resta una voce normale, quindi correggerla dopo non cambia i giorni passati. «Modifica ricetta» la riapre (con «Annulla»); una ricetta lasciata a metà si riprende da «Riprendi ricetta». Fibre, grassi saturi, sale e zuccheri della ricetta si salvano solo se li conoscono tutti gli ingredienti, e il riepilogo dice quali no
 - ✅ Water tracker
 - ✅ Weight log con storico
@@ -54,15 +60,15 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 **Dopo l'MVP**
 - ✅ To-do giornaliera integratori (es. creatina)
 - ✅ Backup e ripristino dei dati in JSON validato, pasti preferiti e "copia da ieri"
-- ✅ Affidabilità dei dati locali: migrazioni dello schema (`migrate()` in `storage.js`), avviso persistente se il salvataggio fallisce, promemoria del backup (mai fatto / oltre 14 giorni), richiesta di archiviazione persistente e suggerimento "Aggiungi alla Home" su Safari/iOS
-- ✅ Progressi (ex "Diario", la rotta resta `#diary`): ultimi 7 giorni con medie e giorni in target, registrazione e correzione dei giorni passati, grafico del peso con periodo 30g / 90g / Tutto
+- ✅ Affidabilità dei dati locali: migrazioni dello schema (`migrate()` in `storage.js`), avviso persistente se il salvataggio fallisce, promemoria discreto del backup (mai fatto, oltre 30 giorni, o a un traguardo della serie: si rimanda con un tocco), richiesta di archiviazione persistente e suggerimento "Aggiungi alla Home" su Safari/iOS
+- ✅ Diario (`#diary`): cosa hai mangiato giorno per giorno, e un tocco apre quel giorno per correggerlo. Progressi (`#progress`): statistiche, grafico del peso con periodo 30g / 90g / Tutto, misure e foto
 - ✅ Peso obiettivo e ritmo settimanale (0,25 / 0,5 / 0,75 kg) che determina le calorie, con linea nel grafico e data stimata di arrivo
 - ✅ Pacchetto Android (Capacitor): progetto pronto in `android/`, backup con il menu "Condividi", tasto indietro e icone; resta da provarlo su un telefono
 - ✅ Note del giorno: in Home, sotto i pasti, l'umore (5 faccine, dal «Pessimo» all'«Ottimo») e una nota libera per il giorno mostrato, salvate da sole mentre scrivi. Finiscono nel backup (chiave `journal`; un backup di prima si importa con le note vuote)
 - ✅ Esporta il diario per il nutrizionista (Impostazioni): periodo 7 / 30 / 90 giorni o tutto, in **PDF** (riepilogo giorno per giorno con la media, poi pasti, alimenti, acqua, peso, umore e note) o **CSV** per Excel (`;`, virgola decimale, una riga per alimento e una per il totale del giorno). Tutto generato sul telefono, senza rete: il PDF lo scrive `src/pdf.js`, senza librerie. Nel browser si scarica, nell'app Android si condivide
 - ✅ Pasti salvati e alimenti tuoi più completi: un pasto preferito si rinomina, si correggono i grammi, si tolgono alimenti o si sostituisce con il pasto di adesso; i preferiti si trovano anche cercando per nome. Un alimento tuo si modifica, si elimina con «Annulla», ha una porzione propria e un codice a barre facoltativo; da un prodotto del dizionario «Copia e correggi» ne crea uno tuo. Fino a 200 alimenti tuoi
-- ✅ Foto dell'etichetta negli alimenti tuoi: «Scatta una foto» (fotocamera) o «Scegli dalla galleria» nel modulo; la foto si riduce a un JPEG leggero (lato massimo 1000 px), resta sul telefono in una chiave a parte (`fitkia:v1:labels`, al massimo 30 foto e 2,5 MB) e si rivede con «Modifica». Entra nel backup
-- ✅ Statistiche della settimana e del mese (Progressi): medie di kcal e macro dei giorni completi, giorni in target e peso, con il confronto con il periodo prima e le frecce per tornare indietro. Obiettivi dei nutrienti attivi di default con valori di riferimento (fibre ≥ 25 g, sale ≤ 5 g, grassi saturi < 10% e zuccheri < 15% delle kcal), modificabili o spenti in Impostazioni; la Home dice quando un limite è vicino
+- ✅ Foto dell'etichetta negli alimenti tuoi: «Scatta una foto» (fotocamera) o «Scegli dalla galleria» nel modulo; la foto si riduce a un JPEG leggero (lato massimo 1000 px), resta sul telefono, in IndexedDB (al massimo 30 foto e 2,5 MB), e si rivede con «Modifica». Entra nel backup
+- ✅ Statistiche della settimana e del mese (Progressi): medie di kcal e macro dei giorni registrati (oggi escluso), giorni in target e peso, con il confronto con il periodo prima e le frecce per tornare indietro. Obiettivi dei nutrienti attivi di default con valori di riferimento (fibre ≥ 25 g, sale ≤ 5 g, grassi saturi < 10% e zuccheri < 15% delle kcal), modificabili o spenti in Impostazioni; la Home dice quando un limite è vicino
 - ✅ Aspetto e accessibilità (Impostazioni › Aspetto): tema Automatico / Chiaro / Scuro, testo Normale / Grande / Molto grande (le misure del testo sono in rem) e contrasto Normale / Alto (≥ 7:1, bordi visibili). Sono preferenze del dispositivo (`meta.appearance`), fuori dal backup; `test/appearance.test.js` calcola i contrasti WCAG dai colori di `input.css`
 
 **Versione 1.2**
@@ -73,13 +79,16 @@ Legenda: ✅ fatto · 🚧 in corso · ⬜ da fare
 - ✅ Foto dei progressi in IndexedDB, fuori dal backup e con esportazione propria (`progressPhotos.js`)
 - ✅ Nutri-Score testuale (`nutriScore.js`): il voto di Open Food Facts su 49.848 prodotti di marca (66,5% del dizionario, formato `v3`, esportazione del 22/12/2026)
 
-<Todo assignee="Mattia">
-  Riordina le voci in base alle tue priorità e sposta in "Dopo l'MVP" ciò che non serve alla prima versione. Un MVP è la versione più piccola che sia *davvero utile a te*.
-</Todo>
-
-<Todo assignee="Mattia">
-  Aggiungi uno screenshot della dashboard (`docs/dashboard.png`). Puoi usare standard img tag o next/image se usi Next.js!
-</Todo>
+**Versione 2.0**
+- ✅ Palette «Comfort», chiara e scura: superfici a strati, mai bianco puro su nero, e tre stati senza allarmi (in salita blu, in target salvia, oltre terracotta) sempre accompagnati da un segno. I colori stanno solo in `input.css`; `test/contrast.test.js` ne misura i contrasti in ogni tema
+- ✅ La fiamma della serie cambia colore a 1, 3, 7, 14, 30, 60 e 100 giorni (`STREAK_TIERS` in `config.js`, disegno in `ui/streakVisual.js`). Nel foglio: il prossimo colore, le tappe e un calendario a colori. Il badge si può nascondere
+- ✅ Ripristino con anteprima: si vede che cosa contiene il file accanto a quello che c'è ora, poi «Unisci» o «Sostituisci» (`mergeBackup.js`, `ui/restore.js`)
+- ✅ PDF per il nutrizionista da leggere in 30 secondi: i numeri che contano in cima, poi i giorni (`exportSummary.js`, `pdf.js`). Nel CSV un testo che somiglia a una formula resta testo
+- ✅ «Segnala errore su questo alimento»: prepara un testo da copiare e incollare, non invia nulla (`foodReport.js`)
+- ✅ Ricerca con «Già usati» in cima; quando il nome non lo chiarisce, la riga dice se il peso è a crudo o da cotto (`data/foodState.js`)
+- ✅ Fabbisogno adattivo solo sui giorni completi (almeno il 60% del metabolismo basale), e un valore che manca non conta mai come zero
+- ✅ Attività: si tocca tutta la riga, «Cambia» apre un foglio rapido. «Com'è andata oggi?» tiene insieme umore, nota e riepilogo del giorno
+- ✅ Una versione nuova si propone in Home e si installa quando lo decidi tu (`ui/appUpdate.js`)
 
 ## Stack tecnologico
 
@@ -123,32 +132,32 @@ fitkia/
 ├── sw.js
 ├── capacitor.config.json    # app Android: nome, id e cartella web (www/)
 ├── src/
-│   ├── config.js        # costanti, limiti, unità
-│   ├── nutrition.js     # logica pura: BMR, target, anello, macro, grafico peso
-│   ├── habits.js        # logica pura: acqua, peso, integratori
-│   ├── log.js           # logica pura: diario dei pasti
-│   ├── recipes.js       # logica pura: ricette (somma degli ingredienti, valori per 100 g sul peso dopo la cottura, porzioni)
-│   ├── backup.js        # logica pura: export/import JSON
-│   ├── meta.js          # logica pura: promemoria del dispositivo (ultimo backup, suggerimenti, periodo del grafico, aspetto)
-│   ├── journal.js       # logica pura: note e umore del giorno
-│   ├── export.js        # logica pura: diario per il nutrizionista in CSV e PDF
-│   ├── pdf.js           # logica pura: piccolo generatore di PDF (testo e tabelle, font Helvetica, nessuna libreria)
-│   ├── keyboard.js      # logica pura: riconosce la tastiera del telefono aperta (la barra in basso si ritira)
-│   ├── styles/input.css # sorgente degli stili: Tailwind lo compila in app.css
-│   ├── validation.js    # logica pura: form grezzo -> dati tipizzati
-│   ├── storage.js       # unico file che tocca localStorage
-│   ├── idb.js           # unico file che tocca IndexedDB (foto delle etichette e dei progressi)
-│   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione di backup e diario esportato, tasto indietro, lettura del codice a barre, notifiche locali
+│   ├── main.js          # bootstrap: l'unico che collega le parti
+│   ├── config.js        # costanti, limiti, fasce della serie
 │   ├── store.js         # stato + pub/sub
-│   ├── main.js          # bootstrap
-│   ├── data/            # i dizionari: foods.js (curato, 563 voci), foods-it.tsv (circa 75.500 prodotti di Open Food Facts, GENERATO e poi ripulito a mano), la loro ricerca e il Worker
-│   └── ui/              # DOM: onboarding, dashboard, diario, impostazioni, nav, ...
+│   ├── storage.js       # unico file che tocca localStorage (con le migrazioni)
+│   ├── idb.js           # unico file che tocca IndexedDB (foto delle etichette e dei progressi)
+│   ├── native.js        # unico file che parla con Capacitor (app Android): condivisione, tasto indietro, codice a barre, notifiche locali
+│   │                    # --- da qui, logica pura ---
+│   ├── nutrition.js     # BMR, target, grafico del peso · targets.js (kcal a mano) · macroGoals.js · nutrientGoals.js · targetBand.js (soglie 85-105%) · adaptiveTdee.js · nutriScore.js
+│   ├── log.js           # diario dei pasti e somme con la copertura · plans.js (domani) · habits.js (acqua, peso, integratori) · journal.js · measures.js · exercise.js
+│   ├── streak.js        # la serie e i Recuperi, ricalcolati ogni volta dal diario · daySummary.js («Bene / Da migliorare») · stats.js · diaryDays.js
+│   ├── recipes.js       # ricette · customFood.js (alimenti tuoi) · library.js (pagina Ricette) · foodReport.js («Segnala errore») · scanSeries.js (codici in serie)
+│   ├── validation.js    # form e backup: dati grezzi -> dati tipizzati · profile.js · numbers.js (leggere e scrivere i numeri) · units.js (g o ml) · id.js
+│   ├── backup.js        # esportazione JSON · mergeBackup.js (anteprima e «Unisci») · autoBackup.js · export.js, exportSummary.js, pdf.js (CSV e PDF, senza librerie)
+│   ├── photoStore.js    # foto delle etichette: da localStorage a IndexedDB · labelPhoto.js · progressPhotos.js
+│   ├── meta.js          # promemoria del dispositivo, aspetto · reminders.js (notifiche) · router.js (pagine e «indietro») · keyboard.js (tastiera aperta)
+│   ├── styles/input.css # sorgente degli stili: Tailwind lo compila in app.css
+│   ├── data/            # i dizionari: foods.js e dishes*.js (curati, oltre 1.000 voci), foods-it.tsv (circa 75.000 prodotti di Open Food Facts, GENERATO e poi ripulito a mano), la loro ricerca e il Worker
+│   └── ui/              # DOM: una schermata o un foglio per file; sheetStack.js apre e chiude tutte le finestre, streakVisual.js disegna la fiamma
 ├── scripts/             # build-www.mjs (cartella www/ per Capacitor), make-icons.mjs (icone launcher Android), build-dictionary.mjs (rigenera data/foods-it.tsv)
 ├── assets/              # icone della PWA (icon-192, icon-512 "any maskable", apple-touch-icon, favicon)
 ├── design/              # icon-1024.png: l'icona alla massima risoluzione, da cui make-icons.mjs ricava quelle Android
 ├── android/             # progetto Android (si apre con Android Studio), creato da Capacitor
 ├── www/                 # GENERATA (npm run build:www): i file dell'app per Capacitor. Ignorata da git
-└── test/
+├── docs/                # immagini di questo file, piani e specifiche
+├── e2e/                 # prove nel browser (Playwright): browser.cjs il giro completo, upgrade.cjs uno scenario per funzione
+└── test/                # node --test; fixtures/app-1.x.0.json sono dati scritti dalle versioni 1.0, 1.1 e 1.2
 ```
 
 ### Regole di dipendenza
@@ -161,10 +170,9 @@ fitkia/
 - `data/foods.js`, `data/foodIndex.js` e `data/searchText.js` sono puri (niente DOM, niente storage): gli stessi moduli girano nei test, nell'app e nel Worker. `data/bigDictionary.js` parla con il Worker (`data/foodsWorker.js`) ma non tocca il DOM.
 - `ui/*` può importare `store`, `nutrition`, `validation`; **nessun altro modulo importa `ui/*`**.
 - Solo `main.js` collega le parti.
-
-<Todo assignee="Mattia">
-  Aggiungi una regola che ti sembra mancante e spiega perché.
-</Todo>
+- `numbers.js` è l'unico a creare formattatori di numeri: altrimenti ogni schermata scrive le migliaia a modo suo. Un test lo controlla.
+- Solo `ui/sheetStack.js` tocca la cronologia del browser per le finestre: `history.back()` è asincrono, e due moduli che lo chiamano si pestano i piedi.
+- Ciò che scrive l'utente (o arriva da un backup) entra nella pagina solo con `escapeHtml` o `textContent`.
 
 ## Modello dei dati
 
@@ -175,9 +183,23 @@ Unità fisse, scritte nei nomi: **kg**, **cm**, **kcal**, **g**.
 { name, age, weightKg, heightCm, sex: 'male' | 'female', activity, goal }
 ```
 
-<Todo assignee="Mattia">
-  Descrivi qui le altre entità: `FoodEntry` (cosa conservi di un alimento aggiunto: id, nome, grammi, kcal e macro "snapshot"?), `DayLog` (pasti di un giorno), `WeightEntry`, `WaterLog`. Chiediti per ognuna: qual è la chiave? quali campi sono derivati e non vanno salvati?
-</Todo>
+```js
+// FoodEntry: una voce del diario. È una fotografia: se l'alimento cambia, il giorno passato resta com'era
+{ id, foodId, name, grams, unit?: 'ml', kcal, protein, carbs, fat, fiberG?, satFatG?, saltG?, sugarsG?, quick?: true, missing?: ['fat'] }
+// DayLog: logs['2027-01-02'], quattro elenchi di FoodEntry. Chiave = data locale. I totali non si salvano: si ricalcolano
+{ breakfast: [], lunch: [], dinner: [], snack: [] }
+// Abitudini: acqua in ml per data, una pesata per data, integratori con le spunte del giorno
+{ water: { '2027-01-02': 1250 }, weight: [{ date, kg }], supplements: [{ id, name }], checks: { '2027-01-02': ['id'] } }
+// Una raccolta a testa: note e umore, attività, misure (una misura non presa non c'è), pasti di domani (fuori dal diario: nessun conto li vede)
+journal['2027-01-02']   = { note, mood: 1-5 }
+exercises['2027-01-02'] = [{ id, name, kcal, time?, note? }]
+measures                = [{ date, waist?, hips?, arm? }]
+plans['2027-01-03']     = { breakfast: [{ …FoodEntry, planned: true }], … }
+// Serie: solo ciò che dal diario non si ricava. Giorni di fila, record e colore della fiamma si calcolano
+streak = { freezes: ['2026-12-20'], ignitedOn: '2027-01-02', hidden: false }
+```
+
+Ogni raccolta sta in una chiave di `localStorage` (`STORAGE_KEYS`) dentro una busta `{ v, data }`; `v` è `SCHEMA_VERSION`, oggi 5. Le foto stanno in IndexedDB. `test/upgrade1x.test.js` apre dati scritti dalle versioni 1.0, 1.1 e 1.2 e controlla che non si perda nulla.
 
 ### Fibre, grassi saturi, sale e zuccheri (schema 3)
 
@@ -186,16 +208,16 @@ Oltre alle kcal e ai tre macro, un alimento (`per100g`), una voce del diario (`F
 - **Assente = sconosciuto, mai zero.** Una chiave mancante vuol dire «nessun dato»; `0` è un dato (l'olio ha 0 g di fibre). Il codice non scrive mai `null` e non inventa mai uno zero: `pickExtended()` (`nutrition.js`) restituisce solo i valori noti e validi, e un campo lasciato vuoto nel modulo «alimento tuo» non ha chiave.
 - **Una voce del diario è uno snapshot**: i valori si scalano sui grammi (`scaleEntry`) e si copiano nella voce, come kcal e macro; cambiare l'alimento dopo non cambia i giorni passati.
 - **Sale e sodio**: il sale è `(sodio in mg / 1000) × 2,5` (`saltGFromSodiumMg`, `nutrition.js`). Un'etichetta che dà il sodio si converte, una che dà il sale si usa com'è; un sodio mancante o impossibile resta sconosciuto.
-- **Il giorno, con la copertura**: `sumExtended` / `dayExtendedTotals` / `mealExtendedTotals` (`log.js`) danno per ogni valore `{ value, knownCount, totalCount }`: la somma dei soli alimenti che lo riportano e quanti sono su quanti. La Home la scrive «Fibre 14 g · 6 alimenti su 9» (la copertura compare solo se è parziale) e «—» se nessuno lo riporta (`knownCount === 0`): mai «0 g» per un dato che non c'è, mai rosso, nessun obiettivo.
+- **Il giorno, con la copertura**: `sumExtended` / `dayExtendedTotals` / `mealExtendedTotals` (`log.js`) danno per ogni valore `{ value, knownCount, totalCount }`: la somma dei soli alimenti che lo riportano e quanti sono su quanti. La Home la scrive «Fibre 14 g · 6 su 9 alimenti» (la copertura compare solo se è parziale) e «—» se nessuno lo riporta (`knownCount === 0`): mai «0 g» per un dato che non c'è. Con una copertura parziale il riepilogo del giorno non fa complimenti.
 - **Coerenza** (`isPlausibleFood`, `extendedMismatches`, `nutrition.js`): ogni valore sta tra 0 e 100 g per 100 g; con le fibre proteine + carboidrati + grassi + fibre non superano 100 g; i grassi saturi non superano i grassi; gli zuccheri non superano i carboidrati. Nel modulo «alimento tuo» l'errore compare sul campo giusto (e apre da solo «Altri valori»); nel dizionario e nei dati letti un valore che non torna si scarta da solo, senza buttare l'alimento.
 - **Backup**: `validation.js` accetta e conserva i quattro valori di voci, preferiti e alimenti tuoi e scarta quelli rovinati; un backup vecchio (senza) si ripristina com'è.
-- **Versione**: `SCHEMA_VERSION = 3`. Il passo 2 → 3 (`MIGRATIONS[2]` in `storage.js`) non cambia nulla, perché i campi sono opzionali: i dati e i backup v1 e v2 si leggono come prima (con «—» nei dettagli) e una versione più vecchia dell'app non butta i dati v3. `migrate()` è deterministica e a ogni passo ha un test.
+- **Versione**: sono arrivati con lo schema 3. Il passo 2 → 3 (`MIGRATIONS[2]` in `storage.js`) non cambia nulla, perché i campi sono opzionali: i dati e i backup v1 e v2 si leggono come prima (con «—» nei dettagli) e una versione più vecchia dell'app non butta i dati v3. `migrate()` è deterministica e a ogni passo ha un test.
 - **Il dizionario curato** (`data/foods.js`): una voce può avere questi valori in `per100g`; si compilano a poco a poco, cominciando dagli alimenti base (tabelle CREA). Nessuno è stato inventato: finché una voce non ha una fonte verificata resta senza, e la schermata scrive «—». `test/foods.test.js` controlla che quelli scritti siano coerenti.
 - **Il dizionario grande** (`foods-it.tsv`): il formato `#fitkia-foods v2` ha in più, dopo i flag, fibre, grassi saturi, sale e zuccheri per 100 g (vuoto = sconosciuto); il generatore scrive la `v2` solo se almeno una riga ha un valore noto. Dal 9/12/2026 il file consegnato è `v2`, arricchito dall'esportazione di Open Food Facts dell'8/12 (vedi «Arricchirlo» sotto): zuccheri 98,2%, grassi saturi 98,7%, sale 87,6%, fibre 48,7% delle righe; `test/foods-it-data.test.js` misura la copertura e la confronta con `foods-it.meta.json` (sezione `extended`). `data/foodIndex.js` legge entrambi i formati.
 
 ### Ricette
 
-Una ricetta è un **alimento tuo** (`custom: true`) con due campi facoltativi in più, `portions` e `recipe`. Non c'è uno schema nuovo: i dati e i backup di prima si leggono uguali (`SCHEMA_VERSION` resta 3).
+Una ricetta è un **alimento tuo** (`custom: true`) con due campi facoltativi in più, `portions` e `recipe`. Non c'è uno schema nuovo: i dati e i backup di prima si leggono uguali.
 
 ```js
 // Un alimento tuo che è una ricetta
@@ -230,14 +252,14 @@ Serve [Node.js](https://nodejs.org) LTS (consigliato installarlo con `fnm`). La 
 npm install          # scarica Tailwind nella cartella node_modules/ (non si committa)
 npm run dev          # genera app.css e serve la cartella su http://localhost:3000 (i moduli ES non funzionano da file://)
 npm test             # esegue i test della logica pura
-npm run e2e          # prova end-to-end nel browser (Playwright, Chromium): onboarding, diario, foto, note, statistiche, esportazioni, backup
+npm run e2e          # prove nel browser (Playwright, Chromium). Uno scenario solo: node e2e/upgrade.cjs serie
 npm run build:css    # rigenera app.css (vedi sotto)
 npm run watch:css    # come build:css, ma resta in ascolto e rigenera a ogni modifica
 ```
 
 ### Il dizionario grande: `src/data/foods-it.tsv` si genera, non si scrive
 
-Circa 75.500 prodotti venduti in Italia (la pipeline ne tiene fino a 100.000; poi una pulizia a mano ne ha tolti altri: vedi sotto), estratti dall'esportazione di [Open Food Facts](https://world.openfoodfacts.org/data) (dati © contributori di Open Food Facts, licenza ODbL: l'estratto è offerto con la stessa licenza, vedi `src/data/LICENSE-OFF.md`). Una riga per prodotto, già in ordine di rilevanza in Italia; il rapporto dei controlli sta in `foods-it.meta.json`.
+Circa 75.000 prodotti venduti in Italia (la pipeline ne tiene fino a 100.000; poi una pulizia a mano ne ha tolti altri: vedi sotto), estratti dall'esportazione di [Open Food Facts](https://world.openfoodfacts.org/data) (dati © contributori di Open Food Facts, licenza ODbL: l'estratto è offerto con la stessa licenza, vedi `src/data/LICENSE-OFF.md`). Una riga per prodotto, già in ordine di rilevanza in Italia; il rapporto dei controlli sta in `foods-it.meta.json`.
 
 - **Rigenerarlo**: scarica `en.openfoodfacts.org.products.csv.gz` (circa 1,5 GB, si aggiorna ogni notte) in una cartella FUORI dal progetto e lancia `npm run build:dictionary -- <percorso> --export-date AAAA-MM-GG`. Si legge in streaming (non si decomprime), serve circa un minuto e mezzo e 300 MB di memoria; lo script stampa quanti prodotti scarta e perché.
 - **Fibre, grassi saturi, sale e zuccheri** (schema 3): dall'esportazione la pipeline legge `fiber_100g`, `saturated-fat_100g`, `sugars_100g` e il sale da `salt_100g` o, se manca, da `sodium_100g` × 2,5 (le colonne del sale sono facoltative: un'esportazione senza produce comunque un dizionario valido). Un valore vuoto, illeggibile o fuori scala (0-100 g) resta sconosciuto, mai zero. **Attenzione**: rigenerare dall'esportazione rifà il dizionario da capo e perde la pulizia a mano qui sotto; il file consegnato ha questi valori grazie all'arricchimento (vedi «Arricchirlo senza rigenerarlo»), non a una rigenerazione.
@@ -271,14 +293,21 @@ Il CSS dell'app non gira più nel browser: **Tailwind lo compila prima**, e l'ap
 
 ## PWA e offline
 
-- App shell in precache (HTML, CSS, JS, icone, font self-hosted), cache con nome versionato.
+- App shell in precache (HTML, CSS, JS, icone; i font sono quelli di sistema), cache con il nome della versione: `VERSION` in `sw.js` è la versione di `package.json` (un test lo controlla), con un suffisso `-2`, `-3` per una correzione che esce senza cambiarla.
 - Asset statici: cache-first. Nessuna API esterna: tutto funziona senza rete.
 - Il dizionario grande (circa 6 MB) si scarica a parte, «al meglio» (`OPTIONAL` in `sw.js`): se la rete cade durante l'installazione l'app si installa lo stesso e lo salva la prima volta che serve.
-- Pulizia delle vecchie cache in `activate`; avviso "nuova versione disponibile" invece di aggiornare di colpo.
+- Una versione nuova si scarica in background e aspetta: in Home compare «È pronta una versione nuova» con «Aggiorna ora», altrimenti arriva alla prossima apertura. Le cache vecchie si tolgono in `activate`.
 
-<Todo assignee="Mattia">
-  Aggiungi una sezione "Come testare l'offline" (DevTools → Application → Service Workers → Offline).
-</Todo>
+### Come provare l'offline
+
+Su `localhost` il service worker è spento di proposito (nasconderebbe le modifiche), quindi serve un indirizzo diverso:
+
+1. `npm run build:css`, poi `npx serve . -l 3000` e apri `http://fitkia.localhost:3000` in Chrome: è un contesto sicuro come `localhost`, ma lì il service worker si registra.
+2. DevTools › Application › Service Workers: aspetta «activated and is running». In Cache Storage c'è `fitkia-2.0.0`.
+3. Spunta **Offline** (stessa scheda) e ricarica: l'app si apre, si cerca un alimento, si registra un pasto.
+4. Per l'aggiornamento: togli Offline, cambia `VERSION` in `sw.js` (es. `2.0.0-2`) e ricarica: in Home compare «È pronta una versione nuova».
+
+`node e2e/upgrade.cjs versione` fa da solo lo stesso giro con un server finto.
 
 ## Android (Capacitor)
 
@@ -306,7 +335,7 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 - `src/native.js` è l'unico punto di contatto con Android. Non c'è un bundler: i plugin (`Share`, `Filesystem`, `App`, `BarcodeScanner`) non si importano, li inietta il ponte di Capacitor in `window.Capacitor.Plugins`.
   - **Backup**: la WebView non scarica file, quindi nell'app il backup si scrive nella cache e si apre il menu **Condividi** di Android (Drive, e-mail, Telegram...). Se l'utente chiude il menu senza scegliere, la data dell'ultimo backup non cambia.
   - **Codice a barre** (`@capacitor-mlkit/barcode-scanning`, `scanBarcode` in `native.js`): `startScan` usa il modello di ML Kit incluso nell'APK (qualche MB in più), quindi legge senza rete e senza Google Play; non si usa `scan()`, che scarica un modulo da Google Play. La fotocamera è disegnata DIETRO la WebView: mentre è accesa `html.scanning` (in `input.css`) rende trasparente la pagina e lascia visibile solo `#scan-dialog` (riquadro e «Annulla»). Una `<dialog>` modale non eredita la visibilità dal `body` (Chrome le dà `visibility: visible`): per questo la regola nomina anche `dialog:modal`. Il permesso `CAMERA` si chiede al primo tocco; «indietro» o «Annulla» spengono la fotocamera.
-  - **Tasto indietro**: chiude la finestra aperta; poi torna a oggi o alla Home; dalla Home di oggi esce dall'app (logica pura in `router.js`, `backAction`). Nel foglio alimenti «indietro» (Esc, il tasto di Android, quello del browser) è una scaletta (`foodSheetBack`): scarta l'alimento scelto (si torna all'elenco, la ricerca resta), poi svuota la ricerca, poi chiude il foglio; nel browser il tasto Indietro passa da una voce di cronologia messa all'apertura (`ui/backGuard.js`, `history.pushState` + `popstate`). L'alimento scelto ha una ✕ per scartarlo con un tocco.
+  - **Tasto indietro**: chiude la finestra aperta; poi torna a oggi o alla Home; dalla Home di oggi esce dall'app (logica pura in `router.js`, `backAction`). Nel foglio alimenti «indietro» (Esc, il tasto di Android, quello del browser) è una scaletta (`foodSheetBack`): scarta l'alimento scelto (si torna all'elenco, la ricerca resta), poi svuota la ricerca, poi chiude il foglio; nel browser il tasto Indietro passa da una voce di cronologia sola per tutte le finestre (`ui/sheetStack.js`, `history.pushState` + `popstate`). L'alimento scelto ha una ✕ per scartarlo con un tocco.
 - **Dati**: la WebView ha la *sua* `localStorage`, separata da quella del sito o della PWA. Per portare i dati dal browser all'app: *Impostazioni → Scarica backup* nel browser, poi *Ripristina da un backup* nell'app.
 - Barre di sistema e tastiera: a tutto schermo con il plugin `SystemBars` di Capacitor 8 (configurato in `capacitor.config.json`); sfondo e schermata di avvio seguono il tema chiaro/scuro (`android/app/src/main/res/values*/colors.xml`, gli stessi colori di `--canvas` in `input.css`).
   - Il tema di avvio (`AppTheme.NoActionBarLaunch`) deve avere `windowActionBar=false` e `windowNoTitle=true`: da Android 12 `Theme.SplashScreen` non li toglie più e, poiché `MainActivity` crea la finestra a tutto schermo prima del cambio di tema, sopra la pagina comparirebbe la barra "Fitkia" (e con la tastiera la pagina si restringerebbe due volte). Un test lo protegge.
@@ -321,7 +350,7 @@ In Android Studio attendi la "Gradle sync" (la prima volta scarica diversi GB e 
 
 ### Per pubblicare
 
-- **Versione**: `versionCode` (intero, +1 a ogni rilascio, non torna mai indietro) e `versionName` in `android/app/build.gradle`; `versionName` deve essere uguale a `"version"` di `package.json` (un test lo controlla). Il primo rilascio è `versionCode 1`, `1.0.0`. Per la PWA alza anche `VERSION` in `sw.js`.
+- **Versione**: `versionCode` (intero, +1 a ogni rilascio, non torna mai indietro) e `versionName` in `android/app/build.gradle`; `versionName` deve essere uguale a `"version"` di `package.json`. La 2.0.0 è `versionCode 4`. `test/version.test.js` controlla tutti i posti dove la versione si ripete: app, Android, `sw.js`, questo file e il CHANGELOG.
 - *Build → Generate Signed App Bundle* (il Play Store vuole l'`.aab`). Conserva con cura la chiave di firma (keystore) e la sua password: senza, non si può più aggiornare l'app.
 - **Target API**: il progetto compila e punta ad API 36 (`android/variables.gradle`), quella richiesta dal Play Store dal 31 agosto 2026.
 - **Informativa sulla privacy**: è `privacy.html` (vedi [Privacy](#privacy)). Il Play Store vuole un indirizzo web pubblico: con GitHub Pages attivo sul ramo `main` è `https://mattix16.github.io/FitKia/privacy.html`.
@@ -339,7 +368,7 @@ Le icone della PWA sono i PNG in `assets/` (192 e 512 con `purpose: "any maskabl
 
 Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositivo**, nessun account, nessun invio a server. Le stime caloriche non sono consigli medici. Nell'app Android il backup automatico di Google è disattivato: i dati lasciano il telefono solo per un backup che scegli tu. La fotocamera (solo per leggere il codice a barre) lavora sul telefono: nessuna immagine viene salvata o inviata.
 
-**Fonti dei dati nutrizionali.** I valori per 100 g sono indicativi (medie arrotondate da tabelle italiane e internazionali): controllali sull'etichetta di ciò che compri. I piatti comuni (`src/data/dishes.js`, `src/data/dishesItaly.js`) dicono la loro fonte: i valori misurati dal [CREA](https://www.alimentinutrizione.it/tabelle-nutrizionali) (Tabelle di composizione degli alimenti, codice della scheda accanto a ogni piatto) o il calcolo da una ricetta tipica, con ingredienti e pesi scritti nel file. Quelli dei prodotti di marca vengono da [Open Food Facts](https://openfoodfacts.org) (dati © contributori di Open Food Facts, licenza ODbL): alcune voci curate sono state verificate lì, e un estratto di 100.000 prodotti venduti in Italia sta dentro l'app (`src/data/foods-it.tsv`, con la licenza in `src/data/LICENSE-OFF.md`). Sono scritti da volontari e possono contenere errori. La citazione è sotto i risultati e in Impostazioni; l'app non fa richieste di rete.
+**Fonti dei dati nutrizionali.** I valori per 100 g sono indicativi (medie arrotondate da tabelle italiane e internazionali): controllali sull'etichetta di ciò che compri. I piatti comuni (`src/data/dishes.js`, `src/data/dishesItaly.js`) dicono la loro fonte: i valori misurati dal [CREA](https://www.alimentinutrizione.it/tabelle-nutrizionali) (Tabelle di composizione degli alimenti, codice della scheda accanto a ogni piatto) o il calcolo da una ricetta tipica, con ingredienti e pesi scritti nel file. Quelli dei prodotti di marca vengono da [Open Food Facts](https://openfoodfacts.org) (dati © contributori di Open Food Facts, licenza ODbL): alcune voci curate sono state verificate lì, e un estratto di circa 75.000 prodotti venduti in Italia sta dentro l'app (`src/data/foods-it.tsv`, con la licenza in `src/data/LICENSE-OFF.md`). Sono scritti da volontari e possono contenere errori. La citazione è sotto i risultati e in Impostazioni; l'app non fa richieste di rete.
 
 **Informativa e cancellazione.** L'informativa completa è `privacy.html`: una pagina autonoma (niente script né risorse esterne) che l'app apre in una finestra da *Impostazioni → Privacy* (anche senza rete: è in `www/` e nel precache del service worker) e che, pubblicata online, è l'indirizzo da dare al Play Store. Se cambia ciò che l'app fa con i dati, aggiorna la pagina e la sua data **prima** del rilascio.
 
@@ -347,18 +376,15 @@ Fitkia tratta dati sulla salute. Scelta di progetto: **tutto resta sul dispositi
 
 ## Roadmap
 
-| Milestone | Contenuto | Stato |
-|---|---|---|
-| **M0 Fondamenta** | README, `config`, `nutrition`, `validation`, `storage`, `store`, test | ✅ |
-| **M1 Onboarding + Dashboard** | Form validato, persistenza, anello e macro dallo stato | ✅ |
-| **M2 Diario** | Dizionario cibi, ricerca, grammatura, aggiunta al pasto | ✅ |
-| **M3 Salute quotidiana** | Acqua, peso, impostazioni, to-do integratori | ✅ |
-| **M4 PWA vera** | Tailwind compilato, font di sistema (niente da scaricare), SW completo, icone nuove nella palette | ✅ |
-| **M5 Android** | Capacitor ✅ (progetto `android/`, backup con "Condividi", tasto indietro, icone); codice a barre con la fotocamera ✅; promemoria pasti e acqua con notifiche locali ✅; resta la prova su un telefono | 🚧 |
-
-<Todo assignee="Mattia">
-  Per ogni milestone scrivi un "criterio di fatto" (es. M1: "ricarico la pagina e ritrovo i miei dati").
-</Todo>
+| Milestone | Contenuto | Fatto quando | Stato |
+|---|---|---|---|
+| **M0 Fondamenta** | README, `config`, `nutrition`, `validation`, `storage`, `store`, test | I test della logica passano senza aprire il browser | ✅ |
+| **M1 Onboarding + Dashboard** | Form validato, persistenza, anello e macro dallo stato | Ricarico la pagina e ritrovo il mio profilo e i miei target | ✅ |
+| **M2 Diario** | Dizionario cibi, ricerca, grammatura, aggiunta al pasto | Registro una giornata intera e i totali tornano | ✅ |
+| **M3 Salute quotidiana** | Acqua, peso, impostazioni, to-do integratori | Acqua, peso e integratori restano sul giorno giusto | ✅ |
+| **M4 PWA vera** | Tailwind compilato, font di sistema (niente da scaricare), SW completo, icone nuove nella palette | Apro l'app in modalità aereo e registro un pasto | ✅ |
+| **M5 Android** | Capacitor ✅ (progetto `android/`, backup con "Condividi", tasto indietro, icone); codice a barre con la fotocamera ✅; promemoria pasti e acqua con notifiche locali ✅; resta la prova su un telefono | Installo l'APK su un telefono e ripristino un backup | 🚧 |
+| **M6 Lancio 2.0** | Palette «Comfort», fiamma a colori, ripristino con anteprima, PDF riscritto, aggiornamento che si propone | I dati di 1.0, 1.1 e 1.2 si aprono nella 2.0 senza perdere niente | ✅ |
 
 ## Decisioni architetturali
 
@@ -371,11 +397,13 @@ Breve registro del *perché* delle scelte, per ricordarle fra sei mesi.
 | 3 | Un unico store con pub/sub | Una sola fonte di verità | Ridisegna intere sezioni a ogni cambio |
 | 4 | `localStorage` isolato in `storage.js` | Migrare a IndexedDB toccando un file | Sincrono e limitato (~5 MB) |
 | 5 | Tailwind compilato, non CDN | Offline e prestazioni | Serve un passo di build |
+| 6 | L'unità sta nel nome (`heightCm`, `weightKg`, `saltG`) | 1,75 e 175 sono tutti e due numeri validi: il nome dice quale dei due è giusto | Nomi più lunghi, conversioni solo ai bordi |
+| 7 | Un valore assente è sconosciuto, mai zero | Uno zero inventato falsa somme, medie e complimenti | Ogni somma porta con sé la copertura («6 su 9 alimenti») |
+| 8 | Foto in IndexedDB, tutto il resto in `localStorage` | Una foto pesa quanto mesi di diario | Due archivi da salvare e da cancellare |
 
-<Todo assignee="Mattia">
-  Aggiungi la decisione n. 6 con le tue parole (es. perché `heightCm` e non metri).
-</Todo>
+## Crediti e licenza
 
-<Todo assignee="Mattia">
-  Scegli una licenza per il codice (MIT è la più comune) e aggiungi il file `LICENSE`.
-</Todo>
+- **Prodotti di marca**: [Open Food Facts](https://openfoodfacts.org), dati © contributori, licenza [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). L'estratto `src/data/foods-it.tsv` è offerto con la stessa licenza (`src/data/LICENSE-OFF.md`).
+- **Piatti e alimenti comuni**: valori delle [Tabelle di composizione degli alimenti](https://www.alimentinutrizione.it/tabelle-nutrizionali) del CREA dove indicato, altrimenti calcolati da ricette tipiche.
+- **App Android**: [Capacitor](https://capacitorjs.com) e ML Kit per il codice a barre.
+- **Codice**: per ora non ha una licenza aperta. Si può leggere; per riusarlo serve il permesso dell'autore.
