@@ -199,7 +199,7 @@ html[data-text="xlarge"] { font-size: 130%; }
   .switch:focus-visible { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
   .switch:disabled { cursor: default; opacity: .5; }
   @media (forced-colors: active) { .switch { -webkit-appearance: auto; appearance: auto; } .switch::before { content: none; } }
-  /* Moduli direttamente sullo sfondo della pagina (il primo avvio): lì il fondo tenue dei campi non si staccherebbe, quindi sono chiari come le card, con il loro bordo sottile. */
+  /* Campi e scelte direttamente sullo sfondo della pagina (il primo avvio, la ricerca di Ricette): lì il fondo tenue dei campi non si staccherebbe, quindi sono chiari come le card, con il loro bordo sottile. */
   .on-canvas .field-input, .on-canvas > * .choice:not(.segmented .choice):not(:has(input:checked)) { background-color: rgb(var(--surface)); box-shadow: inset 0 0 0 1px rgb(var(--line) / calc(var(--line-alpha) + .05)); }
   .on-canvas .field-input:focus { box-shadow: inset 0 0 0 2px rgb(var(--deep)); }
   .on-canvas .segmented { background-color: rgb(var(--track)); }

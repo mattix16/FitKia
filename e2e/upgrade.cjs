@@ -70,6 +70,17 @@ const layoutIssues = () => {
   for (const row of root.querySelectorAll('li, .card')) for (const el of row.querySelectorAll('button, input, a')) {
     if (row.offsetParent && el.offsetParent && el.getBoundingClientRect().right > row.getBoundingClientRect().right + 1 && !el.closest('.overflow-x-auto')) say('un comando esce dalla riga', row);
   }
+  // Un campo, un pulsante o una barra di scelte con un suo fondo si stacca da quello che ha dietro: o il fondo è diverso, o c'è un bordo. I fondi semitrasparenti si sommano.
+  const fill = el => { const [r, g, b, alpha = 1] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g).map(Number); return { rgb: [r, g, b], alpha }; };
+  const over = (top, rgb) => rgb.map((n, i) => top.rgb[i] * top.alpha + n * (1 - top.alpha));
+  const behind = el => { if (!el) return [255, 255, 255]; const own = fill(el); return own.alpha >= 1 ? own.rgb : over(own, behind(el.parentElement)); };
+  const light = rgb => rgb.map(n => n / 255).map(n => (n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], .05);
+  for (const el of root.querySelectorAll('button, input, select, textarea, a, [role="group"], [role="radiogroup"]')) {
+    const own = fill(el), style = getComputedStyle(el);
+    if (!el.offsetParent || el.closest('.sr-only') || own.alpha < .1 || style.boxShadow !== 'none' || parseFloat(style.borderTopWidth) > 0) continue;
+    const under = behind(el.parentElement), [a, b] = [light(over(own, under)), light(under)];
+    if (Math.max(a, b) / Math.min(a, b) < 1.04) say('si confonde con lo sfondo', el.matches('input') ? el.parentElement : el);
+  }
   // Dentro una frase «420 kcal» e «Fatto ✓» non si dividono andando a capo. I caratteri si guardano blocco per blocco: numero e unità possono stare in elementi diversi.
   const blocks = new Map(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walk.nextNode(); node; node = walk.nextNode()) {
