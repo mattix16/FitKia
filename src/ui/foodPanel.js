@@ -1070,6 +1070,12 @@ async function flipScanTorch() {
   if (on !== null) $('scan-torch').setAttribute('aria-pressed', String(on));
 }
 
+/** Niente codice dalla fotocamera: si dice perché e il cursore va nella ricerca, dove il codice si scrive a mano. */
+function typeCodeInstead(message) {
+  $('food-scan-status').textContent = message;
+  $('food-search').focus();
+}
+
 /** Legge un codice con la fotocamera e lo mette nella ricerca: da lì segue la stessa strada di un codice scritto (showBarcode). Mentre la fotocamera è accesa
  *  la pagina diventa trasparente (html.scanning) e resta solo la finestra con il riquadro e «Annulla» («Fine» in serie). */
 async function startScan() {
@@ -1097,12 +1103,12 @@ async function startScan() {
   if (result.status !== 'scanned' && series.active) {     // «Fine», indietro, permesso negato: la serie finisce e si dice quanti prodotti sono entrati
     const summary = seriesSummary(series.end());
     syncScanNext();
-    status.textContent = SCAN_MESSAGES[result.status] ?? summary;
+    if (SCAN_MESSAGES[result.status]) typeCodeInstead(SCAN_MESSAGES[result.status]); else status.textContent = summary;
     return;
   }
   if (result.status === 'scanned') {
     const code = scannedBarcode(result.barcode);
-    if (!code) { status.textContent = SCAN_MESSAGES.unknown; return; }
+    if (!code) return typeCodeInstead(SCAN_MESSAGES.unknown);
     series.scanned(code);
     if (view !== 'add') applyView('add');
     $('food-search').value = code;
@@ -1111,7 +1117,7 @@ async function startScan() {
     $('food-scan').focus();                              // non sulla ricerca: si aprirebbe la tastiera sopra il prodotto trovato
     return;
   }
-  status.textContent = SCAN_MESSAGES[result.status] ?? '';   // 'canceled': niente da dire
+  if (SCAN_MESSAGES[result.status]) typeCodeInstead(SCAN_MESSAGES[result.status]);   // 'canceled': niente da dire
 }
 
 /** Collega gli eventi UNA volta sola (come mountMeals e mountOnboarding). */

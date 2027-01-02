@@ -478,10 +478,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
       window.__scanStarts = 0;
       const listeners = {};
       window.Capacitor = { isNativePlatform: () => true, Plugins: { BarcodeScanner: {
-        checkPermissions: async () => ({ camera: 'granted' }),
-        requestPermissions: async () => ({ camera: 'granted' }),
+        checkPermissions: async () => ({ camera: window.__camera ?? 'granted' }),
+        requestPermissions: async () => ({ camera: window.__camera ?? 'granted' }),
         addListener: async (event, fn) => { (listeners[event] ??= []).push(fn); return { remove: async () => { listeners[event] = listeners[event].filter(f => f !== fn); } }; },
         startScan: async () => {
+          if (window.__cameraBroken) throw new Error('Camera in use');
           window.__scanStarts += 1;
           const next = window.__scanQueue.shift();
           if (next) setTimeout(() => (listeners.barcodesScanned ?? []).forEach(f => f({ barcodes: [{ rawValue: next.code, format: 'EAN_13' }] })), next.delay ?? 50);
@@ -500,6 +501,15 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     await p.waitForSelector('#app-section', { state: 'visible' });
     await q('[data-meal-id=lunch]').click();
     ok('scansione: il pulsante della fotocamera c\'è, «Scansiona il prossimo» non ancora', await q('#food-scan').isVisible() && !(await q('#scan-next').isVisible()));
+    const fallback = async (setup, words) => {
+      await p.evaluate(setup); await q('#food-scan').click();
+      await p.waitForFunction(() => document.getElementById('food-scan-status').textContent !== '');
+      const result = words.test(await txt('#food-scan-status')) && (await p.evaluate(() => document.activeElement.id === 'food-search' && !document.documentElement.classList.contains('scanning') && !document.getElementById('scan-dialog').open));
+      await p.evaluate(() => { delete window.__camera; delete window.__cameraBroken; });
+      return result;
+    };
+    ok('scansione: permesso negato, lo si spiega e si può scrivere subito il codice', await fallback(() => { window.__camera = 'denied'; }, /impostazioni di Android.*scrivere il codice/), await txt('#food-scan-status'));
+    ok('scansione: fotocamera che non si apre, idem', await fallback(() => { window.__cameraBroken = true; }, /non si è aperta.*scrivi il codice/), await txt('#food-scan-status'));
     await p.evaluate(code => window.__scanQueue.push({ code }), FOUND);
     await q('#food-scan').click();
     await p.waitForFunction(() => document.querySelectorAll('#food-results [data-quick-add-id]').length > 0, null, { timeout: 15000 });
