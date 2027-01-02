@@ -9,8 +9,9 @@
   <!-- Pagina autonoma: la stessa che si apre dentro l'app (Impostazioni → Privacy, senza rete) e quella pubblicata online per la
        scheda del Play Store. Niente app.css né script: così si legge anche da sola, servita da GitHub Pages o da qualunque host. -->
   <style>
-    :root { --bg: #F2F2F7; --card: #FFFFFF; --ink: #1C1C1E; --muted: #5B5B62; --line: #D9D9DE; --accent: #0A7A55; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #000000; --card: #1C1C1E; --ink: #F2F2F7; --muted: #A1A1A8; --line: #38383C; --accent: #4CD3A0; } }
+    /* Gli stessi colori dell'app: canvas, surface, ink, muted e deep di src/styles/input.css (test/privacy.test.js controlla che coincidano) */
+    :root { --bg: #F3F2EF; --card: #FDFCFA; --ink: #2A2A2F; --muted: #605F66; --line: #E0DEDA; --accent: #3A58A4; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #13151A; --card: #1D2027; --ink: #E4E5EA; --muted: #A6A9B4; --line: #2E323B; --accent: #A8BDEE; } }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; }
     main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
@@ -27,7 +28,7 @@
 <body>
 <main>
   <h1>Informativa sulla privacy</h1>
-  <p class="muted">Fitkia · diario alimentare e conteggio delle calorie<br>Ultimo aggiornamento: 22 dicembre 2026</p>
+  <p class="muted">Fitkia · diario alimentare e conteggio delle calorie<br>Ultimo aggiornamento: 2 gennaio 2027</p>
 
   <div class="card">
     <p><strong>In breve:</strong> Fitkia non raccoglie i tuoi dati. Tutto ciò che scrivi resta sul tuo dispositivo: non ci sono account,
@@ -62,7 +63,8 @@
   <p>Da <em>Impostazioni → Backup e ripristino</em> puoi creare un file con i tuoi dati. Nell'app Android si apre il menu
     «Condividi» e decidi tu dove salvarlo o a chi inviarlo (per esempio Google Drive o un'e-mail): da quel momento il file segue le
     regole del servizio che hai scelto. L'app conserva solo una copia temporanea dell'ultimo backup nella sua memoria interna e la
-    elimina al backup successivo o quando cancelli tutti i dati.</p>
+    elimina al backup successivo o quando cancelli tutti i dati. Lo stesso vale per il riepilogo in PDF e per il file CSV che crei da
+    <em>Impostazioni → Esporta il diario</em>: restano a te, e li dai solo a chi vuoi.</p>
   <p>Nell'app Android puoi anche attivare il <strong>backup automatico</strong> (è spento finché non lo accendi tu): una volta a settimana
     l'app salva un file di backup nella cartella <em>Documenti/Fitkia</em> del telefono e tiene solo gli ultimi 4. I file restano sul
     telefono, non vengono inviati a nessuno e non vengono cancellati se disinstalli l'app o elimini i dati: così puoi recuperare il diario.
@@ -78,6 +80,12 @@
   </ul>
   <p>Poiché lo sviluppatore non possiede copie dei tuoi dati, non c'è nulla da chiedergli di cancellare: i file di backup che hai
     salvato altrove, compresi quelli del backup automatico in <em>Documenti/Fitkia</em>, restano sotto il tuo controllo e li elimini tu.</p>
+
+  <h2>Segnalazioni e collegamenti</h2>
+  <p>Se un valore non torna, «Segnala errore su questo alimento» prepara un testo con nome, marca, codice e valori di quell'alimento, e
+    nulla del tuo diario o del tuo profilo: lo leggi, lo copi e decidi tu se incollarlo nelle segnalazioni del progetto. Fitkia non invia nulla da sola.
+    I collegamenti verso altri siti (le segnalazioni su GitHub, la pagina di un prodotto su Open Food Facts) si aprono solo se li tocchi:
+    da lì valgono le regole di quei siti.</p>
 
   <h2>Permessi</h2>
   <p>La fotocamera serve solo per leggere il codice a barre di un prodotto, quando tocchi il pulsante apposito: l'immagine è

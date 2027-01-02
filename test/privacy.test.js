@@ -51,3 +51,23 @@ test('i permessi elencati nell\'informativa seguono il manifest Android: con CAM
     assert.match(negated, /fotocamera/, 'senza il permesso CAMERA l\'informativa lo dica');
   }
 });
+
+test('l\'informativa ha gli stessi colori dell\'app, in chiaro e al buio (niente bianco o nero puri)', () => {
+  const css = readFileSync(join(ROOT, 'src', 'styles', 'input.css'), 'utf8');
+  const tokens = (source, start) => { const from = source.indexOf('{', source.indexOf(start)); return source.slice(from, source.indexOf('}', from)); };
+  const hexOf = (block, name) => `#${block.match(new RegExp(`--${name}:\\s*(\\d+) (\\d+) (\\d+)`)).slice(1).map(n => Number(n).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+  const [light, dark] = [tokens(css, ':root {'), tokens(css, ':root[data-theme="dark"] {')];
+  const [pageLight, pageDark] = [...privacy.matchAll(/:root \{([^}]+)\}/g)].map(match => match[1]);
+  for (const [page, theme] of [[pageLight, light], [pageDark, dark]]) {
+    for (const [name, token] of Object.entries({ bg: 'canvas', card: 'surface', ink: 'ink', muted: 'muted', accent: 'deep' })) {
+      assert.equal(page.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1].toUpperCase(), hexOf(theme, token), name);
+    }
+  }
+});
+
+test('l\'informativa spiega i due casi in cui si esce dall\'app: la segnalazione di un errore la invia la persona, i collegamenti si aprono solo al tocco', () => {
+  const text = privacy.replace(/\s+/g, ' ');
+  assert.match(text, /Segnala errore su questo alimento/);
+  assert.match(text, /non invia nulla da sola/);
+  assert.match(text, /si aprono solo se li tocchi/);
+});
