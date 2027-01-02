@@ -15,9 +15,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 (async () => {
   ok('app.css generato (npm run build:css)', fs.existsSync(path.join(root, 'app.css')));
   const browser = await chromium.launch();
+  const outside = [];                                        // richieste verso altri siti: l'app non ne fa nessuna (i file e la ricerca sono tutti suoi)
   const newContext = async (options = {}) => {
     const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 844 }, locale: 'it-IT', serviceWorkers: 'block', ...options });
     await serveFiles(ctx);
+    ctx.on('request', request => { if (!/^(?:data|blob):/.test(request.url()) && !request.url().startsWith(BASE)) outside.push(request.url()); });
     return ctx;
   };
   const ctx = await newContext();
@@ -551,6 +553,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   }
 
   ok('nessun errore JavaScript in tutto il percorso', errors.length === 0, errors.join(' | '));
+  ok('nessuna richiesta verso altri siti in tutto il percorso', outside.length === 0, outside.join(' | '));
   console.log(`\n${results.filter(Boolean).length}/${results.length} controlli superati`);
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
