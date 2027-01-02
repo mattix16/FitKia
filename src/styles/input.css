@@ -22,7 +22,7 @@
   --ink: 42 42 47; --muted: 96 95 102; --faint: 106 105 112; --deep: 58 88 164;
   --brand: 108 139 218; --brand-hover: 150 175 236; --action: 171 192 243; --on-action: 26 38 70;
   --ok: 48 112 82; --ok-fill: 90 156 124; --over: 156 76 52; --over-fill: 186 104 78;
-  --danger: 160 66 68; --ice: 42 108 136; --flame: 180 72 24;
+  --danger: 160 66 68; --ice: 42 108 136;
   --protein: 163 156 222; --carbs: 236 176 126; --fat: 224 196 112; --water: 126 186 216;
   --line: 64 56 46; --line-alpha: .09; --dash-alpha: .42; --tone-alpha: .2; --wash: .07;
   --lift: 0 1px 2px rgb(64 56 46 / .04), 0 6px 16px -10px rgb(64 56 46 / .12);
@@ -32,7 +32,7 @@
 /* Contrasto alto, tema chiaro: testo quasi nero, secondario >= 7:1, bordi di card e campi visibili. */
 :root[data-contrast="high"] {
   --ink: 18 18 22; --muted: 60 59 66; --faint: 88 87 94; --deep: 32 58 134; --brand: 78 108 192;
-  --ok: 22 84 56; --ok-fill: 50 118 86; --over: 122 48 26; --over-fill: 138 56 32; --danger: 130 34 36; --ice: 18 78 102; --flame: 158 58 16;
+  --ok: 22 84 56; --ok-fill: 50 118 86; --over: 122 48 26; --over-fill: 138 56 32; --danger: 130 34 36; --ice: 18 78 102;
   --line-alpha: .3; --dash-alpha: .8;
 }
 @media (prefers-color-scheme: dark) {
@@ -42,14 +42,14 @@
     --ink: 228 229 234; --muted: 166 169 180; --faint: 144 147 159; --deep: 168 189 238;
     --brand: 134 160 222; --brand-hover: 158 181 234; --action: 142 167 226; --on-action: 16 24 44;
     --ok: 140 198 166; --ok-fill: 96 160 126; --over: 232 172 150; --over-fill: 216 150 124;
-    --danger: 230 156 154; --ice: 164 208 226; --flame: 250 160 96;
+    --danger: 230 156 154; --ice: 164 208 226;
     --protein: 160 154 210; --carbs: 222 172 130; --fat: 212 190 124; --water: 134 184 208;
     --line: 214 222 255; --line-alpha: .08; --dash-alpha: .24; --tone-alpha: .13; --wash: 0;
     --lift: inset 0 1px 0 rgb(255 255 255 / .03);
   }
   :root[data-contrast="high"]:not([data-theme="light"]) {
     --ink: 248 248 251; --muted: 206 208 216; --faint: 168 171 182; --deep: 198 214 252; --brand: 166 190 244;
-    --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248; --flame: 255 190 140;
+    --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248;
     --line-alpha: .3; --dash-alpha: .8;
   }
 }
@@ -60,14 +60,14 @@
   --ink: 228 229 234; --muted: 166 169 180; --faint: 144 147 159; --deep: 168 189 238;
   --brand: 134 160 222; --brand-hover: 158 181 234; --action: 142 167 226; --on-action: 16 24 44;
   --ok: 140 198 166; --ok-fill: 96 160 126; --over: 232 172 150; --over-fill: 216 150 124;
-  --danger: 230 156 154; --ice: 164 208 226; --flame: 250 160 96;
+  --danger: 230 156 154; --ice: 164 208 226;
   --protein: 160 154 210; --carbs: 222 172 130; --fat: 212 190 124; --water: 134 184 208;
   --line: 214 222 255; --line-alpha: .08; --dash-alpha: .24; --tone-alpha: .13; --wash: 0;
   --lift: inset 0 1px 0 rgb(255 255 255 / .03);
 }
 :root[data-theme="dark"][data-contrast="high"] {
   --ink: 248 248 251; --muted: 206 208 216; --faint: 168 171 182; --deep: 198 214 252; --brand: 166 190 244;
-  --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248; --flame: 255 190 140;
+  --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248;
   --line-alpha: .3; --dash-alpha: .8;
 }
 /* Colore «Rosa» (Impostazioni › Aspetto › Colore: ui/appearance.js mette data-palette="pink" su <html>). Cambia solo la tinta: accento, pulsanti,
@@ -280,28 +280,40 @@ dialog::backdrop { background: rgb(20 22 28 / .42); -webkit-backdrop-filter: blu
 .animate-toast { animation: toast-in var(--calm) var(--ease); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* La fiamma della serie (ui/streakVisual.js): uno stato = una forma. Il respiro è solo per «in attesa»; l'accensione parte una volta (.streak-ignite). */
-.streak-visual { overflow: visible; }
-.streak-body { transform-origin: 50% 85%; transform-box: fill-box; }
-.streak-outer { stroke-width: 1.8; }
-.streak-dormant .streak-outer { stroke: rgb(var(--faint)); }
-.streak-pending .streak-outer { stroke: rgb(var(--flame)); fill: rgb(var(--flame) / .2); }
-.streak-pending .streak-body { animation: streak-breathe 3.2s ease-in-out infinite; }
-.streak-active .streak-outer { stroke: rgb(var(--flame)); fill: rgb(var(--flame)); }
-.streak-frozen .streak-outer { stroke: rgb(var(--ice)); fill: rgb(var(--ice)); }
-.streak-mid { fill: rgb(var(--carbs)); }
-.streak-frozen .streak-mid { fill: rgb(var(--water)); }
-.streak-core { fill: rgb(var(--fat)); }
-.streak-frozen .streak-core { fill: rgb(var(--surface)); }
-.streak-crystal circle { fill: rgb(var(--surface)); stroke: rgb(var(--ice)); stroke-width: 1.4; }
-.streak-crystal path { stroke: rgb(var(--ice)); stroke-width: 1.2; }
-.streak-arc, .streak-arc-on { stroke: rgb(var(--track)); stroke-width: 1.8; }
-.streak-arc-on { stroke: rgb(var(--flame)); }
-.streak-sparks { stroke: rgb(var(--flame)); stroke-width: 1.6; animation: streak-spark 900ms ease-out both; }
-.streak-ignite .streak-body { animation: streak-ignite 700ms cubic-bezier(.2,.8,.2,1); }
-@keyframes streak-breathe { 50% { opacity: .55; } }
-@keyframes streak-ignite { from { transform: scale(.55); opacity: .3; } 60% { transform: scale(1.18); } }
-@keyframes streak-spark { from { opacity: 0; transform: translateY(5px); } 40% { opacity: 1; } to { opacity: 0; transform: translateY(-2px); } }
+/* La fiamma della serie (ui/streakVisual.js). I colori di ogni fascia stanno in STREAK_TIERS (config.js) e arrivano qui come variabili scritte sull'elemento:
+   il CSS sceglie solo la coppia del tema. Uno stato = una forma: spenta (contorno di cenere), in attesa (contorno e velo), accesa (piena), salvata (ghiaccio e cristallo). */
+.tier { --flame: var(--flame-light); --glow: var(--glow-light); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tier { --flame: var(--flame-dark); --glow: var(--glow-dark); } }
+:root[data-theme="dark"] .tier { --flame: var(--flame-dark); --glow: var(--glow-dark); }
+.tier-fill { background-color: var(--flame); }
+.streak-visual { flex: none; overflow: visible; }
+.streak-outer { fill: var(--flame); stroke: var(--flame); stroke-width: 1.8; }
+.streak-dormant .streak-outer { fill-opacity: .14; stroke-width: 1.5; }
+.streak-pending .streak-outer { fill-opacity: .3; }
+.streak-ahead .streak-outer { fill: none; stroke-width: 1.6; opacity: .5; }
+.streak-frozen .streak-outer { fill: var(--glow); }
+.streak-inner { fill: var(--glow); fill-opacity: .65; }
+.streak-line { stroke: var(--glow); stroke-width: .9; stroke-opacity: .75; }
+.streak-core { fill: var(--glow); }
+.streak-inner ~ .streak-core, .streak-frozen .streak-core { fill: #FFFDF8; }
+.streak-glint, .streak-rise { fill: var(--flame); }
+.streak-halo-in { stop-color: var(--flame); stop-opacity: .16; }
+.streak-halo-out { stop-color: var(--flame); stop-opacity: 0; }
+.streak-blend-low { stop-color: var(--flame); }
+.streak-blend-high { stop-color: var(--glow); }
+.streak-crystal { stroke: var(--flame); stroke-width: 1.2; }
+.streak-crystal circle { fill: rgb(var(--surface)); stroke-width: 1.4; }
+[data-contrast="high"] .streak-outer { stroke: rgb(var(--ink)); }
+/* In attesa: un respiro lentissimo, poche volte e poi fermo (invoglia, non insiste). L'accensione è una dissolvenza dalla fiamma di prima a quella nuova, una volta al giorno:
+   dura più degli altri movimenti perché un cambio di tinta più svelto non si vede. */
+.streak-pending .streak-body { animation: streak-breathe 4.8s ease-in-out 4; }
+.streak-was { animation: streak-out 600ms var(--ease) both; }
+.streak-now { transform-box: fill-box; transform-origin: 50% 90%; animation: streak-in 600ms var(--ease) both; }
+.streak-rise { transform-box: fill-box; transform-origin: center; animation: streak-rise 900ms var(--ease) both; }
+@keyframes streak-breathe { 50% { opacity: .6; } }
+@keyframes streak-out { to { opacity: 0; } }
+@keyframes streak-in { from { opacity: 0; transform: scale(.9); } }
+@keyframes streak-rise { from { opacity: 0; transform: scale(.5); } 35% { opacity: .18; } to { opacity: 0; transform: scale(1.25); } }
 
 /* Grafico peso: la linea si "disegna" (pathLength=1), la media compare dopo */
 .draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 250ms var(--ease) forwards; }
@@ -371,7 +383,7 @@ html[data-keyboard] #food-meal-bar, html[data-keyboard] #recipe-picking-bar { di
 :focus-visible { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
 /* Chi ha chiesto "riduci animazioni" nel telefono non ne vede nessuna */
 @media (prefers-reduced-motion: reduce) {
-  .streak-sparks { display: none; }
+  .streak-rise { display: none; }
   .boot-help.boot-help { animation-delay: 4s !important; }   /* non è un'animazione: è il tempo di aprirsi */
   *, ::before, ::after { animation-delay: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

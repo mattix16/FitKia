@@ -4,57 +4,7 @@
 // Soglie WCAG 2.1: testo >= 4,5:1 (AA), elementi grafici come anelli e contorni >= 3:1; contrasto alto: testo primario e secondario >= 7:1 (AAA).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-
-const css = readFileSync(new URL('../src/styles/input.css', import.meta.url), 'utf8');
-const theme = css.slice(css.lastIndexOf('/*', css.indexOf('THEME-START')), css.indexOf('html[data-text="large"]')).replace(/\/\*[\s\S]*?\*\//g, '');
-
-/** { selettore: { variabile: 'r g b' } } per ogni blocco del tema. Un selettore scritto due volte (tema automatico al buio e tema scuro scelto) tiene entrambe le copie. */
-function readBlocks(text) {
-  const blocks = [];
-  for (const [, selector, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const vars = {};
-    for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) vars[name] = value.trim();
-    blocks.push({ selector: selector.trim(), vars });
-  }
-  return blocks;
-}
-const blocks = readBlocks(theme);
-const block = selector => {
-  const found = blocks.filter(item => item.selector === selector);
-  assert.equal(found.length, 1, `il blocco ${selector} deve esserci una volta sola`);
-  return found[0].vars;
-};
-
-const DARK_AUTO = ':root:not([data-theme="light"])';
-const DARK_HIGH_AUTO = ':root[data-contrast="high"]:not([data-theme="light"])';
-const PINK_DARK_AUTO = ':root[data-palette="pink"]:not([data-theme="light"])';
-const PINK_DARK_HIGH_AUTO = ':root[data-palette="pink"][data-contrast="high"]:not([data-theme="light"])';
-
-// I blocchi che valgono per ogni tema, dal meno al più specifico (a parità di specificità vince quello che viene dopo nel file).
-const SCENARIOS = {
-  'azzurro chiaro': [':root'],
-  'azzurro chiaro, contrasto alto': [':root', ':root[data-contrast="high"]'],
-  'azzurro scuro': [':root', ':root[data-theme="dark"]'],
-  'azzurro scuro, contrasto alto': [':root', ':root[data-theme="dark"]', ':root[data-theme="dark"][data-contrast="high"]'],
-  'rosa chiaro': [':root', ':root[data-palette="pink"]'],
-  'rosa chiaro, contrasto alto': [':root', ':root[data-contrast="high"]', ':root[data-palette="pink"]', ':root[data-palette="pink"][data-contrast="high"]'],
-  'rosa scuro': [':root', ':root[data-theme="dark"]', ':root[data-palette="pink"]', ':root[data-palette="pink"][data-theme="dark"]'],
-  'rosa scuro, contrasto alto': [':root', ':root[data-theme="dark"]', ':root[data-theme="dark"][data-contrast="high"]', ':root[data-palette="pink"]',
-    ':root[data-palette="pink"][data-contrast="high"]', ':root[data-palette="pink"][data-theme="dark"]', ':root[data-palette="pink"][data-theme="dark"][data-contrast="high"]'],
-};
-const resolve = selectors => Object.assign({}, ...selectors.map(block));
-
-const rgb = value => value.split(/\s+/).slice(0, 3).map(Number);
-const luminance = ([r, g, b]) => {
-  const linear = c => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-};
-/** Rapporto di contrasto WCAG tra due colori 'r g b' (da 1 a 21). */
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(rgb(a)), luminance(rgb(b))].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
+import { css, block, contrast, resolve, SCENARIOS, DARK_AUTO, DARK_HIGH_AUTO, PINK_DARK_AUTO, PINK_DARK_HIGH_AUTO } from './themes.js';
 
 test('contrasto: la formula WCAG dà 21 per nero su bianco e 1 per lo stesso colore', () => {
   assert.equal(Math.round(contrast('0 0 0', '255 255 255') * 100) / 100, 21);
@@ -73,10 +23,10 @@ for (const [name, selectors] of Object.entries(SCENARIOS)) {
       // Testo: primario e secondario (AAA con il contrasto alto), accento come testo, errori e testo tenue.
       check('ink', bg, high ? 7 : 4.5);
       check('muted', bg, high ? 7 : 4.5);
-      for (const fg of ['deep', 'danger', 'faint', 'ok', 'over', 'ice', 'flame']) check(fg, bg, 4.5);
+      for (const fg of ['deep', 'danger', 'faint', 'ok', 'over', 'ice']) check(fg, bg, 4.5);
     }
     // Grafica: anello, pallini, colonne e barre si staccano dalla scheda; il segno dentro un pallino pieno è del colore della scheda, quindi vale anche per lui.
-    for (const fill of ['brand', 'ok-fill', 'over-fill', 'flame', 'ice']) check(fill, 'surface', 3);
+    for (const fill of ['brand', 'ok-fill', 'over-fill', 'ice']) check(fill, 'surface', 3);   // la fiamma: test/streakTiers.test.js
     // «In target» e «sopra» si distinguono anche da chi confonde il verde e il rosso: uno è sempre più scuro dell'altro (e ognuno ha il suo segno e la sua parola).
     assert.ok(contrast(v['ok-fill'], v['over-fill']) >= 1.25, `${name}: ok-fill e over-fill hanno la stessa luminosità`);
     // Il testo dei pulsanti pieni.

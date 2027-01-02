@@ -67,7 +67,27 @@ export const SUMMARY = { hour: 18, proteinShare: 0.9, maxGood: 2 };
 
 // La serie di giorni registrati (streak.js). Un Recupero ogni `freezeEvery` giorni di fila, al massimo `maxFreezes` in riserva; `keepFreezes` = quante date tiene il registro.
 export const MAX_FREEZES = 1;
-export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [3, 7, 14, 30, 60, 100, 180, 365], calendarWeeks: 4, keepFreezes: 200 };
+
+/**
+ * Le fasce della fiamma: l'UNICA mappa di soglie, nomi, colori e forma. `from` = giorni di fila da cui vale; `color` = il nome del colore, come si legge nel foglio («4 giorni alla fiamma Corallo»);
+ * `light`/`dark` = [fiamma, luce interna] nei due temi: la prima sta ad almeno 3:1 sulla scheda e le fasce si distinguono tra loro (test/streakTiers.test.js);
+ * `scale` e `layers` = quanto è grande e che strati ha (li disegna ui/streakVisual.js). Cambiare una fascia = cambiare una riga qui.
+ */
+export const STREAK_TIERS = [
+  { id: 'dormant', from: 0, name: 'Brace spenta', color: 'Cenere', light: ['#8E8780', '#8E8780'], dark: ['#8B8682', '#8B8682'], scale: 0.9, layers: [] },
+  { id: 'spark', from: 1, name: 'Scintilla', color: 'Ambra', light: ['#CB8038', '#FBD9AC'], dark: ['#E9B680', '#FEEACF'], scale: 0.8, layers: ['core'] },
+  { id: 'warm', from: 3, name: 'Ritmo', color: 'Albicocca', light: ['#DB693A', '#FBC7A0'], dark: ['#EB966A', '#FFDABC'], scale: 0.9, layers: ['core'] },
+  { id: 'steady', from: 7, name: 'Prima settimana', color: 'Corallo', light: ['#C9545A', '#F7B7B0'], dark: ['#E27C78', '#FFD0CB'], scale: 1, layers: ['halo', 'core'] },
+  { id: 'golden', from: 14, name: 'Costanza', color: 'Miele', light: ['#AC870A', '#F5DA74'], dark: ['#D9C05C', '#FFF3C4'], scale: 1, layers: ['halo', 'inner', 'core', 'glint'] },
+  { id: 'azure', from: 30, name: 'Abitudine', color: 'Zaffiro', light: ['#3F7DCC', '#B2D5F9'], dark: ['#78ABEA', '#DCEBFF'], scale: 1, layers: ['halo', 'inner', 'core'] },
+  { id: 'indigo', from: 60, name: 'Solida', color: 'Lavanda', light: ['#7661CB', '#D0B3F1'], dark: ['#A091EC', '#E9D5FB'], scale: 1, layers: ['halo', 'gradient', 'core'] },
+  { id: 'master', from: 100, name: 'Centenario', color: 'Giada', light: ['#1F8D7B', '#A8E3D1'], dark: ['#66C0AB', '#D6F6EB'], scale: 1, layers: ['halo', 'line', 'core'] },
+];
+/** Oggi è registrato e ieri l'ha salvato un Recupero: la fiamma si fa di ghiaccio, qualunque sia la fascia. */
+export const STREAK_FROZEN = { name: 'Recupero usato', color: 'Ghiaccio', light: ['#2A6C88', '#CDE8F2'], dark: ['#A4D0E2', '#DDF0F7'], layers: ['core'] };
+/** Dopo i 100 giorni il colore non cambia più: a queste due soglie si aggiunge solo una scintilla accanto alla fiamma. */
+export const STREAK_GLINTS = [180, 365];
+export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [...STREAK_TIERS.map(tier => tier.from).filter(from => from > 1), ...STREAK_GLINTS], calendarWeeks: 4, keepFreezes: 200 };
 
 // Foto dell'etichetta (labelPhoto.js): JPEG ridotto a `maxSide` px, al massimo `maxLength` caratteri l'una, `maxPhotos` in tutto e `budget` caratteri insieme
 // (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).

@@ -343,14 +343,17 @@ const scenarios = {
   async serie({ start, ok }) {
     const logs = backs => Object.fromEntries(backs.map(back => [dayKey(back), day({ lunch: [entry(500)] })]));
     const badge = a => a.$('#streak-badge').getAttribute('aria-label');
+    const color = (a, selector = '#streak-badge .streak-outer') => a.$(selector).last().evaluate(el => getComputedStyle(el).stroke);
     // Serie di 6 giorni fino a ieri: oggi il settimo.
     const a = await start({ seed: { logs: logs([6, 5, 4, 3, 2, 1]) } });
-    ok('in attesa: 6 giorni, oggi da registrare', /6 giorni, oggi non ancora/.test(await badge(a)) && (await a.$('#streak-badge .streak-pending').count()) === 1);
+    ok('in attesa: 6 giorni, fiamma albicocca, oggi da registrare', /6 giorni, fiamma Albicocca, oggi non ancora/.test(await badge(a)) && (await a.$('#streak-badge .streak-pending').count()) === 1 && (await color(a)) === 'rgb(219, 105, 58)', await color(a));
     ok('badge di almeno 44 px', (await a.$('#streak-badge').boundingBox()).height >= 44);
     await a.$('#streak-badge').click();
     const sheet = await a.text('#streak-content');
-    ok('il foglio dice serie, record, traguardo e Recupero', /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /6 \/ 7 giorni/.test(sheet) && /6\/7 giorni al prossimo Recupero/.test(sheet), sheet.slice(0, 200));
-    ok('nessun overflow nel foglio', await a.$('#streak-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    ok('il foglio dice fascia, serie, record, prossimo colore e Recupero', /Ritmo\s*Fiamma Albicocca/.test(sheet) && /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /1 giorno alla fiamma Corallo/.test(sheet) && /Recupero\s*6\/7/.test(sheet), sheet.slice(0, 300));
+    const stages = await a.$('#streak-content [data-stage]').evaluateAll(list => list.map(li => `${li.dataset.stage}:${li.querySelector('.streak-active') ? 'piena' : 'contorno'}${li.getAttribute('aria-current') ? '*' : ''}`).join(' '));
+    ok('le tappe: due raggiunte, cinque da raggiungere', stages === 'spark:piena warm:piena* steady:contorno golden:contorno azure:contorno indigo:contorno master:contorno', stages);
+    ok('nessun overflow nel foglio, e la regola sta in una riga', await a.$('#streak-dialog').evaluate(d => { const rule = d.querySelector('#streak-content > p:last-child'); return d.scrollWidth <= d.clientWidth && rule.getBoundingClientRect().height < 20; }));
     await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
     await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
     ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
@@ -361,10 +364,16 @@ const scenarios = {
     await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
     ok('finché il foglio copre la Home la fiamma aspetta', (await a.stored('streak'))?.ignitedOn == null);
     await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
-    ok('chiuso il foglio si accende, una volta, e dice il traguardo', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /Traguardo: 7 giorni/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    ok('chiuso il foglio si accende, cambia colore e lo dice', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.$('#streak-badge .streak-rise').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /7 giorni di fila: la fiamma ora è Corallo\./.test(await a.text('#app-toast')), await a.text('#app-toast'));
     await a.page.clock.runFor(1500);
-    await a.page.reload(); await a.page.waitForSelector('#streak-badge');
-    ok('riaprendo non si riaccende', (await a.$('#streak-badge .streak-ignite').count()) === 0 && /7 giorni, oggi registrato/.test(await badge(a)));
+    ok('finito il passaggio resta la fiamma corallo', (await a.$('#streak-badge .streak-ignite').count()) === 0 && (await a.$('#streak-badge .streak-was').count()) === 0 && (await color(a)) === 'rgb(201, 84, 90)', await color(a));
+    // Una volta per data: togliendo e rimettendo il pasto la fiamma torna in attesa e si riaccende, ma senza ripetere l'animazione.
+    const today = await a.stored('logs');
+    await a.page.evaluate(key => { const box = JSON.parse(localStorage.getItem('fitkia:v1:logs')); delete box.data[key]; localStorage.setItem('fitkia:v1:logs', JSON.stringify(box)); }, dayKey(0));
+    await a.page.reload(); await a.page.waitForSelector('#streak-badge .streak-pending');
+    await a.page.evaluate(logs => { const box = JSON.parse(localStorage.getItem('fitkia:v1:logs')); box.data = logs; localStorage.setItem('fitkia:v1:logs', JSON.stringify(box)); }, today);
+    await a.page.reload(); await a.page.waitForSelector('#streak-badge .streak-active');
+    ok('nello stesso giorno non si ripete, neanche riaprendo', (await a.$('#streak-badge .streak-ignite').count()) === 0 && /7 giorni, fiamma Corallo, oggi registrato/.test(await badge(a)));
     await a.go('#settings/appearance'); await a.$('#streak-visible').click(); await a.go('#home');
     ok('si nasconde dalle Impostazioni', !(await a.$('#streak-badge').isVisible()) && (await a.stored('streak')).hidden === true);
     // Ieri saltato con un Recupero in riserva, oggi registrato: conferma una volta sola.
@@ -377,11 +386,21 @@ const scenarios = {
     ok('«Più tardi» lascia il posto al prossimo passo', !(await b.$('#notice').isVisible()) && (await b.$('#next-step').isVisible()));
     await b.page.reload(); await b.page.waitForSelector('#streak-badge');
     ok('una volta confermato non torna', !(await b.$('#streak-notice').isVisible()) && (await b.stored('streak')).freezes.join() === dayKey(1));
+    await b.$('#streak-badge').click();
+    ok('il foglio dice «Recupero usato», accanto alla fascia', /Prima settimana\s*Fiamma Corallo\s*Recupero usato/.test(await b.text('#streak-content')) && (await color(b)) === 'rgb(42, 108, 136)', (await b.text('#streak-content')).slice(0, 120));
     // «Riduci animazioni»
     const c = await start({ seed: { logs: logs([2, 1]) }, context: { reducedMotion: 'reduce', viewport: { width: 1000, height: 800 } } });
-    ok('riduci animazioni: il respiro non gira', await c.$('#streak-badge .streak-body').evaluate(el => getComputedStyle(el).animationIterationCount === '1'));
+    ok('riduci animazioni: il respiro non gira', await c.$('#streak-badge .streak-body').evaluate(el => { const style = getComputedStyle(el); return style.animationIterationCount === '1' && parseFloat(style.animationDuration) < 0.001; }));
     await c.$('#streak-badge').click(); await c.page.waitForTimeout(350);
     ok('su uno schermo largo è una finestra al centro', await c.$('#streak-dialog').evaluate(d => { const r = d.getBoundingClientRect(); return r.bottom < innerHeight && r.top > 0; }));
+    // I colori seguono il tema, quello del telefono e quello scelto a mano; ciò che è pianificato per domani non accende niente.
+    const long = Array.from({ length: 44 }, (_, i) => i);
+    const dark = await start({ seed: { logs: logs(long), plans: { [dayKey(-1)]: day({ lunch: [entry(500)] }) } }, context: { colorScheme: 'dark' } });
+    ok('al buio: zaffiro più chiaro, e il piano di domani non conta', (await color(dark)) === 'rgb(120, 171, 234)' && /44 giorni, fiamma Zaffiro/.test(await badge(dark)), `${await color(dark)} ${await badge(dark)}`);
+    const light = await start({ seed: { logs: logs(long), meta: { appearance: { theme: 'light' } } }, context: { colorScheme: 'dark' } });
+    ok('tema chiaro scelto su un telefono al buio: zaffiro del tema chiaro', (await color(light)) === 'rgb(63, 125, 204)', await color(light));
+    const forced = await start({ seed: { logs: logs(long), meta: { appearance: { theme: 'dark' } } } });
+    ok('tema scuro scelto su un telefono in chiaro: zaffiro del tema scuro', (await color(forced)) === 'rgb(120, 171, 234)', await color(forced));
   },
 
   async riepilogo({ start, ok }) {

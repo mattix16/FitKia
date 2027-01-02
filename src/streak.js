@@ -3,7 +3,7 @@
 //   Recupero = ogni FREEZE_EVERY giorni registrati di fila se ne guadagna uno (al massimo MAX_FREEZES in riserva). Copre da solo UN giorno saltato tra due registrati:
 //   la serie continua, il giorno coperto non si conta e il cammino verso il prossimo Recupero riparte. Due o più giorni saltati: si riparte, la riserva resta.
 // Le date sono chiavi 'YYYY-MM-DD' in ora locale (log.js). Qui si contano come giorni di calendario interi: ora legale e fusi non c'entrano.
-import { STREAK } from './config.js';
+import { STREAK, STREAK_GLINTS, STREAK_TIERS } from './config.js';
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 /** Numero progressivo del giorno, o null per una data che non esiste (2026-02-31). */
@@ -27,7 +27,9 @@ export const isLoggedDay = day => Boolean(day) && Object.values(day).some(entrie
  *   freezes: number,            // Recuperi in riserva
  *   freezeProgress: number,     // giorni di fila verso il prossimo (0 con la riserva piena)
  *   freezePending: boolean,     // ieri è vuoto e il Recupero lo salva se oggi si registra qualcosa
- *   frozenDates: string[], milestone: number, nextMilestone: number | null,
+ *   frozenDates: string[],
+ *   milestone: number,          // l'ultimo traguardo raggiunto (0 = nessuno)
+ *   lengths: Record<string, number>,  // quanto era lunga la serie in ogni giorno registrato
  *   startedOn: string | null    // il primo giorno della serie attuale
  * }}
  */
@@ -35,13 +37,14 @@ export function computeStreak(logs, today, { every = STREAK.freezeEvery, max = S
   const now = dayNumber(today);
   const logged = Object.keys(logs ?? {}).filter(key => isLoggedDay(logs[key])).map(dayNumber).filter(n => n !== null && n <= now).sort((a, b) => a - b);
   let current = 0, record = 0, run = 0, freezes = 0, start = null, last = null;
-  const frozen = [];
+  const frozen = [], lengths = {};
   for (const day of logged) {
     const missed = last === null ? 0 : day - last - 1;
     if (missed === 1 && freezes > 0) { freezes--; run = 0; frozen.push(day - 1); }
     else if (missed > 0 || last === null) { current = 0; run = 0; start = day; }
     current++;
     record = Math.max(record, current);
+    lengths[keyOf(day)] = current;
     if (freezes < max && ++run >= every) { freezes++; run = 0; }
     last = day;
   }
@@ -51,17 +54,28 @@ export function computeStreak(logs, today, { every = STREAK.freezeEvery, max = S
   if (!todayLogged && gap > 0 && !freezePending) { current = 0; run = 0; start = null; }   // la serie è finita; riserva e record restano
   const frozenDates = frozen.map(keyOf);
   const state = todayLogged ? (frozen.at(-1) === now - 1 ? 'frozen' : 'active_today') : current > 0 ? 'pending_today' : 'dormant';
-  return { state, current, record, todayLogged, freezes, freezeProgress: run, freezePending, frozenDates,
-    milestone: milestones.filter(days => days <= current).at(-1) ?? 0, nextMilestone: milestones.find(days => days > current) ?? null,
-    startedOn: start === null ? null : keyOf(start) };
+  return { state, current, record, todayLogged, freezes, freezeProgress: run, freezePending, frozenDates, lengths,
+    milestone: milestones.filter(days => days <= current).at(-1) ?? 0, startedOn: start === null ? null : keyOf(start) };
 }
 
-/** A che punto dell'evoluzione è la fiamma: 0 = nessun traguardo, poi 1, 2, 3… uno per traguardo raggiunto. */
-export const streakTier = (current, milestones = STREAK.milestones) => milestones.filter(days => days <= current).length;
+/** La fascia di una serie lunga `days` giorni. */
+export const streakTier = days => STREAK_TIERS.filter(tier => tier.from <= days).at(-1) ?? STREAK_TIERS[0];
+
+/** Il prossimo passo della fiamma: un colore nuovo (`tier`) o, finiti i colori, una scintilla in più (`tier` null). null = tappe finite. `left` = giorni che mancano. */
+export function nextStreakStep(days) {
+  const tier = STREAK_TIERS.find(next => next.from > days) ?? null;
+  const from = tier?.from ?? STREAK_GLINTS.find(next => next > days);
+  return from === undefined ? null : { from, left: from - days, tier };
+}
+
+/** Le tappe colorate (senza la brace spenta). Una fascia raggiunta resta tale anche dopo una pausa: vale il record. */
+export const streakStages = ({ current, record }) => STREAK_TIERS.filter(tier => tier.from > 0)
+  .map(tier => ({ tier, status: tier === streakTier(current) ? 'current' : tier.from <= record ? 'reached' : 'ahead' }));
 
 /**
- * Le ultime `weeks` settimane di calendario (da lunedì), compresi i giorni che mancano alla fine di questa: [{ date, status, isToday }].
+ * Le ultime `weeks` settimane di calendario (da lunedì), compresi i giorni che mancano alla fine di questa: [{ date, status, isToday, days }].
  * status: 'logged', 'frozen' (salvato da un Recupero), 'missed', 'today' (oggi, ancora vuoto), 'future', 'before' (prima del primo giorno registrato: non è «mancato»).
+ * days = quanto era lunga la serie quel giorno (solo se registrato): dà il colore che aveva la fiamma.
  */
 export function streakCalendar(logs, today, streak, weeks = STREAK.calendarWeeks) {
   const now = dayNumber(today);
@@ -71,13 +85,13 @@ export function streakCalendar(logs, today, streak, weeks = STREAK.calendarWeeks
   return Array.from({ length: weeks * 7 }, (_, i) => {
     const date = keyOf(monday + i);
     const status = date > today ? 'future' : isLoggedDay(logs[date]) ? 'logged' : date === today ? 'today' : frozen.has(date) ? 'frozen' : date < first ? 'before' : 'missed';
-    return { date, status, isToday: date === today };
+    return { date, status, isToday: date === today, days: streak.lengths[date] };
   });
 }
 
 /** La riga che dice com'è messa la serie oggi. Mai un rimprovero. */
 export function streakMessage(streak) {
-  if (streak.state === 'frozen') return 'Recupero usato ieri per salvare la serie.';
+  if (streak.state === 'frozen') return 'Ieri è rimasto vuoto: un Recupero ha salvato la serie.';
   if (streak.state === 'active_today') return streak.current === 1 ? 'Giornata registrata: la fiamma è accesa.' : 'Giornata registrata, ottimo ritmo.';
   if (streak.freezePending) return 'Ieri è rimasto vuoto: registra un pasto oggi e il Recupero salva la serie.';
   if (streak.state === 'pending_today') return 'Registra un pasto per tenere viva la fiamma.';

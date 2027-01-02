@@ -15,7 +15,7 @@ test('«sopra il target» non è un errore: usa la terracotta (over), mai il ros
 });
 
 test('movimenti: tra 100 e 250 ms, niente rimbalzi; più lenti solo il respiro e l\'accensione della fiamma', () => {
-  const SLOW = /streak-breathe|streak-ignite|streak-spark|boot-in/;
+  const SLOW = /streak-breathe|streak-out|streak-in|streak-rise|boot-in/;
   const moves = [...css.matchAll(/(?:transition|animation)(?:-duration|-delay)?\s*:\s*([^;}]+)/g)].map(match => match[1]).filter(value => !SLOW.test(value) && !/!important/.test(value));
   assert.ok(moves.length > 15, `trovati solo ${moves.length} movimenti`);
   for (const value of moves) {
