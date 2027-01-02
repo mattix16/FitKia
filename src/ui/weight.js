@@ -93,7 +93,7 @@ export function mountWeight() {
     saveMeasures({ [id]: null }, date);
     showUndo($('app-toast'), `${label} del ${formatShortDate(date)}: tolta`, () => saveMeasures({ [id]: value }, date));
   });
-  $('body-metric').innerHTML = METRICS.map(({ id, label }) => `<button type="button" data-metric="${id}" class="min-h-11 flex-1 rounded-full text-xs font-semibold transition"></button>`).join('');
+  $('body-metric').innerHTML = METRICS.map(({ id }) => `<button type="button" data-metric="${id}" class="min-h-11 flex-1 rounded-full text-xs font-semibold transition"></button>`).join('');
   [...$('body-metric').children].forEach((button, i) => { button.textContent = METRICS[i].label; });
   $('body-metric').addEventListener('click', event => {
     const button = event.target.closest('[data-metric]');

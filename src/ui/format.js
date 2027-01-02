@@ -45,7 +45,6 @@ export const formatDateWithYear = key => dateWithYear.format(parseKey(key));
 const WEEKDAYS_SHORT = ['Do', 'Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa'];   // come getDay(): si parte dalla domenica
 /** "Lu", "Ma", "Me"...: due lettere per giorno della settimana (con una sola, martedì e mercoledì erano due «M»). Tabella nostra: non dipende dall'ICU. */
 export const formatWeekdayShort = key => WEEKDAYS_SHORT[parseKey(key).getDay()];
-export const formatDayLabel = (key, index) => (index === 0 ? 'Oggi' : index === 1 ? 'Ieri' : weekdayDate.format(parseKey(key)));
 /** +0,3 / −0,6 / 0,0 (con il segno meno vero, non il trattino) */
 export const formatSigned = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${one.format(Math.abs(n))}`;
 const rate = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });

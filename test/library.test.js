@@ -1,7 +1,7 @@
 // Pagina Ricette (library.js + ui/recipesPage.js): voci, filtri, ricerca e schede.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { libraryItems, libraryCounts, filterLibrary, foldText, knownExtendedCount } from '../src/library.js';
+import { libraryItems, libraryCounts, filterLibrary, foldText } from '../src/library.js';
 import { libraryCardMarkup, libraryListMarkup, filtersMarkup } from '../src/ui/recipesPage.js';
 
 const ing = (name, grams, kcal, extra = {}) => ({ foodId: null, name, grams, kcal, protein: 1, carbs: 1, fat: 1, ...extra });
@@ -28,7 +28,6 @@ test('voci: ricette per porzione (o per 100 g), pasti salvati per il pasto inter
   assert.equal(meal.values.kcal, 293);
   assert.equal(meal.values.fiberG, 4);                // lo conoscono tutti e tre
   assert.equal('sugarsG' in meal.values, false);      // l'avena non lo dice: niente somma parziale
-  assert.equal(knownExtendedCount(meal.values), 1);
 });
 
 test('conteggi, filtri e ricerca senza accenti, anche negli ingredienti', () => {

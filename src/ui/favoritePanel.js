@@ -7,7 +7,7 @@ import { formatInput, parseNumber } from '../numbers.js';
 import { validateFavorite } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatInt, formatGrams, formatFoodCount } from './format.js';
+import { formatInt, formatFoodCount } from './format.js';
 import { unitOf, unitName } from '../units.js';
 import { getState, updateFavorite } from '../store.js';
 

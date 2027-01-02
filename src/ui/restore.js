@@ -96,7 +96,7 @@ export function askRestore(text, { error = $('import-error'), status = $('import
 }
 
 async function confirmRestore() {
-  const { backup, first, status } = pending;
+  const { backup, status } = pending;
   const mode = chosenMode();
   pending = null;                                          // un secondo tocco mentre si aspetta non ripristina due volte
   await photosReady();                                     // appena aperta l'app le foto delle etichette possono non essere ancora lette: «Annulla» le perderebbe

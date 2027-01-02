@@ -88,5 +88,3 @@ export function filterLibrary(items, { filter = 'all', query = '' } = {}) {
   return items.filter(item => (filter === 'all' || item.kind === filter) && words.every(word => item.search.includes(word)));
 }
 
-/** Quanti dei nuovi valori (fibre, saturi, sale, zuccheri) si conoscono: 0..4. */
-export const knownExtendedCount = values => EXTENDED_NUTRIENTS.filter(({ key }) => typeof values[key] === 'number').length;
