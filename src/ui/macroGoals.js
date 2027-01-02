@@ -21,12 +21,12 @@ const signedKcal = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatInt(Math.abs
 
 /** Le tre righe del modulo (testo HTML, una volta sola): etichetta, campo e il valore nell'altra unità. */
 export const macroFieldsMarkup = () => MACRO_KEYS.map(key => `<div class="flex flex-col gap-1">
-    <div class="flex items-center gap-3">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span aria-hidden="true" class="h-2.5 w-2.5 shrink-0 rounded-full ${COLORS[key]}"></span>
-      <label for="macro-${key}" class="min-w-0 flex-1 text-sm font-medium">${LABELS[key]} <span class="block text-xs font-normal text-muted">${MACRO_KCAL[key]} kcal/g</span></label>
-      <span id="macro-${key}-other" data-other="${key}" class="shrink-0 text-sm tabular-nums text-muted"></span>
-      <input id="macro-${key}" name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="macro-${key}-other" class="field-input !w-20 text-right tabular-nums">
-      <span aria-hidden="true" data-unit class="w-4 text-sm text-muted">%</span>
+      <label for="macro-${key}" class="flex-[1_1_5rem] text-sm font-medium">${LABELS[key]} <span class="block text-xs font-normal text-muted">${MACRO_KCAL[key]} kcal/g</span></label>
+      <span class="ml-auto flex items-center gap-3"><span id="macro-${key}-other" data-other="${key}" class="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted"></span>
+        <input id="macro-${key}" name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="macro-${key}-other" class="field-input !w-20 text-right tabular-nums">
+        <span aria-hidden="true" data-unit class="w-4 text-sm text-muted">%</span></span>
     </div>
     <p data-error-for="${key}" role="alert" class="text-right text-sm text-danger empty:hidden"></p>
   </div>`).join('');

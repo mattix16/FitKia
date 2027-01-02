@@ -21,16 +21,16 @@ let hooks = { mealEntries: () => [], mealLabel: () => '', onSaved: () => {}, onD
 /** La riga di un alimento: nome, kcal dei grammi scritti, i grammi (un campo senza `name`: li legge la bozza) e la ✕. Il nome viene da fuori: sempre escapeHtml. */
 export function favoriteItemMarkup(item, index, invalid = false) {
   const name = esc(item.name);
-  return `<li class="flex items-center gap-2 rounded-xl bg-tint/60 py-2 pl-4 pr-2">
-    <span class="min-w-0 flex-1">
+  return `<li class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-tint/60 py-2 pl-4 pr-2">
+    <span class="min-w-0 flex-[1_1_6rem]">
       <span class="block truncate text-sm font-semibold">${name}</span>
       <span class="block text-xs text-muted" data-favorite-item-kcal="${index}">${formatInt(item.kcal)} kcal</span>
     </span>
-    ${isQuickEntry(item) ? '<span class="w-28 shrink-0 text-right text-xs text-muted">solo kcal</span>' : `<span class="relative w-28 shrink-0">
+    <span class="ml-auto flex items-center gap-2">${isQuickEntry(item) ? '<span class="w-28 shrink-0 text-right text-xs text-muted">solo kcal</span>' : `<span class="relative w-28 shrink-0">
       <input type="text" inputmode="decimal" autocomplete="off" value="${esc(item.grams)}" data-favorite-item-grams="${index}" aria-invalid="${invalid}" aria-label="${unitName(item)} di ${name}" class="field-input !min-h-11 !py-2 pr-10 text-right">
       <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-medium text-muted">${unitOf(item)}</span>
     </span>`}
-    <button type="button" data-remove-favorite-item="${index}" aria-label="Togli ${name} dal pasto salvato" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${REMOVE_ICON}</button></li>`;
+    <button type="button" data-remove-favorite-item="${index}" aria-label="Togli ${name} dal pasto salvato" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${REMOVE_ICON}</button></span></li>`;
 }
 
 /** Lo snapshot di una riga con i grammi scritti ora (valori riscalati), o null se i grammi non sono validi. */

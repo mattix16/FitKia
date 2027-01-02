@@ -304,9 +304,9 @@ export function renderWeight(state) {
   const rows = weightHistory({ weight: series }, WEIGHT_HISTORY_SHOWN);
   const what = isWeight ? 'il peso' : metric.label.toLowerCase();
   $('weight-list').innerHTML = rows.map(({ date, kg, delta }) => `<li class="flex items-center gap-2 rounded-xl bg-tint/60 py-1.5 pl-4 pr-2">
-      <span class="flex-1 whitespace-nowrap text-sm text-muted">${formatShortDate(date)}</span>
-      ${delta === null ? '' : `<span class="text-xs font-semibold text-muted">${formatSigned(delta)} ${metric.unit}</span>`}
-      <span class="text-sm font-bold">${formatDecimal(kg)} ${metric.unit}</span>
+      <span class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap"><span class="text-sm text-muted">${formatShortDate(date)}</span>
+        ${delta === null ? '' : `<span class="text-xs font-semibold text-muted">${formatSigned(delta)} ${metric.unit}</span>`}</span>
+      <span class="shrink-0 whitespace-nowrap text-sm font-bold">${formatDecimal(kg)} ${metric.unit}</span>
       ${isWeight ? '' : rowButton('data-edit-date', date, `Modifica ${what} del ${formatShortDate(date)}`, ICONS.edit)}
       ${rowButton('data-weight-date', date, `Rimuovi ${what} del ${formatShortDate(date)}`, ICONS.remove)}</li>`,
   ).join('') || `<li class="text-sm text-muted">${isWeight ? `Nessun peso registrato: scrivi qui sopra quello ${ofDay(day, today)}.` : 'Nessuna misura registrata: scrivila qui sopra.'}</li>`;

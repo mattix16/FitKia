@@ -181,10 +181,10 @@ export function renderDashboard(state) {
   card.classList.toggle('hidden', !step);
   if (step) {
     const view = STEP_VIEWS[step.kind](step);
-    card.innerHTML = `<div class="hairline flex items-center gap-3 rounded-2xl bg-surface p-4">
+    card.innerHTML = `<div class="hairline flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4">
       ${toneIcon(step.kind, { box: "h-11 w-11 rounded-xl" })}
-      <div class="min-w-0 flex-1"><p class="text-sm font-bold">${view.title}</p><p class="text-xs text-muted">${view.text}</p></div>
-      ${view.action}</div>`;
+      <div class="min-w-0 flex-[1_1_8rem]"><p class="text-sm font-bold">${view.title}</p><p class="text-xs text-muted">${view.text}</p></div>
+      <div class="ml-auto flex">${view.action}</div></div>`;
   }
 }
 
@@ -242,7 +242,7 @@ export function macroBarsMarkup(totals, targets) {
       <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}"${over ? ` aria-valuetext="${eaten} g su ${targets[key]} g: oltre l'obiettivo"` : ''} class="h-1.5 overflow-hidden rounded-full bg-track">
         <div class="bar-fill h-1.5 rounded-full ${over ? 'bg-over-fill' : colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
       </div>
-      <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold ${over ? 'text-over' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
+      <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold ${over ? 'text-over' : 'text-ink'}">${eaten}</b> / ${targets[key]}\u00a0g</span>
     </div>`;
   }).join('');
 }

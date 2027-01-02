@@ -487,10 +487,10 @@ const PENCIL_ICON = '<svg aria-hidden="true" class="mx-auto" width="14" height="
 /** Una riga di pasto salvato: il tocco li aggiunge tutti al pasto aperto, la matita apre la vista per correggerlo. Nomi scelti dall'utente: SEMPRE escapeHtml (anche negli aria-label). */
 const favoriteRowMarkup = f => `<li class="flex items-center gap-2">
       <button type="button" data-favorite-id="${esc(f.id)}" aria-label="Aggiungi il pasto salvato ${esc(f.name)}: ${formatFoodCount(f.items.length)}, ${formatInt(favoriteKcal(f))} kcal"
-        class="flex min-h-11 flex-1 items-center gap-3 hairline rounded-xl bg-tint/60 px-4 text-left transition active:scale-[.98]">
+        class="flex min-h-11 min-w-0 flex-1 items-center gap-3 hairline rounded-xl bg-tint/60 px-4 text-left transition active:scale-[.98]">
         <span aria-hidden="true" class="text-fat">★</span>
         <span class="min-w-0 flex-1 truncate text-sm font-semibold">${esc(f.name)}</span>
-        <span class="text-xs text-muted">${f.items.length} · ${formatInt(favoriteKcal(f))} kcal</span></button>
+        <span class="shrink-0 text-xs text-muted">${f.items.length} · ${formatInt(favoriteKcal(f))} kcal</span></button>
       <button type="button" data-edit-favorite-id="${esc(f.id)}" aria-label="Modifica il pasto salvato ${esc(f.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted">${PENCIL_ICON}</button></li>`;
 
 /** I pasti salvati che corrispondono alla ricerca (solo il nome, vedi matchFavorites): in cima ai risultati. Non mentre si sceglie un ingrediente, né con un codice a barre. */
@@ -595,7 +595,7 @@ function markPortions(grams) {
   $('food-count').classList.toggle('flex', Boolean(portion));
   if (!portion) return;
   const { count, exact } = grams ? portionCount(grams, portion.grams) : { count: 0, exact: false };
-  const amount = formatAmount(portion.grams, unitSourceNow());
+  const amount = noBreak(formatAmount(portion.grams, unitSourceNow()));
   const one = portion.label.replace(/^1 (?=\S)/, '');                  // «3 × fetta», non «3 × 1 fetta»; «2 × 5 cracker» resta com'è
   $('food-count-text').textContent = grams ? `${exact ? '' : 'circa '}${formatPortionCount(count)} × ${one} (${amount})` : `${portion.label} = ${amount}`;
   $('food-count-minus').disabled = !grams || count <= 0.5;

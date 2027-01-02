@@ -44,7 +44,7 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
           <span class="mt-0.5 line-clamp-2 text-xs text-muted" data-summary-for="${meal.id}"></span>
           ${entries.length > 0 ? '' : '<span class="mt-0.5 block text-xs font-semibold tabular-nums">0 <span class="font-medium text-muted">kcal</span></span>'}</span>
         <span aria-hidden="true" class="pill-add">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Aggiungi</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span class="pill-word">Aggiungi</span></span>
       </button>
       ${entries.length > 0 ? nutrientsToggle(meal, day, entries) : ''}
       </div>

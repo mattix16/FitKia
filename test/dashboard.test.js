@@ -18,14 +18,14 @@ test('macroBarsMarkup: sotto l\'obiettivo le tre barre hanno i loro colori e nes
   assert.match(carbs, /style="width:80%"/);
 });
 
-test('macroBarsMarkup: oltre l\'obiettivo la barra e il numero diventano rossi (come l\'anello), la barra resta piena e gli altri macro non cambiano', () => {
+test('macroBarsMarkup: oltre l\'obiettivo la barra e il numero diventano terracotta (come l\'anello), la barra resta piena e gli altri macro non cambiano', () => {
   const [protein, carbs, fat] = bars(macroBarsMarkup({ protein: 90, carbs: 265, fat: 20 }, TARGETS));
   assert.ok(isRed(carbs));
-  assert.equal(carbs.includes('bg-carbs'), false);                      // il colore del macro lascia il posto al rosso
+  assert.equal(carbs.includes('bg-carbs'), false);                      // il colore del macro lascia il posto alla terracotta
   assert.match(carbs, /style="width:100%"/);                            // la larghezza non supera il 100%
   assert.match(carbs, /aria-valuenow="265"/);                           // ...ma il valore sì: 265 su 187
   assert.match(carbs, /aria-valuemax="187"/);
-  assert.match(carbs, />265<\/b> \/ 187 g/);
+  assert.match(carbs, />265<\/b> \/ 187\u00a0g/);                            // lo spazio prima di «g» non si spezza: se serve si va a capo prima di 187
   assert.ok(isCalm(protein) && isCalm(fat));
   assert.ok(protein.includes('bg-protein') && fat.includes('bg-fat'));
 });

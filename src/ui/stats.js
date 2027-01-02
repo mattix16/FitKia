@@ -117,7 +117,7 @@ export function macroAveragesMarkup(avg, targets, diff, versus) {
     const change = diff[key] === null ? '' : diff[key] === 0 ? 'uguale' : `${signed(diff[key])} g`;
     return `<div class="flex flex-1 flex-col gap-1.5">
         <span class="text-xs font-medium text-muted">${label}</span>${bar}
-        <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold text-ink">${value === null ? '—' : formatInt(value)}</b>${value === null ? '' : `${target ? ` / ${formatInt(target)}` : ''} g`}</span>
+        <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold text-ink">${value === null ? '—' : formatInt(value)}</b>${value === null ? '' : `${target ? ` / ${formatInt(target)}` : ''}\u00a0g`}</span>
         ${change ? `<span class="text-xs font-medium text-muted tabular-nums">${change}</span>` : ''}
       </div>`;
   }).join('');

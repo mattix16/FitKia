@@ -6,7 +6,7 @@ import { libraryItems, libraryCounts, filterLibrary, LIBRARY_FILTERS } from '../
 import { defaultMealId } from '../log.js';
 import { setViewedDay } from '../store.js';
 import { escapeHtml as esc } from './forms.js';
-import { formatInt, formatGrams, formatDecimal, formatIngredientCount, formatFoodCount } from './format.js';
+import { formatInt, formatGrams, formatNutrientGrams, formatIngredientCount, formatFoodCount } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -56,10 +56,10 @@ function extendedList(values) {
   if (EXTENDED_NUTRIENTS.every(({ key }) => typeof values[key] !== 'number')) {
     return '<p class="mt-3 px-1 text-sm text-faint">Fibre, grassi saturi, sale e zuccheri: non indicati</p>';
   }
-  return `<dl class="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 px-1 text-sm">${EXTENDED_NUTRIENTS.map(({ key, label }) => {
+  return `<dl class="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-5 gap-y-2 px-1 text-sm">${EXTENDED_NUTRIENTS.map(({ key, label, decimals }) => {
     const known = typeof values[key] === 'number';
-    const value = known ? `${key === 'saltG' ? formatDecimal(values[key]) : formatGrams(values[key])} g` : '—';
-    return `<div class="flex items-baseline justify-between gap-2"><dt class="text-muted">${label}</dt><dd class="tabular-nums ${known ? 'font-semibold' : 'text-faint'}">${value}</dd></div>`;
+    const value = known ? `${formatNutrientGrams(values[key], decimals)} g` : '—';
+    return `<div class="flex items-baseline justify-between gap-2"><dt class="text-muted">${label}</dt><dd class="whitespace-nowrap tabular-nums ${known ? 'font-semibold' : 'text-faint'}">${value}</dd></div>`;
   }).join('')}</dl>`;
 }
 
@@ -71,19 +71,19 @@ export function libraryCardMarkup(item) {
     <div class="flex items-center gap-3">
       <button type="button" data-library-edit="${EDIT[item.kind]}" data-id="${esc(item.id)}" aria-label="Modifica ${name}" class="flex min-w-0 flex-1 items-center gap-3 text-left">
         ${toneIcon(ICON[item.kind], { size: 20, box: 'h-11 w-11 rounded-2xl' })}
-        <span class="min-w-0 flex-1"><span class="line-clamp-2 text-[1.0625rem] font-semibold leading-snug tracking-tight">${name}</span>
-          <span class="mt-0.5 block truncate text-sm text-muted">${itemFacts(item)}</span></span>
+        <span class="min-w-0 flex-1"><span class="line-clamp-3 break-words text-[1.0625rem] font-semibold leading-snug tracking-tight">${name}</span>
+          <span class="mt-0.5 line-clamp-2 text-sm text-muted">${itemFacts(item)}</span></span>
       </button>
       <button type="button" data-library-add="${ADD[item.kind]}" data-id="${esc(item.id)}" aria-label="Aggiungi ${name} a oggi" class="pill-add min-h-11 px-3.5">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Aggiungi</button>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span class="pill-word">Aggiungi</span></button>
     </div>
     <div class="mt-4 rounded-2xl bg-tint px-4 py-3">
       <div class="flex items-baseline justify-between gap-3">
-        <span class="text-[1.375rem] font-bold leading-none tracking-tight tabular-nums">${formatInt(values.kcal)} <span class="text-xs font-medium text-muted">kcal</span></span>
+        <span class="shrink-0 whitespace-nowrap text-[1.375rem] font-bold leading-none tracking-tight tabular-nums">${formatInt(values.kcal)} <span class="text-xs font-medium text-muted">kcal</span></span>
         <span class="truncate text-xs font-medium text-muted">${basisText(item.basis)}</span>
       </div>
       ${macroSplit(values)}
-      <dl class="mt-3 grid grid-cols-3 gap-2 text-xs">${MACROS.map(m => `<div><dt class="flex items-center gap-1.5 text-muted"><span aria-hidden="true" class="h-2 w-2 rounded-full ${m.dot}"></span>${m.label}</dt>
+      <dl class="mt-3 flex flex-wrap justify-between gap-x-3 gap-y-2 text-xs">${MACROS.map(m => `<div><dt class="flex items-center gap-1.5 text-muted"><span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full ${m.dot}"></span>${m.label}</dt>
         <dd class="mt-0.5 text-sm font-semibold tabular-nums">${formatGrams(values[m.key])} g</dd></div>`).join('')}</dl>
     </div>
     ${extendedList(values)}

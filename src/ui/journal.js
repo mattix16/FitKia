@@ -32,7 +32,7 @@ function flush() {
  *  Ogni pulsante porta la sua tinta (--tone): grigio finché non è scelto, poi si colora come le icone della Home (vedi .mood in input.css). */
 export function moodButtonsMarkup(selected) {
   return MOODS.map(({ id, label, tone }) => `<button type="button" data-mood="${id}" aria-pressed="${id === selected}" class="mood" style="--tone: var(--${tone})">
-      ${icon(`mood${id}`, 30)}<span class="text-[0.6875rem] font-semibold leading-tight">${label}</span></button>`).join('');
+      ${icon(`mood${id}`, 30)}<span class="text-[length:min(0.6875rem,12px)] font-semibold leading-tight">${label}</span></button>`).join('');
 }
 
 /** La domanda, per oggi o per un giorno passato. */
