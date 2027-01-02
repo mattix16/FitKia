@@ -388,6 +388,9 @@ html[data-keyboard] #food-meal-bar, html[data-keyboard] #recipe-picking-bar { di
 #app-toast [data-undo] { color: rgb(var(--canvas)); }
 /* Tastiera: un contorno ben visibile su tutto ciò che si può attivare */
 :focus-visible { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
+/* E solo per lei: dopo un tocco Safari lo disegna ogni volta che il codice sposta il fuoco (una finestra che si apre, un alimento scelto). Lo spegne ui/keyboard.js fino al primo tasto; i campi di testo lo tengono. */
+html[data-touch] :is(:not(input, textarea), input[type="radio"], input[type="checkbox"]):focus-visible,
+html[data-touch] :is(.chip, .choice):has(:is(input[type="radio"], input[type="checkbox"]):focus-visible), dialog:focus-visible { outline: none; }
 /* Chi ha chiesto "riduci animazioni" nel telefono non ne vede nessuna */
 @media (prefers-reduced-motion: reduce) {
   .streak-rise { display: none; }

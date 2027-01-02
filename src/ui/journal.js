@@ -59,10 +59,7 @@ export function mountJournal() {
   // L'app va in background (si cambia app, si spegne lo schermo): si salva prima, il sistema potrebbe chiuderla.
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   const dialog = $('journal-dialog');
-  $('journal-open').addEventListener('click', () => {
-    openSheet(dialog);
-    $('journal-done').focus();                         // non il campo: la tastiera non deve coprire subito i volti dell'umore
-  });
+  $('journal-open').addEventListener('click', () => openSheet(dialog));
   $('journal-done').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', flush);              // Fatto, Esc, Indietro di Android: la nota in sospeso si salva comunque
   $('journal-mood').addEventListener('click', event => {

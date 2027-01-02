@@ -1,5 +1,6 @@
 // Barra in basso e tastiera: quando esce la tastiera la barra in basso (position: fixed) resterebbe sopra la tastiera a coprire i campi.
 // Qui si misura la parte visibile della pagina e si dice al CSS se la tastiera è aperta: <html data-keyboard>. Decide src/keyboard.js (pura).
+// E gli si dice se l'ultima cosa è stata un tocco (o un clic): <html data-touch>, così il contorno del fuoco resta a chi si muove con i tasti (vedi :focus-visible in input.css).
 import { readKeyboard, isTextEntry } from '../keyboard.js';
 
 /** Misure della parte visibile, in pixel CSS interi. Con lo zoom a due dita la parte visibile si restringe anche senza tastiera: si moltiplica
@@ -23,4 +24,6 @@ export function mountKeyboard(root = document.documentElement) {
   window.addEventListener('resize', update);
   document.addEventListener('focusin', update);
   document.addEventListener('focusout', () => setTimeout(update, 0));   // activeElement cambia DOPO focusout
+  document.addEventListener('pointerdown', () => root.toggleAttribute('data-touch', true), { capture: true, passive: true });
+  document.addEventListener('keydown', () => root.removeAttribute('data-touch'), { capture: true });
 }

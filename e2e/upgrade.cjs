@@ -333,6 +333,29 @@ const scenarios = {
     await brands(); ok('e quando il dito si alza le marche arrivano', await a.$('#food-brands button').first().isVisible());
   },
 
+  // Con il dito il contorno del fuoco non si vede e aprire una finestra non apre la tastiera; con la tastiera il contorno c'è. (Safari lo disegna anche quando è il codice a spostare il fuoco.)
+  async fuoco({ start, ok }) {
+    const a = await start({ seed: { logs: { [dayKey(0)]: day({ breakfast: [entry(200)] }) } }, context: { hasTouch: true } });
+    const focused = () => a.page.evaluate(() => { const el = document.activeElement, style = getComputedStyle(el), dialog = document.querySelector('dialog[open]');
+      return { name: `${dialog?.id ?? 'pagina'}: ${el.id || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20) || el.tagName}`, ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+        keyboard: el.matches('input:not([type=radio], [type=checkbox]), textarea'), inside: Boolean(dialog?.contains(el)) }; });
+    const rings = [], keyboards = [], outside = [];
+    const note = ({ name, ring, keyboard, inside }, dialog = true) => { if (ring) rings.push(name); if (keyboard) keyboards.push(name); if (dialog && !inside) outside.push(name); };
+    for (const opener of ['#add-food-button', '#streak-badge', '#journal-open', '#plan-tomorrow', '[data-open-dialog="water-dialog"]', '[data-open-dialog="supplements-dialog"]', '[data-meal-id=breakfast]']) {
+      await a.$(opener).first().tap(); await a.page.waitForTimeout(300); note(await focused(), opener !== '#plan-tomorrow');
+      if (opener === '#plan-tomorrow') await a.$('#day-banner-back').tap(); else { await a.page.goBack(); await a.page.waitForTimeout(80); note(await focused(), false); }
+    }
+    await a.$('#add-food-button').tap(); await a.$('#food-search').fill('mela'); await a.$('#food-results [data-food-id]').first().tap(); await a.page.waitForSelector('#food-picker', { state: 'visible' }); note(await focused());
+    ok('con il dito: nessun contorno aprendo e chiudendo le finestre, o scegliendo un alimento', rings.length === 0, rings.join(' | '));
+    ok('aprire una finestra non apre la tastiera', keyboards.length === 0, keyboards.join(' | '));
+    ok('il fuoco entra nella finestra aperta', outside.length === 0, outside.join(' | '));
+    while (await a.isOpen('#food-dialog')) { await a.page.goBack(); await a.page.waitForTimeout(100); }
+    await a.$('#streak-badge').tap(); await a.page.waitForTimeout(100);
+    await a.page.keyboard.press('Tab');
+    const typed = await focused();
+    ok('con la tastiera il contorno c\'è, e il primo Tab porta al primo pulsante della finestra', typed.ring && typed.name === 'streak-dialog: streak-close', typed.name);
+  },
+
   async onboarding({ start, ok }) {
     const a = await start({ profile: null });
     await a.page.fill('#onboarding-form [name=name]', 'Ada'); await a.page.fill('#onboarding-form [name=age]', '30');
