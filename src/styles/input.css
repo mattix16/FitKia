@@ -272,8 +272,10 @@ dialog::backdrop { background: rgb(20 22 28 / .42); -webkit-backdrop-filter: blu
 @keyframes pop-in { from { transform: translateY(6px) scale(.985); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 
-/* Ingresso delle schede: salgono una dopo l'altra (--i = ordine) quando la vista diventa visibile */
+/* Ingresso di una pagina: le schede salgono una dopo l'altra (--i = ordine); Diario e Ricette, che hanno solo elenchi, sfumano intere.
+   Qui e non con la dissolvenza del browser (View Transitions): quella copre lo schermo, e per 0,3 secondi i tocchi andrebbero persi, anche sulla barra in basso. */
 [data-view]:not(.hidden) .reveal { animation: rise var(--calm) var(--ease) both; animation-delay: calc(var(--i, 0) * 20ms); }
+:is([data-view="diary"], [data-view="recipes"]):not(.hidden) { animation: fade-in var(--calm) var(--ease); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
 /* Sopra le calorie, una cosa alla volta: il primo blocco visibile nasconde quelli dopo (l'ordine è quello della pagina). */

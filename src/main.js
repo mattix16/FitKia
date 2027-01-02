@@ -78,20 +78,8 @@ const appUpdate = createAppUpdate({
   busy: () => document.querySelector('dialog[open]') !== null,
 });
 
-// L'indirizzo (#diary...) è la fonte della vista: così funzionano anche il tasto "indietro" e i segnalibri.
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** Allinea lo stato all'indirizzo. Con `animate` usa la View Transitions API (dissolvenza) dove esiste; altrimenti cambia e basta. */
-function syncView(animate = true) {
-  const update = () => setState({ view: viewFromHash(location.hash) });
-  if (animate && document.startViewTransition && !prefersReducedMotion()) {
-    const transition = document.startViewTransition(update);
-    transition.ready.catch(() => {});      // transizione saltata (es. scheda in background): non è un errore
-    transition.finished.catch(() => {});
-  } else {
-    update();
-  }
-}
+// L'indirizzo (#diary...) è la fonte della vista: così funzionano anche il tasto "indietro" e i segnalibri. Come entra la pagina nuova lo dice il CSS (vedi .reveal in input.css).
+const syncView = () => setState({ view: viewFromHash(location.hash) });
 
 function init() {
   hydrate();                                                                  // 1. leggi i dati salvati
@@ -125,7 +113,7 @@ function init() {
   $('add-food-button').addEventListener('click', () => openFoodPanel(isViewingToday() ? defaultMealId() : firstEmptyMealId(getDayLog())));
   // La tab Home vuol dire "oggi": toccarla riporta sempre al giorno corrente (un giorno passato si apre dal Diario).
   document.querySelector('[data-nav="home"]').addEventListener('click', () => setViewedDay(null));
-  window.addEventListener('hashchange', () => syncView());
+  window.addEventListener('hashchange', syncView);
   // Android: il tasto "indietro" chiude la finestra aperta, poi torna a oggi / alla Home; dalla Home di oggi esce dall'app (nel browser non fa nulla).
   onHardwareBack(() => {
     if (sheetBack()) return true;                        // la finestra in cima: nel foglio alimenti prima si scarta ciò che è aperto (dalla vista «Pasto» si torna ad aggiungere), poi si chiude
@@ -162,7 +150,7 @@ function init() {
     goFromSheet('#home');
     if (extra.kind === 'meal' && MEALS.some(meal => meal.id === extra.meal)) openFoodPanel(extra.meal);
   });
-  syncView(false);                                                            // vista iniziale dall'indirizzo (senza animazione)
+  syncView();                                                                 // vista iniziale dall'indirizzo
   subscribe(render);                                                          // 3. ogni cambio di stato -> render
   subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
   subscribe(syncStreak);                                                      //    la serie: registro dei Recuperi e accensione della fiamma
