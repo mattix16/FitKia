@@ -17,12 +17,12 @@ test('formatGrams: virgola decimale all\'italiana, al massimo un decimale, e nie
   assert.equal(formatGrams(14.5), '14,5');
 });
 
-test('describeTargets: calorie e macro con le parole intere, senza le sigle P, C e G', () => {
+test('describeTargets: calorie e macro con le parole intere, senza le sigle P, C e G; la riga va a capo tra una voce e l\'altra, non tra «carboidrati» e il suo numero', () => {
   const profile = { name: 'Ada', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'lose', activity: 'light', targetWeightKg: null, weeklyRateKg: 0.5 };
   const text = describeTargets(profile);
-  assert.match(text, /^[\d.]+ kcal · proteine \d+ g · carboidrati \d+ g · grassi \d+ g$/);
-  assert.equal(/\b[PCG] \d/.test(text), false);
-  assert.ok(text.startsWith(`${formatInt(Number(text.split(' ')[0].replace('.', '')))} kcal`));
+  assert.match(text, /^[\d.]+\u00a0kcal · proteine\u00a0\d+\u00a0g · carboidrati\u00a0\d+\u00a0g · grassi\u00a0\d+\u00a0g$/);
+  assert.equal(/\b[PCG]\s\d/.test(text), false);
+  assert.ok(text.startsWith(`${formatInt(Number(text.split('\u00a0')[0].replace('.', '')))}\u00a0kcal`));
 });
 
 // ---------- giorni: la striscia dei sette giorni e i titoli delle schede che seguono il giorno aperto (S9, S17) ----------

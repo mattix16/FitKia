@@ -101,5 +101,5 @@ export function describeExtendedGaps(extended) {
 export function describeTargets(profile) {
   const kcal = effectiveKcal(profile);
   const { protein, carbs, fat } = macroTargets(profile, kcal);
-  return `${formatInt(kcal)} kcal · proteine ${formatInt(protein)} g · carboidrati ${formatInt(carbs)} g · grassi ${formatInt(fat)} g`;
+  return [`${formatInt(kcal)} kcal`, `proteine ${formatInt(protein)} g`, `carboidrati ${formatInt(carbs)} g`, `grassi ${formatInt(fat)} g`].map(noBreak).join(' · ');
 }

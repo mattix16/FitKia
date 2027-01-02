@@ -36,7 +36,7 @@ const writeFields = (fields = {}) => {
 /** Valori per 100 g o per 100 ml: la frase sopra i valori, il nome della quantità della porzione e gli esempi seguono la scelta. */
 function syncUnit() {
   const ml = form().elements.unit.value === 'ml';
-  $('custom-food-unit-hint').textContent = ml ? 'Scrivi i valori per 100 ml, come sull\'etichetta di una bevanda (shaker, latte, succo).' : 'Scrivi i valori per 100 g, come sull\'etichetta.';
+  $('custom-food-unit-hint').textContent = ml ? 'Scrivi i valori per 100\u00a0ml, come sull\'etichetta di una bevanda (shaker, latte, succo).' : 'Scrivi i valori per 100\u00a0g, come sull\'etichetta.';
   $('custom-food-portion-unit').textContent = ml ? 'Millilitri' : 'Grammi';
   for (const field of [form().elements.portionLabel, form().elements.portionGrams]) field.placeholder = field.dataset[ml ? 'placeholderMl' : 'placeholderG'];
 }

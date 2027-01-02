@@ -4,7 +4,7 @@ import { PHOTO_ANGLES, PROGRESS_PHOTO } from '../config.js';
 import { getState, getPhotoDb } from '../store.js';
 import { weightOnOr } from '../habits.js';
 import { todayKey } from '../log.js';
-import { listPhotos, addPhoto, updatePhoto, deletePhoto, sortPhotos, groupByMonth, defaultPair, photoDistance, validatePhotoForm, angleLabel,
+import { listPhotos, readPhoto, addPhoto, updatePhoto, deletePhoto, sortPhotos, groupByMonth, defaultPair, photoDistance, validatePhotoForm, angleLabel,
   exportParts, exportSize, exportPhotosName, readPhotosFile, importPhotos } from '../progressPhotos.js';
 import { formatBytes } from '../numbers.js';
 import { isNativeApp, shareTextParts } from '../native.js';
@@ -31,7 +31,8 @@ const thumbUrl = item => {
   return thumbs.get(item.id);
 };
 async function fullUrl(id) {
-  const blob = await getPhotoDb()?.get('progressFull', id);
+  const db = getPhotoDb();
+  const blob = db && await readPhoto(db, id);
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
   fullUrls.push(url);

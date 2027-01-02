@@ -143,7 +143,6 @@ export function mountStreak({ onAdd }) {
   $('streak-badge').addEventListener('click', () => {
     openSheet(dialog);
     renderStreak(getState());
-    $('streak-close').focus();
     if (freezeToConfirm(currentStreak(getState()), getState().streak)) confirm();   // il foglio lo racconta già
   });
   $('streak-notice-ok').addEventListener('click', confirm);

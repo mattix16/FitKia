@@ -1,12 +1,11 @@
 // Prova end-to-end nel browser (Chromium di Playwright): il percorso di chi usa l'app, dall'onboarding alla cancellazione dei dati.
 // `npm run e2e` (dopo `npm run build:css`). Senza BASE_URL i file del progetto si servono da qui con page.route: nessun server da avviare.
 // Con BASE_URL=http://localhost:3000/ si prova un server vero (es. `npx serve .`). Esce con 0 se ogni controllo passa.
-const { chromium } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { root, BASE, serveFiles } = require('./serve.cjs');
+const { root, BASE, launch, serveFiles } = require('./serve.cjs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fitkia-e2e-'));
 
 const results = [];
@@ -14,7 +13,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 
 (async () => {
   ok('app.css generato (npm run build:css)', fs.existsSync(path.join(root, 'app.css')));
-  const browser = await chromium.launch();
+  const browser = await launch();
   const outside = [];                                        // richieste verso altri siti: l'app non ne fa nessuna (i file e la ricerca sono tutti suoi)
   const newContext = async (options = {}) => {
     const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 844 }, locale: 'it-IT', serviceWorkers: 'block', ...options });
@@ -93,7 +92,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#food-undo [data-undo]').click();
   ok('Annulla toglie la voce', Object.values((await stored('fitkia:v1:logs')) ?? {}).every(day => (day.lunch ?? []).length === 0));
   await page.fill('#food-search', 'pasta');
-  await page.waitForFunction(() => document.querySelectorAll('#food-results [data-quick-add-id]').length > 0);
+  await page.waitForFunction(() => /^Pasta/.test(document.querySelector('#food-results [data-food-id]')?.textContent.trim()));   // l'elenco della ricerca, non quello di prima
   await $('#food-results [data-quick-add-id]').first().click();
   ok('il «+» di una riga aggiunge subito la porzione proposta', Object.values((await stored('fitkia:v1:logs')) ?? {})[0]?.lunch?.length === 1);
   // piatti comuni senza marchio: in cima, tra gli «Alimenti comuni», con la porzione scritta nella ricerca

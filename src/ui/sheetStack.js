@@ -65,17 +65,20 @@ const wired = new WeakSet();
 function wire(dialog) {
   if (wired.has(dialog)) return;
   wired.add(dialog);
+  dialog.tabIndex = -1;
   let pressedBackdrop = false;
   dialog.addEventListener('pointerdown', event => { pressedBackdrop = event.target === dialog; });
   dialog.addEventListener('click', event => { if (pressedBackdrop && event.target === dialog) dialog.close(); pressedBackdrop = false; });
   dialog.addEventListener('close', () => sheets().closed(dialog));
 }
 
-/** Apre una <dialog> modale dentro la pila. `onBack`: vedi createSheetStack. Se è già aperta non fa nulla. */
+/** Apre una <dialog> modale dentro la pila. `onBack`: vedi createSheetStack. Se è già aperta non fa nulla.
+ *  Il fuoco va sulla finestra e non sul suo primo controllo, come farebbe il browser: se è un campo di testo, sul telefono si aprirebbe la tastiera. Il primo Tab porta lì. */
 export function openSheet(dialog, { onBack } = {}) {
   if (dialog.open) return;
   wire(dialog);
   dialog.showModal();
+  dialog.focus({ preventScroll: true });
   sheets().opened({ key: dialog, close: () => dialog.close(), isOpen: () => dialog.open, onBack });
 }
 

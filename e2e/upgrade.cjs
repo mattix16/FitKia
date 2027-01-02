@@ -1,7 +1,6 @@
 // Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto) e della 2.0 (numeri con la virgola):
 // scenari indipendenti, ognuno col suo contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
-const { chromium } = require('playwright');
-const { BASE, serveFiles } = require('./serve.cjs');
+const { BASE, launch, serveFiles } = require('./serve.cjs');
 
 const results = [];
 const check = name => (label, cond, extra = '') => { results.push(Boolean(cond)); console.log(`${cond ? 'OK  ' : 'FAIL'} [${name}] ${label}${extra !== '' ? `  -> ${extra}` : ''}`); };
@@ -181,7 +180,7 @@ const scenarios = {
     });
     await new Promise(done => server.listen(0, '127.0.0.1', done));
     const url = `http://fitkia.localhost:${server.address().port}/`;
-    const own = await chromium.launch();
+    const own = await launch();
     try {
       const ctx = await own.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT' });
       await ctx.addInitScript(profile => localStorage.setItem('fitkia:v1:profile', JSON.stringify({ v: 5, data: profile })), PROFILE);
@@ -254,7 +253,12 @@ const scenarios = {
     await a.page.evaluate(() => {
       window.searches = [];
       const post = Worker.prototype.postMessage;
-      Worker.prototype.postMessage = function (message, ...rest) { if (message?.type === 'search') window.searches.push(message.query); return post.call(this, message, ...rest); };
+      // Con `window.held` a una lista, le domande al dizionario grande aspettano lì: così le marche arrivano quando vuole la prova.
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message?.type === 'search') window.searches.push(message.query);
+        if (window.held) return window.held.push(() => post.call(this, message, ...rest));
+        return post.call(this, message, ...rest);
+      };
     });
     await a.$('[data-meal-id=lunch]').click();
     const search = a.$('#food-search');
@@ -291,6 +295,65 @@ const scenarios = {
     const asked = await a.page.evaluate(() => window.searches);
     ok('scrivendo dieci lettere in fretta il dizionario grande si cerca una volta sola', asked.length === 1 && asked[0] === 'mozzarella', JSON.stringify(asked));
     ok('nessun overflow a 360 px', await a.noOverflow());
+    // Il foglio sta fermo sotto il dito: a ogni fotogramma si guarda dov'è il campo, che cosa c'è al posto della prima riga se si è appena spostata, e quando compare «Crea…».
+    await search.fill(''); await a.page.waitForTimeout(200);
+    await a.page.evaluate(() => {
+      const el = selector => document.querySelector(selector);
+      window.seen = { tops: new Set(), early: 0, wrong: new Set() };
+      let before = null;
+      const look = () => {
+        window.looking = requestAnimationFrame(look);
+        if (el('#food-search').value === '') return;
+        window.seen.tops.add(Math.round(el('#food-search').getBoundingClientRect().top));
+        if (el('#custom-food-offer').offsetParent && /Cerco/.test(el('#food-results').textContent + el('#food-big-note').textContent)) window.seen.early++;
+        const row = el('#food-results [data-food-id]'), now = row && { id: row.dataset.foodId, box: row.getBoundingClientRect() };
+        if (before && now && before.id === now.id && Math.abs(before.box.top - now.box.top) > 4) for (const part of [.1, .5, .9]) {
+          const hit = document.elementFromPoint(before.box.left + 40, before.box.top + before.box.height * part)?.closest('button');
+          if (hit && hit !== row) window.seen.wrong.add(hit.textContent.trim().replace(/\s+/g, ' ').slice(0, 30));
+        }
+        before = now;
+      };
+      look();
+    });
+    const brands = () => a.page.waitForFunction(() => document.querySelector('#food-brands').offsetParent !== null && document.querySelectorAll('#food-results [data-section=brand]').length === 1);
+    await search.pressSequentially('mela', { delay: 60 }); await brands();
+    await search.fill('yogurt greco'); await brands(); await search.fill('zzzz'); await a.page.waitForSelector('#empty-search-actions', { state: 'visible' });
+    const seen = await a.page.evaluate(() => { cancelAnimationFrame(window.looking); return { tops: [...window.seen.tops], early: window.seen.early, wrong: [...window.seen.wrong] }; });
+    ok('scrivendo, e mentre arrivano le marche, il campo resta dov\'è', seen.tops.length === 1, `a ${seen.tops.join(', ')} px`);
+    ok('quando le marche spingono giù l\'elenco, il dito già in arrivo non prende un\'altra cosa', seen.wrong.length === 0, seen.wrong.join(' | '));
+    ok('«Crea…» compare a ricerca finita, non mentre si cerca ancora', seen.early === 0, `${seen.early} fotogrammi`);
+    // Un tocco già cominciato quando arrivano le marche: l'elenco aspetta che il dito si alzi.
+    await search.fill(''); await a.page.waitForTimeout(400); await a.page.evaluate(() => { window.held = []; });
+    await search.fill('mela'); await a.page.waitForFunction(() => /^Mela/.test(document.querySelector('#food-results [data-food-id]')?.textContent.trim()) && window.held.length > 0);
+    const plus = await a.$('#food-results [data-quick-add-id]').first().boundingBox();
+    await a.page.mouse.move(plus.x + plus.width / 2, plus.y + plus.height / 2); await a.page.mouse.down();
+    await a.page.evaluate(() => { const held = window.held; window.held = null; held.forEach(ask => ask()); }); await a.page.waitForTimeout(500);
+    await a.page.mouse.up(); await a.page.waitForTimeout(40);
+    ok('un tocco cominciato prima che arrivino le marche vale per la riga sotto il dito', /^Mela aggiunt/.test(await a.text('#food-undo')), await a.text('#food-undo'));
+    await brands(); ok('e quando il dito si alza le marche arrivano', await a.$('#food-brands button').first().isVisible());
+  },
+
+  // Con il dito il contorno del fuoco non si vede e aprire una finestra non apre la tastiera; con la tastiera il contorno c'è. (Safari lo disegna anche quando è il codice a spostare il fuoco.)
+  async fuoco({ start, ok }) {
+    const a = await start({ seed: { logs: { [dayKey(0)]: day({ breakfast: [entry(200)] }) } }, context: { hasTouch: true } });
+    const focused = () => a.page.evaluate(() => { const el = document.activeElement, style = getComputedStyle(el), dialog = document.querySelector('dialog[open]');
+      return { name: `${dialog?.id ?? 'pagina'}: ${el.id || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20) || el.tagName}`, ring: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0,
+        keyboard: el.matches('input:not([type=radio], [type=checkbox]), textarea'), inside: Boolean(dialog?.contains(el)) }; });
+    const rings = [], keyboards = [], outside = [];
+    const note = ({ name, ring, keyboard, inside }, dialog = true) => { if (ring) rings.push(name); if (keyboard) keyboards.push(name); if (dialog && !inside) outside.push(name); };
+    for (const opener of ['#add-food-button', '#streak-badge', '#journal-open', '#plan-tomorrow', '[data-open-dialog="water-dialog"]', '[data-open-dialog="supplements-dialog"]', '[data-meal-id=breakfast]']) {
+      await a.$(opener).first().tap(); await a.page.waitForTimeout(300); note(await focused(), opener !== '#plan-tomorrow');
+      if (opener === '#plan-tomorrow') await a.$('#day-banner-back').tap(); else { await a.page.goBack(); await a.page.waitForTimeout(80); note(await focused(), false); }
+    }
+    await a.$('#add-food-button').tap(); await a.$('#food-search').fill('mela'); await a.$('#food-results [data-food-id]').first().tap(); await a.page.waitForSelector('#food-picker', { state: 'visible' }); note(await focused());
+    ok('con il dito: nessun contorno aprendo e chiudendo le finestre, o scegliendo un alimento', rings.length === 0, rings.join(' | '));
+    ok('aprire una finestra non apre la tastiera', keyboards.length === 0, keyboards.join(' | '));
+    ok('il fuoco entra nella finestra aperta', outside.length === 0, outside.join(' | '));
+    while (await a.isOpen('#food-dialog')) { await a.page.goBack(); await a.page.waitForTimeout(100); }
+    await a.$('#streak-badge').tap(); await a.page.waitForTimeout(100);
+    await a.page.keyboard.press('Tab');
+    const typed = await focused();
+    ok('con la tastiera il contorno c\'è, e il primo Tab porta al primo pulsante della finestra', typed.ring && typed.name === 'streak-dialog: streak-close', typed.name);
   },
 
   async onboarding({ start, ok }) {
@@ -732,7 +795,7 @@ const scenarios = {
     await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
     ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
     const stored = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progressFull').objectStore('progressFull').getAll(); q.onsuccess = async () => { r.result.close();
-      const bitmap = await createImageBitmap(q.result[0]); done({ type: q.result[0].type, w: bitmap.width, h: bitmap.height, text: await q.result[0].text() }); }; }; }));
+      const [{ type, data }] = q.result, blob = new Blob([data], { type }), bitmap = await createImageBitmap(blob); done({ type, w: bitmap.width, h: bitmap.height, text: await blob.text() }); }; }; }));
     ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
     ok('nessun overflow a 360 px', await a.noOverflow());
     await a.$('#photos-compare').click(); await a.page.waitForTimeout(300);
@@ -756,6 +819,17 @@ const scenarios = {
     await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
     ok('importare rimette solo quella che manca', /1 foto aggiunta · 2 c'erano già/.test(await a.text('#photos-status')), await a.text('#photos-status'));
+    // Le foto salvate con la 1.2 nell'archivio sono Blob. Con il motore di Safari non si può provare: qui la pagina è sempre privata, e lì i Blob non si scrivono (per questo la 2.0 salva i byte).
+    if (process.env.BROWSER !== 'webkit') {
+      await a.page.evaluate(() => new Promise((done, fail) => { const x = document.createElement('canvas'); x.width = 30; x.height = 40; x.toBlob(blob => { const r = indexedDB.open('fitkia'); r.onsuccess = () => {
+        const tx = r.result.transaction(['progress', 'progressFull'], 'readwrite'), meta = { id: 'dalla-1.2', date: '2026-08-01', angle: 'back', note: '', weightKg: null, width: 30, height: 40, bytes: 2 * blob.size, type: blob.type, createdAt: 1 };
+        tx.objectStore('progress').put({ ...meta, thumb: blob }, meta.id); tx.objectStore('progressFull').put(blob, meta.id);
+        tx.oncomplete = () => { r.result.close(); done(); }; tx.onabort = () => fail(tx.error); }; }, 'image/jpeg'); }));
+      await a.page.reload(); await a.$('[data-photo="dalla-1.2"]').click();
+      const loaded = () => [document.querySelector('[data-photo="dalla-1.2"] img'), document.querySelector('#photo-view-image')].every(image => image.naturalWidth === 30);
+      ok('una foto salvata con la 1.2 si vede e si apre', await a.page.waitForFunction(loaded).then(() => true, () => false));
+      await a.page.keyboard.press('Escape');
+    }
     // La foto di un'etichetta invece sta nel backup dei dati: anche lei rifatta dal canvas, quindi senza la posizione che il telefono scrive nelle foto.
     await a.go('#home'); await a.$('#add-food-button').click(); await a.page.waitForTimeout(150);
     await a.page.fill('#food-search', 'Barretta mia'); await a.page.waitForSelector('#custom-food-offer', { state: 'visible' }); await a.$('#custom-food-offer').click();
@@ -891,7 +965,7 @@ const scenarios = {
       const page = a.page.frameLocator('#privacy-frame');
       await a.page.waitForFunction(() => getComputedStyle(document.getElementById('privacy-frame')).opacity === '1');
       const look = await page.locator('body').evaluate(el => ({ canvas: getComputedStyle(el).backgroundColor, text: getComputedStyle(document.documentElement).fontSize }));
-      ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && look.text === '18.4px', JSON.stringify(look));
+      ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && Math.abs(parseFloat(look.text) - 18.4) < .05, JSON.stringify(look));
     }
   },
 
@@ -955,7 +1029,7 @@ const scenarios = {
 
 (async () => {
   const only = process.argv[2];
-  const browser = await chromium.launch();
+  const browser = await launch();
   const names = Object.keys(scenarios).filter(name => !only || name === only);
   const run = async name => {
     const opened = [];

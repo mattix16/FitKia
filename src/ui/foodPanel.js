@@ -49,6 +49,9 @@ let searchToken = 0;    // l'ultima ricerca vince: la risposta in ritardo di una
 const BIG_FIRST_PAGE = 12;   // la prima schermata è corta: una ricerca larga ("yogurt") non diventa un muro di righe uguali
 const BIG_PAGE = 40;         // poi "Mostra altri" ne porta 40 alla volta
 const BRAND_CHIPS = 8;       // quante marche offrono i chip
+const SETTLE_MS = 300;       // quanto l'elenco appena spostato non prende tocchi: meno del tempo che serve per vederlo e puntare di nuovo
+const CLICK_MS = 80;         // dal dito che si alza al suo «click»
+const PRESS_MAX_MS = 1500;   // un dito fermo sull'elenco (o alzato fuori dalla finestra) non tiene in attesa i risultati più di così
 let suggestion = null;      // { from, to }: il testo scritto e quello corretto, se la ricerca è stata corretta (avviso «Forse cercavi…»)
 let forceRaw = '';           // il testo che si è chiesto di cercare com'è (tasto «Cerca «…»» dell'avviso): per quel testo non si corregge; scrivere altro rimette la correzione
 let barcodeCode = null;      // se il testo scritto è un codice a barre (barcode.js): il codice, e si cerca quel prodotto invece di una parola; altrimenti null
@@ -193,11 +196,11 @@ function addWithUndo(food, grams) {
 
 // ---------- «Crea un alimento tuo»: si vede solo cercando, e apre la vista «Alimento tuo» ----------
 
-/** La riga sotto i risultati: nascosta a ricerca vuota, una riga discreta se ci sono risultati (anche mentre si sceglie un ingrediente: l'alimento creato va nella ricetta),
- *  una scheda in evidenza se non c'è nulla. Con un codice a barre il nome non si propone (le cifre non sono un nome): il codice va nel suo campo. */
-function renderCustomFoodOffer(text, searching, count, isCode = false) {
+/** La riga sotto i risultati: nascosta a ricerca vuota e finché si cerca (i risultati che arrivano la sposterebbero sotto il dito), una riga discreta se ci sono risultati
+ *  (anche mentre si sceglie un ingrediente: l'alimento creato va nella ricetta), una scheda in evidenza se non c'è nulla. Con un codice a barre il nome non si propone (le cifre non sono un nome): il codice va nel suo campo. */
+function renderCustomFoodOffer(text, found, count, isCode = false) {
   const offer = $('custom-food-offer');
-  const mode = !searching ? 'off' : count > 0 ? 'link' : 'form';
+  const mode = !found ? 'off' : count > 0 ? 'link' : 'form';
   offer.classList.toggle('hidden', mode === 'off');
   offer.classList.toggle('hairline', mode === 'form');
   offer.classList.toggle('!bg-tint', mode === 'form');
@@ -367,6 +370,7 @@ async function loadBigPage(token) {
   const prefer = usage().ids.filter(isBigId).map(id => id.slice('off-'.length));   // i prodotti di marca che hai registrato di recente vengono per primi
   const page = await bigDictionary.search(bigQuery, { limit: first ? BIG_FIRST_PAGE : BIG_PAGE, offset: first ? 0 : bigResults.length, exclude,
     brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined, prefer });
+  await untouched();
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
   bigBusy = false;
   bigState = page.failed ? 'failed' : 'ready';
@@ -391,13 +395,34 @@ async function chooseBrand(key) {
   await loadBigPage(token);
 }
 
+let settling = 0;              // il timer di settle()
+let lifted = Promise.resolve();   // si risolve quando si alza il dito che sta toccando l'elenco
+let lift = null;               // come risolverla (null = nessun dito)
+
+/** Un tocco è già cominciato: si aspetta che finisca, o varrebbe per la riga che nel frattempo è arrivata sotto il dito. */
+const untouched = () => Promise.race([lifted, pause(PRESS_MAX_MS)]);
+function watchPresses() {
+  $('food-add-view').addEventListener('pointerdown', () => { if (!lift) lifted = new Promise(resolve => { lift = resolve; }); });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (lift) setTimeout(lift, CLICK_MS); lift = null; });
+}
+
+/** Le marche compaiono (o spariscono) sopra le righe, che si spostano: per un attimo l'elenco non prende tocchi, o il dito già in arrivo aggiungerebbe l'alimento accanto. */
+function settle() {
+  const view = $('food-add-view');
+  view.classList.add('pointer-events-none');
+  clearTimeout(settling);
+  settling = setTimeout(() => view.classList.remove('pointer-events-none'), SETTLE_MS);
+}
+
 let brandChipsMarkup = null;   // i chip disegnati ora: si riscrivono solo se cambiano le marche, così il chip toccato resta lo stesso elemento (e il suo focus da tastiera)
 
 /** I chip delle marche: solo a ricerca fatta e con almeno due marche; restano anche mentre carica la marca scelta (le marche non sono ancora cambiate).
  *  Il chip della marca scelta è pieno e premuto, come la porzione scelta. */
 function renderBrandChips() {
   const row = $('food-brands');
-  row.classList.toggle('hidden', $('food-search').value.trim() === '' || bigBrands.length < 2);
+  const hidden = $('food-search').value.trim() === '' || bigBrands.length < 2;
+  if (hidden !== row.classList.contains('hidden')) settle();
+  row.classList.toggle('hidden', hidden);
   const markup = bigBrands.map(({ key, label, count }) => `<button type="button" data-brand-key="${esc(key)}" aria-pressed="false"
       class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">${esc(label)} · ${formatInt(count)}</button>`).join('');
   if (markup !== brandChipsMarkup) {
@@ -491,7 +516,7 @@ function renderResults() {
   renderSuggestion();
   renderBrandChips();
   renderBigFooter();
-  renderCustomFoodOffer(text, searching, shown.length + (bigState === 'loading' ? 1 : 0), barcodeCode !== null);   // mentre cerca, la riga resta discreta
+  renderCustomFoodOffer(text, searching && bigState !== 'loading', shown.length, barcodeCode !== null);
   renderQuick();                                         // ridisegna i Recenti e rimette la spunta sul "+" appena toccato
 }
 
@@ -1040,7 +1065,7 @@ function startSeries() {
   startScan();
 }
 
-const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
+const SCAN_HINT = 'Tieni il telefono a circa 15-20\u00a0cm, con il codice dritto nel riquadro.';
 const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
 const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
 
@@ -1230,6 +1255,7 @@ export function mountFoodPanel() {
   dialog.addEventListener('cancel', event => { if (foodPanelBack()) event.preventDefault(); });   // il resto delle richieste di chiusura (il tasto Indietro di Chrome su Android, requestClose)
   dialog.addEventListener('close', () => cancelBarcodeScan());
 
+  watchPresses();
   $('food-results').addEventListener('click', async event => {
     const del = event.target.closest('[data-delete-food-id]');
     if (del) return deleteCustomWithUndo(del.dataset.deleteFoodId);   // le voci già nel diario restano: sono "fotografie" dei valori

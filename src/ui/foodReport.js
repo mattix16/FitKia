@@ -31,7 +31,6 @@ export function openFoodReport(food) {
   $('report-off').classList.toggle('hidden', !report.productUrl);
   if (report.productUrl) $('report-off-link').href = report.productUrl;
   openSheet($('report-dialog'));
-  $('report-copy').focus();
 }
 
 export function mountFoodReport() {

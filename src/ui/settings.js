@@ -276,7 +276,7 @@ export function renderSettings(state) {
   setChoice($('goal-form'), 'weeklyRateKg', profile.weeklyRateKg);
   $('goal-form').elements.targetWeightKg.value = formatInput(profile.targetWeightKg);
   showRateField();
-  $('goal-current').textContent = keepUnits(describeTargets(profile));
+  $('goal-current').textContent = describeTargets(profile);
   renderManualKcal($('settings-manual-kcal'), profile);
   renderMacroGoals(profile);
   $('exercise-to-goal').checked = profile.exerciseToGoal === true;

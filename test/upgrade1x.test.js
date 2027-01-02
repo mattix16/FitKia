@@ -1,5 +1,6 @@
 // Dalla 1.0, 1.1 o 1.2 alla 2.0 senza perdere niente. I file test/fixtures/app-1.*.json sono dati veri: li ha scritti il codice di quelle versioni (il commit è nel file), fatto girare
 // per cinque giorni di uso. Ognuno contiene `backup` (il file che l'app esportava) e `storage` (quello che restava nel localStorage del telefono).
+// (La foto dell'etichetta è un quadratino di prova: un JPEG che tutti i browser sanno leggere.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

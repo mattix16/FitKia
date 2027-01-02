@@ -252,7 +252,8 @@ Serve [Node.js](https://nodejs.org) LTS (consigliato installarlo con `fnm`). La 
 npm install          # scarica Tailwind nella cartella node_modules/ (non si committa)
 npm run dev          # genera app.css e serve la cartella su http://localhost:3000 (i moduli ES non funzionano da file://)
 npm test             # esegue i test della logica pura
-npm run e2e          # prove nel browser (Playwright, Chromium). Uno scenario solo: node e2e/upgrade.cjs serie
+npm run e2e          # prove nel browser (Playwright). Uno scenario solo: node e2e/upgrade.cjs serie
+                     # con il motore di Safari o di Firefox: BROWSER=webkit npm run e2e, BROWSER=firefox npm run e2e
 npm run build:css    # rigenera app.css (vedi sotto)
 npm run watch:css    # come build:css, ma resta in ascolto e rigenera a ogni modifica
 ```
@@ -303,9 +304,9 @@ Il CSS dell'app non gira più nel browser: **Tailwind lo compila prima**, e l'ap
 Su `localhost` il service worker è spento di proposito (nasconderebbe le modifiche), quindi serve un indirizzo diverso:
 
 1. `npm run build:css`, poi `npx serve . -l 3000` e apri `http://fitkia.localhost:3000` in Chrome: è un contesto sicuro come `localhost`, ma lì il service worker si registra.
-2. DevTools › Application › Service Workers: aspetta «activated and is running». In Cache Storage c'è `fitkia-2.0.0`.
+2. DevTools › Application › Service Workers: aspetta «activated and is running». In Cache Storage c'è `fitkia-` seguito da `VERSION`.
 3. Spunta **Offline** (stessa scheda) e ricarica: l'app si apre, si cerca un alimento, si registra un pasto.
-4. Per l'aggiornamento: togli Offline, cambia `VERSION` in `sw.js` (es. `2.0.0-2`) e ricarica: in Home compare «È pronta una versione nuova».
+4. Per l'aggiornamento: togli Offline, cambia il suffisso di `VERSION` in `sw.js` (es. `2.0.0-9`) e ricarica: in Home compare «È pronta una versione nuova».
 
 `node e2e/upgrade.cjs versione` fa da solo lo stesso giro con un server finto.
 

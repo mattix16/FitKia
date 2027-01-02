@@ -61,3 +61,9 @@ test('il contorno del fuoco guida chi usa la tastiera e non compare dopo ogni to
   assert.deepEqual(always, ['.field-input']);
   assert.equal(/class="[^"]*(?<![\w-])focus:(?:ring|outline)/.test(sources), false);
 });
+
+test('nei testi della pagina un numero resta con la sua unità: «100 g» non va a capo a metà', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const split = [...html.matchAll(/<\w+([^<>]*)>([^<>]*\d (?:kcal|kg|g|ml|L|cm|min)(?![\p{L}\d])[^<>]*)</gu)].filter(([, attributes]) => !attributes.includes('whitespace-nowrap')).map(match => match[2].trim());
+  assert.deepEqual(split, []);
+});

@@ -1,6 +1,6 @@
 // Service Worker di Fitkia. VERSION è la versione di package.json e cambia a ogni rilascio: è ciò che fa arrivare gli aggiornamenti agli utenti.
 // Una correzione che esce senza cambiare versione aggiunge un suffisso ('2.0.0-2'): test/version.test.js.
-const VERSION = '2.0.0';
+const VERSION = '2.0.0-2';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
