@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FOODS, searchFoods, findFood, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
+import { FOODS, searchFoods, findFood, matchUsed, firstMatches, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
   hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor, suggestQuery } from '../src/data/foods.js';
 import { isPlausibleFood, isPer100Amount, extendedMismatches } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
@@ -657,4 +657,43 @@ test('ricerca: a parità di livello vengono prima gli alimenti registrati di rec
   const group = GROUPS.find(food => food.name === 'Latte');
   const withLatte = matchFoods('latte', FOODS, { used: new Set([group.variants[1].id]) });
   assert.equal(withLatte[0].name, 'Latte');
+});
+
+// ---------- «Già usati» (Fitkia 2.0): ciò che mangi di solito prima di tutto il resto, anche se è un prodotto di marca ----------
+test('matchUsed: gli alimenti registrati di recente che la ricerca nomina, dal livello migliore e poi dal più usato', () => {
+  const used = ['Yogurt greco (Fage)', 'Torta allo yogurt', 'Mela', 'Yogurt bianco (Müller)'].map(mk);
+  const found = (query, list = used, limit) => matchUsed(query, list, FOODS, limit).map(food => food.name);
+  assert.deepEqual(found('yogurt'), ['Yogurt greco (Fage)', 'Yogurt bianco (Müller)', 'Torta allo yogurt']);
+  assert.deepEqual(found('yogurt greco'), ['Yogurt greco (Fage)']);
+  assert.deepEqual(found('YÓGURT'), ['Yogurt greco (Fage)', 'Yogurt bianco (Müller)', 'Torta allo yogurt']);   // accenti e maiuscole non contano
+  assert.deepEqual(found('yogurt', used, 2), ['Yogurt greco (Fage)', 'Yogurt bianco (Müller)']);
+  assert.deepEqual(found(''), []);                                                                           // senza ricerca ci sono già i Recenti
+  assert.deepEqual(found('mozzarella'), []);
+  assert.deepEqual(matchUsed('yogurt', [], FOODS), []);
+});
+
+test('matchUsed: se il dizionario ha la parola intera, un alimento usato che la contiene solo a metà non passa davanti («mela» non porta in cima le melanzane)', () => {
+  const used = ['Melanzane', 'Mela'].map(mk);
+  assert.deepEqual(matchUsed('mela', used, FOODS).map(food => food.name), ['Mela']);
+  assert.deepEqual(matchUsed('mel', used, FOODS).map(food => food.name), ['Melanzane', 'Mela']);              // scritto a metà: tutti e due, dal più usato
+});
+
+test('matchUsed: un tipo di un gruppo si trova anche con i sinonimi del gruppo («spaghetti» → la pasta cruda che mangi sempre) e torna l\'alimento com\'è', () => {
+  const pasta = findFood('pasta');
+  assert.deepEqual(matchUsed('spaghetti', [pasta], FOODS), [pasta]);
+  assert.equal(matchUsed('spaghetti', [pasta], FOODS)[0], pasta);
+});
+
+test('firstMatches: il tetto delle righe vale per gli alimenti comuni; i tuoi ci sono sempre tutti, nell\'ordine di prima', () => {
+  const common = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, name: `Comune ${i}` })), mine = id => ({ id, name: id, custom: true });
+  const found = [common[0], mine('a'), common[1], common[2], common[3], mine('b'), common[4]];
+  assert.deepEqual(firstMatches(found, 2).map(food => food.id), ['c0', 'a', 'c1', 'b']);
+  assert.deepEqual(firstMatches(found, 10), found);
+});
+
+test('un piatto di pasta si trova anche con il formato («spaghetti» → Pasta al pomodoro), ma solo scritto intero e senza fingere che sia un suo sinonimo', () => {
+  const find = query => matchFoods(query, FOODS).find(food => food.id === 'pasta-pomodoro');
+  assert.ok(find('spaghetti'));
+  assert.equal(find('spaghetti').matchedAlias, undefined);
+  assert.equal(find('spagh'), undefined);
 });

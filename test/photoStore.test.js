@@ -7,7 +7,7 @@ import * as store from '../src/store.js';
 import { STORAGE_KEYS, LABELS_MOVED_KEY } from '../src/config.js';
 import { storageEstimate } from '../src/storage.js';
 import { formatBytes } from '../src/numbers.js';
-import { photoWarning, usageText } from '../src/ui/storageInfo.js';
+import { photoWarning, usageText, persistenceText } from '../src/ui/storageInfo.js';
 import { buildBackup } from '../src/backup.js';
 import { memoryDb } from './memoryDb.js';
 
@@ -142,5 +142,9 @@ test('spazio usato: a parole, e con garbo se il browser non lo dice', async () =
   assert.deepEqual(await storageEstimate({ estimate: async () => ({ usage: 12_400_000, quota: 2e9 }) }), { usage: 12_400_000, quota: 2e9 });
   assert.match(usageText({ usage: 12_400_000, quota: 2e9 }), /12,4 MB.*2 GB/);
   assert.match(usageText(null), /non dice/);
+  assert.match(persistenceText(true), /protett/);
+  assert.match(persistenceText(false), /backup/);
+  assert.equal(persistenceText(null), '');                                  // il browser non lo sa dire: nessuna promessa
+  assert.match(persistenceText(false, true), /finché l'app è installata/);  // app Android: la WebView non cancella da sola
   assert.deepEqual([0, 10, 850_000, 1_500_000, NaN].map(formatBytes), ['0 KB', '1 KB', '850 KB', '1,5 MB', '0 KB']);
 });

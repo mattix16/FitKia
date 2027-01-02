@@ -1,7 +1,7 @@
 // La serie: giorni validi, Recupero, ricalcolo dallo storico, mezzanotte e ora legale, dati che non si ricavano.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStreak, streakCalendar, streakMessage, streakTier, isLoggedDay, normalizeStreakMeta, freezeToConfirm, syncFreezes, emptyStreakMeta } from '../src/streak.js';
+import { computeStreak, streakCalendar, streakMessage, isLoggedDay, normalizeStreakMeta, freezeToConfirm, syncFreezes, emptyStreakMeta } from '../src/streak.js';
 import { emptyDay, addEntry, makeQuickEntry, shiftDayKey } from '../src/log.js';
 import { buildBackup } from '../src/backup.js';
 import { validateBackup } from '../src/validation.js';
@@ -38,7 +38,7 @@ test('Recupero automatico su un giorno solo: la serie continua, il giorno salvat
   assert.deepEqual(brief(saved), ['frozen', 8, 8, 0]);
   assert.deepEqual(saved.frozenDates, ['2026-12-09']);
   assert.equal(saved.freezeProgress, 1);                                     // il cammino verso il prossimo riparte
-  assert.equal(streakMessage(saved), 'Recupero usato ieri per salvare la serie.');
+  assert.equal(streakMessage(saved), 'Ieri è rimasto vuoto: un Recupero ha salvato la serie.');
   assert.equal(streak('1111111' + '0' + '11').state, 'active_today');       // il giorno dopo è una giornata normale
   assert.deepEqual(brief(streak('1111111' + '0' + '1' + '0' + '1')), ['active_today', 1, 8, 0]);   // secondo buco senza riserva
   assert.deepEqual(brief(streak('1111111' + '0' + '1111111' + '0' + '1')), ['frozen', 15, 15, 0]); // guadagnato di nuovo
@@ -85,11 +85,8 @@ test('funziona in ogni fuso orario', () => {
   } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
 });
 
-test('traguardi e livelli della fiamma', () => {
-  assert.deepEqual([streak('11').milestone, streak('11').nextMilestone], [0, 3]);
-  const s = streak('1'.repeat(12));
-  assert.deepEqual([s.milestone, s.nextMilestone, streakTier(12)], [7, 14, 2]);
-  assert.deepEqual([streakTier(0), streakTier(365), streak('1'.repeat(400)).nextMilestone], [0, 8, null]);
+test('traguardi: l\'ultimo raggiunto (le fasce e i loro colori: test/streakTiers.test.js)', () => {
+  assert.deepEqual(['11', '111', '1'.repeat(12), '1'.repeat(400)].map(pattern => streak(pattern).milestone), [0, 3, 7, 365]);
 });
 
 test('streakCalendar: quattro settimane da lunedì, con ogni stato', () => {

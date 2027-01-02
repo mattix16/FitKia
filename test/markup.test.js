@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildBackup } from '../src/backup.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
@@ -159,7 +160,6 @@ test('alimento tuo: dopo i grassi, in un <details id="custom-food-extra"> chiuso
     assert.equal(/\brequired\b/.test(form.slice(form.lastIndexOf('<input', at), form.indexOf('>', at))), false, `${name} non è obbligatorio`);
   }
   assert.equal(/<details id="custom-food-extra"[^>]*\bopen\b/.test(form), false);
-  assert.match(form, /name="saltG"[^>]*step="0\.01"/);                                                          // il sale ha due decimali
   const panel = readFileSync(join(ROOT, 'src', 'ui', 'customFoodPanel.js'), 'utf8');
   assert.match(panel, /custom-food-extra'\)\.open = true/);                                                    // un errore là dentro lo apre (sennò non si vede)
   assert.match(panel, /custom-food-extra'\)\.open = false/);                                                   // salvato: si richiude
@@ -194,9 +194,7 @@ test('ricette: il peso dopo la cottura è un numero con decimali, scritto per es
   const form = recipeForm();
   assert.match(form, /Peso totale dopo la cottura \(g\)/);
   const weight = form.slice(form.indexOf('<input name="cookedWeightG"'), form.indexOf('>', form.indexOf('<input name="cookedWeightG"')));
-  assert.match(weight, /type="number"/);
-  assert.match(weight, /step="0\.1"/);
-  assert.match(weight, /inputmode="decimal"/);
+  assert.match(weight, /type="text" inputmode="decimal"/);
   assert.equal(/\brequired\b/.test(weight), false);
   const servings = form.slice(form.indexOf('<input name="servings"'), form.indexOf('>', form.indexOf('<input name="servings"')));
   assert.match(servings, /inputmode="numeric"/);                                                               // intere: niente tastiera con la virgola
@@ -268,7 +266,16 @@ test('Impostazioni: la card «Obiettivi dei nutrienti» tra «Obiettivo e attivi
   const markup = nutrientGoalFieldsMarkup();
   for (const key of ['fiberG', 'satFatG', 'saltG', 'sugarsG']) {
     assert.match(markup, new RegExp(`name="${key}On"`));
-    assert.match(markup, new RegExp(`name="${key}" type="number"`));
+    assert.match(markup, new RegExp(`name="${key}" type="text" inputmode="decimal"`));
     assert.match(markup, new RegExp(`data-error-for="${key}"`));
   }
+});
+
+test('il backup e «Elimina tutti i dati» dicono che cosa contengono davvero: un dato in più nel backup va nominato', () => {
+  const text = id => html.slice(html.indexOf(`id="${id}"`)).split('</section>')[0].split('</dialog>')[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const words = { profile: /profilo/i, logs: /pasti/, habits: /pesate.*acqua|acqua.*pesate/, customFoods: /alimenti/, favorites: /pasti preferiti|ricette/, journal: /note/, measures: /misure/, exercises: /attività/, plans: /pianificat/, labelPhotos: /foto delle etichette/ };
+  const contents = Object.keys(buildBackup({ profile: {}, logs: {}, habits: {}, customFoods: [] })).filter(key => !['app', 'schema', 'exportedAt', 'streak'].includes(key));
+  assert.deepEqual(contents.sort(), Object.keys(words).sort());
+  for (const key of contents) assert.match(text('data-card'), words[key], key);
+  for (const word of [/profilo/i, /diario/, /ricette/, /alimenti/, /pesate/, /misure/, /attività/, /note/, /foto/]) assert.match(text('delete-dialog'), word);
 });

@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { normalizePlans, planDay, plannedOn, planTotals, confirmPlan, withPlan } from '../src/plans.js';
 import { computeStreak } from '../src/streak.js';
 import { periodSummary, periodBounds } from '../src/stats.js';
-import { recentDays, shiftDayKey } from '../src/log.js';
+import { shiftDayKey } from '../src/log.js';
 import { summaryVisible } from '../src/daySummary.js';
 import { estimateTdee } from '../src/adaptiveTdee.js';
 import { exportDays } from '../src/export.js';
 import { diaryDays } from '../src/diaryDays.js';
-import { plannedMealMarkup } from '../src/ui/plans.js';
+import { plannedMealMarkup, tomorrowText } from '../src/ui/plans.js';
 import * as store from '../src/store.js';
 import { STORAGE_KEYS } from '../src/config.js';
 import { buildBackup } from '../src/backup.js';
@@ -89,9 +89,9 @@ test('isolamento: ciò che è pianificato (domani, o oggi senza conferma) non to
   store.setState({ plans: { ...store.getState().plans, ...normalizePlans({ [today]: { lunch: [entry('a')] }, [yesterday]: { lunch: [entry('b')] } }) } });
   const { logs, habits, plans } = store.getState();
   assert.equal(computeStreak(logs, today).current, 0);
-  assert.ok(recentDays(logs, 7, today).every(day => day.kcal === 0));
   const summary = periodSummary(logs, [], periodBounds('week', today), 2000, today);
   assert.equal(summary.avg, null);
+  assert.ok(summary.days.every(day => day.kcal === 0));
   assert.equal(estimateTdee({ logs, weights: habits.weight, today, bmr: 1500 }).loggedDays, 0);
   assert.equal(summaryVisible({ date: tomorrow, today, hour: 23 }), false);
   assert.deepEqual(exportDays(store.getState(), 'all', today), []);
@@ -112,6 +112,13 @@ test('backup: andata e ritorno; assente = vuoto; valori sbagliati = file rifiuta
 test('il riquadro dice «Pianificato» e non interpreta i nomi', () => {
   const markup = plannedMealMarkup('lunch', [{ ...entry('a'), name: '<b>x</b>' }]);
   assert.match(markup, /Pianificato/);
-  assert.ok(markup.includes('&lt;b&gt;') && markup.includes('border-dashed'));
+  assert.ok(markup.includes('&lt;b&gt;') && /class="planned /.test(markup));
   assert.equal(plannedMealMarkup('lunch', []), '');
+});
+
+test('la riga di domani in Home sta su una riga sola: quanti alimenti e quante kcal, senza ripetere «pianificato»', () => {
+  const plan = (...kcal) => ({ plans: { '2027-01-03': { breakfast: [], lunch: kcal.map((n, i) => ({ id: `p${i}`, foodId: 'x', name: 'Zuppa', grams: 100, kcal: n, protein: 1, carbs: 1, fat: 1 })), dinner: [], snack: [] } } });
+  assert.equal(tomorrowText({ plans: {} }, '2027-01-02'), 'Pianifica domani');
+  assert.equal(tomorrowText(plan(420), '2027-01-02'), 'Domani: 1 alimento · 420 kcal');
+  assert.equal(tomorrowText(plan(1000, 420), '2027-01-02'), 'Domani: 2 alimenti · 1.420 kcal');
 });

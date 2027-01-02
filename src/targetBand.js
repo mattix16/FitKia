@@ -7,6 +7,9 @@ import { shiftDayKey } from './log.js';
 /** I limiti della fascia in kcal: { low, high }. Entrambi compresi nella fascia. */
 export const targetRange = goalKcal => ({ low: goalKcal * TARGET_BAND.min, high: goalKcal * TARGET_BAND.max });
 
+/** La fascia scritta: «tra 85% e 105% dell'obiettivo». */
+export const BAND_TEXT = `tra ${Math.round(TARGET_BAND.min * 100)}% e ${Math.round(TARGET_BAND.max * 100)}% dell'obiettivo`;
+
 /**
  * 'empty' = niente da valutare (0 kcal, o un obiettivo che non è un numero positivo), 'under' = sotto l'85%, 'in' = dall'85% al 105% compresi, 'over' = oltre il 105%.
  * @returns {'empty' | 'under' | 'in' | 'over'}

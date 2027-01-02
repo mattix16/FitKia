@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBackup, backupFileName, describeBackup } from '../src/backup.js';
+import { buildBackup, backupFileName } from '../src/backup.js';
+import { countBackup } from '../src/mergeBackup.js';
 import { validateBackup } from '../src/validation.js';
 import { emptyHabits } from '../src/habits.js';
 import { BACKUP, SCHEMA_VERSION } from '../src/config.js';
@@ -35,23 +36,8 @@ test('export -> import (round trip): i dati tornano identici', () => {
   assert.deepEqual(value.habits, state.habits);
   assert.deepEqual(value.customFoods, state.customFoods);
   assert.deepEqual(value.favorites, state.favorites);
-  assert.equal(describeBackup(value), 'Mattia · 1 giorno di diario · 1 peso · 1 alimento personale · 1 pasto preferito');
-});
-
-test('describeBackup: ogni voce va al singolare con 1 e al plurale con 0 e con più (Beta Testing Report, S17: «1 pesi»)', () => {
-  const many = (count, make) => Array.from({ length: count }, (_, i) => make(i));
-  const summary = (days, weights, foods, favorites) => describeBackup({
-    profile,
-    logs: Object.fromEntries(many(days, i => [`2026-11-${String(10 + i).padStart(2, '0')}`, {}])),
-    habits: { weight: many(weights, i => ({ date: `2026-11-${String(10 + i).padStart(2, '0')}`, kg: 80 })) },
-    customFoods: many(foods, i => ({ id: `c${i}` })),
-    favorites: many(favorites, i => ({ id: `f${i}` })),
-  });
-  assert.equal(summary(1, 1, 1, 1), 'Mattia · 1 giorno di diario · 1 peso · 1 alimento personale · 1 pasto preferito');
-  assert.equal(summary(2, 2, 2, 2), 'Mattia · 2 giorni di diario · 2 pesi · 2 alimenti personali · 2 pasti preferiti');
-  assert.equal(summary(0, 0, 0, 0), 'Mattia · 0 giorni di diario · 0 pesi · 0 alimenti personali · 0 pasti preferiti');
-  assert.equal(summary(1, 2, 1, 2), 'Mattia · 1 giorno di diario · 2 pesi · 1 alimento personale · 2 pasti preferiti');   // le voci non si influenzano
-  assert.equal(summary(12, 1, 3, 1), 'Mattia · 12 giorni di diario · 1 peso · 3 alimenti personali · 1 pasto preferito');
+  const { days, weights, foods, favorites } = countBackup(value);
+  assert.deepEqual([days, weights, foods, favorites], [1, 1, 1, 1]);
 });
 
 test('retrocompatibilità: un backup vecchio (senza goal/activity, customFoods, favorites) è accettato', () => {
@@ -66,7 +52,7 @@ test('retrocompatibilità: un backup vecchio (senza goal/activity, customFoods, 
   assert.deepEqual(value.habits, emptyHabits());
 });
 
-test('schema 3: il backup porta la versione corrente e peso obiettivo e ritmo tornano identici', () => {
+test('il backup porta la versione corrente (schema 5) e peso obiettivo e ritmo tornano identici', () => {
   const withTarget = { ...state, profile: { ...profile, goal: 'gain', targetWeightKg: 85.5, weeklyRateKg: 0.75 } };
   const backup = buildBackup(withTarget);
   assert.equal(backup.schema, SCHEMA_VERSION);
@@ -134,7 +120,6 @@ test('schema 3: i nuovi valori di diario, alimenti personali e preferiti tornano
   assert.deepEqual(value.logs, source.logs);
   assert.deepEqual(value.customFoods, source.customFoods);
   assert.deepEqual(value.favorites, source.favorites);
-  assert.equal(describeBackup(value), 'Mattia · 1 giorno di diario · 1 peso · 1 alimento personale · 1 pasto preferito');
 });
 
 test('backup di schema 1 e 2, senza i nuovi valori: accettati così come sono, senza chiavi in più e senza zeri inventati', () => {
@@ -147,7 +132,7 @@ test('backup di schema 1 e 2, senza i nuovi valori: accettati così come sono, s
   }
 });
 
-test('un backup più recente dell\'app (schema 4) si rifiuta con il messaggio solito', () => {
+test('un backup di una versione più recente dell\'app si rifiuta con il messaggio solito', () => {
   const result = validateBackup({ ...buildBackup(state), schema: SCHEMA_VERSION + 1 });
   assert.equal(result.ok, false);
   assert.match(result.errors.file, /versione più recente/);
@@ -204,7 +189,8 @@ test('ricetta: andata e ritorno di un backup, con ingredienti, peso dopo la cott
   assert.equal(ok, true, JSON.stringify(errors));
   assert.deepEqual(value.customFoods, source.customFoods);
   assert.equal(value.customFoods[0].recipe.ingredients[1].fiberG, 0);
-  assert.equal(describeBackup(value), 'Mattia · 1 giorno di diario · 1 peso · 2 alimenti personali · 1 pasto preferito');
+  const { foods, recipes } = countBackup(value);
+  assert.deepEqual([foods, recipes], [1, 1]);
 });
 
 test("ricetta: un alimento tuo senza ricetta né porzioni resta com'era, senza chiavi inventate (i backup di prima si leggono uguali)", () => {

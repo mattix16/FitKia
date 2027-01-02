@@ -1,3 +1,8 @@
+// La versione mostrata in Impostazioni e nelle segnalazioni: la stessa di package.json (un test lo controlla), del nome di versione Android e del CHANGELOG.
+export const APP_VERSION = '2.0.0';
+/** Dove finiscono domande e segnalazioni: l'app non invia nulla da sola, si apre solo toccando il link (lo stesso dell'informativa sulla privacy). */
+export const PROJECT_ISSUES_URL = 'https://github.com/mattix16/FitKia/issues';
+
 // Versione della FORMA dei dati salvati. 2 = il profilo ha anche targetWeightKg e weeklyRateKg (passo 1 -> 2 in storage.js).
 // 3 = alimenti, voci del diario e preferiti possono avere i nutrienti estesi (EXTENDED_NUTRIENTS): campi OPZIONALI, quindi nessun dato cambia forma (passo 2 -> 3 in storage.js),
 // ma una versione più vecchia dell'app che trova dati v3 li legge così come sono e non li butta (vedi `migrate`).
@@ -57,12 +62,32 @@ export const MEASURES = [
 // Attività scritte a mano (exercise.js). Il massimo ferma solo gli errori di battitura.
 export const EXERCISE = { maxKcal: 5000, maxName: 60, maxNote: 200, maxPerDay: 500 };
 
-// Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; un nutriente si valuta se lo riporta almeno `minCoverage` degli alimenti; proteine «a posto» dal 90%.
-export const SUMMARY = { hour: 18, minCoverage: 0.6, proteinShare: 0.9, maxGood: 2 };
+// Riepilogo del giorno (daySummary.js): su oggi compare dalle `hour`; proteine «a posto» dal 90% dell'obiettivo; al massimo `maxGood` cose riuscite.
+export const SUMMARY = { hour: 18, proteinShare: 0.9, maxGood: 2 };
 
 // La serie di giorni registrati (streak.js). Un Recupero ogni `freezeEvery` giorni di fila, al massimo `maxFreezes` in riserva; `keepFreezes` = quante date tiene il registro.
 export const MAX_FREEZES = 1;
-export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [3, 7, 14, 30, 60, 100, 180, 365], calendarWeeks: 4, keepFreezes: 200 };
+
+/**
+ * Le fasce della fiamma: l'UNICA mappa di soglie, nomi, colori e forma. `from` = giorni di fila da cui vale; `color` = il nome del colore, come si legge nel foglio («4 giorni alla fiamma Corallo»);
+ * `light`/`dark` = [fiamma, luce interna] nei due temi: la prima sta ad almeno 3:1 sulla scheda e le fasce si distinguono tra loro (test/streakTiers.test.js);
+ * `scale` e `layers` = quanto è grande e che strati ha (li disegna ui/streakVisual.js). Cambiare una fascia = cambiare una riga qui.
+ */
+export const STREAK_TIERS = [
+  { id: 'dormant', from: 0, name: 'Brace spenta', color: 'Cenere', light: ['#8E8780', '#8E8780'], dark: ['#8B8682', '#8B8682'], scale: 0.9, layers: [] },
+  { id: 'spark', from: 1, name: 'Scintilla', color: 'Ambra', light: ['#CB8038', '#FBD9AC'], dark: ['#E9B680', '#FEEACF'], scale: 0.8, layers: ['core'] },
+  { id: 'warm', from: 3, name: 'Ritmo', color: 'Albicocca', light: ['#DB693A', '#FBC7A0'], dark: ['#EB966A', '#FFDABC'], scale: 0.9, layers: ['core'] },
+  { id: 'steady', from: 7, name: 'Prima settimana', color: 'Corallo', light: ['#C9545A', '#F7B7B0'], dark: ['#E27C78', '#FFD0CB'], scale: 1, layers: ['halo', 'core'] },
+  { id: 'golden', from: 14, name: 'Costanza', color: 'Miele', light: ['#AC870A', '#F5DA74'], dark: ['#D9C05C', '#FFF3C4'], scale: 1, layers: ['halo', 'inner', 'core', 'glint'] },
+  { id: 'azure', from: 30, name: 'Abitudine', color: 'Zaffiro', light: ['#3F7DCC', '#B2D5F9'], dark: ['#78ABEA', '#DCEBFF'], scale: 1, layers: ['halo', 'inner', 'core'] },
+  { id: 'indigo', from: 60, name: 'Solida', color: 'Lavanda', light: ['#7661CB', '#D0B3F1'], dark: ['#A091EC', '#E9D5FB'], scale: 1, layers: ['halo', 'gradient', 'core'] },
+  { id: 'master', from: 100, name: 'Centenario', color: 'Giada', light: ['#1F8D7B', '#A8E3D1'], dark: ['#66C0AB', '#D6F6EB'], scale: 1, layers: ['halo', 'line', 'core'] },
+];
+/** Oggi è registrato e ieri l'ha salvato un Recupero: la fiamma si fa di ghiaccio, qualunque sia la fascia. */
+export const STREAK_FROZEN = { name: 'Recupero usato', color: 'Ghiaccio', light: ['#2A6C88', '#CDE8F2'], dark: ['#A4D0E2', '#DDF0F7'], layers: ['core'] };
+/** Dopo i 100 giorni il colore non cambia più: a queste due soglie si aggiunge solo una scintilla accanto alla fiamma. */
+export const STREAK_GLINTS = [180, 365];
+export const STREAK = { freezeEvery: 7, maxFreezes: MAX_FREEZES, milestones: [...STREAK_TIERS.map(tier => tier.from).filter(from => from > 1), ...STREAK_GLINTS], calendarWeeks: 4, keepFreezes: 200 };
 
 // Foto dell'etichetta (labelPhoto.js): JPEG ridotto a `maxSide` px, al massimo `maxLength` caratteri l'una, `maxPhotos` in tutto e `budget` caratteri insieme
 // (localStorage tiene circa 5 milioni di caratteri per tutta l'app: il diario di anni ne usa poche centinaia di migliaia).
@@ -75,7 +100,7 @@ export const PHOTO_ANGLES = [{ id: 'front', label: 'Fronte' }, { id: 'side', lab
 // Umore del giorno (journal.js): l'id si salva (1..5); etichetta e tinta servono solo alla UI (l'icona è un volto SVG in ui/icons.js, `mood1`..`mood5`)
 // e all'esportazione (nel PDF e nel CSV si scrive l'etichetta). `tone` = token della palette, come le altre icone tinte.
 export const MOODS = [
-  { id: 1, label: 'Pessimo', tone: 'danger' },
+  { id: 1, label: 'Pessimo', tone: 'over-fill' },
   { id: 2, label: 'Così così', tone: 'carbs' },
   { id: 3, label: 'Normale', tone: 'fat' },
   { id: 4, label: 'Bene', tone: 'water' },
@@ -100,8 +125,8 @@ export const CONTRAST_OPTIONS = [
 ];
 // Colore dell'app (accento, pulsanti, sfondo): vale con ogni tema. swatch = il pallino nella scelta (colore fisso: deve mostrare il colore anche quando non è attivo).
 export const PALETTE_OPTIONS = [
-  { id: 'blue', label: 'Azzurro', swatch: '122 162 247' },
-  { id: 'pink', label: 'Rosa',    swatch: '236 120 170' },
+  { id: 'blue', label: 'Azzurro', swatch: '108 139 218' },
+  { id: 'pink', label: 'Rosa',    swatch: '204 110 152' },
 ];
 export const DEFAULT_APPEARANCE = { theme: 'auto', palette: 'blue', textSize: 'normal', contrast: 'normal' };
 
@@ -113,6 +138,7 @@ export const EXPORT_RANGES = [
   { id: 'all', label: 'Tutto',     days: null },
 ];
 export const DEFAULT_EXPORT_RANGE = '30';
+export const EXPORT_MAX_WEEKS = 14;             // fino a qui il PDF riassume per settimana, oltre per mese (una pagina di righe non si legge in 30 secondi)
 
 export const SEX_OFFSET = { male: 5, female: -161 };                       // Mifflin-St Jeor
 // Come GOAL_OPTIONS: gli id si salvano e sono le chiavi di SEX_OFFSET (un test lo controlla); l'etichetta serve solo alla UI.
@@ -216,9 +242,11 @@ export const QUICK_ADD = { grams: 100, kcalMax: 5000, macroMax: 500, nameMax: 40
 // Acqua: valori INDICATIVI (regola pratica ~35 ml per kg, arrotondata a 250 ml), non una prescrizione medica.
 export const WATER = { stepMl: 250, maxMl: 10000, minGoalMl: 1500, maxGoalMl: 4000, mlPerKg: 35 };
 
-// Risultati mostrati nella ricerca alimenti (a ricerca vuota l'elenco ha solo gli alimenti tuoi: vedi listFoods in data/foods.js).
-// Serve solo a non disegnare migliaia di righe: una ricerca corta come "a" trova centinaia di voci.
-export const MAX_RESULTS = 500;
+// Alimenti comuni mostrati in una ricerca (i tuoi ci sono sempre tutti: vedi firstMatches in data/foods.js). Da tre lettere in su una ricerca ne trova un centinaio al massimo;
+// una lettera sola ne trova centinaia, e disegnarle tutte fermava la tastiera per un attimo.
+export const MAX_RESULTS = 120;
+export const USED_RESULTS_SHOWN = 4;  // righe «Già usati» in cima a una ricerca: gli alimenti registrati di recente che la ricerca nomina
+export const SEARCH_PAUSE_MS = 150;   // i prodotti di marca si cercano quando si smette di scrivere per un attimo: i tuoi alimenti e quelli curati invece si vedono subito a ogni lettera
 
 // Tastiera del telefono (keyboard.js): di quanto deve ridursi l'altezza visibile, con un campo di testo attivo, perché la si consideri aperta.
 // Più di una barra degli indirizzi che si ritira (~60 px), meno di qualunque tastiera (200 px e oltre).
@@ -229,16 +257,18 @@ export const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;               // ~4
 
 // I pasti: id stabili (si salvano), etichette solo per la UI. Un posto solo, usato da UI, log e test.
 export const MEALS = [
-  { id: 'breakfast', label: 'Colazione', empty: 'Aggiungi la colazione' },
-  { id: 'lunch',     label: 'Pranzo',    empty: 'Aggiungi il pranzo' },
-  { id: 'dinner',    label: 'Cena',      empty: 'Aggiungi la cena' },
-  { id: 'snack',     label: 'Snack',     empty: 'Aggiungi uno snack' },
+  { id: 'breakfast', label: 'Colazione', named: 'la colazione', empty: 'Aggiungi la colazione' },
+  { id: 'lunch',     label: 'Pranzo',    named: 'il pranzo',    empty: 'Aggiungi il pranzo' },
+  { id: 'dinner',    label: 'Cena',      named: 'la cena',      empty: 'Aggiungi la cena' },
+  { id: 'snack',     label: 'Snack',     named: 'lo snack',     empty: 'Aggiungi uno snack' },
 ];
 
 // Promemoria backup (meta.js): dopo quanti giorni si ricorda, per quanto si rimanda, e quanti giorni di diario servono per chiedere il primo.
-export const BACKUP_REMINDER_DAYS = 14;
-export const BACKUP_SNOOZE_DAYS = 3;
+export const BACKUP_REMINDER_DAYS = 30;
+export const BACKUP_SNOOZE_DAYS = 7;
 export const BACKUP_MIN_DATA_DAYS = 3;
+// Il giorno di un traguardo della serie (da `from` giorni) è una buona occasione, se l'ultimo backup ha almeno `minDays` giorni.
+export const BACKUP_MILESTONE = { from: 7, minDays: 7 };
 
 // Backup automatico (solo app Android, vedi autoBackup.js): se acceso, una volta ogni `everyDays` giorni scrive un file di backup in Documenti/<folder>
 // e tiene solo gli ultimi `keep`. È una cartella pubblica del telefono: i file restano anche se si disinstalla l'app, e nessun dato esce dal dispositivo.
@@ -246,10 +276,12 @@ export const AUTO_BACKUP = { everyDays: 7, keep: 4, folder: 'Fitkia' };
 
 // Fabbisogno adattivo (vedi adaptiveTdee.js): le kcal che il corpo consuma davvero, ricavate da quanto si è mangiato e da come è cambiato il peso.
 //   windowDays: quanti giorni indietro si guardano (oggi escluso, perché è ancora in corso); minLoggedDays: giorni con il diario compilato;
+//   minDayBmrShare: un giorno sotto questa quota del metabolismo basale è lasciato a metà e non conta. Un pasto solo arriva al massimo al 55% circa, un giorno intero a dieta
+//   sta sopra l'85% (l'obiettivo non scende mai sotto il basale): al 60% una sola colazione non fa sembrare più basso il fabbisogno, e quasi nessun giorno vero resta fuori;
 //   minWeighIns e minSpanDays: pesate e distanza tra la prima e l'ultima, perché un trend su pochi giorni è solo acqua e sale;
 //   everyDays: ogni quanti giorni si aggiorna; maxStepKcal: di quanto può cambiare in un aggiornamento (un mese strano non stravolge l'obiettivo);
 //   minBmrFactor / maxBmrFactor: una stima fuori da BMR × 1,0…2,4 vuol dire quasi sempre un diario incompleto, e non si usa.
-export const ADAPTIVE_TDEE = { windowDays: 21, minLoggedDays: 14, minWeighIns: 3, minSpanDays: 14, everyDays: 7, maxStepKcal: 250, minBmrFactor: 1.0, maxBmrFactor: 2.4 };
+export const ADAPTIVE_TDEE = { windowDays: 21, minLoggedDays: 14, minDayBmrShare: 0.6, minWeighIns: 3, minSpanDays: 14, everyDays: 7, maxStepKcal: 250, minBmrFactor: 1.0, maxBmrFactor: 2.4 };
 
 // Promemoria (notifiche locali dell'app Android, vedi reminders.js). Tutti SPENTI di default: li accende l'utente in Impostazioni.
 // Le notifiche si programmano una per una per i prossimi `daysAhead` giorni e si riprogrammano a ogni apertura e a ogni modifica del diario:

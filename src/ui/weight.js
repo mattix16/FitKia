@@ -9,7 +9,7 @@ import { showUndo } from './toast.js';
 import { weightHistory } from '../habits.js';
 import { todayKey } from '../log.js';
 import { escapeHtml as esc, showFieldErrors } from './forms.js';
-import { formatDecimal, formatShortDate, formatSigned, formatDateWithYear, formatRate, titleForDay, ofDay } from './format.js';
+import { formatDecimal, formatShortDate, formatSigned, formatDateWithYear, formatRate, titleForDay, ofDay, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
 
@@ -31,7 +31,7 @@ const readout = p => `${formatShortDate(p.date)} · ${formatDecimal(p.kg)} ${met
 function selectPoint(date) {
   selectedDate = date;
   const point = chartPoints.find(p => p.date === date);
-  $('weight-chart-readout').textContent = point ? readout(point) : '';
+  $('weight-chart-readout').textContent = point ? keepUnits(readout(point)) : '';
   const svg = $('weight-chart');
   svg.querySelectorAll('[data-point-date]').forEach(dot => {
     dot.setAttribute('aria-pressed', String(dot.dataset.pointDate === date));
@@ -93,7 +93,7 @@ export function mountWeight() {
     saveMeasures({ [id]: null }, date);
     showUndo($('app-toast'), `${label} del ${formatShortDate(date)}: tolta`, () => saveMeasures({ [id]: value }, date));
   });
-  $('body-metric').innerHTML = METRICS.map(({ id, label }) => `<button type="button" data-metric="${id}" class="min-h-11 flex-1 rounded-full text-xs font-semibold transition"></button>`).join('');
+  $('body-metric').innerHTML = METRICS.map(({ id }) => `<button type="button" data-metric="${id}" class="min-h-11 flex-1 rounded-full text-xs font-semibold transition"></button>`).join('');
   [...$('body-metric').children].forEach((button, i) => { button.textContent = METRICS[i].label; });
   $('body-metric').addEventListener('click', event => {
     const button = event.target.closest('[data-metric]');
@@ -191,7 +191,7 @@ function renderChart(weight, state) {
   const message = points.length === 0
     ? (weight.length > 0 ? `Nessuna ${metric === WEIGHT ? 'pesata' : 'misura'} in questo periodo: scegli un intervallo più lungo.`
       : metric === WEIGHT ? `Registra il peso ${ofDay(dayOf(state), today)}: qui vedrai il tuo andamento.` : 'Scrivi la prima misura: qui vedrai il tuo andamento.')
-    : points.length === 1 ? `Ottimo inizio! Dalla prossima ${metric === WEIGHT ? 'pesata' : 'misura'} vedrai la linea del trend.` : '';
+    : points.length === 1 ? `Ottimo inizio: dalla prossima ${metric === WEIGHT ? 'pesata' : 'misura'} vedrai la linea del trend.` : '';
   empty.textContent = message;
   empty.classList.toggle('hidden', !message);
   empty.classList.toggle('flex', Boolean(message));
@@ -254,19 +254,19 @@ function renderGoalSummary(state) {
   const el = $('weight-goal-summary');
   if (!projection) { el.textContent = ''; return; }
   const head = `Obiettivo ${formatDecimal(profile.targetWeightKg)} kg`;
-  if (projection.status === 'reached') { el.textContent = `${head} · raggiunto ✓ Puoi passare a «Mantenimento» in Impostazioni.`; return; }
+  if (projection.status === 'reached') { el.textContent = keepUnits(`${head} · raggiunto ✓ Puoi passare a «Mantenimento» in Impostazioni.`); return; }
   const which = projection.source === 'trend' ? 'al ritmo attuale' : 'al ritmo scelto';
   const left = `${head} · mancano ${formatDecimal(projection.remainingKg)} kg`;
-  el.textContent = projection.status === 'eta' ? `${left} · stima ${formatDateWithYear(projection.date)} (${which}, ${formatRate(projection.kgPerWeek)} kg a settimana)`
+  el.textContent = keepUnits(projection.status === 'eta' ? `${left} · stima ${formatDateWithYear(projection.date)} (${which}, ${formatRate(projection.kgPerWeek)} kg a settimana)`
     : projection.status === 'far' ? `${left} · servono più di 2 anni ${which}`
-    : `${left} · il peso non si sta muovendo verso l'obiettivo`;
+    : `${left} · al ritmo di adesso non c'è ancora una stima`);
 }
 
 /** Sotto il grafico di una misura: quanto è cambiata dalla prima volta e dalla volta prima. */
 function renderMeasureSummary(state) {
   const change = measureChange(measureSeries(state.measures, metric.id));
   $('weight-goal-summary').textContent = !change || change.sinceFirst === null ? ''
-    : `${formatSigned(change.sinceFirst)} cm dalla prima (${formatShortDate(change.first.date)}) · ${formatSigned(change.sincePrevious)} cm dalla precedente`;
+    : keepUnits(`${formatSigned(change.sinceFirst)} cm dalla prima (${formatShortDate(change.first.date)}) · ${formatSigned(change.sincePrevious)} cm dalla precedente`);
 }
 
 const ICONS = {
@@ -304,9 +304,9 @@ export function renderWeight(state) {
   const rows = weightHistory({ weight: series }, WEIGHT_HISTORY_SHOWN);
   const what = isWeight ? 'il peso' : metric.label.toLowerCase();
   $('weight-list').innerHTML = rows.map(({ date, kg, delta }) => `<li class="flex items-center gap-2 rounded-xl bg-tint/60 py-1.5 pl-4 pr-2">
-      <span class="flex-1 whitespace-nowrap text-sm text-muted">${formatShortDate(date)}</span>
-      ${delta === null ? '' : `<span class="text-xs font-semibold text-muted">${formatSigned(delta)} ${metric.unit}</span>`}
-      <span class="text-sm font-bold">${formatDecimal(kg)} ${metric.unit}</span>
+      <span class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap"><span class="text-sm text-muted">${formatShortDate(date)}</span>
+        ${delta === null ? '' : `<span class="text-xs font-semibold text-muted">${formatSigned(delta)} ${metric.unit}</span>`}</span>
+      <span class="shrink-0 whitespace-nowrap text-sm font-bold">${formatDecimal(kg)} ${metric.unit}</span>
       ${isWeight ? '' : rowButton('data-edit-date', date, `Modifica ${what} del ${formatShortDate(date)}`, ICONS.edit)}
       ${rowButton('data-weight-date', date, `Rimuovi ${what} del ${formatShortDate(date)}`, ICONS.remove)}</li>`,
   ).join('') || `<li class="text-sm text-muted">${isWeight ? `Nessun peso registrato: scrivi qui sopra quello ${ofDay(day, today)}.` : 'Nessuna misura registrata: scrivila qui sopra.'}</li>`;

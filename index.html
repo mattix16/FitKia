@@ -7,9 +7,15 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Fitkia - Diario alimentare e monitoraggio delle calorie">
-  <meta name="theme-color" content="#F4F4F7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#09090B" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F3F2EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13151A" media="(prefers-color-scheme: dark)">
   <title>Fitkia</title>
+  <!-- Installata sul telefono: si apre a schermo intero (iPhone vecchi compresi) col suo nome; e i numeri del diario non diventano link da chiamare -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fitkia">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
@@ -20,6 +26,15 @@
 </head>
 
 <body class="bg-canvas text-ink font-sans antialiased tabular-nums">
+
+  <!-- Se l'app non parte (un file che non arriva, un browser troppo vecchio) la pagina non resta bianca: questo aiuto compare da solo dopo qualche secondo.
+       main.js lo toglie appena disegna la prima schermata (.boot-help in input.css). -->
+  <section id="boot-help" class="boot-help mx-auto flex min-h-screen max-w-md flex-col justify-center gap-3 px-6 text-center">
+    <h1 class="text-[1.375rem] font-bold tracking-tight">Fitkia non si è aperta</h1>
+    <p class="text-[0.9375rem] text-muted">I tuoi dati sono al loro posto. Di solito basta ricaricare la pagina; se non basta, prova ad aggiornare il browser.</p>
+    <noscript><p class="text-[0.9375rem] text-muted">In questo browser JavaScript è spento: a Fitkia serve per funzionare.</p></noscript>
+    <a href="./" class="btn-primary mt-2 inline-flex items-center justify-center">Ricarica</a>
+  </section>
 
   <!-- AVVISO "salvataggio non riuscito": resta in cima finché i dati non si salvano di nuovo. Nel flusso (sticky), non copre il contenuto.
        Lo gestisce ui/notices.js: compare quando lo stato ha saveFailed (quota piena, navigazione privata). -->
@@ -37,33 +52,42 @@
   <!-- VISTA 1: onboarding. Parte nascosta: la mostra render() in main.js solo se manca il profilo -->
   <section id="onboarding-section" class="hidden mx-auto min-h-screen max-w-md px-5 pt-14 pb-10">
 
-    <h1 class="text-[2.125rem] font-bold leading-tight tracking-tight">Inserisci i tuoi dati</h1>
-    <p class="mt-1 text-sm text-muted">Li usiamo per calcolare il tuo fabbisogno giornaliero. Restano sul tuo dispositivo.</p>
+    <h1 class="text-[2.125rem] font-bold leading-tight tracking-tight">Inizia con Fitkia</h1>
+    <p class="mt-1 text-[0.9375rem] text-muted">Il diario alimentare che resta sul tuo telefono.</p>
+    <!-- La promessa, prima di chiedere qualsiasi cosa -->
+    <ul class="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-sm font-medium" aria-label="Che cosa è Fitkia">
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Gratis</li>
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Senza account</li>
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Senza pubblicità</li>
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Funziona offline</li>
+    </ul>
+    <p class="mt-5 text-sm text-muted">Cinque dati per calcolare il tuo fabbisogno. Restano su questo dispositivo e si cambiano quando vuoi.</p>
 
-    <form id="onboarding-form" novalidate class="mt-6 flex flex-col gap-4">
+    <form id="onboarding-form" novalidate class="on-canvas mt-6 flex flex-col gap-4">
       <label class="flex flex-col gap-1.5">
         <span class="text-sm font-medium">Nome</span>
         <input name="name" type="text" autocomplete="given-name" placeholder="Il tuo nome" class="field-input">
         <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p>
       </label>
 
-      <label class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Età</span>
-        <input name="age" type="number" inputmode="numeric" placeholder="Anni" class="field-input">
-        <p data-error-for="age" role="alert" class="min-h-5 text-sm text-danger"></p>
-      </label>
-
-      <label class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Peso (kg)</span>
-        <input name="weightKg" type="number" step="0.1" inputmode="decimal" placeholder="Es. 72,5" class="field-input">
-        <p data-error-for="weightKg" role="alert" class="min-h-5 text-sm text-danger"></p>
-      </label>
-
-      <label class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Altezza (cm)</span>
-        <input name="heightCm" type="number" inputmode="numeric" placeholder="Es. 175" class="field-input">
-        <p data-error-for="heightCm" role="alert" class="min-h-5 text-sm text-danger"></p>
-      </label>
+      <!-- Tre numeri in riga: il modulo sta in due schermate. Con il testo grande (o su un telefono stretto) vanno a capo da soli. -->
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+        <label class="flex min-w-0 flex-col gap-1.5">
+          <span class="text-sm font-medium">Età</span>
+          <input name="age" type="text" inputmode="numeric" placeholder="Anni" autocomplete="off" class="field-input !px-3">
+          <p data-error-for="age" role="alert" class="min-h-5 text-xs text-danger"></p>
+        </label>
+        <label class="flex min-w-0 flex-col gap-1.5">
+          <span class="text-sm font-medium">Peso (kg)</span>
+          <input name="weightKg" type="text" inputmode="decimal" placeholder="Es. 72,5" autocomplete="off" class="field-input !px-3">
+          <p data-error-for="weightKg" role="alert" class="min-h-5 text-xs text-danger"></p>
+        </label>
+        <label class="flex min-w-0 flex-col gap-1.5">
+          <span class="text-sm font-medium">Altezza (cm)</span>
+          <input name="heightCm" type="text" inputmode="numeric" placeholder="Es. 175" autocomplete="off" class="field-input !px-3">
+          <p data-error-for="heightCm" role="alert" class="min-h-5 text-xs text-danger"></p>
+        </label>
+      </div>
 
       <!-- Sesso, obiettivo e attività sono schede (radio veri) che disegna ui/forms.js dentro i <div> vuoti: niente menu a tendina di sistema (su Android è la lista grigia) -->
       <fieldset class="flex min-w-0 flex-col gap-1.5">
@@ -86,6 +110,10 @@
 
       <button type="submit" class="btn-primary mt-2">Salva e inizia</button>
     </form>
+    <!-- Chi cambia telefono non riscrive nulla: il backup porta anche il profilo (ui/restore.js) -->
+    <button id="onboarding-restore" type="button" class="mt-3 min-h-11 w-full text-sm font-semibold text-deep">Hai già un backup? Ripristinalo</button>
+    <input id="onboarding-restore-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" class="sr-only">
+    <div id="onboarding-restore-error" role="alert" class="mt-2 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger empty:hidden"></div>
   </section>
 
   <!-- VISTA 2: dashboard -->
@@ -97,7 +125,7 @@
     <!-- Le Impostazioni non stanno nella barra in basso (si toccano di rado): ci si arriva dall'icona in alto a destra. -->
     <header class="flex items-start gap-3 px-5 pt-14">
       <div class="min-w-0 flex-1">
-        <p id="date-header" class="text-[0.8125rem] font-semibold uppercase tracking-wide text-muted"></p>
+        <p id="date-header" class="text-[0.9375rem] font-medium text-muted first-letter:uppercase"></p>
         <h1 id="welcome-header" class="mt-1 text-[2.125rem] font-bold leading-tight tracking-tight"></h1>
       </div>
       <!-- La serie di giorni registrati (ui/streak.js): fiamma e numero, sempre di oggi. Si nasconde da Impostazioni › Aspetto. -->
@@ -111,33 +139,32 @@
     <main class="flex flex-col gap-5 px-4 pt-5">
       <!-- Si sta guardando (e modificando) un giorno PASSATO, non oggi: lo dice in modo evidente (dashboard.js) -->
       <section id="day-banner" role="status" class="hidden">
-        <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
-          <p id="day-banner-text" class="min-w-0 text-sm font-semibold text-deep"></p>
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
+          <p id="day-banner-text" class="min-w-0 flex-[1_1_9.5rem] text-sm font-semibold text-deep"></p>
           <div class="flex shrink-0 flex-col gap-2">
-            <button id="day-banner-back" type="button" class="btn-soft h-11 shrink-0 px-4 text-sm">Torna a oggi</button>
-            <button id="day-banner-copy-today" type="button" class="btn-soft hidden h-11 shrink-0 px-4 text-sm">Copia da oggi</button>
+            <button id="day-banner-back" type="button" class="btn-soft !bg-surface h-11 shrink-0 px-4 text-sm">Torna a oggi</button>
+            <button id="day-banner-copy-today" type="button" class="btn-soft !bg-surface hidden h-11 shrink-0 px-4 text-sm">Copia da oggi</button>
             <!-- Copia tutti i pasti di questo giorno su oggi, con «Annulla» (2026-12-08). Solo se il giorno ha qualcosa da copiare. -->
-            <button id="day-banner-copy" type="button" class="btn-soft hidden h-11 shrink-0 px-4 text-sm">Copia su oggi</button>
+            <button id="day-banner-copy" type="button" class="btn-soft !bg-surface hidden h-11 shrink-0 px-4 text-sm">Copia su oggi</button>
           </div>
         </div>
       </section>
-      <!-- Prossimo passo: UN suggerimento alla volta, scelto in base all'ora e a cosa manca oggi (dashboard.js) -->
-      <section id="next-step" aria-live="polite" class="reveal hidden" style="--i:0"></section>
-
-      <!-- Avviso discreto: "Aggiungi alla Home" (iOS) oppure promemoria backup. Uno alla volta (ui/notices.js) -->
-      <section id="notice" aria-live="polite" class="reveal hidden" style="--i:0"></section>
-
+      <!-- Una cosa alla volta sopra le calorie: il primo di questi tre blocchi che ha qualcosa da dire nasconde gli altri (.home-notice in input.css). -->
       <!-- Un Recupero ha salvato la giornata di ieri: si dice una volta sola (ui/streak.js) -->
-      <section id="streak-notice" role="status" class="hidden">
+      <section id="streak-notice" role="status" class="home-notice hidden">
         <div class="hairline flex items-center gap-3 rounded-2xl bg-surface p-4">
           <p id="streak-notice-text" class="min-w-0 flex-1 text-sm font-semibold text-ice"></p>
           <button id="streak-notice-ok" type="button" class="btn-soft h-11 shrink-0 px-4 text-sm">Ho capito</button>
         </div>
       </section>
+      <!-- Avviso discreto: versione nuova pronta, "Aggiungi alla Home" (iOS) oppure promemoria del backup (ui/notices.js) -->
+      <section id="notice" aria-live="polite" class="home-notice reveal hidden" style="--i:0"></section>
+      <!-- Prossimo passo: UN suggerimento alla volta, scelto in base all'ora e a cosa manca oggi (dashboard.js) -->
+      <section id="next-step" aria-live="polite" class="home-notice reveal hidden" style="--i:0"></section>
 
       <!-- Card calorie -->
       <section aria-label="Calorie del giorno" class="reveal card" style="--i:1">
-       <div class="flex items-center gap-6">
+       <div class="flex items-center gap-[20px]">
         <div id="kcal-ring" role="img" class="relative h-[148px] w-[148px] shrink-0">
 
           <svg aria-hidden="true" class="-rotate-90" width="148" height="148" viewBox="0 0 150 150">
@@ -146,24 +173,24 @@
           </svg>
 
           <div class="absolute inset-0 flex flex-col items-center justify-center">
-            <p id="kcal-remaining" class="text-[2rem] font-bold leading-none tracking-tight tabular-nums">–</p>
-            <p id="kcal-remaining-label" class="mt-1 text-xs font-medium text-muted">kcal rimanenti</p>
+            <p id="kcal-remaining" class="text-[length:min(2rem,33px)] font-bold leading-none tracking-tight tabular-nums">–</p>
+            <p id="kcal-remaining-label" class="mt-1 text-[length:min(.75rem,13px)] font-medium leading-4 text-muted">kcal rimanenti</p>
             <!-- «In target» / «Sopra il target»: lo stato si legge, non è solo il colore dell'anello (targetBand.js) -->
-            <p id="kcal-status" class="mt-1 hidden text-xs font-semibold"></p>
+            <p id="kcal-status" class="mt-1 hidden text-[length:min(.75rem,13px)] font-semibold leading-4"></p>
           </div>
         </div>
 
         <dl class="flex min-w-0 flex-1 flex-col gap-3">
           <div><dt class="text-xs font-medium text-muted">Obiettivo</dt>
-               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight tabular-nums"><span id="kcal-goal">–</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
+               <dd class="kcal-figure"><span id="kcal-goal">–</span> <span class="kcal-unit"><span class="text-xs font-medium text-muted">kcal</span></span></dd></div>
           <div><dt id="kcal-eaten-label" class="text-xs font-medium text-muted">Consumate</dt>
-               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight text-deep tabular-nums"><span id="kcal-eaten">–</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
+               <dd class="kcal-figure text-deep"><span id="kcal-eaten">–</span> <span class="kcal-unit"><span class="text-xs font-medium text-muted">kcal</span></span></dd></div>
           <div id="kcal-burned-row" class="hidden"><dt class="text-xs font-medium text-muted">Bruciate</dt>
-               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight tabular-nums"><span id="kcal-burned">0</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
+               <dd class="kcal-figure"><span id="kcal-burned">0</span> <span class="kcal-unit"><span class="text-xs font-medium text-muted">kcal</span></span></dd></div>
         </dl>
        </div>
         <!-- Solo se le kcal delle attività si sommano all'obiettivo (exercise.js) -->
-        <p id="kcal-formula" class="mt-4 text-center text-[0.8125rem] font-semibold tabular-nums text-deep empty:hidden"></p>
+        <p id="kcal-formula" class="mt-4 text-balance text-center text-[0.8125rem] font-semibold tabular-nums text-deep empty:hidden"></p>
         <!-- La settimana del giorno aperto, da lunedì a domenica, con gli stessi stati dell'anello (dashboard.js, weekDotsMarkup) -->
         <ul id="week-dots" aria-label="La settimana" class="-mx-3 mt-5 flex border-t border-line/5 pt-3"></ul>
 
@@ -196,7 +223,7 @@
       </section>
 
       <!-- Oggi in breve: acqua e integratori si segnano da qui (finestre #water-dialog e #supplements-dialog), il peso porta a Progressi -->
-      <section id="today-brief" aria-label="Oggi in breve" class="reveal grid grid-cols-3 gap-3" style="--i:4">
+      <section id="today-brief" aria-label="Oggi in breve" class="reveal grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3" style="--i:4">
         <div class="hairline flex flex-col gap-2 rounded-2xl bg-surface p-4">
           <!-- Il tocco sul riquadro apre la finestra Acqua (−250, +250, +500); il «+250 ml» sotto aggiunge subito, senza aprirla -->
           <button type="button" data-open-dialog="water-dialog" aria-label="Acqua: apri per togliere o aggiungere" class="flex flex-col gap-2 text-left">
@@ -214,7 +241,7 @@
         </button>
         <a href="#progress" class="hairline flex flex-col gap-2 rounded-2xl bg-surface p-4 transition-transform duration-150 active:scale-[0.98]">
           <span class="flex flex-col items-start gap-2 text-xs font-medium text-muted"><span aria-hidden="true" class="tone-icon h-7 w-7 rounded-lg" style="--tone: var(--carbs)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a3.5 3.5 0 0 1 7 0"/><path d="M12 10l1.3-2"/></svg></span> Peso</span>
-          <span id="home-weight" class="text-[1.0625rem] font-semibold leading-tight tabular-nums"></span>
+          <span id="home-weight" class="-mr-3 whitespace-nowrap text-[1.0625rem] font-semibold leading-tight tabular-nums"></span>
           <span id="home-weight-hint" class="mt-auto text-xs font-semibold text-deep"></span>
         </a>
       </section>
@@ -222,14 +249,14 @@
       <h2 class="reveal mt-2 px-1 text-[1.375rem] font-bold tracking-tight" style="--i:5">Diario alimentare</h2>
       <!-- Il giorno pianificato è arrivato: conta solo ciò che si conferma (ui/plans.js) -->
       <section id="plan-banner" aria-label="Pasti pianificati" class="hidden -mt-2">
-        <div class="flex items-center gap-3 rounded-2xl border border-dashed border-deep/50 bg-surface px-4 py-3">
+        <div class="planned flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
           <p class="min-w-0 flex-1 text-sm"><b class="block font-semibold">Avevi pianificato</b><span id="plan-banner-text" class="text-xs text-muted"></span></p>
           <button id="plan-confirm-all" type="button" class="btn-primary !w-auto shrink-0 !px-4 !py-2 min-h-11 text-sm">Conferma tutto</button>
         </div>
       </section>
       <ul id="meal-list" class="reveal -mt-2 flex flex-col gap-2.5" style="--i:6"></ul>
 
-      <button id="plan-tomorrow" type="button" class="-mt-2 flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed border-deep/50 px-4 py-3 text-left text-sm font-semibold text-deep">
+      <button id="plan-tomorrow" type="button" class="planned -mt-2 flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold text-deep">
         <span id="plan-tomorrow-text" class="min-w-0 flex-1"></span>
         <svg aria-hidden="true" class="shrink-0" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
       </button>
@@ -246,11 +273,12 @@
               <div class="min-w-0 flex-1"><h3 id="exercise-title" class="text-[0.9375rem] font-semibold">Attività</h3>
                 <p id="exercise-total" class="mt-0.5 text-xs text-muted tabular-nums"></p></div>
               <button id="exercise-add" type="button" aria-label="Aggiungi un'attività" class="-my-1.5 flex min-h-11 items-center"><span class="pill-add">
-                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Aggiungi</span></button>
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span class="pill-word">Aggiungi</span></span></button>
             </div>
-            <!-- Righe e testo partono dove parte il titolo (16 + 40 + 12 px) -->
-            <ul id="exercise-list" class="-mt-1 ml-[4.25rem] mr-4 hidden"></ul>
-            <p id="exercise-mode" class="ml-[4.25rem] mr-4 hidden border-t border-line/5 text-xs text-muted"><span id="exercise-mode-text"></span> <a href="#settings/goal" class="inline-flex min-h-11 items-center font-semibold text-deep underline">Cambia</a></p>
+            <ul id="exercise-list" class="-mt-1 hidden"></ul>
+            <!-- «Cambia» apre il foglio rapido #exercise-goal-dialog: la scelta si fa qui, senza andare in Impostazioni -->
+            <div id="exercise-mode" class="card-inset hidden"><p class="border-t border-line/5 text-xs text-muted"><span id="exercise-mode-text"></span>
+              <button type="button" data-open-dialog="exercise-goal-dialog" aria-haspopup="dialog" class="inline-flex min-h-11 items-center font-semibold text-deep underline">Cambia</button></p></div>
           </section>
           <!-- Umore e note del giorno mostrato: apre la finestra #journal-dialog. Icona e riassunto («Bene · Pranzo fuori…») li scrive ui/journal.js;
                la nota è testo dell'utente e va solo in textContent. -->
@@ -276,12 +304,12 @@
         <h1 class="page-title">Diario</h1>
         <p class="page-lede">Cosa hai mangiato, giorno per giorno. Tocca un giorno per rivederlo o correggerlo.</p>
       </header>
-      <button id="diary-tomorrow" type="button" class="mt-7 flex w-full items-center gap-3 rounded-3xl border border-dashed border-deep/50 p-4 text-left">
+      <button id="diary-tomorrow" type="button" class="planned mt-7 flex w-full items-center gap-3 rounded-3xl p-4 text-left">
         <span class="min-w-0 flex-1"><span id="diary-tomorrow-title" class="block text-[1.0625rem] font-semibold tracking-tight"></span><span id="diary-tomorrow-text" class="block text-sm text-muted"></span></span>
         <svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
       </button>
       <ul id="diary-days" class="mt-4 flex flex-col gap-4"></ul>
-      <button id="diary-more" type="button" class="btn-soft mt-6 hidden h-11 w-full text-sm">Mostra altri giorni</button>
+      <button id="diary-more" type="button" class="btn-soft hairline mt-6 hidden h-11 w-full !bg-surface text-sm">Mostra altri giorni</button>
     </section>
 
     <!-- VISTA Ricette (ui/recipesPage.js, voci e filtri in library.js): ricette, pasti salvati e alimenti tuoi in un posto solo, con kcal, macro,
@@ -303,12 +331,12 @@
           <span class="block text-xs text-muted">Dai valori dell'etichetta</span>
         </button>
       </div>
-      <label id="recipes-search-wrap" class="relative mt-7 block">
+      <label id="recipes-search-wrap" class="on-canvas relative mt-7 block">
         <span class="sr-only">Cerca tra ricette, pasti e alimenti tuoi</span>
         <svg aria-hidden="true" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
         <input id="recipes-search" type="search" autocomplete="off" enterkeyhint="search" placeholder="Cerca per nome o ingrediente" class="field-input !pl-11">
       </label>
-      <div id="recipes-filters" role="group" aria-label="Cosa mostrare" class="mt-3 flex gap-1 rounded-full bg-tint p-1"></div>
+      <div id="recipes-filters" role="group" aria-label="Cosa mostrare" class="mt-3 flex flex-wrap gap-1 rounded-[1.5rem] bg-track p-1"></div>
       <p id="recipes-status" role="status" class="sr-only"></p>
       <ul id="recipes-list" class="mt-7 flex flex-col gap-4"></ul>
     </section>
@@ -324,7 +352,7 @@
         <section id="progress-banner" role="status" class="hidden">
           <div class="flex items-center justify-between gap-3 rounded-2xl bg-brand/15 px-4 py-3 ring-1 ring-brand/40">
             <p id="progress-banner-text" class="text-sm font-semibold text-deep"></p>
-            <button id="progress-banner-back" type="button" class="btn-soft h-11 shrink-0 px-4 text-sm">Torna a oggi</button>
+            <button id="progress-banner-back" type="button" class="btn-soft !bg-surface h-11 shrink-0 px-4 text-sm">Torna a oggi</button>
           </div>
         </section>
         <!-- Statistiche: settimana (lun-dom) o mese, con «‹ ›» per i periodi passati e il confronto col periodo prima (ui/stats.js, conti in stats.js) -->
@@ -348,7 +376,7 @@
           <div id="body-metric" role="group" aria-label="Cosa guardare" class="mt-4 flex gap-1 rounded-full bg-tint p-1"></div>
           <form id="weight-form" novalidate class="mt-4 flex items-start gap-2">
             <label class="flex-1"><span id="weight-label" class="sr-only">Peso di oggi (kg)</span>
-              <input name="weightKg" type="number" step="0.1" inputmode="decimal" placeholder="Peso di oggi (kg)" class="field-input"></label>
+              <input name="weightKg" type="text" inputmode="decimal" placeholder="Peso di oggi (kg)" autocomplete="off" class="field-input"></label>
             <button type="submit" class="btn-primary !w-auto px-5">Salva</button>
           </form>
           <p id="weight-error" role="alert" class="min-h-5 text-sm text-danger empty:min-h-0"></p>
@@ -423,24 +451,25 @@
         <!-- Elenco delle sezioni (#settings): una riga per sezione, con il valore attuale dove serve (ui/settings.js, renderSettingsNav). Ogni riga apre #settings/<sezione>,
              che mostra da sola la scheda (o le schede) con data-settings-section uguale. Così la pagina sta in una schermata e Backup non finisce in fondo. -->
         <nav id="settings-list" aria-label="Sezioni delle impostazioni" class="flex flex-col gap-2.5">
-          <h2 class="section-label mt-5 first:mt-0">Tu e il tuo piano</h2>
+          <h2 class="section-label mt-5 first:mt-0">Tu e i tuoi obiettivi</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
-            <li><a href="#settings/goal" data-settings-row="goal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivo e attività</span><span id="settings-value-goal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
-            <li><a href="#settings/macros" data-settings-row="macros" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v8l6 5.3"/><path d="M12 12l-7.4 3"/><circle cx="12" cy="12" r="8"/></svg></span><span class="min-w-0 flex-1 font-medium">Macro</span><span id="settings-value-macros" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
-            <li><a href="#settings/nutrients" data-settings-row="nutrients" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-6"/></svg></span><span class="min-w-0 flex-1 font-medium">Obiettivi dei nutrienti</span><span id="settings-value-nutrients" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
-            <li><a href="#settings/personal" data-settings-row="personal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Dati personali</span><span id="settings-value-personal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/goal" data-settings-row="goal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg></span><span class="flex-1 font-medium">Obiettivo e attività</span><span id="settings-value-goal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/macros" data-settings-row="macros" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v8l6 5.3"/><path d="M12 12l-7.4 3"/><circle cx="12" cy="12" r="8"/></svg></span><span class="flex-1 font-medium">Macro</span><span id="settings-value-macros" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/nutrients" data-settings-row="nutrients" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-6"/></svg></span><span class="flex-1 font-medium">Obiettivi dei nutrienti</span><span id="settings-value-nutrients" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/personal" data-settings-row="personal" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--carbs)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span><span class="flex-1 font-medium">Dati personali</span><span id="settings-value-personal" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
           <h2 class="section-label mt-5 first:mt-0">App</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
-            <li><a href="#settings/appearance" data-settings-row="appearance" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></span><span class="min-w-0 flex-1 font-medium">Aspetto</span><span id="settings-value-appearance" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
-            <li><a href="#settings/reminders" data-settings-row="reminders" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--fat)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span class="min-w-0 flex-1 font-medium">Promemoria</span><span id="settings-value-reminders" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/appearance" data-settings-row="appearance" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></span><span class="flex-1 font-medium">Aspetto</span><span id="settings-value-appearance" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/reminders" data-settings-row="reminders" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--fat)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span class="flex-1 font-medium">Promemoria</span><span id="settings-value-reminders" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
           <h2 class="section-label mt-5 first:mt-0">I tuoi dati</h2>
           <ul class="hairline divide-y divide-[rgb(var(--ink)/.08)] rounded-3xl bg-surface px-4">
-            <li><a href="#settings/export" data-settings-row="export" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4v13H7z"/><path d="M10 13h5M10 16.5h5"/></svg></span><span class="min-w-0 flex-1 font-medium">Esporta il diario</span><span id="settings-value-export" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
-            <li><a href="#settings/data" data-settings-row="data" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="min-w-0 flex-1 font-medium">Backup e ripristino</span><span id="settings-value-data" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
-            <li><a href="#settings/privacy" data-settings-row="privacy" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7 3v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9v-5z"/></svg></span><span class="min-w-0 flex-1 font-medium">Privacy e fonti dei dati</span><span id="settings-value-privacy" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/export" data-settings-row="export" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--brand)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4v13H7z"/><path d="M10 13h5M10 16.5h5"/></svg></span><span class="flex-1 font-medium">Esporta il diario</span><span id="settings-value-export" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/data" data-settings-row="data" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--water)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span class="flex-1 font-medium">Backup e ripristino</span><span id="settings-value-data" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
+            <li><a href="#settings/privacy" data-settings-row="privacy" class="flex min-h-14 items-center gap-3 py-2.5"><span aria-hidden="true" class="tone-icon h-8 w-8 rounded-lg" style="--tone: var(--protein)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7 3v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9v-5z"/></svg></span><span class="flex-1 font-medium">Privacy e fonti dei dati</span><span id="settings-value-privacy" class="max-w-[9rem] truncate text-sm text-muted"></span><svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg></a></li>
           </ul>
+          <p id="app-version" class="pt-2 text-center text-xs text-muted"></p>
         </nav>
         <!-- Obiettivo di kcal: quello calcolato, quello scritto a mano (ui/manualKcal.js) e il fabbisogno adattivo. Gli ultimi due si escludono a vicenda. -->
         <section id="kcal-card" data-settings-section="goal" aria-labelledby="kcal-title" class="reveal card" style="--i:1">
@@ -456,8 +485,8 @@
           <!-- Kcal delle attività (exercise.js): di base si vedono e basta -->
           <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
             <label class="flex min-h-11 items-center gap-3">
-              <input id="exercise-to-goal" type="checkbox" aria-describedby="exercise-to-goal-hint exercise-to-goal-paused" class="h-5 w-5 shrink-0 accent-action">
-              <span class="text-sm font-semibold">Aggiungi le kcal dell'esercizio all'obiettivo</span>
+              <input id="exercise-to-goal" type="checkbox" aria-describedby="exercise-to-goal-hint exercise-to-goal-paused" class="switch order-last">
+              <span class="min-w-0 flex-1 text-sm font-semibold">Aggiungi le kcal dell'esercizio all'obiettivo</span>
             </label>
             <p id="exercise-to-goal-hint" class="text-xs text-muted">Il livello di attività scelto nel profilo tiene già conto dell'allenamento. Attivalo solo per evitare di sottostimare giornate extra o se usi il livello sedentario.</p>
             <p id="exercise-to-goal-paused" role="status" class="text-sm font-semibold text-deep empty:hidden"></p>
@@ -465,10 +494,10 @@
           <!-- Fabbisogno adattivo (adaptiveTdee.js): si accende e si spegne subito, senza «Salva». Il testo lo scrive ui/settings.js. -->
           <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
             <label class="flex min-h-11 items-center gap-3">
-              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="h-5 w-5 shrink-0 accent-action">
-              <span class="text-sm font-semibold">Fabbisogno adattivo</span>
+              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="switch order-last">
+              <span class="min-w-0 flex-1 text-sm font-semibold">Fabbisogno adattivo</span>
             </label>
-            <p id="adaptive-tdee-hint" class="text-xs text-muted">Ogni settimana ricalcolo quante kcal consumi davvero, dal diario e dal peso delle ultime 3 settimane, e aggiorno l'obiettivo. Funziona se registri i pasti quasi ogni giorno e ti pesi almeno una volta a settimana.</p>
+            <p id="adaptive-tdee-hint" class="text-xs text-muted">Ogni settimana ricalcolo quante kcal consumi davvero, dal diario e dal peso delle ultime 3 settimane, e aggiorno l'obiettivo. Funziona se registri i pasti quasi ogni giorno e ti pesi almeno una volta a settimana. I giorni vuoti o lasciati a metà (sotto il 60% del tuo metabolismo basale) non contano.</p>
             <p id="adaptive-tdee-status" role="status" class="text-sm empty:hidden"></p>
             <p id="adaptive-tdee-notice" role="status" class="text-sm font-semibold text-deep empty:hidden"></p>
           </div>
@@ -486,7 +515,7 @@
             </fieldset>
             <label class="flex flex-col gap-1.5">
               <span class="text-sm font-medium">Peso obiettivo (kg) <span class="font-normal text-muted">· facoltativo</span></span>
-              <input name="targetWeightKg" type="number" step="0.1" inputmode="decimal" placeholder="Es. 72" class="field-input">
+              <input name="targetWeightKg" type="text" inputmode="decimal" placeholder="Es. 72" autocomplete="off" class="field-input">
             </label>
             <!-- Il ritmo (kg a settimana) c'è solo se si dimagrisce o si ingrassa: lo nasconde ui/settings.js -->
             <div id="rate-field">
@@ -526,7 +555,7 @@
         <section id="nutrient-goals-card" data-settings-section="nutrients" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
           <h2 id="nutrient-goals-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivi dei nutrienti</h2>
           <p class="mt-1 text-sm text-muted">In Home, sotto i macro, ogni nutriente seguito ha la sua barra; un limite superato si vede anche a «Dettagli» chiuso.
-            Lascia vuoto per il valore consigliato; togli la spunta per non seguirlo.</p>
+            Lascia vuoto per il valore consigliato; spegnilo per non seguirlo.</p>
           <form id="nutrient-goals-form" novalidate class="mt-4 flex flex-col gap-5">
             <div id="nutrient-goals-fields" class="flex flex-col gap-3"></div>
             <p class="px-1 text-xs text-muted">Valori di riferimento per un adulto (OMS, EFSA, LARN), non consigli medici. Saturi e zuccheri si ricalcolano con il tuo obiettivo di kcal.</p>
@@ -542,13 +571,13 @@
               <input name="name" type="text" autocomplete="given-name" class="field-input">
               <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Età</span>
-              <input name="age" type="number" inputmode="numeric" class="field-input">
+              <input name="age" type="text" inputmode="numeric" autocomplete="off" class="field-input">
               <p data-error-for="age" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Peso (kg)</span>
-              <input name="weightKg" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="weightKg" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="weightKg" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1.5"><span class="text-sm font-medium">Altezza (cm)</span>
-              <input name="heightCm" type="number" inputmode="numeric" class="field-input">
+              <input name="heightCm" type="text" inputmode="numeric" autocomplete="off" class="field-input">
               <p data-error-for="heightCm" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Sesso</legend>
               <div id="settings-sex"></div>
@@ -575,15 +604,15 @@
           </form>
           <!-- La serie (ui/streak.js): si salva subito e finisce nel backup -->
           <label class="mt-5 flex min-h-11 items-center gap-3 rounded-2xl bg-tint/60 px-4 py-3">
-            <input id="streak-visible" type="checkbox" checked class="h-5 w-5 shrink-0 accent-action">
-            <span class="min-w-0"><span class="block text-sm font-semibold">Mostra la serie in Home</span>
+            <input id="streak-visible" type="checkbox" checked class="switch order-last">
+            <span class="min-w-0 flex-1"><span class="block text-sm font-semibold">Mostra la serie in Home</span>
               <span class="block text-xs text-muted">La fiamma con i giorni registrati di fila. Se la nascondi, continua a contare.</span></span>
           </label>
         </section>
         <!-- Esportazione per il nutrizionista: CSV e PDF generati sul dispositivo (export.js, pdf.js), senza rete. ui/export.js -->
         <section id="export-card" data-settings-section="export" aria-labelledby="export-title" class="reveal card" style="--i:4">
           <h2 id="export-title" class="text-[1.0625rem] font-semibold tracking-tight">Esporta il diario</h2>
-          <p class="mt-1 text-sm text-muted">Per il nutrizionista: pasti, calorie, macro, acqua, peso, umore e note dei giorni scelti.</p>
+          <p class="mt-1 text-sm text-muted">Per il nutrizionista. Il PDF si apre con le medie, il peso e le misure, poi i giorni uno per uno; il CSV ha una riga per alimento.</p>
           <form id="export-form" class="mt-4 flex flex-col gap-5">
             <fieldset class="flex min-w-0 flex-col gap-1.5"><legend class="mb-2 text-sm font-medium">Periodo</legend>
               <div id="export-range"></div>
@@ -613,10 +642,10 @@
             <fieldset class="flex min-w-0 flex-col gap-2">
               <legend class="mb-2 text-sm font-medium">Acqua</legend>
               <label class="flex min-h-11 items-center gap-3 rounded-2xl bg-tint px-4 py-2">
-                <input name="water-on" type="checkbox" class="h-5 w-5 accent-action">
+                <input name="water-on" type="checkbox" class="switch order-last">
                 <span class="flex-1 text-sm font-medium">Ricordami di bere</span>
               </label>
-              <div id="reminders-water-details" class="grid grid-cols-2 gap-2">
+              <div id="reminders-water-details" class="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
                 <label class="flex flex-col gap-1"><span class="text-xs text-muted">Dalle</span>
                   <input name="water-from" type="time" step="900" class="field-input px-3"></label>
                 <label class="flex flex-col gap-1"><span class="text-xs text-muted">Alle</span>
@@ -636,19 +665,19 @@
             <button id="export-button" type="button" class="btn-primary inline-flex items-center justify-center gap-2">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
               Scarica backup (.json)</button>
-            <p class="-mt-1 text-center text-xs text-muted">Profilo, diario, acqua, peso, integratori, alimenti, pasti preferiti e note del giorno.</p>
+            <p class="-mt-1 text-center text-xs text-muted">Dentro c'è tutto: profilo, pasti segnati e pianificati, ricette, alimenti e pasti preferiti, pesate e misure, attività, acqua, integratori, note e foto delle etichette. Le foto dei progressi no: si esportano a parte, da Progressi.</p>
             <button id="import-button" type="button" aria-describedby="import-hint" class="btn-soft inline-flex h-12 items-center justify-center gap-2">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>
               Ripristina da un backup</button>
-            <p id="import-hint" class="-mt-1 text-center text-xs text-muted">Prima di sostituire i dati ti mostriamo cosa contiene il file.</p>
+            <p id="import-hint" class="-mt-1 text-center text-xs text-muted">Prima vedi che cosa contiene il file, poi scegli se unirlo ai tuoi dati o sostituirli.</p>
             <input id="import-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" class="sr-only">
             <div id="import-error" role="alert" class="text-sm text-danger empty:hidden rounded-2xl bg-danger/10 px-4 py-3"></div>
             <p id="import-status" role="status" class="min-h-5 text-sm font-semibold text-deep"></p>
             <!-- Backup automatico (solo app Android, vedi ui/autoBackup.js): ogni settimana una copia in Documenti/Fitkia, le ultime 4. -->
             <div id="auto-backup" class="hidden flex flex-col gap-2 rounded-2xl bg-tint/60 px-4 py-3">
               <label class="flex min-h-11 items-center gap-3">
-                <input id="auto-backup-on" type="checkbox" aria-describedby="auto-backup-hint" class="h-5 w-5 shrink-0 accent-action">
-                <span class="text-sm font-semibold">Backup automatico ogni settimana</span>
+                <input id="auto-backup-on" type="checkbox" aria-describedby="auto-backup-hint" class="switch order-last">
+                <span class="min-w-0 flex-1 text-sm font-semibold">Backup automatico ogni settimana</span>
               </label>
               <p id="auto-backup-hint" class="text-xs text-muted">Salva una copia in <span class="font-semibold">Documenti/Fitkia</span> sul telefono e tiene le ultime 4. I file restano anche se disinstalli l'app e non escono dal telefono.</p>
               <p id="auto-backup-status" role="status" class="text-xs font-semibold text-deep empty:hidden"></p>
@@ -660,7 +689,8 @@
         </section>
         <!-- Quanto spazio usano i dati (ui/storageInfo.js) -->
         <section id="storage-card" data-settings-section="data" aria-labelledby="storage-title" class="reveal card" style="--i:7">
-          <h2 id="storage-title" class="text-[1.0625rem] font-semibold tracking-tight">Spazio usato</h2>
+          <h2 id="storage-title" class="text-[1.0625rem] font-semibold tracking-tight">Dati su questo dispositivo</h2>
+          <p id="storage-persisted" class="mt-1 text-sm text-muted empty:hidden"></p>
           <p id="storage-usage" class="mt-1 text-sm text-muted"></p>
           <div id="storage-meter" role="progressbar" aria-label="Spazio per diario e impostazioni" aria-valuemin="0" aria-valuemax="100" class="mt-3 h-1.5 overflow-hidden rounded-full bg-track"><div id="storage-meter-fill" class="bar-fill h-1.5 rounded-full bg-brand"></div></div>
           <p id="storage-local" class="mt-1.5 text-xs text-muted"></p>
@@ -669,7 +699,7 @@
         <section id="privacy-card" data-settings-section="privacy" aria-labelledby="privacy-title" class="reveal card" style="--i:7">
           <h2 id="privacy-title" class="text-[1.0625rem] font-semibold tracking-tight">Privacy</h2>
           <p class="mt-1 text-sm text-muted">Fitkia non ha account, pubblicità né statistiche d'uso e non invia nulla in rete: peso, pasti e abitudini restano su questo dispositivo.</p>
-          <button id="privacy-button" type="button" class="btn-soft mt-4 inline-flex h-12 w-full items-center justify-center">Leggi l'informativa sulla privacy</button>
+          <button id="privacy-button" type="button" class="btn-soft mt-4 inline-flex h-12 w-full items-center justify-center">Leggi l'informativa</button>
         </section>
         <section id="sources-card" data-settings-section="privacy" aria-labelledby="sources-title" class="reveal card" style="--i:8">
           <h2 id="sources-title" class="text-[1.0625rem] font-semibold tracking-tight">Fonti dei dati</h2>
@@ -701,7 +731,7 @@
        sopra la tastiera. Il centro ha tre viste: "Aggiungi" (ricerca, risultati), "Pasto" (già aggiunti, preferito), dietro la barra del piede, e "Ricetta"
        (un piatto di più ingredienti), dietro il pulsante in alto; l'intestazione cambia di conseguenza (ricerca o "indietro"). La vista "Aggiungi" serve anche a scegliere
        gli ingredienti della ricetta (vedi `picking` in ui/foodPanel.js). Sulla <dialog> mai flex da solo (la terrebbe sempre aperta): solo open:flex. -->
-  <dialog id="food-dialog" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm open:flex open:flex-col">
+  <dialog id="food-dialog" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl open:flex open:flex-col">
     <div class="flex shrink-0 flex-col gap-3 px-5 pb-3 pt-5">
       <div class="flex items-center justify-between gap-2">
         <h2 id="food-dialog-title" class="min-w-0 flex-1 truncate text-[1.0625rem] font-semibold tracking-tight"></h2>
@@ -726,9 +756,9 @@
       <!-- Vista "Aggiungi": ricerca, risultati e alimento tuo. L'altra vista, "Pasto", sta dietro la barra in fondo (vedi setView in ui/foodPanel.js). -->
       <div id="food-add-view" class="flex flex-col gap-4">
         <!-- Scorciatoie (2026-12-08, vedi ui/quickAddPanel.js): solo kcal senza cercare, e copia del pasto da un giorno qualsiasi. Solo a ricerca vuota e non mentre si sceglie un ingrediente. -->
-        <div id="food-shortcuts" class="grid grid-cols-2 gap-2">
-          <button id="quick-add-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L3 8h4l-1 4.5L11 6H7z"/></svg>Solo calorie</button>
-          <button id="copy-day-open" type="button" class="btn-soft flex min-h-11 items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="10" height="9" rx="1.5"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Da un altro giorno</button>
+        <div id="food-shortcuts" class="flex flex-wrap gap-2">
+          <button id="quick-add-open" type="button" class="btn-soft flex min-h-11 flex-auto items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L3 8h4l-1 4.5L11 6H7z"/></svg>Solo calorie</button>
+          <button id="copy-day-open" type="button" class="btn-soft flex min-h-11 flex-auto items-center justify-center gap-1.5 px-3 text-sm"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="10" height="9" rx="1.5"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Da un altro giorno</button>
         </div>
         <div id="food-quick" class="hidden flex flex-col gap-3">
           <button id="food-repeat" type="button" class="btn-soft hidden h-11 text-sm"></button>
@@ -782,15 +812,15 @@
           <p class="text-sm text-muted">Per quando non trovi l'alimento o mangi fuori: scrivi le kcal, i macro se li sai.</p>
           <label class="flex flex-col gap-1.5">
             <span class="text-sm font-semibold">Kcal</span>
-            <input name="kcal" type="number" inputmode="numeric" min="1" step="1" autocomplete="off" aria-describedby="quick-kcal-error" class="field-input">
+            <input name="kcal" type="text" inputmode="numeric" autocomplete="off" aria-describedby="quick-kcal-error" class="field-input">
           </label>
           <p id="quick-kcal-error" data-error-for="kcal" role="alert" class="-mt-3 text-sm text-danger empty:hidden"></p>
           <fieldset class="flex flex-col gap-1.5">
             <legend class="text-sm font-semibold">Macro <span class="font-normal text-muted">(facoltativi, in grammi)</span></legend>
             <div class="grid grid-cols-3 gap-2">
-              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Proteine</span><input name="protein" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-protein-error" class="field-input"></label>
-              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Carboidrati</span><input name="carbs" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-carbs-error" class="field-input"></label>
-              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Grassi</span><input name="fat" type="number" inputmode="decimal" min="0" step="0.1" autocomplete="off" aria-describedby="quick-fat-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Proteine</span><input name="protein" type="text" inputmode="decimal" autocomplete="off" aria-describedby="quick-protein-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Carboidrati</span><input name="carbs" type="text" inputmode="decimal" autocomplete="off" aria-describedby="quick-carbs-error" class="field-input"></label>
+              <label class="flex flex-col gap-1"><span class="text-xs text-muted">Grassi</span><input name="fat" type="text" inputmode="decimal" autocomplete="off" aria-describedby="quick-fat-error" class="field-input"></label>
             </div>
             <p id="quick-protein-error" data-error-for="protein" role="alert" class="text-sm text-danger empty:hidden"></p>
             <p id="quick-carbs-error" data-error-for="carbs" role="alert" class="text-sm text-danger empty:hidden"></p>
@@ -826,7 +856,7 @@
         <h3 class="text-sm font-semibold text-muted">Già aggiunti</h3>
         <ul id="food-entries" class="mt-2 flex flex-col gap-2"></ul>
         <!-- Salva il pasto corrente come preferito: visibile solo se c'è almeno un alimento -->
-        <form id="favorite-form" novalidate class="mt-3 hidden flex-col gap-2 rounded-2xl border border-dashed border-brand/40 px-4 py-3">
+        <form id="favorite-form" novalidate class="mt-3 hidden flex-col gap-2 rounded-2xl bg-tint/60 px-4 py-3">
           <label for="favorite-name" class="text-sm font-semibold text-deep">★ Salva questo pasto come preferito</label>
           <div class="flex items-start gap-2">
             <input id="favorite-name" name="name" type="text" autocomplete="off" aria-describedby="favorite-error" class="field-input !py-2.5">
@@ -852,10 +882,10 @@
             <p data-error-for="ingredients" role="alert" class="min-h-5 text-sm text-danger"></p>
           </section>
           <label class="flex flex-col gap-1"><span class="text-sm font-medium">Peso totale dopo la cottura (g)</span>
-            <input name="cookedWeightG" type="number" step="0.1" inputmode="decimal" placeholder="es. 220" aria-describedby="recipe-summary" class="field-input">
+            <input name="cookedWeightG" type="text" inputmode="decimal" placeholder="es. 220" aria-describedby="recipe-summary" autocomplete="off" class="field-input">
             <p data-error-for="cookedWeightG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
           <label class="flex flex-col gap-1"><span class="text-sm font-medium">Porzioni <span class="font-medium text-muted">(facoltativo)</span></span>
-            <input name="servings" type="number" step="1" inputmode="numeric" placeholder="es. 4: così trovi «1 porzione» già pronta" enterkeyhint="done" class="field-input">
+            <input name="servings" type="text" inputmode="numeric" placeholder="es. 4: così trovi «1 porzione» già pronta" enterkeyhint="done" autocomplete="off" class="field-input">
             <p data-error-for="servings" role="alert" class="min-h-5 text-sm text-danger"></p></label>
           <div id="recipe-summary" class="rounded-2xl bg-tint/60 px-4 py-3 text-sm"></div>
           <button id="recipe-reset" type="button" class="hidden min-h-11 self-start rounded-full px-3 text-sm font-semibold text-muted underline underline-offset-4">Svuota la ricetta</button>
@@ -881,16 +911,16 @@
               <p id="custom-food-unit-hint" class="text-xs text-muted">Scrivi i valori per 100 g, come sull'etichetta.</p>
             </fieldset>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Calorie (kcal)</span>
-              <input name="kcal" type="number" inputmode="decimal" class="field-input">
+              <input name="kcal" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="kcal" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Proteine (g)</span>
-              <input name="protein" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="protein" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="protein" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Carboidrati (g)</span>
-              <input name="carbs" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="carbs" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="carbs" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi (g)</span>
-              <input name="fat" type="number" step="0.1" inputmode="decimal" class="field-input">
+              <input name="fat" type="text" inputmode="decimal" autocomplete="off" class="field-input">
               <p data-error-for="fat" role="alert" class="min-h-5 text-sm text-danger"></p></label>
             <!-- Facoltativi: se sull'etichetta non ci sono si lasciano vuoti («non lo so» non è «0»: un campo vuoto resta sconosciuto, non diventa 0).
                  Un errore qui dentro apre la sezione da solo (vedi il submit in ui/foodPanel.js), sennò non si vedrebbe. -->
@@ -902,16 +932,16 @@
               <div class="flex flex-col gap-2 pb-2">
                 <p class="text-xs text-muted">Se sull'etichetta non ci sono, lasciali vuoti: «non lo so» non è «0».</p>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Fibre (g)</span>
-                  <input name="fiberG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="fiberG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="fiberG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Grassi saturi (g)</span>
-                  <input name="satFatG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="satFatG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="satFatG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Sale (g)</span>
-                  <input name="saltG" type="number" step="0.01" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="saltG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="saltG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex flex-col gap-1"><span class="text-sm font-medium">Zuccheri (g)</span>
-                  <input name="sugarsG" type="number" step="0.1" inputmode="decimal" class="field-input !bg-surface">
+                  <input name="sugarsG" type="text" inputmode="decimal" autocomplete="off" class="field-input !bg-surface">
                   <p data-error-for="sugarsG" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </details>
@@ -923,7 +953,7 @@
                   <input name="portionLabel" type="text" autocomplete="off" placeholder="es. 1 barretta" data-placeholder-g="es. 1 barretta" data-placeholder-ml="es. 1 shaker" class="field-input">
                   <p data-error-for="portionLabel" role="alert" class="min-h-5 text-sm text-danger"></p></label>
                 <label class="flex w-28 shrink-0 flex-col gap-1"><span id="custom-food-portion-unit" class="text-xs text-muted">Grammi</span>
-                  <input name="portionGrams" type="number" step="0.1" inputmode="decimal" placeholder="35" data-placeholder-g="35" data-placeholder-ml="300" class="field-input">
+                  <input name="portionGrams" type="text" inputmode="decimal" placeholder="35" data-placeholder-g="35" data-placeholder-ml="300" autocomplete="off" class="field-input">
                   <p data-error-for="portionGrams" role="alert" class="min-h-5 text-sm text-danger"></p></label>
               </div>
             </fieldset>
@@ -999,6 +1029,8 @@
       <div class="flex items-start gap-2">
         <div class="min-w-0 flex-1">
           <p id="food-selected" class="truncate font-bold"></p>
+          <!-- Di che peso parlano i valori (a crudo, da cotto, sgocciolato, del piatto: data/foodState.js); senza niente da chiarire la riga sparisce -->
+          <p id="food-state" class="text-xs text-ink empty:hidden"></p>
           <p id="food-preview" class="text-xs text-muted"></p>
           <!-- Fibre, saturi, sale e zuccheri della porzione scelta: solo quelli che l'alimento riporta (describeExtended); senza nessuno la riga sparisce -->
           <p id="food-preview-extra" class="text-xs text-muted empty:hidden"></p>
@@ -1027,6 +1059,8 @@
           <span class="min-w-0"><span class="sr-only">Fonte dei valori: </span><span id="food-source-label"></span></span></button>
         <button id="custom-edit" type="button" class="chip shrink-0 whitespace-nowrap !min-h-11 !px-4 !text-sm">Modifica</button>
         <p id="food-source-note" role="status" class="hidden w-full pt-1 text-xs text-ink"></p>
+        <!-- Con la spiegazione della fonte si apre anche questo: prepara un testo da copiare (ui/foodReport.js). Non su un alimento tuo. -->
+        <button id="food-report" type="button" class="hidden min-h-11 text-xs font-semibold text-deep">Segnala errore su questo alimento</button>
         <!-- Il voto che dà Open Food Facts (nutriScore.js): testo neutro, niente logo né colori. Nascosto se il prodotto non ce l'ha. -->
         <p id="food-nutri-score" class="hidden w-full pt-1 text-xs text-muted"><span id="food-nutri-score-value" class="mr-1.5 inline-block rounded-full border border-line/20 px-2.5 py-0.5 font-semibold text-ink"></span>voto di Open Food Facts</p>
       </div>
@@ -1036,17 +1070,31 @@
       </div>
       <div class="flex items-center gap-2">
         <div class="relative flex-1">
-          <input id="food-grams" type="number" inputmode="decimal" value="100" aria-label="Grammi" class="field-input pr-11">
+          <input id="food-grams" type="text" inputmode="decimal" value="100" aria-label="Grammi" autocomplete="off" class="field-input pr-11">
           <span id="food-grams-unit" aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm font-medium text-muted">g</span>
         </div>
         <button id="food-add" type="button" class="btn-primary !w-auto px-7 disabled:opacity-40">Aggiungi</button>
       </div>
     </div>
   </dialog>
+  <!-- FINESTRA «Segnala un errore» su un alimento del dizionario: un testo da copiare, niente da inviare (ui/foodReport.js) -->
+  <dialog id="report-dialog" aria-labelledby="report-title" class="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
+    <div class="flex flex-col p-5">
+      <h2 id="report-title" class="text-[1.0625rem] font-semibold tracking-tight">Segnala un errore</h2>
+      <p class="mt-1 text-sm text-muted">Scrivi in fondo cosa non torna, copia il testo e incollalo nelle segnalazioni del progetto. Fitkia non invia nulla da sola.</p>
+      <label class="mt-3 block"><span class="sr-only">Testo della segnalazione</span>
+        <textarea id="report-text" rows="9" spellcheck="false" class="field-input block resize-y text-sm"></textarea></label>
+      <p id="report-status" role="status" class="min-h-5 pt-1 text-sm text-deep"></p>
+      <button id="report-copy" type="button" class="btn-primary mt-1">Copia il testo</button>
+      <a id="report-issues" href="#" target="_blank" rel="noopener" class="btn-soft mt-2 inline-flex h-12 items-center justify-center">Apri le segnalazioni</a>
+      <p id="report-off" class="hidden mt-3 text-xs text-muted">I prodotti di marca vengono da Open Food Facts: <a id="report-off-link" href="#" target="_blank" rel="noopener" class="font-semibold text-deep underline">corretto sulla sua pagina</a>, il dato si aggiusta per tutti.</p>
+      <button type="button" data-close-dialog class="mt-3 h-12 rounded-full font-semibold text-muted transition active:scale-[.97]">Chiudi</button>
+    </div>
+  </dialog>
   <!-- Riepilogo dopo l'onboarding: i target appena calcolati (lo apre ui/onboarding.js) -->
   <!-- FINESTRE «Acqua» e «Integratori»: si aprono dalla Home (riquadri di «Oggi in breve», [data-open-dialog]) e scrivono sul giorno aperto.
        Il contenuto e gli id sono quelli delle vecchie schede di Progressi: ui/water.js e ui/supplements.js non cambiano. -->
-  <dialog id="water-dialog" aria-labelledby="water-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="water-dialog" aria-labelledby="water-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="p-5">
     <div id="water-card" class="flex flex-col">
       <h2 id="water-title" class="text-[1.0625rem] font-semibold tracking-tight">Acqua</h2>
@@ -1054,17 +1102,17 @@
       <div id="water-bar" role="progressbar" aria-label="Acqua di oggi" aria-valuemin="0" class="mt-3 h-2 overflow-hidden rounded-full bg-track">
         <div id="water-fill" class="bar-fill h-2 rounded-full bg-water" style="width:0%"></div>
       </div>
-      <div class="mt-3 flex gap-2">
-        <button type="button" data-water="-250" class="btn-soft h-11 flex-1 text-sm">−250 ml</button>
-        <button type="button" data-water="250" class="btn-soft h-11 flex-1 text-sm">+250 ml</button>
-        <button type="button" data-water="500" class="btn-soft h-11 flex-1 text-sm">+500 ml</button>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" data-water="-250" class="btn-soft h-11 flex-1 whitespace-nowrap px-1 text-sm">−250 ml</button>
+        <button type="button" data-water="250" class="btn-soft h-11 flex-1 whitespace-nowrap px-1 text-sm">+250 ml</button>
+        <button type="button" data-water="500" class="btn-soft h-11 flex-1 whitespace-nowrap px-1 text-sm">+500 ml</button>
       </div>
       <button type="button" data-close-dialog class="mt-4 h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Fatto</button>
     </div>
     </div>
   </dialog>
 
-  <dialog id="supplements-dialog" aria-labelledby="supplements-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="supplements-dialog" aria-labelledby="supplements-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="p-5">
     <div id="supplements-card" class="flex flex-col">
       <h2 id="supplements-title" class="text-[1.0625rem] font-semibold tracking-tight">Integratori</h2>
@@ -1080,9 +1128,8 @@
     </div>
   </dialog>
 
-  <!-- FINESTRA «Note del giorno»: umore (5 volti SVG, ui/icons.js) e nota libera del giorno mostrato. Si salvano da sole: «Fatto» chiude e basta. -->
   <!-- La serie: fogli in basso sul telefono, finestra al centro sugli schermi larghi. Il contenuto lo scrive ui/streak.js. -->
-  <dialog id="streak-dialog" aria-labelledby="streak-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm sm:my-auto sm:rounded-3xl">
+  <dialog id="streak-dialog" aria-labelledby="streak-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl sm:my-auto sm:rounded-3xl">
     <div class="flex flex-col gap-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5">
       <div class="flex items-center justify-between gap-3">
         <h2 id="streak-title" class="text-[1.375rem] font-bold tracking-tight">La tua serie</h2>
@@ -1092,13 +1139,14 @@
     </div>
   </dialog>
 
-  <dialog id="journal-dialog" aria-labelledby="journal-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
-    <div class="flex flex-col gap-4 p-5">
+  <!-- «Com'è andata oggi?»: umore (5 volti SVG, ui/icons.js), note e, quando c'è, lo stesso riepilogo «Bene / Da migliorare» della Home (ui/journal.js). Si salvano da sole: «Fatto» chiude e basta. -->
+  <dialog id="journal-dialog" aria-labelledby="journal-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl sm:my-auto sm:rounded-3xl">
+    <div class="flex flex-col gap-6 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
       <div>
         <h2 id="journal-title" class="text-[1.375rem] font-bold tracking-tight">Com'è andata oggi?</h2>
-        <p class="mt-0.5 text-sm text-muted">Finiscono nel backup e nel diario che puoi esportare per il nutrizionista.</p>
+        <p class="mt-1 text-sm text-muted">Umore e note restano qui, e nel diario che puoi esportare per il nutrizionista.</p>
       </div>
-      <div id="journal-mood" role="group" aria-label="Umore" class="grid grid-cols-5 gap-1.5"></div>
+      <div id="journal-mood" role="group" aria-label="Umore" class="grid grid-cols-5 gap-2"></div>
       <div>
         <label><span class="sr-only">Note del giorno</span>
           <textarea id="journal-note" rows="3" maxlength="1000" placeholder="Es. fame nel pomeriggio, cena fuori, allenamento…" class="field-input block min-h-24 resize-y"></textarea></label>
@@ -1107,12 +1155,16 @@
           <span id="journal-count" class="text-muted tabular-nums"></span>
         </div>
       </div>
-      <button id="journal-done" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Fatto</button>
+      <section id="journal-summary" aria-labelledby="journal-summary-title" class="hidden rounded-2xl bg-tint/60 p-4">
+        <h3 id="journal-summary-title" class="text-[0.9375rem] font-semibold">Riepilogo del giorno</h3>
+        <div id="journal-summary-body" class="mt-3 flex flex-col gap-3"></div>
+      </section>
+      <button id="journal-done" type="button" class="btn-primary">Fatto</button>
     </div>
   </dialog>
 
   <!-- Foto dei progressi: modulo, vista grande, conferma e confronto (ui/progressPhotos.js) -->
-  <dialog id="photo-view-dialog" aria-labelledby="photo-view-title" class="sheet m-auto w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="photo-view-dialog" aria-labelledby="photo-view-title" class="sheet m-auto w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="flex flex-col gap-3 p-4">
       <div class="flex items-center justify-between gap-3"><div class="min-w-0"><h2 id="photo-view-title" class="text-[1.125rem] font-bold tracking-tight"></h2><p id="photo-view-details" class="text-sm text-muted empty:hidden"></p></div><button type="button" data-close-dialog aria-label="Chiudi" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
       <img id="photo-view-image" alt="" class="max-h-[60vh] w-full rounded-2xl bg-tint object-contain">
@@ -1125,7 +1177,7 @@
     </div>
   </dialog>
 
-  <dialog id="photo-form-dialog" aria-labelledby="photo-form-title" class="sheet m-auto w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="photo-form-dialog" aria-labelledby="photo-form-title" class="sheet m-auto w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <form id="photo-form" novalidate class="flex flex-col gap-3 p-5">
       <h2 id="photo-form-title" class="text-[1.375rem] font-bold tracking-tight">Nuova foto</h2>
       <img id="photo-form-preview" alt="Anteprima della foto" class="mx-auto h-40 rounded-xl bg-tint object-contain">
@@ -1141,7 +1193,7 @@
     </form>
   </dialog>
 
-  <dialog id="photo-delete-dialog" aria-labelledby="photo-delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="photo-delete-dialog" aria-labelledby="photo-delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="flex flex-col gap-3 p-5">
       <h2 id="photo-delete-title" class="text-[1.375rem] font-bold tracking-tight">Eliminare la foto?</h2>
       <p class="text-sm text-muted">Sparisce da questo dispositivo e non si può recuperare.</p>
@@ -1150,7 +1202,7 @@
     </div>
   </dialog>
 
-  <dialog id="compare-dialog" aria-labelledby="compare-title" class="sheet m-auto w-[calc(100%-1rem)] max-w-3xl overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="compare-dialog" aria-labelledby="compare-title" class="sheet m-auto w-[calc(100%-1rem)] max-w-3xl overflow-y-auto rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="flex flex-col gap-3 p-4">
       <div class="flex items-center justify-between gap-3"><h2 id="compare-title" class="text-[1.125rem] font-bold tracking-tight">Confronta</h2><button type="button" data-close-dialog aria-label="Chiudi" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
       <div class="flex gap-3">
@@ -1172,13 +1224,29 @@
     </div>
   </dialog>
 
-  <dialog id="exercise-dialog" aria-labelledby="exercise-dialog-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <!-- «Cambia» sotto le attività della Home: la stessa scelta di Impostazioni › Obiettivo, con l'effetto in numeri (ui/exercise.js) -->
+  <dialog id="exercise-goal-dialog" aria-labelledby="exercise-goal-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl sm:my-auto sm:rounded-3xl">
+    <div class="flex flex-col gap-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
+      <h2 id="exercise-goal-title" class="text-[1.375rem] font-bold tracking-tight">Attività e obiettivo</h2>
+      <div class="rounded-2xl bg-tint/60 px-4 py-3">
+        <label class="flex min-h-11 items-center gap-3">
+          <input id="exercise-to-goal-quick" type="checkbox" aria-describedby="exercise-goal-effect exercise-goal-paused exercise-goal-hint" class="switch order-last">
+          <span class="min-w-0 flex-1 text-sm font-semibold">Aggiungi le kcal dell'esercizio all'obiettivo</span>
+        </label>
+        <p id="exercise-goal-effect" role="status" class="mt-1 text-sm tabular-nums text-deep"></p>
+        <p id="exercise-goal-paused" class="mt-1 text-sm text-deep empty:hidden"></p>
+      </div>
+      <p id="exercise-goal-hint" class="text-sm text-muted">Il livello di attività del profilo tiene già conto dell'allenamento: accendilo se hai scelto «Sedentario» o per le giornate fuori dal solito.</p>
+      <button type="button" data-close-dialog class="btn-primary">Fatto</button>
+    </div>
+  </dialog>
+  <dialog id="exercise-dialog" aria-labelledby="exercise-dialog-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <form id="exercise-form" novalidate class="flex flex-col gap-3 p-5">
       <h2 id="exercise-dialog-title" class="text-[1.375rem] font-bold tracking-tight">Nuova attività</h2>
       <label class="flex flex-col gap-1.5 text-sm font-medium">Nome
         <input name="name" type="text" maxlength="60" autocomplete="off" placeholder="Es. Corsa" class="field-input">
         <p data-error-for="name" role="alert" class="text-sm font-normal text-danger empty:hidden"></p></label>
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
         <label class="flex min-w-0 flex-col gap-1.5 text-sm font-medium">Kcal bruciate
           <input name="kcal" type="text" inputmode="numeric" autocomplete="off" placeholder="Es. 300" class="field-input tabular-nums">
           <p data-error-for="kcal" role="alert" class="text-sm font-normal text-danger empty:hidden"></p></label>
@@ -1197,9 +1265,9 @@
     </form>
   </dialog>
 
-  <dialog id="welcome-dialog" aria-labelledby="welcome-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="welcome-dialog" aria-labelledby="welcome-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="flex flex-col gap-4 p-5">
-      <h2 id="welcome-title" class="text-[1.375rem] font-bold tracking-tight">Il tuo piano è pronto</h2>
+      <h2 id="welcome-title" class="text-[1.375rem] font-bold tracking-tight">I tuoi obiettivi sono pronti</h2>
       <p id="welcome-summary" class="-mt-2 text-sm text-muted"></p>
       <div class="rounded-2xl bg-tint px-4 py-3">
         <p class="text-xs font-medium text-muted">Obiettivo giornaliero</p>
@@ -1217,33 +1285,39 @@
     </div>
   </dialog>
 
-  <dialog id="import-dialog" aria-labelledby="import-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
-    <div class="flex flex-col gap-4 p-5">
-      <h2 id="import-title" class="text-[1.0625rem] font-semibold tracking-tight">Ripristinare questo backup?</h2>
-      <p id="import-date" class="-mt-2 text-xs text-muted"></p>
-      <p id="import-summary" class="rounded-2xl bg-tint px-4 py-3 text-sm font-semibold text-deep"></p>
-      <p class="text-sm text-muted">I dati che hai ora su questo dispositivo verranno <b class="text-ink">sostituiti</b> da quelli del file. Se vuoi, scarica prima un backup di quelli attuali.</p>
-      <button id="import-confirm" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Sì, ripristina</button>
+  <!-- Ripristino: cosa c'è nel file accanto a cosa c'è ora, poi «Unisci» o «Sostituisci» (ui/restore.js, mergeBackup.js). Su un dispositivo ancora vuoto la scelta non serve. -->
+  <dialog id="import-dialog" aria-labelledby="import-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
+    <form id="import-form" class="flex flex-col gap-4 p-5">
+      <div>
+        <h2 id="import-title" class="text-[1.0625rem] font-semibold tracking-tight">Ripristina da un backup</h2>
+        <p id="import-date" class="mt-1 text-xs text-muted"></p>
+      </div>
+      <div id="import-preview"></div>
+      <fieldset id="import-choice" class="flex min-w-0 flex-col"><legend class="mb-2 text-sm font-medium">E i dati che hai ora?</legend>
+        <div id="import-mode"></div></fieldset>
+      <p id="import-effect" aria-live="polite" class="text-sm text-muted"></p>
+      <button id="import-confirm" type="submit" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Unisci</button>
       <button id="import-cancel" type="button" class="h-12 rounded-full bg-tint font-semibold text-deep">Annulla</button>
-    </div>
+    </form>
   </dialog>
 
-  <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="flex flex-col gap-4 p-5">
       <h2 id="delete-title" class="text-[1.0625rem] font-semibold tracking-tight">Eliminare tutti i dati?</h2>
-      <p class="text-sm text-muted">Profilo, diario dei pasti, acqua, peso, integratori, alimenti e ricette personali, pasti preferiti e le copie dei backup rimaste nell'app verranno cancellati da questo dispositivo. L'operazione non si può annullare: se vuoi una copia, esporta prima i dati. I file del backup automatico in Documenti/Fitkia restano: li elimini dall'app File.</p>
+      <p class="text-sm text-muted">Da questo dispositivo spariscono profilo, diario, ricette e alimenti tuoi, pesate e misure, attività, acqua, integratori, note e tutte le foto, comprese quelle dei progressi. Non si può tornare indietro: se pensi che possano servirti, scarica prima un backup.</p>
+      <p class="text-xs text-muted">I file del backup automatico dell'app Android (Documenti/Fitkia) restano: si eliminano dall'app File.</p>
       <button id="delete-confirm" type="button" class="h-12 rounded-full bg-danger/15 font-semibold text-danger transition active:scale-[.97]">Sì, elimina tutto</button>
       <button id="delete-cancel" type="button" class="h-12 rounded-full bg-tint font-semibold text-deep">Annulla</button>
     </div>
   </dialog>
 
-  <dialog id="privacy-dialog" aria-labelledby="privacy-dialog-title" class="m-auto h-[calc(100%-2rem)] max-h-[48rem] w-[calc(100%-2rem)] max-w-xl rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+  <dialog id="privacy-dialog" aria-labelledby="privacy-dialog-title" class="m-auto h-[calc(100%-2rem)] max-h-[48rem] w-[calc(100%-2rem)] max-w-xl rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <div class="flex h-full flex-col">
       <div class="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
         <h2 id="privacy-dialog-title" class="text-[1.0625rem] font-semibold tracking-tight">Privacy</h2>
         <button id="privacy-close" type="button" class="h-11 rounded-full bg-tint px-4 font-semibold text-deep">Chiudi</button>
       </div>
-      <iframe id="privacy-frame" title="Informativa sulla privacy" class="min-h-0 w-full flex-1 border-0"></iframe>
+      <iframe id="privacy-frame" title="Informativa sulla privacy" class="min-h-0 w-full flex-1 border-0 opacity-0 transition-opacity duration-150"></iframe>
       </div>
     </dialog>
 

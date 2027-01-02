@@ -9,7 +9,7 @@ import { buildBackup } from '../src/backup.js';
 import { shiftDayKey, todayKey } from '../src/log.js';
 import { getState, resetAll, saveProfile, setState, refreshAdaptiveTdee, setAdaptiveTdeeOn } from '../src/store.js';
 import { emptyHabits } from '../src/habits.js';
-import { KCAL_PER_KG } from '../src/config.js';
+import { ADAPTIVE_TDEE, KCAL_PER_KG } from '../src/config.js';
 
 const TODAY = '2026-12-11';
 const PROFILE = { name: 'Ada', age: 30, weightKg: 80, heightCm: 180, sex: 'male', goal: 'lose', activity: 'light', weeklyRateKg: 0.5, targetWeightKg: null };
@@ -55,10 +55,29 @@ test('stima: servono 14 giorni registrati e 3 pesate distanti almeno 14 giorni',
   assert.equal(estimateTdee({ logs: logsFor(21, 2000), weights: old, today: TODAY, bmr: BMR }).status, 'insufficient');
 });
 
-test('stima: un valore impossibile (diario compilato a metà) non si usa', () => {
-  const half = estimateTdee({ logs: logsFor(21, 900), weights: weighIns(0), today: TODAY, bmr: BMR });
-  assert.deepEqual([half.status, half.kcal], ['unreliable', 900]);
+test('stima: un giorno lasciato a metà (sotto il 60% del metabolismo basale) non entra nella media: una sola colazione non abbassa il fabbisogno', () => {
+  const breakfasts = Object.fromEntries([16, 17, 18, 19].map(back => [shiftDayKey(TODAY, -back), day(400)]));
+  const estimate = estimateTdee({ logs: { ...logsFor(15, 2000), ...breakfasts }, weights: weighIns(0), today: TODAY, bmr: BMR });
+  assert.deepEqual([estimate.status, estimate.avgKcal, estimate.kcal], ['ok', 2000, 2000]);
+  assert.deepEqual([estimate.loggedDays, estimate.partialDays], [15, 4]);
+  // Il confine: 60% di 1.780 = 1.068 kcal.
+  const at = kcal => { const { loggedDays, partialDays } = estimateTdee({ logs: { [shiftDayKey(TODAY, -1)]: day(kcal) }, weights: [], today: TODAY, bmr: BMR }); return [loggedDays, partialDays]; };
+  assert.deepEqual([at(1067), at(1068)], [[0, 1], [1, 0]]);
+  assert.equal(ADAPTIVE_TDEE.minDayBmrShare, 0.6);
+});
+
+test('stima: oggi e domani (un giorno pianificato) non contano mai, neanche se nel diario c\'è già qualcosa', () => {
+  const logs = { ...logsFor(14, 2000), [TODAY]: day(3000), [shiftDayKey(TODAY, 1)]: day(3000) };
+  const estimate = estimateTdee({ logs, weights: weighIns(0), today: TODAY, bmr: BMR });
+  assert.deepEqual([estimate.avgKcal, estimate.loggedDays, estimate.partialDays], [2000, 14, 0]);
+});
+
+test('stima: un valore impossibile non si usa; un diario tutto a metà non arriva nemmeno a una stima', () => {
+  const low = estimateTdee({ logs: logsFor(21, 1200), weights: weighIns(0), today: TODAY, bmr: BMR });
+  assert.deepEqual([low.status, low.kcal], ['unreliable', 1200]);
   assert.equal(estimateTdee({ logs: logsFor(21, 5000), weights: weighIns(0), today: TODAY, bmr: BMR }).status, 'unreliable');
+  const half = estimateTdee({ logs: logsFor(21, 900), weights: weighIns(0), today: TODAY, bmr: BMR });
+  assert.deepEqual([half.status, half.loggedDays, half.partialDays], ['insufficient', 0, 21]);
 });
 
 test('aggiornamento: solo se acceso, al massimo una volta a settimana e di al massimo 250 kcal alla volta', () => {
@@ -128,6 +147,9 @@ test('testo in Impostazioni: valore in uso, dati mancanti, diario incompleto o s
   assert.match(adaptiveTdeeText({ ...on, adaptiveTdee: { ...on.adaptiveTdee, updatedAt: '2026-12-04' } }, { status: 'ok' }), /aggiornato il 4 dicembre\.$/);
   const waiting = { ...PROFILE, adaptiveTdee: { on: true, kcal: null, updatedAt: null } };
   assert.match(adaptiveTdeeText(waiting, { status: 'insufficient', loggedDays: 9, weighIns: 1, spanDays: 0 }), /^Per ora uso la formula: .* 9 giorni registrati su 14 e 1 pesata \(ne servono 3 in almeno 2 settimane\)\.$/);
+  assert.match(adaptiveTdeeText(waiting, { status: 'insufficient', loggedDays: 9, partialDays: 4, weighIns: 4, spanDays: 21 }),
+    /9 giorni registrati su 14\. 4 giorni sotto 1\.068 kcal non contano: di solito manca un pasto\.$/);
+  assert.match(adaptiveTdeeText(waiting, { status: 'insufficient', loggedDays: 13, partialDays: 1, weighIns: 4, spanDays: 21 }), / 1 giorno sotto 1\.068 kcal non conta: di solito manca un pasto\.$/);
   assert.match(adaptiveTdeeText(waiting, { status: 'unreliable', kcal: 900 }), /diario sembra incompleto .*resto sulla formula/);
   assert.match(adaptiveTdeeText(PROFILE, { status: 'ok', kcal: 2550 }), /^Dal tuo diario risulta circa .* Attivalo per usarlo\.$/);
   assert.equal(adaptiveTdeeText(PROFILE, { status: 'insufficient', loggedDays: 2, weighIns: 1, spanDays: 0 }), '');

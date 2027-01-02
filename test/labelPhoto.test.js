@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isLabelPhoto, normalizeLabelPhotos, checkLabelPhoto, setLabelPhoto, fitSize, labelPhotosSize } from '../src/labelPhoto.js';
-import { buildBackup, describeBackup } from '../src/backup.js';
+import { buildBackup } from '../src/backup.js';
+import { countBackup } from '../src/mergeBackup.js';
 import { validateBackup } from '../src/validation.js';
 import { hydrate, getState, resetAll, addCustomFood, deleteCustomFood, setFoodLabelPhoto, restoreAll } from '../src/store.js';
 import { LABEL_PHOTO, STORAGE_KEYS } from '../src/config.js';
@@ -78,9 +79,9 @@ test('backup: le foto viaggiano col file, solo quelle di alimenti tuoi; un backu
   const state = { ...getState(), profile: { name: 'Prova' }, labelPhotos: { ...getState().labelPhotos, 'custom-sparito': photo() } };
   const backup = buildBackup(state);
   assert.deepEqual(backup.labelPhotos, { [food.id]: photo() });
-  assert.match(describeBackup({ ...backup, logs: {}, habits: { weight: [] } }), /1 foto di etichetta/);
+  assert.equal(countBackup({ ...backup, logs: {}, habits: { weight: [] } }).photos, 1);
   const { labelPhotos: _skip, ...old } = backup;
-  assert.equal(describeBackup({ ...old, logs: {}, habits: { weight: [] } }).includes('foto'), false);
+  assert.equal(countBackup({ ...old, logs: {}, habits: { weight: [] } }).photos, 0);
   resetAll();
 });
 

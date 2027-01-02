@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setNote, setMood, journalOn, normalizeJournal, cleanNote, hasJournal, moodLabel } from '../src/journal.js';
-import { buildBackup, describeBackup } from '../src/backup.js';
+import { buildBackup } from '../src/backup.js';
+import { countBackup } from '../src/mergeBackup.js';
 import { validateBackup } from '../src/validation.js';
 import { hydrate, getState, resetAll, saveDayNote, saveDayMood, restoreAll } from '../src/store.js';
 import { moodButtonsMarkup, journalSummary, journalQuestion } from '../src/ui/journal.js';
@@ -53,13 +54,13 @@ test('backup: le note fanno andata e ritorno; un backup di prima (senza note) si
   const result = validateBackup(JSON.stringify(buildBackup(state)));
   assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.deepEqual(result.value.journal, state.journal);
-  assert.match(describeBackup(result.value), /· 1 giorno con note$/);
+  assert.equal(countBackup(result.value).notes, 1);
   const old = buildBackup(state);
   delete old.journal;
   const fromOld = validateBackup(old);
   assert.equal(fromOld.ok, true);
   assert.deepEqual(fromOld.value.journal, {});
-  assert.doesNotMatch(describeBackup(fromOld.value), /note/);
+  assert.equal(countBackup(fromOld.value).notes, 0);
 });
 
 test('backup: una nota rovinata (troppo lunga, umore inventato, data sbagliata) fa rifiutare il file, senza toccare nulla', () => {

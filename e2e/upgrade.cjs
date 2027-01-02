@@ -1,5 +1,5 @@
-// Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto): scenari indipendenti, ognuno col suo
-// contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
+// Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto) e della 2.0 (numeri con la virgola):
+// scenari indipendenti, ognuno col suo contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
 const { chromium } = require('playwright');
 const { BASE, serveFiles } = require('./serve.cjs');
 
@@ -13,12 +13,13 @@ let ids = 0;
 const entry = (kcal, extra = {}) => ({ id: `e${++ids}`, foodId: 'pasta-cotta', name: 'Pasta', grams: 200, kcal, protein: 10, carbs: 40, fat: 5, ...extra });
 const day = meals => ({ breakfast: [], lunch: [], dinner: [], snack: [], ...meals });
 
-/** Apre l'app con i dati `seed` ({ profile, logs, ... } come nello store) all'ora `at`. */
-async function open(browser, { seed = {}, at = NOW, hash = '', context = {}, profile = PROFILE, noIdb = false } = {}) {
+/** Apre l'app con i dati `seed` ({ profile, logs, ... } come nello store) all'ora `at`; `storage` = un localStorage già fatto ({ chiave: busta }), al posto di `seed`. */
+async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', context = {}, profile = PROFILE, noIdb = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT', timezoneId: 'Europe/Rome', serviceWorkers: 'block', acceptDownloads: true, ...context });
   await serveFiles(ctx);
   const page = await ctx.newPage();
-  const errors = [];
+  const errors = [], outside = [];
+  ctx.on('request', request => { if (!/^(?:data|blob):/.test(request.url()) && !request.url().startsWith(BASE)) outside.push(request.url()); });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
   await page.clock.install({ time: new Date(at) });
@@ -28,19 +29,86 @@ async function open(browser, { seed = {}, at = NOW, hash = '', context = {}, pro
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     for (const [key, value] of Object.entries(data)) localStorage.setItem(key, JSON.stringify(value));
-  }, Object.fromEntries(Object.entries({ ...(profile ? { profile } : {}), ...seed }).map(([key, data]) => [`fitkia:v1:${KEYS[key] ?? key}`, { v: seed.v ?? 3, data }]).filter(([key]) => !key.endsWith(':v'))));
+  }, storage ?? Object.fromEntries(Object.entries({ ...(profile ? { profile } : {}), ...seed }).map(([key, data]) => [`fitkia:v1:${KEYS[key] ?? key}`, { v: seed.v ?? 3, data }]).filter(([key]) => !key.endsWith(':v'))));
   await page.goto(BASE + hash);
   await page.waitForSelector(profile ? '#app-section' : '#onboarding-section', { state: 'visible' });
   const $ = s => page.locator(s);
   return {
-    ctx, page, errors, $,
+    ctx, page, errors, outside, $,
     text: async s => ((await $(s).textContent()) ?? '').replace(/\s+/g, ' ').trim(),
     stored: key => page.evaluate(k => JSON.parse(localStorage.getItem(`fitkia:v1:${k}`) ?? 'null')?.data ?? null, key),
-    go: async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(60); },
+    // Chiudere una finestra toglie la sua voce dalla cronologia un attimo dopo (sheetStack.js): si cambia pagina quando è successo, come fa chiunque tocchi con un dito.
+    go: async h => {
+      await page.waitForFunction(() => document.querySelector('dialog[open]') !== null || history.state?.sheet !== true, null, { timeout: 2000 }).catch(() => {});
+      await page.evaluate(x => { location.hash = x; }, h);
+      // «hashchange» arriva dopo: con il computer carico la pagina vecchia può restare più di un attimo. Si aspetta quella giusta, non un tempo fisso.
+      await page.waitForSelector(`[data-view="${h.replace(/^#/, '').split('/')[0]}"]`, { state: 'visible', timeout: 5000 }); await page.waitForTimeout(60);
+    },
     isOpen: s => $(s).evaluate(d => d.open),
     noOverflow: () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   };
 }
+
+/** Eseguita nella pagina: che cosa non sta al suo posto (nella finestra aperta, se ce n'è una). Pagina più larga dello schermo, testi più larghi del loro riquadro, comandi fuori dalla
+ *  riga, numeri separati dalla loro unità («63,7» a capo «kg»). Ciò che scorre o si tronca di proposito non conta.
+ *  Il carattere è quello del computer che fa girare le prove: su GitHub è DejaVu Sans, circa il 15% più largo di quelli dei telefoni. I controlli devono reggere anche lì. */
+const layoutIssues = () => {
+  const issues = new Set(), root = document.querySelector('dialog[open]') ?? document.body;
+  const say = (what, el) => issues.add(`${what}: «${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}»`);
+  if (document.documentElement.scrollWidth > window.innerWidth) issues.add(`pagina larga ${document.documentElement.scrollWidth} px`);
+  for (const el of root.querySelectorAll('*')) {
+    if (!el.offsetParent || el.closest('.sr-only, svg') || ![...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())) continue;
+    let clipped = false;
+    for (let box = el; box && box !== root; box = box.parentElement) clipped ||= getComputedStyle(box).overflowX !== 'visible';
+    if (!clipped && getComputedStyle(el).display !== 'inline' && el.scrollWidth > el.clientWidth + 1) say('esce dal suo riquadro', el);
+    if (/^[−+]?[\d.,]+\s?(?:g|kg|kcal|ml|cm|L|%)$/.test(el.textContent.trim())) {
+      const range = document.createRange(); range.selectNodeContents(el);
+      const tops = [...range.getClientRects()].map(rect => rect.top);
+      if (Math.max(...tops) - Math.min(...tops) > parseFloat(getComputedStyle(el).fontSize)) say('numero spezzato', el);
+    }
+  }
+  // Anche ciò che non è testo (un pulsante con la sola icona) resta dentro la sua riga o la sua scheda.
+  for (const row of root.querySelectorAll('li, .card')) for (const el of row.querySelectorAll('button, input, a')) {
+    if (row.offsetParent && el.offsetParent && el.getBoundingClientRect().right > row.getBoundingClientRect().right + 1 && !el.closest('.overflow-x-auto')) say('un comando esce dalla riga', row);
+  }
+  // Con il testo normale l'etichetta di un pulsante sta su una riga (con il testo grande può andare a capo).
+  if (!document.documentElement.dataset.text) for (const el of root.querySelectorAll('.btn-soft, .btn-primary, .chip, .pill-add')) {
+    if (!el.offsetParent || el.closest('.sr-only')) continue;
+    const range = document.createRange(); range.selectNodeContents(el);
+    const tops = [...range.getClientRects()].filter(rect => rect.width > 1).map(rect => rect.top + rect.height / 2);
+    if (tops.length > 0 && Math.max(...tops) - Math.min(...tops) > parseFloat(getComputedStyle(el).fontSize)) say('etichetta su due righe', el);
+  }
+  // Un campo, un pulsante o una barra di scelte con un suo fondo si stacca da quello che ha dietro: o il fondo è diverso, o c'è un bordo. I fondi semitrasparenti si sommano.
+  const fill = el => { const [r, g, b, alpha = 1] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g).map(Number); return { rgb: [r, g, b], alpha }; };
+  const over = (top, rgb) => rgb.map((n, i) => top.rgb[i] * top.alpha + n * (1 - top.alpha));
+  const behind = el => { if (!el) return [255, 255, 255]; const own = fill(el); return own.alpha >= 1 ? own.rgb : over(own, behind(el.parentElement)); };
+  const light = rgb => rgb.map(n => n / 255).map(n => (n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], .05);
+  for (const el of root.querySelectorAll('button, input, select, textarea, a, [role="group"], [role="radiogroup"]')) {
+    const own = fill(el), style = getComputedStyle(el);
+    if (!el.offsetParent || el.closest('.sr-only') || own.alpha < .1 || style.boxShadow !== 'none' || parseFloat(style.borderTopWidth) > 0) continue;
+    const under = behind(el.parentElement), [a, b] = [light(over(own, under)), light(under)];
+    if (Math.max(a, b) / Math.min(a, b) < 1.04) say('si confonde con lo sfondo', el.matches('input') ? el.parentElement : el);
+  }
+  // Dentro una frase «420 kcal» e «Fatto ✓» non si dividono andando a capo. I caratteri si guardano blocco per blocco: numero e unità possono stare in elementi diversi.
+  const blocks = new Map(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    let block = node.parentElement;
+    if (!block.offsetParent || block.closest('.sr-only, svg, select, script, style')) continue;
+    while (getComputedStyle(block).display === 'inline') block = block.parentElement;
+    if (!blocks.has(block)) blocks.set(block, []);
+    for (let i = 0; i < node.data.length; i++) blocks.get(block).push([node, i]);
+  }
+  const box = ([node, i]) => { const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1); return range.getBoundingClientRect(); };
+  for (const chars of blocks.values()) {
+    const text = chars.map(([node, i]) => node.data[i]).join('');
+    for (const match of text.matchAll(/(?:\d(\s+)(?:kcal|kg|g|ml|L|cm|min|%)|\p{L}(\s+)[✓→])(?![\p{L}\d])/gu)) {
+      if (/^[−+]?[\d.,]+\s+\p{L}+$/u.test(text.trim())) continue;   // una cifra da sola con l'unità sotto (accanto all'anello, con il testo più grande) si legge bene
+      const digit = box(chars[match.index]), unit = box(chars[match.index + 1 + (match[1] ?? match[2]).length]);
+      if (digit.width > 0 && unit.width > 0 && unit.top >= digit.bottom - 2) issues.add(`unità o segno a capo da solo: «${text.slice(Math.max(0, match.index - 24), match.index + 10).replace(/\s+/g, ' ').trim()}»`);
+    }
+  }
+  return [...issues];
+};
 
 const scenarios = {
   async target({ start, ok }) {
@@ -60,6 +128,168 @@ const scenarios = {
     await input.fill('1700'); await input.press('Enter');
     await a.$(mk('reset')).click();
     ok('«Torna al calcolato»', !('manualKcal' in (await a.stored('profile'))) && (await a.text(mk('compare'))) === '');
+    ok('nessun overflow a 360 px', await a.noOverflow());
+  },
+
+  // L'app si apre sempre: con dati rovinati sul disco parte lo stesso, e se un file non arriva la pagina non resta bianca.
+  async avvio({ browser, start, ok }) {
+    const KEYS = ['logs', 'habits', 'foods', 'favorites', 'meta', 'journal', 'labels', 'streak', 'measures', 'exercises', 'plans'];
+    const JUNK = ['non è JSON', '{"v":3}', '{"v":3,"data":null}', '{"v":3,"data":7}', '{"v":3,"data":"x"}', '{"v":3,"data":[null,1,"x",{}]}', '{"v":3,"data":{"2026-12-10":null,"x":5,"weight":"no","water":[]}}', '{"v":99,"data":{}}', '[]'];
+    const broken = [];
+    const a = await start({});
+    for (const junk of JUNK) {
+      await a.page.evaluate(([keys, value]) => keys.forEach(key => localStorage.setItem(`fitkia:v1:${key}`, value)), [KEYS, junk]);
+      for (const hash of ['', '#diary', '#progress', '#settings/data']) {
+        await a.page.goto(`${BASE}?${Math.random()}${hash}`); await a.page.waitForTimeout(60);      // l'indirizzo cambia: la pagina si ricarica davvero
+        if (a.errors.length > 0 || !(await a.$('#app-section').isVisible())) { broken.push(`${hash || 'home'} con ${junk}: ${a.errors.join(' | ')}`); a.errors.length = 0; }
+      }
+    }
+    ok('dati rovinati sul disco: l\'app si apre lo stesso, in ogni pagina', broken.length === 0, broken.slice(0, 3).join('\n'));
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    await serveFiles(ctx);
+    await ctx.route('**/src/store.js', route => route.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE);
+    ok('un file che non arriva: l\'aiuto non lampeggia mentre l\'app si apre', !(await page.locator('#boot-help').evaluate(el => getComputedStyle(el).visibility === 'visible')));
+    await page.waitForFunction(() => /al loro posto/.test(document.getElementById('boot-help').innerText), null, { timeout: 8000 });
+    ok('dopo qualche secondo la pagina spiega che cosa fare, non resta bianca', /dati sono al loro posto.*Ricarica/s.test(await page.locator('#boot-help').innerText()), await page.locator('#boot-help').innerText());
+    await ctx.unroute('**/src/store.js');
+    await page.locator('#boot-help a').click();
+    await page.waitForSelector('#onboarding-section', { state: 'visible' });
+    ok('«Ricarica» riapre l\'app e l\'aiuto sparisce', (await page.locator('#boot-help').count()) === 0);
+    await ctx.close();
+  },
+
+  // Un server vero su un'origine sicura (fitkia.localhost): qui il service worker c'è, e si prova il passaggio da una versione all'altra.
+  async versione({ ok }) {
+    const http = require('http');
+    const fs = require('fs');
+    const path = require('path');
+    const { root, TYPES } = require('./serve.cjs');
+    let release = 'a', offline = false;
+    const server = http.createServer((req, res) => {
+      if (offline) return req.socket.destroy();
+      const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+      const file = path.join(root, rel);
+      if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+      let body = fs.readFileSync(file);
+      if (rel === 'sw.js') body = String(body).replace(/const VERSION = '([^']+)'/, `const VERSION = '$1-${release}'`);
+      if (rel === 'index.html') body = String(body).replace('<html lang="it">', `<html lang="it" data-release="${release}">`);
+      if (rel === 'src/data/foods-it.tsv') body = '';       // 6 MB che qui non servono
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      res.end(body);
+    });
+    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    const url = `http://fitkia.localhost:${server.address().port}/`;
+    const own = await chromium.launch();
+    try {
+      const ctx = await own.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT' });
+      await ctx.addInitScript(profile => localStorage.setItem('fitkia:v1:profile', JSON.stringify({ v: 5, data: profile })), PROFILE);
+      const page = await ctx.newPage();
+      const errors = [];
+      let loads = 0;
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('load', () => loads++);
+      const releaseOf = target => target.evaluate(() => document.documentElement.dataset.release);
+      const caches = target => target.evaluate(() => caches.keys());
+      const activated = target => target.evaluate(() => navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated' || new Promise(done => active.addEventListener('statechange', () => done(true)))));
+      await page.goto(url); await activated(page);
+      await page.reload(); await page.waitForSelector('#streak-badge');
+      ok('prima visita: installata, nessun avviso', (await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) && !(await page.locator('#notice').isVisible()));
+      const second = await ctx.newPage();                   // la stessa app aperta anche in un'altra finestra
+      await second.goto(url); await second.waitForSelector('#streak-badge');
+
+      release = 'b'; await page.bringToFront();
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then(registration => registration.update()));
+      await page.waitForSelector('#notice [data-notice=update]');
+      ok('una versione nuova si propone in Home, senza ricaricare niente', (await releaseOf(page)) === 'a' && /versione nuova.*Aggiorna ora.*Più tardi/s.test(await page.locator('#notice').innerText()), await page.locator('#notice').innerText());
+      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      ok('finché aspetta, la pagina resta tutta alla versione di prima', (await releaseOf(page)) === 'a' && (await caches(page)).length === 2, String(await caches(page)));
+      await page.locator('#notice [data-notice=later]').click();
+      ok('«Più tardi» toglie l\'avviso', !(await page.locator('#notice').isVisible()));
+      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      loads = 0;
+      await page.locator('#notice [data-notice=update]').click();
+      await page.waitForFunction(() => document.documentElement.dataset.release === 'b');
+      await page.waitForSelector('#streak-badge'); await page.waitForTimeout(300);
+      ok('«Aggiorna ora»: una ricarica sola, versione nuova, avviso sparito', loads === 1 && !(await page.locator('#notice').isVisible()), `ricariche: ${loads}`);
+      ok('resta solo la cache della versione nuova, e il profilo c\'è ancora', (await caches(page)).join().endsWith('-b') && (await caches(page)).length === 1 && (await page.locator('#app-section').isVisible()), String(await caches(page)));
+      ok('l\'altra finestra non si ricarica sotto gli occhi', (await releaseOf(second)) === 'a');
+      await second.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      await second.waitForFunction(() => document.documentElement.dataset.release === 'b', null, { timeout: 5000 });
+      ok('si aggiorna quando passa in secondo piano', true);
+      offline = true;
+      await page.reload(); await page.waitForSelector('#streak-badge');
+      ok('senza rete si apre la versione nuova', (await releaseOf(page)) === 'b');
+      ok('nessun errore', errors.length === 0, errors.join(' | '));
+    } finally {
+      await own.close();
+      server.closeAllConnections?.(); server.close();
+    }
+  },
+
+  // I numeri si battono sulla tastiera, non con fill(): un <input type="number"> in un browser in inglese buttava via la virgola («72,5» -> 725) e leggeva «1.200» come 1,2.
+  async numeri({ start, ok }) {
+    for (const locale of ['it-IT', 'en-US']) {
+      const a = await start({ context: { locale } });
+      const type = async (selector, text) => { await a.$(selector).click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(text); };
+      await a.go('#progress');
+      await type('#weight-form [name=weightKg]', '64,5'); await a.page.keyboard.press('Enter');
+      ok(`${locale}: peso «64,5» -> 64,5 kg`, (await a.stored('habits')).weight.at(-1)?.kg === 64.5, JSON.stringify((await a.stored('habits')).weight));
+      await a.go('#home');
+      await a.$('[data-meal-id=lunch]').click(); await a.$('#quick-add-open').click();
+      await type('#quick-form [name=kcal]', '1.200'); await type('#quick-form [name=protein]', '12,5'); await a.page.keyboard.press('Enter');
+      const [quick] = Object.values(await a.stored('logs'))[0].lunch;
+      ok(`${locale}: «Solo calorie» 1.200 e 12,5 g`, quick.kcal === 1200 && quick.protein === 12.5, JSON.stringify(quick));
+      ok(`${locale}: la barra del pasto scrive 1.200 kcal`, (await a.text('#food-meal-bar-kcal')) === '1.200 kcal', await a.text('#food-meal-bar-kcal'));
+    }
+  },
+
+  // Già usati in cima (anche un prodotto di marca), di che peso si parla, e scrivendo in fretta una ricerca sola nel dizionario grande.
+  async ricerca({ start, ok }) {
+    const off = entry(95, { foodId: 'off-5201054017432', name: 'Yogurt greco 0% (Fage)', grams: 170, protein: 17.5, carbs: 5.1, fat: 0 });
+    const turkey = entry(156, { foodId: 'petto-tacchino', name: 'Petto di tacchino', grams: 150, protein: 36, carbs: 0, fat: 1.5 });
+    const mine = { id: 'mio-poke', name: 'Poke della pausa', custom: true, per100g: { kcal: 120, protein: 7, carbs: 15, fat: 3 } };
+    const a = await start({ seed: { customFoods: [mine], logs: { [dayKey(1)]: day({ lunch: [turkey], snack: [off] }) } } });
+    await a.page.evaluate(() => {
+      window.searches = [];
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) { if (message?.type === 'search') window.searches.push(message.query); return post.call(this, message, ...rest); };
+    });
+    await a.$('[data-meal-id=lunch]').click();
+    const search = a.$('#food-search');
+    const row = i => a.text(`#food-results li:nth-child(${i})`);
+    await search.fill('yogurt greco');
+    await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1, null, { timeout: 20000 });
+    ok('«Già usati» è la prima sezione, con il prodotto di marca registrato ieri e la sua porzione', (await row(1)) === 'Già usati' && /^Yogurt greco 0% \(Fage\) 170 g · 95 kcal/.test(await row(2)), `${await row(1)} / ${await row(2)}`);
+    ok('sotto, prima gli alimenti comuni e poi i prodotti di marca, senza ripetere il già usato', (await a.$('#food-results [data-section]').evaluateAll(all => all.map(x => x.textContent).join('|'))) === 'Già usati|Alimenti comuni|Prodotti di marca'
+      && (await a.$('#food-results [data-food-id="off-5201054017432"]').count()) === 1);
+    await search.fill('p');
+    const common = await a.$('#food-results [data-food-id]').count();
+    ok('una lettera sola non disegna centinaia di righe, e il tuo alimento c\'è', common <= 130 && (await a.$('#food-results [data-food-id=mio-poke]').count()) === 1, `${common} righe`);
+    await search.fill('pane');
+    await a.$('#food-results [data-food-id]').first().evaluate(row => { row.toccata = true; });
+    await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1);
+    ok('quando arrivano i prodotti di marca le righe già lette non si ridisegnano (un tocco in corso non si perde)', await a.$('#food-results [data-food-id]').first().evaluate(row => row.toccata === true));
+    await search.fill('tacchino');
+    ok('la riga dice che il petto di tacchino si pesa a crudo', /Petto di tacchino 150 g · 156 kcal · a crudo/.test(await row(2)), await row(2));
+    await a.$('#food-results [data-food-id=petto-tacchino]').click();
+    ok('e accanto ai grammi pure', (await a.text('#food-state')) === 'Peso a crudo, prima della cottura.', await a.text('#food-state'));
+    await a.$('#food-picker-close').click();
+    await search.fill('pasta');
+    ok('un gruppo dice il tipo che il «+» aggiunge', /^Pasta · Cruda/.test(await a.text('#food-results [data-food-id=gruppo-pasta]')), await a.text('#food-results [data-food-id=gruppo-pasta]'));
+    await a.$('#food-results [data-food-id=gruppo-pasta]').click();
+    await a.$('#food-variants label', { hasText: 'Cotta' }).filter({ hasText: /^Cotta$/ }).click();
+    ok('cambiando tipo cambia la frase', (await a.text('#food-state')) === 'Peso da cotto, dopo la cottura.', await a.text('#food-state'));
+    await a.$('#food-picker-close').click();
+    await a.page.waitForTimeout(400);
+    await a.page.evaluate(() => { window.searches.length = 0; });
+    await search.fill('');
+    await search.pressSequentially('mozzarella', { delay: 40 });
+    await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1 && /mozzarella/i.test(document.querySelector('#food-results').textContent), null, { timeout: 20000 });
+    await a.page.waitForTimeout(300);
+    const asked = await a.page.evaluate(() => window.searches);
+    ok('scrivendo dieci lettere in fretta il dizionario grande si cerca una volta sola', asked.length === 1 && asked[0] === 'mozzarella', JSON.stringify(asked));
     ok('nessun overflow a 360 px', await a.noOverflow());
   },
 
@@ -85,9 +315,9 @@ const scenarios = {
     await a.$('[data-preset=balanced]').click();
     ok('preset Bilanciato', (await fields()) === '25/45/30' && (await a.$('[data-preset=balanced]').getAttribute('aria-pressed')) === 'true');
     await a.$('#macro-protein').fill('30');
-    ok('totale sbagliato: lo dice e offre «Porta a 100%»', /105% · 5 di troppo/.test(await a.text('#macro-total')) && await a.$('#macro-balance').isVisible());
+    ok('totale sbagliato: lo dice e offre «Porta a 100%»', /105% · 5 in più/.test(await a.text('#macro-total')) && await a.$('#macro-balance').isVisible());
     await a.$('#macro-form button[type=submit]').click();
-    ok('con un totale sbagliato non salva', /deve fare 100%/.test(await a.text('#macro-error')) && !(await a.stored('profile')).macroGoals);
+    ok('con un totale sbagliato non salva', /per salvare serve 100%/.test(await a.text('#macro-error')) && !(await a.stored('profile')).macroGoals);
     await a.$('#macro-balance').click();
     ok('bilanciato sui carboidrati', (await fields()) === '30/40/30');
     await a.$('#macro-form button[type=submit]').click();
@@ -114,9 +344,9 @@ const scenarios = {
     ok('stati a parole: in, in, sopra, sotto', /7 dic: in target.*8 dic: in target.*9 dic: sopra il target.*oggi: sotto il target/.test(await a.text('#week-dots')), await a.text('#week-dots'));
     ok('nessun overflow a 360 px', await a.noOverflow());
     await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.page.waitForTimeout(100);
-    ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal oltre/.test(await ring()), await ring());
+    ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal in più/.test(await ring()), await ring());
     await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
-    ok('2.200 su 2.000 è rosso', /stroke-danger/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
+    ok('2.200 su 2.000 è terracotta, e lo dice a parole', /stroke-over-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
   },
 
   async pasti({ start, ok }) {
@@ -132,6 +362,14 @@ const scenarios = {
     const text = await a.text('#meal-nutrients-lunch');
     ok('dopo «Solo calorie» resta aperto e dice che i macro non sono specificati', await panel.isVisible() && /Proteine\s*30 g\s*3\/4 alimenti/.test(text) && /«Solo calorie» non dice/.test(text), text);
     ok('nessun overflow a 360 px', await a.noOverflow());
+    // Un pasto salvato si aggiorna con quello che c'è adesso nel pasto aperto: il pulsante lo nomina con il suo articolo, e si annulla.
+    const b = await start({ at: '2026-12-10T19:30:00', seed: { logs: { [dayKey(0)]: day({ dinner: [entry(300), entry(200)] }) }, favorites: [{ id: 'f1', name: 'Cena tipo', items: [{ foodId: null, name: 'Riso', grams: 100, kcal: 130, protein: 3, carbs: 28, fat: 0 }] }] }, hash: '#recipes' });
+    await b.$('[data-library-edit="edit-favorite"]').first().click(); await b.page.waitForTimeout(100);
+    const label = await b.text('#favorite-edit-replace'), rows = () => b.$('#favorite-edit-items > li').count();
+    await b.$('#favorite-edit-replace').click(); await b.page.waitForTimeout(60);
+    const replaced = await rows(), toast = await b.text('#food-undo');
+    await b.$('#food-undo button').click(); await b.page.waitForTimeout(60);
+    ok('pasto salvato: «Usa la cena di adesso», e si annulla', label === 'Usa la cena di adesso' && replaced === 2 && /Alimenti sostituiti con la cena di adesso/.test(toast) && (await rows()) === 1, JSON.stringify([label, replaced, toast, await rows()]));
   },
 
   async fonte({ start, ok }) {
@@ -142,10 +380,22 @@ const scenarios = {
     ok('voce curata', /Curato Fitkia/.test(await a.text('#food-source')) && !(await a.$('#food-source-note').isVisible()));
     await a.$('#food-source').click();
     ok('la spiegazione si apre al tocco', await a.$('#food-source-note').isVisible() && (await a.$('#food-source').getAttribute('aria-expanded')) === 'true');
+    await a.$('#food-report').click();
+    ok('«Segnala errore su questo alimento» prepara il testo con id, fonte e valori', await a.isOpen('#report-dialog') && /ID: uovo\nFonte: Curato Fitkia/.test(await a.$('#report-text').inputValue()) && /- Proteine: 12,6 g/.test(await a.$('#report-text').inputValue()));
+    ok('una voce curata non manda a Open Food Facts', !(await a.$('#report-off').isVisible()));
+    const report = await a.$('#report-text').inputValue();
+    await a.$('#report-copy').click(); await a.page.waitForTimeout(100);
+    const said = await a.text('#report-status');
+    await a.$('#report-text').fill(''); await a.$('#report-text').press('Control+V');
+    ok('il testo finisce negli appunti', (await a.$('#report-text').inputValue()) === report && /Testo copiato/.test(said), said);
+    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
+    ok('Esc chiude la segnalazione e lascia aperto l\'alimento', !(await a.isOpen('#report-dialog')) && await a.isOpen('#food-dialog') && await a.$('#food-picker').isVisible());
     await a.$('#custom-edit').click(); await a.$('#custom-food-save').click(); await a.page.waitForTimeout(100);
     const [copy] = await a.stored('foods');
     ok('la copia ricorda da dove viene', copy?.copiedFrom === 'curated', JSON.stringify(copy));
     ok('e dice «Modificato da te»', /Modificato da te/.test(await a.text('#food-source')), await a.text('#food-source'));
+    await a.$('#food-source').click();
+    ok('un alimento tuo non si segnala', await a.$('#food-source-note').isVisible() && !(await a.$('#food-report').isVisible()));
     ok('nessun overflow nel foglio', await a.$('#food-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
   },
 
@@ -177,14 +427,22 @@ const scenarios = {
   async serie({ start, ok }) {
     const logs = backs => Object.fromEntries(backs.map(back => [dayKey(back), day({ lunch: [entry(500)] })]));
     const badge = a => a.$('#streak-badge').getAttribute('aria-label');
+    const color = (a, selector = '#streak-badge .streak-outer') => a.$(selector).last().evaluate(el => getComputedStyle(el).stroke);
     // Serie di 6 giorni fino a ieri: oggi il settimo.
     const a = await start({ seed: { logs: logs([6, 5, 4, 3, 2, 1]) } });
-    ok('in attesa: 6 giorni, oggi da registrare', /6 giorni, oggi non ancora/.test(await badge(a)) && (await a.$('#streak-badge .streak-pending').count()) === 1);
+    ok('in attesa: 6 giorni, fiamma albicocca, oggi da registrare', /6 giorni, fiamma Albicocca, oggi non ancora/.test(await badge(a)) && (await a.$('#streak-badge .streak-pending').count()) === 1 && (await color(a)) === 'rgb(219, 105, 58)', await color(a));
     ok('badge di almeno 44 px', (await a.$('#streak-badge').boundingBox()).height >= 44);
     await a.$('#streak-badge').click();
     const sheet = await a.text('#streak-content');
-    ok('il foglio dice serie, record, traguardo e Recupero', /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /6 \/ 7 giorni/.test(sheet) && /6\/7 giorni al prossimo Recupero/.test(sheet), sheet.slice(0, 200));
-    ok('nessun overflow nel foglio', await a.$('#streak-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    ok('il foglio dice fascia, serie, record, prossimo colore e Recupero', /Ritmo\s*Fiamma Albicocca/.test(sheet) && /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /1 giorno alla fiamma Corallo/.test(sheet) && /Recupero\s*6\/7/.test(sheet), sheet.slice(0, 300));
+    const stages = await a.$('#streak-content [data-stage]').evaluateAll(list => list.map(li => `${li.dataset.stage}:${li.querySelector('.streak-active') ? 'piena' : 'contorno'}${li.getAttribute('aria-current') ? '*' : ''}`).join(' '));
+    ok('le tappe: due raggiunte, cinque da raggiungere', stages === 'spark:piena warm:piena* steady:contorno golden:contorno azure:contorno indigo:contorno master:contorno', stages);
+    // «Una riga» dipende dal carattere: si misura con Arial (o il suo gemello Liberation Sans, su Linux), che c'è ovunque ed è largo come quello dei telefoni.
+    ok('nessun overflow nel foglio, e la regola sta in una riga', await a.$('#streak-dialog').evaluate(d => {
+      const rule = d.querySelector('#streak-content > p:last-child'), fits = d.scrollWidth <= d.clientWidth;
+      rule.style.fontFamily = 'Arial, "Liberation Sans", sans-serif'; const { height } = rule.getBoundingClientRect(); rule.style.fontFamily = '';
+      return fits && height < 20;
+    }));
     await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
     await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
     ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
@@ -195,22 +453,43 @@ const scenarios = {
     await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
     ok('finché il foglio copre la Home la fiamma aspetta', (await a.stored('streak'))?.ignitedOn == null);
     await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
-    ok('chiuso il foglio si accende, una volta, e dice il traguardo', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /Traguardo: 7 giorni/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    ok('chiuso il foglio si accende, cambia colore e lo dice', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.$('#streak-badge .streak-rise').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /7 giorni di fila: la fiamma ora è Corallo\./.test(await a.text('#app-toast')), await a.text('#app-toast'));
     await a.page.clock.runFor(1500);
-    await a.page.reload(); await a.page.waitForSelector('#streak-badge');
-    ok('riaprendo non si riaccende', (await a.$('#streak-badge .streak-ignite').count()) === 0 && /7 giorni, oggi registrato/.test(await badge(a)));
+    ok('finito il passaggio resta la fiamma corallo', (await a.$('#streak-badge .streak-ignite').count()) === 0 && (await a.$('#streak-badge .streak-was').count()) === 0 && (await color(a)) === 'rgb(201, 84, 90)', await color(a));
+    // Una volta per data: togliendo e rimettendo il pasto la fiamma torna in attesa e si riaccende, ma senza ripetere l'animazione.
+    const today = await a.stored('logs');
+    await a.page.evaluate(key => { const box = JSON.parse(localStorage.getItem('fitkia:v1:logs')); delete box.data[key]; localStorage.setItem('fitkia:v1:logs', JSON.stringify(box)); }, dayKey(0));
+    await a.page.reload(); await a.page.waitForSelector('#streak-badge .streak-pending');
+    await a.page.evaluate(logs => { const box = JSON.parse(localStorage.getItem('fitkia:v1:logs')); box.data = logs; localStorage.setItem('fitkia:v1:logs', JSON.stringify(box)); }, today);
+    await a.page.reload(); await a.page.waitForSelector('#streak-badge .streak-active');
+    ok('nello stesso giorno non si ripete, neanche riaprendo', (await a.$('#streak-badge .streak-ignite').count()) === 0 && /7 giorni, fiamma Corallo, oggi registrato/.test(await badge(a)));
     await a.go('#settings/appearance'); await a.$('#streak-visible').click(); await a.go('#home');
     ok('si nasconde dalle Impostazioni', !(await a.$('#streak-badge').isVisible()) && (await a.stored('streak')).hidden === true);
     // Ieri saltato con un Recupero in riserva, oggi registrato: conferma una volta sola.
-    const b = await start({ seed: { logs: logs([8, 7, 6, 5, 4, 3, 2, 0]) } });
+    const b = await start({ at: '2026-12-10T19:30:00', seed: { logs: logs([8, 7, 6, 5, 4, 3, 2, 0]) } });   // ora di cena: c'è anche un prossimo passo
     ok('Recupero: conferma chiara e fiamma ghiaccio', /ho usato un Recupero.*8 giorni/.test(await b.text('#streak-notice')) && (await b.$('#streak-badge .streak-frozen').count()) === 1, await b.text('#streak-notice'));
-    await b.$('#streak-notice-ok').click(); await b.page.reload(); await b.page.waitForSelector('#streak-badge');
+    ok('un avviso alla volta: il promemoria del backup e il prossimo passo aspettano', !(await b.$('#notice').isVisible()) && !(await b.$('#next-step').isVisible()));
+    await b.$('#streak-notice-ok').click();
+    ok('chiuso il primo, tocca al backup', /solo su questo dispositivo/.test(await b.text('#notice')) && (await b.$('#notice').isVisible()) && !(await b.$('#next-step').isVisible()));
+    await b.$('#notice [data-notice=snooze]').click();
+    ok('«Più tardi» lascia il posto al prossimo passo', !(await b.$('#notice').isVisible()) && (await b.$('#next-step').isVisible()));
+    await b.page.reload(); await b.page.waitForSelector('#streak-badge');
     ok('una volta confermato non torna', !(await b.$('#streak-notice').isVisible()) && (await b.stored('streak')).freezes.join() === dayKey(1));
+    await b.$('#streak-badge').click();
+    ok('il foglio dice «Recupero usato», accanto alla fascia', /Prima settimana\s*Fiamma Corallo\s*Recupero usato/.test(await b.text('#streak-content')) && (await color(b)) === 'rgb(42, 108, 136)', (await b.text('#streak-content')).slice(0, 120));
     // «Riduci animazioni»
     const c = await start({ seed: { logs: logs([2, 1]) }, context: { reducedMotion: 'reduce', viewport: { width: 1000, height: 800 } } });
-    ok('riduci animazioni: il respiro non gira', await c.$('#streak-badge .streak-body').evaluate(el => getComputedStyle(el).animationIterationCount === '1'));
+    ok('riduci animazioni: il respiro non gira', await c.$('#streak-badge .streak-body').evaluate(el => { const style = getComputedStyle(el); return style.animationIterationCount === '1' && parseFloat(style.animationDuration) < 0.001; }));
     await c.$('#streak-badge').click(); await c.page.waitForTimeout(350);
     ok('su uno schermo largo è una finestra al centro', await c.$('#streak-dialog').evaluate(d => { const r = d.getBoundingClientRect(); return r.bottom < innerHeight && r.top > 0; }));
+    // I colori seguono il tema, quello del telefono e quello scelto a mano; ciò che è pianificato per domani non accende niente.
+    const long = Array.from({ length: 44 }, (_, i) => i);
+    const dark = await start({ seed: { logs: logs(long), plans: { [dayKey(-1)]: day({ lunch: [entry(500)] }) } }, context: { colorScheme: 'dark' } });
+    ok('al buio: zaffiro più chiaro, e il piano di domani non conta', (await color(dark)) === 'rgb(120, 171, 234)' && /44 giorni, fiamma Zaffiro/.test(await badge(dark)), `${await color(dark)} ${await badge(dark)}`);
+    const light = await start({ seed: { logs: logs(long), meta: { appearance: { theme: 'light' } } }, context: { colorScheme: 'dark' } });
+    ok('tema chiaro scelto su un telefono al buio: zaffiro del tema chiaro', (await color(light)) === 'rgb(63, 125, 204)', await color(light));
+    const forced = await start({ seed: { logs: logs(long), meta: { appearance: { theme: 'dark' } } } });
+    ok('tema scuro scelto su un telefono in chiaro: zaffiro del tema scuro', (await color(forced)) === 'rgb(120, 171, 234)', await color(forced));
   },
 
   async riepilogo({ start, ok }) {
@@ -221,6 +500,10 @@ const scenarios = {
     ok('su un giorno passato c\'è sempre', /Bene\s*Calorie in target/.test(await a.text('#day-summary-body')), await a.text('#day-summary-body'));
     const b = await start({ seed: { logs }, at: '2026-12-10T18:00:00' });
     ok('dalle 18 compare su oggi, con i dati parziali dichiarati', /Da migliorare\s*Ti restano/.test(await b.text('#day-summary-body')) && /noti/i.test(await b.text('#day-summary-body')), await b.text('#day-summary-body'));
+    await b.$('#journal-open').click();
+    ok('«Com\'è andata oggi?» apre umore, note e lo stesso riepilogo', (await b.$('#journal-mood button').count()) === 5 && await b.$('#journal-note').isVisible() && await b.$('#journal-summary').isVisible() && (await b.text('#journal-summary-body')) === (await b.text('#day-summary-body')));
+    await a.go('#home'); await a.$('#day-banner-back').click(); await a.$('#journal-open').click();
+    ok('a pranzo il foglio ha solo umore e note', await a.$('#journal-note').isVisible() && !(await a.$('#journal-summary').isVisible()));
     const c = await start({ at: '2026-12-10T21:00:00' });
     ok('senza pasti non dice niente', !(await c.$('#day-summary').isVisible()));
   },
@@ -261,8 +544,13 @@ const scenarios = {
     ok('si vedono nel giorno e nel totale, il nome non è HTML', /Bruciate 300 kcal/.test(await a.text('#exercise-section')) && (await a.$('#exercise-list b').count()) === 0 && (await a.$('#exercise-list li').count()) === 2);
     ok('l\'obiettivo non cambia', (await a.text('#kcal-goal')) === base && (await a.text('#kcal-formula')) === '' && (await a.text('#kcal-burned')) === '300');
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#exercise-mode a').click(); await a.$('#exercise-to-goal').check();
-    await a.go('#home');
+    await a.page.evaluate(() => { location.hash = '#home'; });
+    await a.$('#exercise-mode button').click();
+    ok('«Cambia» apre un foglio rapido, senza lasciare la Home', (await a.isOpen('#exercise-goal-dialog')) && (await a.page.evaluate(() => location.hash)) === '#home' && /Obiettivo del giorno: [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
+    await a.$('#exercise-goal-dialog input').check();
+    ok('il foglio dice subito quanto cambia', /Obiettivo del giorno: [\d.]+ \+ 300 = [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
+    await a.page.goBack(); await a.page.waitForTimeout(80);
+    ok('«indietro» chiude il foglio e resta in Home', !(await a.isOpen('#exercise-goal-dialog')) && await a.$('#kcal-goal').isVisible());
     const n = t => Number(t.replace('.', ''));
     ok('da acceso: Base + Attività = Obiettivo', /^Base [\d.]+ \+ Attività 300 = Obiettivo [\d.]+$/.test(await a.text('#kcal-formula')) && n(await a.text('#kcal-goal')) === n(base) + 300, await a.text('#kcal-formula'));
     await a.$('#exercise-list li button').first().click(); await a.$('#exercise-form [name=kcal]').fill('450'); await a.$('#exercise-form button[type=submit]').click();
@@ -273,10 +561,23 @@ const scenarios = {
     ok('«Annulla» la rimette al suo posto', (await a.stored('exercises'))[dayKey(0)].map(x => x.kcal).join() === '450,0');
     await a.go('#diary');
     ok('il diario la mostra con l\'obiettivo di quel giorno', /Attività\s*Corsa <b>, Yoga\s*bruciate 450/.test(await a.text('#diary-days')) && (await a.text('#diary-days')).includes(`/ ${(n(base) + 450).toLocaleString('it-IT', { useGrouping: 'always' })} kcal`));
-    await a.go('#settings/goal'); await a.$('#adaptive-tdee-on').check();
+    await a.go('#settings/goal');
+    ok('la scelta vale anche in Impostazioni', await a.$('#exercise-to-goal').isChecked());
+    await a.$('#adaptive-tdee-on').check();
     ok('con l\'adattivo si mette in pausa e lo dice', /In pausa/.test(await a.text('#exercise-to-goal-paused')));
     await a.go('#home');
     ok('e l\'obiettivo torna quello di base', (await a.text('#kcal-formula')) === '' && /ne tiene già conto/.test(await a.text('#exercise-mode')));
+    // Nomi lunghi su 360 px: il nome si legge tutto, le kcal non vanno a capo, e si apre toccando un punto qualsiasi della riga.
+    const b = await start({ seed: { logs, exercises: { [dayKey(0)]: [{ id: 'x1', name: 'Allenamento gambe in palestra', kcal: 1240 }, { id: 'x2', name: 'Camminata veloce', kcal: 180, time: '18:30' }] } } });
+    const row = b.$('#exercise-list li button').first();
+    await row.scrollIntoViewIfNeeded();
+    const look = await row.evaluate(el => { const name = el.querySelector('[data-exercise-name]'), kcal = el.querySelector('[data-exercise-kcal]'), card = el.closest('section').getBoundingClientRect(), box = el.getBoundingClientRect();
+      return { whole: name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1, oneLine: kcal.getClientRects().length === 1 && kcal.offsetHeight < 30, full: Math.abs(box.width - card.width) <= 1, height: box.height }; });
+    ok('360 px: nome intero, kcal su una riga, riga da bordo a bordo alta almeno 44 px', look.whole && look.oneLine && look.full && look.height >= 44, JSON.stringify(look));
+    const box = await b.$('#exercise-list li button').nth(1).boundingBox();
+    await b.page.mouse.click(box.x + 6, box.y + box.height / 2);
+    ok('si tocca anche il bordo sinistro della riga', (await b.isOpen('#exercise-dialog')) && (await b.$('#exercise-form [name=name]').inputValue()) === 'Camminata veloce');
+    ok('nessun overflow con i nomi lunghi', await b.noOverflow());
   },
 
   async domani({ start, ok }) {
@@ -288,7 +589,7 @@ const scenarios = {
     ok('domani si apre, con la striscia', /Stai pianificando domani, venerdì 11 dicembre/.test(await a.text('#day-banner-text')) && (await a.text('#kcal-eaten-label')) === 'Pianificate');
     ok('attività, umore e acqua non si pianificano', !(await a.$('#exercise-section').isVisible()) && !(await a.$('#journal-open').isVisible()) && !(await a.$('#today-brief').isVisible()));
     await a.$('[data-repeat-meal=lunch]').click();
-    ok('«Come oggi» copia nel piano, non nel diario', (await a.stored('plans'))[tomorrow].lunch.length === 1 && !(tomorrow in (await a.stored('logs'))) && /copiati 1 alimento di oggi/.test(await a.text('#app-toast')), await a.text('#app-toast'));
+    ok('«Come oggi» copia nel piano, non nel diario', (await a.stored('plans'))[tomorrow].lunch.length === 1 && !(tomorrow in (await a.stored('logs'))) && /copiato 1 alimento di oggi/.test(await a.text('#app-toast')), await a.text('#app-toast'));
     ok('etichetta «Pianificato»', /Pranzo Pianificato/.test(await a.text('#meal-list')));
     await a.$('[data-meal-id=dinner]').click(); await a.page.waitForTimeout(200);
     ok('il foglio alimenti dice domani', (await a.text('#food-dialog-title')) === 'Cena · domani');
@@ -343,6 +644,55 @@ const scenarios = {
     ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
   },
 
+  // Ripristino: l'anteprima dice cosa c'è nel file e cosa c'è qui, «Unisci» aggiunge solo quello che manca, «Sostituisci» cambia tutto, e «Annulla» rimette com'era.
+  async ripristino({ start, ok }) {
+    const file = backup => ({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+    const mine = { logs: { [dayKey(0)]: day({ breakfast: [entry(300, { id: 'mia' })] }) }, habits: { water: {}, weight: [{ date: dayKey(1), kg: 64 }], supplements: [], checks: {} } };
+    // Un backup della 1.0 (schema 1): niente misure, attività, piani, serie, preferiti; il profilo non ha obiettivo né attività.
+    const v1 = { app: 'fitkia', schema: 1, exportedAt: '2026-11-02T09:00:00.000Z', profile: { name: 'Ada <b>', age: 30, sex: 'female', weightKg: 66, heightCm: 168 },
+      logs: { [dayKey(40)]: day({ lunch: [entry(500, { id: 'vecchia' })] }), [dayKey(0)]: day({ breakfast: [entry(300, { id: 'mia' })], dinner: [entry(600, { id: 'sua' })] }) },
+      habits: { water: {}, weight: [{ date: dayKey(40), kg: 67 }], supplements: [], checks: {} },
+      customFoods: [{ id: 'c1', name: 'Ragù', per100g: { kcal: 150, protein: 8, carbs: 6, fat: 10 } }] };
+    const a = await start({ seed: mine, hash: '#settings/data' });
+    const choose = async backup => { await a.$('#import-file').setInputFiles(file(backup)); await a.page.waitForSelector('#import-dialog[open]'); };
+    await choose(v1);
+    ok('anteprima: nel file e qui ora', /Giorni di diario ?2 ?1/.test(await a.text('#import-preview')) && /Pesate ?1 ?1/.test(await a.text('#import-preview')) && /Alimenti tuoi ?1 ?0/.test(await a.text('#import-preview')), await a.text('#import-preview'));
+    ok('il periodo, chi e quando, senza HTML dal file', /Diario dal 31 ottobre al 10 dicembre 2026/.test(await a.text('#import-preview')) && /^Di Ada <b>, salvato il 2 novembre 2026/.test(await a.text('#import-date')), await a.text('#import-date'));
+    ok('parte da «Unisci», che non toglie niente, e dice che cosa aggiunge', (await a.text('#import-confirm')) === 'Unisci'
+      && (await a.text('#import-effect')) === 'Si aggiungono 1 giorno di diario, 1 alimento in giorni che avevi già, 1 pesata e 1 alimento tuo.', await a.text('#import-effect'));
+    ok('la finestra sta a 360 px', await a.noOverflow());
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
+    ok('«Sostituisci»: cambiano il pulsante e la spiegazione', (await a.text('#import-confirm')) === 'Sostituisci' && /vengono tolti/.test(await a.text('#import-effect')));
+    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80);
+    ok('Esc chiude e non tocca nulla', !(await a.isOpen('#import-dialog')) && Object.keys(await a.stored('logs')).length === 1);
+    await choose(v1);
+    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    const merged = await a.stored('logs');
+    ok('unito: il giorno vecchio, la cena che mancava, niente doppioni; il profilo resta il tuo', merged[dayKey(40)].lunch.length === 1 && merged[dayKey(0)].breakfast.length === 1 && merged[dayKey(0)].dinner.length === 1
+      && (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && (await a.stored('foods')).length === 1);
+    ok('e lo dice', /Backup unito: 1 giorno di diario/.test(await a.text('#import-status')), await a.text('#import-status'));
+    await choose(v1);
+    ok('la seconda volta non c\'è più niente da aggiungere', /Hai già tutto/.test(await a.text('#import-effect')));
+    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    ok('e infatti non cambia nulla', JSON.stringify(await a.stored('logs')) === JSON.stringify(merged) && /Avevi già tutto/.test(await a.text('#import-status')));
+    await choose(v1);
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
+    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    ok('sostituito: restano solo i dati del file', (await a.stored('profile')).weightKg === 66 && (await a.stored('habits')).weight.length === 1 && (await a.stored('profile')).goal === 'lose');
+    await a.$('#import-status [data-undo]').click(); await a.page.waitForTimeout(150);
+    ok('«Annulla» rimette i dati di prima', (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && JSON.stringify(await a.stored('logs')) === JSON.stringify(merged));
+    // Telefono nuovo: dall'onboarding, senza riscrivere i propri dati e senza una scelta che non serve.
+    const b = await start({ profile: null });
+    await b.$('#onboarding-restore-file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"altro"}') });
+    await b.page.waitForFunction(() => document.getElementById('onboarding-restore-error').textContent.length > 0);
+    ok('onboarding: un file sbagliato si spiega lì', /non è un backup di Fitkia/.test(await b.text('#onboarding-restore-error')));
+    await b.$('#onboarding-restore-file').setInputFiles(file(v1));
+    await b.page.waitForSelector('#import-dialog[open]');
+    ok('onboarding: niente scelta tra unire e sostituire', !(await b.$('#import-choice').isVisible()) && (await b.text('#import-confirm')) === 'Ripristina' && !/Qui ora/.test(await b.text('#import-preview')));
+    await b.$('#import-confirm').click(); await b.page.waitForSelector('#app-section', { state: 'visible' });
+    ok('onboarding: si entra nell\'app con i propri dati', Object.keys(await b.stored('logs')).length === 2 && /Ada <b>/.test(await b.text('#welcome-header')), await b.text('#welcome-header'));
+  },
+
   async foto({ start, ok }) {
     const a = await start({ hash: '#progress', seed: { habits: { water: {}, weight: [{ date: dayKey(0), kg: 64.5 }, { date: dayKey(60), kg: 67 }], supplements: [], checks: {} } } });
     // Un'immagine vera (2000x3000) con un blocco EXIF finto, fatta nel browser
@@ -363,6 +713,21 @@ const scenarios = {
     await a.$('#photo-file').setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('non è una foto') });
     await a.page.waitForFunction(() => /Non riesco a leggere/.test(document.querySelector('#photos-status').textContent));
     ok('un file che non è una foto: lo dice e non apre niente', !(await a.isOpen('#photo-form-dialog')));
+    // Memoria del telefono piena mentre salva: lo dice a parole, tiene aperta la scheda con quello che c'era scritto, e quando lo spazio torna basta ripremere Salva.
+    await a.page.evaluate(() => { const real = IDBObjectStore.prototype.put; window.__freeSpace = () => { IDBObjectStore.prototype.put = real; };
+      IDBObjectStore.prototype.put = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); }; });
+    await a.$('#photo-file').setInputFiles({ name: 'f.jpg', mimeType: 'image/jpeg', buffer: await make('#223344') });
+    await a.page.waitForSelector('#photo-form-dialog[open]');
+    await a.$('#photo-form [name=note]').fill('Prima prova');
+    await a.$('#photo-form button[type=submit]').click();
+    await a.page.waitForFunction(() => document.querySelector('#photo-form-error').textContent !== '');
+    ok('memoria piena: lo dice senza sigle e non perde niente', /Lo spazio del dispositivo è pieno: libera un po' di memoria e riprova/.test(await a.text('#photo-form-error')) && await a.isOpen('#photo-form-dialog')
+      && (await a.$('#photo-form [name=note]').inputValue()) === 'Prima prova' && (await a.$('#photos-list img').count()) === 0, await a.text('#photo-form-error'));
+    await a.page.evaluate(() => window.__freeSpace());
+    await a.$('#photo-form button[type=submit]').click();
+    await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
+    ok('quando lo spazio torna, «Salva» riesce', (await a.$('#photos-list img').count()) === 1);
+    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click(); await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
     ok('il peso del giorno si prende da solo', /64,5 kg/.test(await add('#336699', null, 'Fronte')));
     await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
     ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
@@ -391,9 +756,18 @@ const scenarios = {
     await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
     ok('importare rimette solo quella che manca', /1 foto aggiunta · 2 c'erano già/.test(await a.text('#photos-status')), await a.text('#photos-status'));
+    // La foto di un'etichetta invece sta nel backup dei dati: anche lei rifatta dal canvas, quindi senza la posizione che il telefono scrive nelle foto.
+    await a.go('#home'); await a.$('#add-food-button').click(); await a.page.waitForTimeout(150);
+    await a.page.fill('#food-search', 'Barretta mia'); await a.page.waitForSelector('#custom-food-offer', { state: 'visible' }); await a.$('#custom-food-offer').click();
+    for (const [name, value] of [['kcal', '420'], ['protein', '9'], ['carbs', '55'], ['fat', '18']]) await a.$(`#custom-food-form [name=${name}]`).fill(value);
+    await a.$('#custom-food-photo-file').setInputFiles({ name: 'etichetta.jpg', mimeType: 'image/jpeg', buffer: await make('#f4e9d8') });
+    await a.page.waitForSelector('#custom-food-photo', { state: 'visible' }); await a.$('#custom-food-save').click(); await a.page.waitForSelector('#food-custom-view', { state: 'hidden' });
+    await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape');
     await a.go('#settings/data');
     const [backup] = await Promise.all([a.page.waitForEvent('download'), a.$('#export-button').click()]);
-    ok('il backup dei dati non le contiene', !/image\/webp|progress/i.test(require('fs').readFileSync(await backup.path(), 'utf8')));
+    const saved = require('fs').readFileSync(await backup.path(), 'utf8'), labels = Object.values(JSON.parse(saved).labelPhotos ?? {}).map(photo => Buffer.from(photo.split(',')[1], 'base64').toString('latin1'));
+    ok('il backup dei dati non contiene le foto dei progressi', !/image\/webp|progress/i.test(saved));
+    ok('la foto dell\'etichetta c\'è, senza metadati', labels.length === 1 && labels[0].length > 500 && !/Exif|SEGRETO/.test(labels[0]), `${labels.length} foto, ${labels[0]?.length ?? 0} byte`);
     await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
     const left = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => done(q.result); }; }));
     ok('«Elimina tutti i dati» le toglie', left === 0);
@@ -401,17 +775,97 @@ const scenarios = {
     await b.page.waitForTimeout(200);
     ok('senza IndexedDB lo dice e nasconde i pulsanti', await b.$('#photos-unavailable').isVisible() && !(await b.$('#photos-body').isVisible()));
   },
+  // Il telefono di chi usava la 1.0, la 1.1 o la 1.2: dati scritti dal codice vero di quelle versioni (vedi test/upgrade1x.test.js), aperti con la 2.0.
+  // Testo grande e molto grande sui telefoni più stretti, con dati veri (li ha scritti la 1.2): lo schermo non cresce con le parole, ma niente esce e niente si sovrappone.
+  async testo({ start, ok }) {
+    const { storage } = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'test', 'fixtures', 'app-1.2.0.json'), 'utf8'));
+    await Promise.all([[360, 'normal', 'light'], [360, 'normal', 'dark'], [360, 'large', 'light'], [360, 'xlarge', 'dark'], [390, 'xlarge', 'light']].map(async ([width, textSize, theme]) => {
+      const data = structuredClone(storage);
+      Object.assign(data['fitkia:v1:meta'].data.appearance, { textSize, theme });
+      const a = await start({ storage: data, at: '2026-12-16T21:00:00', context: { viewport: { width, height: 800 } } });
+      const found = [], look = async where => found.push(...(await a.page.evaluate(layoutIssues)).map(issue => `${where} ${issue}`));
+      for (const hash of ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)]) { await a.go(hash); await look(hash); }
+      await a.go('#home');
+      for (const opener of ['#streak-badge', '#journal-open', '#exercise-list button', '#exercise-mode [data-open-dialog]', '[data-open-dialog="water-dialog"]', '[data-open-dialog="supplements-dialog"]']) {
+        await a.$(opener).first().click(); await a.page.waitForTimeout(60); await look(opener); await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(60);
+      }
+      await a.$('#plan-tomorrow').click(); await a.page.waitForTimeout(60); await look('domani'); await a.$('#day-banner-back').click();
+      // Il foglio degli alimenti: elenco, ricerca, porzione, «Solo calorie», copia da un altro giorno, un pasto già registrato.
+      await a.$('#add-food-button').click(); await a.page.waitForTimeout(150); await look('aggiungi');
+      for (const query of ['pasta al forno', 'zzzz', 'yogurt greco']) { await a.$('#food-search').fill(query); await a.page.clock.runFor(600); await a.page.waitForTimeout(150); await look(`ricerca «${query}»`); }
+      await a.$('#food-results [data-food-id]').first().click(); await a.page.waitForTimeout(80); await look('porzione'); await a.$('#food-picker-close').click(); await a.$('#food-search').fill('');
+      for (const opener of ['#quick-add-open', '#copy-day-open']) { await a.$(opener).click(); await a.page.waitForTimeout(80); await look(opener); await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80); }
+      while (await a.isOpen('#food-dialog')) { await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80); }
+      await a.$('[data-meal-id=breakfast]').click(); await a.page.waitForTimeout(100); await look('pasto'); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
+      for (const kind of ['recipe', 'edit-favorite', 'custom']) { await a.go('#recipes'); await a.$(`[data-library-edit="${kind}"]`).first().click(); await a.page.waitForTimeout(150); await look(`modifica ${kind}`); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape'); }
+      ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: tutto al suo posto`, found.length === 0, [...new Set(found)].join(' | '));
+      // Le cifre accanto all'anello: «kcal» sta a fianco di tutte e tre o sotto tutte e tre (con il testo più grande, se non c'è spazio), mai una sì e una no.
+      await a.go('#home');
+      const beside = await a.page.evaluate(() => [...document.querySelectorAll('#kcal-goal, #kcal-eaten, #kcal-burned')].filter(number => number.offsetParent)
+        .map(number => { const [one, other] = [number, number.nextElementSibling].map(el => el.getBoundingClientRect()); return other.top < one.bottom && other.left > one.left; }));
+      ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: accanto all'anello «kcal» sta ${textSize === 'normal' ? 'a fianco di ogni cifra' : 'nello stesso posto per ogni cifra'}`,
+        beside.length === 3 && beside.every(value => value === (textSize === 'normal' || beside[0])), JSON.stringify(beside));
+    }));
+  },
+  async aggiornamento({ start, ok }) {
+    for (const version of ['1.0.0', '1.1.0', '1.2.0']) {
+      const old = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'test', 'fixtures', `app-${version}.json`), 'utf8'));
+      const a = await start({ storage: old.storage, at: '2026-12-16T21:00:00' });
+      const eaten = Object.values(old.backup.logs['2026-12-16']).flat().reduce((sum, item) => sum + item.kcal, 0);
+      ok(`${version}: la Home riparte da dove era, con la serie e il tema scelto`, (await a.text('#kcal-eaten')).replace('.', '') === String(eaten) && (await a.text('#streak-badge-count')) === '5'
+        && await a.page.evaluate(() => document.documentElement.dataset.theme === 'dark'), `${await a.text('#kcal-eaten')} kcal, serie ${await a.text('#streak-badge-count')}`);
+      for (const hash of ['#diary', '#recipes', '#progress', '#settings', '#settings/data', '#home']) { await a.go(hash); ok(`${version}: ${hash} senza overflow`, await a.noOverflow()); }
+      await a.page.waitForFunction(() => localStorage.getItem('fitkia:v1:labels') === null);
+      const labels = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('labels').objectStore('labels').getAll(); q.onsuccess = () => done(q.result); }; }));
+      ok(`${version}: la foto dell'etichetta si sposta in IndexedDB, identica`, JSON.stringify(labels) === JSON.stringify(Object.values(old.backup.labelPhotos)), `${labels.length} foto`);
+      // Telefono nuovo: lo stesso backup dalla prima schermata.
+      const b = await start({ profile: null, at: '2026-12-16T21:00:00' });
+      await b.$('#onboarding-restore-file').setInputFiles({ name: `fitkia-${version}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(old.backup)) });
+      await b.page.waitForSelector('#import-dialog[open]'); await b.$('#import-confirm').click(); await b.page.waitForSelector('#app-section', { state: 'visible' });
+      ok(`${version}: il backup si ripristina su un telefono nuovo`, require('util').isDeepStrictEqual(await b.stored('logs'), old.backup.logs) && (await b.text('#kcal-eaten')).replace('.', '') === String(eaten));
+    }
+  },
   async sicurezza({ start, ok }) {
     // Nomi scritti apposta per diventare HTML, come potrebbero arrivare da un backup costruito da altri: ovunque devono restare testo.
-    const EVIL = '<img src=x onerror="window.__bucato=1">';
-    const food = { id: 'mio-1', name: EVIL.slice(0, 40), custom: true, per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, portions: [{ label: '<b>1</b>', grams: 30 }] };
-    const a = await start({ seed: { profile: { ...PROFILE, name: EVIL }, logs: { [dayKey(0)]: day({ lunch: [entry(300, { name: EVIL, foodId: 'mio-1' })] }) }, customFoods: [food],
-      favorites: [{ id: 'f1', name: EVIL, items: [{ foodId: null, name: EVIL, grams: 100, kcal: 100, protein: 1, carbs: 1, fat: 1 }] }], journal: { [dayKey(0)]: { note: EVIL, mood: null } } } });
-    for (const hash of ['#home', '#diary', '#recipes', '#progress', '#settings', '#settings/data']) await a.go(hash);
+    const EVIL = '<img src=x onerror="window.__bucato=1">', SHORT = '<img src=x onerror=__bucato=1>';   // la seconda sta nei 30 caratteri dei nomi corti
+    const food = { id: 'mio-1', name: EVIL.slice(0, 40), custom: true, per100g: { kcal: 100, protein: 1, carbs: 1, fat: 1 }, portions: [{ label: '<s>1</s>', grams: 30 }] };
+    const per100g = { kcal: 100, protein: 1, carbs: 1, fat: 1 };
+    const recipe = { id: 'mio-2', name: `Zuppa ${SHORT}`, custom: true, per100g, portions: [{ label: '1 porzione', grams: 100 }], recipe: { cookedWeightG: 100, servings: 1, ingredients: [{ foodId: 'x', name: EVIL, grams: 100, kcal: 100, protein: 1, carbs: 1, fat: 1 }] } };
+    const evil = { profile: { ...PROFILE, name: EVIL }, customFoods: [food, recipe],
+      logs: { [dayKey(0)]: day({ lunch: [entry(300, { name: EVIL, brand: EVIL, foodId: 'mio-1' })], dinner: [entry(200, { name: EVIL, foodId: null, quick: true, grams: 100, missing: [] })] }), [dayKey(1)]: day({ lunch: [entry(1500, { name: EVIL })] }) },
+      favorites: [{ id: 'f1', name: SHORT, items: [{ foodId: null, name: EVIL, grams: 100, kcal: 100, protein: 1, carbs: 1, fat: 1 }] }], journal: { [dayKey(0)]: { note: EVIL, mood: 3 } },
+      habits: { water: {}, weight: [], supplements: [{ id: 's1', name: SHORT }], checks: {} }, exercises: { [dayKey(0)]: [{ id: 'x1', name: EVIL, kcal: 100, note: EVIL }] }, plans: { [dayKey(-1)]: day({ lunch: [entry(300, { name: EVIL })] }) } };
+    const a = await start({ seed: evil, at: '2026-12-10T20:00:00' });
+    const clean = () => a.page.evaluate(() => window.__bucato === undefined && document.querySelectorAll('img[src="x"], s').length === 0);
+    for (const hash of ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)]) await a.go(hash);
     await a.go('#home');
+    // Ogni finestra con dentro qualcosa scritto dall'utente: un tocco vero su ciò che la apre, poi Esc.
+    const opened = [];
+    for (const opener of ['#streak-badge', '[data-open-dialog="water-dialog"]', '[data-open-dialog="supplements-dialog"]', '#journal-open', '#exercise-card [data-edit-exercise], #exercise-list button', '#exercise-mode [data-open-dialog]']) {
+      const target = a.$(opener).first();
+      if (await target.count() === 0 || !(await target.isVisible())) continue;
+      await target.click(); await a.page.waitForTimeout(80);
+      opened.push(await a.page.evaluate(() => document.querySelector('dialog[open]')?.id ?? null));
+      await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80);
+    }
+    ok('le finestre con testi dell\'utente si sono aperte davvero', ['streak-dialog', 'water-dialog', 'supplements-dialog', 'journal-dialog', 'exercise-dialog', 'exercise-goal-dialog'].every(id => opened.includes(id)), opened.join(' '));
+    await a.$('#plan-tomorrow').click(); await a.page.waitForTimeout(80);
+    ok('domani si apre con il piano', (await a.text('#meal-list')).includes(EVIL)); await a.$('#day-banner-back').click();
+    await a.go('#recipes'); await a.$('#recipes-list button, #recipes-page button').filter({ hasText: 'Zuppa' }).first().click(); await a.page.waitForTimeout(200);
+    await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape'); await a.go('#home');
     await a.$('#add-food-button').click(); await a.page.waitForTimeout(200);
-    await a.page.fill('#food-search', '<img'); await a.page.waitForTimeout(400);
-    ok('i nomi scritti dall\'utente restano testo in ogni pagina', await a.page.evaluate(() => window.__bucato === undefined && document.querySelectorAll('img[src="x"]').length === 0));
+    for (const query of ['', '<img', 'zuppa']) { await a.page.fill('#food-search', query); await a.page.waitForTimeout(350); }
+    ok('i nomi scritti dall\'utente restano testo in ogni pagina, finestra e ricerca', await clean(), await a.page.evaluate(() => document.querySelector('img[src="x"], s')?.parentElement?.outerHTML.slice(0, 200) ?? ''));
+    await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape'); await a.page.keyboard.press('Escape');
+    // Lo stesso contenuto da un backup costruito da altri: anteprima, ripristino, esportazioni.
+    await a.go('#settings/data');
+    const [saved] = await Promise.all([a.page.waitForEvent('download'), a.$('#export-button').click()]);
+    await a.$('#import-file').setInputFiles({ name: '<img src=x onerror=window.__bucato=1>.json', mimeType: 'application/json', buffer: require('fs').readFileSync(await saved.path()) });
+    await a.page.waitForSelector('#import-dialog[open]').catch(async () => ok(`anteprima: ${await a.text('#import-error')}`, false)); await a.page.waitForTimeout(100);
+    ok('l\'anteprima del ripristino mostra solo testo', await clean());
+    await a.$('#import-form [name=importMode][value=replace]').check({ force: true }); await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    for (const hash of ['#home', '#diary', '#recipes', '#progress', '#home']) await a.go(hash);
+    ok('e dopo averlo ripristinato anche le pagine', await clean() && (await a.text('#meal-list')).includes(EVIL));
     ok('nessun errore della politica nell\'uso normale', a.errors.length === 0, a.errors.join(' | '));
     a.errors.length = 0;
     // E se un giorno uno scappasse: la politica della pagina ferma il codice in linea e gli invii verso altri siti.
@@ -429,6 +883,58 @@ const scenarios = {
     ok('codice in linea e connessioni esterne bloccati', !blocked.ran && !blocked.sent && blocked.hits.includes('script-src-attr') && blocked.hits.includes('connect-src'), JSON.stringify(blocked));
     a.errors.length = 0;                                   // le due violazioni volute finiscono nella console
   },
+  // Il tema e la dimensione del testo scelti a mano valgono ovunque: anche nell'informativa, che è una pagina a sé dentro una finestra (di notte non deve abbagliare).
+  async aspetto({ start, ok }) {
+    for (const [system, theme, canvas] of [['light', 'dark', 'rgb(19, 21, 26)'], ['dark', 'light', 'rgb(243, 242, 239)']]) {
+      const a = await start({ seed: { meta: { appearance: { theme, textSize: 'large' } } }, hash: '#settings/privacy', context: { colorScheme: system } });
+      await a.$('#privacy-button').click();
+      const page = a.page.frameLocator('#privacy-frame');
+      await a.page.waitForFunction(() => getComputedStyle(document.getElementById('privacy-frame')).opacity === '1');
+      const look = await page.locator('body').evaluate(el => ({ canvas: getComputedStyle(el).backgroundColor, text: getComputedStyle(document.documentElement).fontSize }));
+      ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && look.text === '18.4px', JSON.stringify(look));
+    }
+  },
+
+  // Ogni pagina, da un telefono stretto al computer: niente esce di lato e i comandi affiancati (7 giorni, 30 giorni…) stanno su una riga.
+  async larghezze({ start, ok }) {
+    const PAGES = ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)];
+    const seed = { logs: { [dayKey(0)]: day({ lunch: [entry(900, { name: 'Insalatona di farro con verdure grigliate e feta' })], dinner: [entry(700)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) }, exercises: { [dayKey(0)]: [{ id: 'x', name: 'Allenamento gambe in palestra', kcal: 1240 }] },
+      habits: { water: {}, weight: [{ date: dayKey(1), kg: 103.7 }], supplements: [{ id: 's', name: 'Vitamina D' }], checks: {} } };
+    for (const [width, textSize] of [[360], [390], [430], [1280], [360, 'xlarge']]) {
+      const a = await start({ seed: { ...seed, ...(textSize ? { meta: { appearance: { textSize } } } : {}) }, at: '2026-12-10T19:30:00', context: { viewport: { width, height: 800 } } });
+      const wide = [], broken = [], issues = new Set();
+      for (const hash of PAGES) {
+        await a.go(hash);
+        if (!(await a.noOverflow())) wide.push(hash);
+        (await a.page.evaluate(layoutIssues)).forEach(issue => issues.add(`${hash} ${issue}`));
+        if (hash === '#home' && !(await a.page.evaluate(() => [...document.querySelectorAll('#today-brief > *')].every(el => el.scrollWidth <= el.clientWidth)))) wide.push('un riquadro di «Oggi in breve»');
+        if (!textSize) broken.push(...await a.page.evaluate(() => [...document.querySelectorAll('.segmented .choice')].filter(el => el.offsetParent && el.getBoundingClientRect().height > 47).map(el => el.textContent.trim())));
+      }
+      ok(`${width} px${textSize ? ' con il testo molto grande' : ''}: niente esce di lato`, wide.length === 0, wide.join(', '));
+      if (!textSize) ok(`${width} px: i comandi affiancati stanno su una riga`, broken.length === 0, broken.join(', '));
+      ok(`${width} px${textSize ? ' con il testo molto grande' : ''}: numeri e segni restano con la loro parola`, issues.size === 0, [...issues].join(' | '));
+    }
+  },
+
+  // Esc, un tocco fuori e «indietro» chiudono OGNI finestra, e la pagina sotto resta quella.
+  async chiusure({ start, ok }) {
+    const a = await start({ hash: '#diary' });
+    const ids = await a.page.evaluate(() => [...document.querySelectorAll('dialog')].map(d => d.id).filter(id => id !== 'scan-dialog'));
+    const open = id => a.page.evaluate(async id => { const { openSheet } = await import('/src/ui/sheetStack.js'); openSheet(document.getElementById(id)); }, id);
+    const WAYS = { Esc: () => a.page.keyboard.press('Escape'), 'tocco fuori': () => a.page.mouse.click(180, 3), indietro: () => a.page.goBack() };
+    const stuck = [], small = [];
+    for (const id of ids) {
+      for (const [way, leave] of Object.entries(WAYS)) {
+        await open(id); await a.page.waitForTimeout(20);
+        if (way === 'Esc') { const box = await a.$(`#${id}`).boundingBox(); if (box.x < 0 || box.width > 360 || box.height > 780) small.push(id); }
+        await leave(); await a.page.waitForTimeout(40);
+        if (await a.isOpen(`#${id}`) || (await a.page.evaluate(() => location.hash)) !== '#diary') { stuck.push(`${id} con ${way}`); await a.page.evaluate(id => document.getElementById(id).close(), id); await a.page.waitForTimeout(40); }
+      }
+    }
+    ok(`${ids.length} finestre: Esc, tocco fuori e indietro le chiudono tutte`, ids.length >= 15 && stuck.length === 0, stuck.join(', '));
+    ok('nessuna finestra esce dallo schermo a 360 px', small.length === 0, small.join(', '));
+  },
+
   async finestre({ start, ok }) {
     // La scheda del browser e l'app installata usano gli stessi dati: ognuna deve vedere ciò che scrive l'altra.
     const a = await start({ seed: { logs: { [dayKey(0)]: day({ breakfast: [entry(200)] }) } } });
@@ -455,8 +961,8 @@ const scenarios = {
     const opened = [];
     const start = async options => { const app = await open(browser, options); app.page.setDefaultTimeout(8000); opened.push(app); return app; };
     const ok = check(name);
-    try { await scenarios[name]({ start, ok }); } catch (e) { ok(`scenario interrotto: ${e.message.split('\n').slice(0, 3).join(' ')}`, false); }
-    ok('nessun errore JavaScript', opened.every(app => app.errors.length === 0), opened.flatMap(app => app.errors).join(' | '));
+    try { await scenarios[name]({ browser, start, ok }); } catch (e) { ok(`scenario interrotto: ${e.message.split('\n').slice(0, 3).join(' ')}`, false); }
+    ok('nessun errore JavaScript e nessuna richiesta ad altri siti', opened.every(app => app.errors.length === 0 && app.outside.length === 0), opened.flatMap(app => [...app.errors, ...app.outside]).join(' | '));
     await Promise.all(opened.map(app => app.ctx.close()));
   };
   while (names.length) await Promise.all(names.splice(0, 4).map(run));

@@ -3,8 +3,8 @@
 
 // I colori leggono variabili CSS (definite in src/styles/input.css): cambiano da sole in modalità scura.
 // <alpha-value> permette es. text-muted/60.
-const COLORS = ['canvas', 'surface', 'ink', 'muted', 'faint', 'track', 'brand', 'brand-hover', 'deep', 'tint', 'action', 'on-action', 'danger', 'ok', 'ice', 'flame',
-  'accent', 'water', 'protein', 'carbs', 'fat', 'line'];
+const COLORS = ['canvas', 'surface', 'ink', 'muted', 'faint', 'track', 'brand', 'brand-hover', 'deep', 'tint', 'action', 'on-action', 'danger', 'ok', 'ok-fill', 'over', 'over-fill', 'ice',
+  'water', 'protein', 'carbs', 'fat', 'line'];
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -16,7 +16,8 @@ module.exports = {
       // Font di sistema: su iPhone/Mac è San Francisco (come le app Apple), altrove il font nativo. Nessun download.
       fontFamily: { sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Segoe UI"', 'Roboto', 'system-ui', 'sans-serif'] },
       colors: Object.fromEntries(COLORS.map(name => [name, `rgb(var(--${name}) / <alpha-value>)`])),
-      transitionTimingFunction: { spring: 'cubic-bezier(.2,.8,.2,1)' },
+      // Una curva sola per tutti i movimenti (--ease in input.css), anche dove si scrive solo `transition`.
+      transitionTimingFunction: { DEFAULT: 'var(--ease)', calm: 'var(--ease)' },
     },
   },
 };

@@ -22,6 +22,7 @@ const IN_STORE_CODE = /^2\d{12}$/;
 const MANY_EXACT = 8;           // più di 8 prodotti con il nome uguale a ciò che si è scritto ("Yogurt" x126): è un nome generico e non passa avanti ai prodotti con un nome vero
 const DUPLICATE_KCAL = 0.05;    // stesso nome e stessa marca con le kcal entro il 5%: è un doppione
 const MIN_BRAND_PRODUCTS = 3;   // una marca ha un chip solo con almeno 3 prodotti tra i risultati
+const LABEL_COLUMNS = ['satFatG', 'saltG', 'sugarsG'].map(key => 9 + EXTENDED_KEYS.indexOf(key));   // dove stanno, in una riga, i valori obbligatori in etichetta oltre a kcal e macro
 const HIDDEN = 'd';             // flag delle righe che si trovano solo con il codice a barre (HIDDEN_FLAG in scripts/lib/dictionary.mjs: un test controlla che coincidano)
 // Una riga buona: codice a barre, nome, marca, kcal, proteine, carboidrati, grassi, porzione e (facoltativi) i flag e i quattro nuovi valori. Più colonne di così: riga rotta.
 const GOOD_ROW = /^\d{8,14}\t[^\t]+\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*(\t[^\t]*){0,5}$/;
@@ -52,7 +53,14 @@ export function createFoodIndex(text) {
   const hay = searchableLines(rows.join('\n')).split('\n');
   // Una riga col flag "d" è lo stesso prodotto di una più rilevante con un'altra marca («Nutella · Nutella» accanto a «Nutella · Ferrero»; vedi hideNearDuplicates
   // in scripts/lib/dictionary.mjs): la ricerca per nome non la mostra (la sua riga di ricerca resta vuota), il codice a barre sì (byCode legge `rows`).
-  for (let i = 0; i < rows.length; i++) if ((rows[i].split('\t')[8] ?? '').includes(HIDDEN)) hay[i] = '';
+  // `partial`: manca uno dei valori che l'etichetta deve avere per legge (saturi, zuccheri, sale; le fibre sono facoltative). A parità di corrispondenza va dopo chi li ha.
+  const partial = new Uint8Array(rows.length);
+  for (let i = 0; i < rows.length; i++) {
+    const columns = rows[i].split('\t');
+    if ((columns[8] ?? '').includes(HIDDEN)) hay[i] = '';
+    if (LABEL_COLUMNS.some(at => !columns[at])) partial[i] = 1;
+  }
+  const completeFirst = tier => (tier.some(i => partial[i]) ? [...tier.filter(i => !partial[i]), ...tier.filter(i => partial[i])] : tier);
   let codes = null;
 
   /** Le kcal per 100 g della riga (quarta colonna), senza leggere il resto. */
@@ -165,14 +173,15 @@ export function createFoodIndex(text) {
       }
     }
     // Fra le parole scritte a metà vince la parola più comune tra i risultati ("yog": yogurt è in centinaia di prodotti, la marca Yoga in poche decine);
-    // a parità resta l'ordine del file. Un ordine stabile: le righe della stessa parola restano nell'ordine di rilevanza.
+    // a parità resta l'ordine del file. Un ordine stabile: le righe della stessa parola restano nell'ordine di rilevanza e quelle con i dati completi prima delle parziali.
     if (tiers[3].length > 1) {
       const often = new Map();
       for (const word of completion) if (word) often.set(word, (often.get(word) ?? 0) + 1);
       const position = tiers[3].map((row, k) => k);
-      position.sort((a, b) => (often.get(completion[b]) ?? 0) - (often.get(completion[a]) ?? 0) || a - b);
+      position.sort((a, b) => (often.get(completion[b]) ?? 0) - (often.get(completion[a]) ?? 0) || partial[tiers[3][a]] - partial[tiers[3][b]] || a - b);
       tiers[3] = position.map(k => tiers[3][k]);
     }
+    for (let t = 0; t < 3; t++) tiers[t] = completeFirst(tiers[t]);
     const total = mine.length + tiers[0].length + tiers[1].length + tiers[2].length + tiers[3].length;
     const order = exactTotal > MANY_EXACT ? [mine, tiers[1], tiers[0], tiers[2], tiers[3]] : [mine, ...tiers];   // tanti nomi uguali = un nome generico: passano dopo quelli con un nome vero
     const picked = [];

@@ -10,7 +10,7 @@ import { formatBytes } from '../numbers.js';
 import { isNativeApp, shareTextParts } from '../native.js';
 import { prepareProgressPhoto, blobToDataUrl } from './progressImage.js';
 import { choiceMarkup, escapeHtml as esc, flashStatus, showFieldErrors, watchFieldErrors } from './forms.js';
-import { formatDecimal, formatSigned, formatDateWithYear } from './format.js';
+import { formatDecimal, formatSigned, formatDateWithYear, keepUnits } from './format.js';
 import { openSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
@@ -97,7 +97,7 @@ const weightOf = date => weightOnOr(getState().habits, date, null);
 
 function showFormWeight() {
   const kg = weightOf($('photo-form').elements.date.value);
-  $('photo-form-weight').textContent = kg === null ? 'Quel giorno non c\'è una pesata: la foto si salva senza peso.' : `Peso di quel giorno: ${formatDecimal(kg)} kg, si salva con la foto.`;
+  $('photo-form-weight').textContent = kg === null ? 'Quel giorno non c\'è una pesata: la foto si salva senza peso.' : keepUnits(`Peso di quel giorno: ${formatDecimal(kg)} kg, si salva con la foto.`);
 }
 
 function openForm(item, previewUrl) {
@@ -166,7 +166,7 @@ async function submitForm(event) {
 // ---------- vista grande ----------
 function drawViewer() {
   $('photo-view-title').textContent = formatDateWithYear(shown.date);
-  $('photo-view-details').textContent = [angleLabel(shown.angle), shown.weightKg === null ? '' : `${formatDecimal(shown.weightKg)} kg`].filter(Boolean).join(' · ');
+  $('photo-view-details').textContent = keepUnits([angleLabel(shown.angle), shown.weightKg === null ? '' : `${formatDecimal(shown.weightKg)} kg`].filter(Boolean).join(' · '));
   $('photo-view-note').textContent = shown.note;
 }
 async function openViewer(id) {
@@ -218,13 +218,13 @@ export function compareStripMarkup(list, selectedId, src) {
 
 async function drawCompare() {
   const picked = Object.fromEntries(SIDES.map(({ id }) => [id, items.find(item => item.id === pair[id])]));
-  $('compare-distance').textContent = distanceText(picked.before, picked.after);
+  $('compare-distance').textContent = keepUnits(distanceText(picked.before, picked.after));
   $('compare-side').innerHTML = SIDES.map(({ id, label }) => `<button type="button" data-compare-side="${id}" aria-pressed="${id === changing}"
       class="min-h-11 flex-1 rounded-full text-sm font-semibold transition ${id === changing ? 'bg-surface text-ink shadow-sm' : 'text-muted'}">Cambia «${label}»</button>`).join('');
   $('compare-strip').innerHTML = compareStripMarkup(items, pair[changing], thumbUrl);
   await Promise.all(SIDES.map(async ({ id: side, label }) => {
     const item = picked[side], image = $(`compare-${side}-image`);
-    $(`compare-${side}-caption`).textContent = photoCaption(item);
+    $(`compare-${side}-caption`).textContent = keepUnits(photoCaption(item));
     if (image.dataset.photo === item.id) return;
     image.dataset.photo = item.id;
     image.src = thumbUrl(item);

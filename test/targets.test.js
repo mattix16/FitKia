@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const memory = new Map();
 globalThis.localStorage = { getItem: k => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, String(v)), removeItem: k => memory.delete(k) };
 
-const { parseKcal, validateManualKcal, kcalFloor, describeManualKcal, manualKcalWarning } = await import('../src/targets.js');
+const { validateManualKcal, kcalFloor, describeManualKcal, manualKcalWarning } = await import('../src/targets.js');
 const { computedKcal, effectiveKcal, effectiveWeeklyRateKg, calculateBmr } = await import('../src/nutrition.js');
 const { macroTargets } = await import('../src/macroGoals.js');
 const { normalizeProfile } = await import('../src/profile.js');
@@ -17,13 +17,6 @@ const profile = { name: 'Ada', sex: 'female', age: 30, weightKg: 65, heightCm: 1
 const FLOOR = Math.round(calculateBmr(profile));   // 1389
 
 beforeEach(() => { memory.clear(); store.resetAll(); store.saveProfile(profile); });
-
-test('parseKcal: migliaia col punto, con lo spazio o senza, decimali con virgola o punto; vuoto e testo sono NaN', () => {
-  for (const [raw, kcal] of [['1850', 1850], ['1.850', 1850], ['1 850', 1850], ['1.850 kcal', 1850], ['1.850,4', 1850], ['1850.5', 1851], [' 1700 ', 1700], ['1,850', 1850], ['850', 850], [1700, 1700]]) {
-    assert.equal(parseKcal(raw), kcal, `«${raw}»`);
-  }
-  for (const raw of ['', '   ', 'abc', '-1700', '1.8.5', 'NaN', 'Infinity', '1e3', null, undefined, '12.34.567,1x']) assert.ok(Number.isNaN(parseKcal(raw)), `«${raw}»`);
-});
 
 test('il minimo è il metabolismo basale: sotto non si salva e il messaggio dice il minimo; al minimo sì', () => {
   assert.equal(kcalFloor(profile), FLOOR);

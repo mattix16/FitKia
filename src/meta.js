@@ -6,7 +6,7 @@
 // `meta` NON entra nel file di backup: dice cosa è successo su QUESTO dispositivo (e le preferenze di vista), non cosa contengono i dati.
 import { defaultReminders, normalizeReminders, updateReminders } from './reminders.js';
 import { emptyAutoBackup, normalizeAutoBackup } from './autoBackup.js';
-import { BACKUP_REMINDER_DAYS, BACKUP_SNOOZE_DAYS, BACKUP_MIN_DATA_DAYS, WEIGHT_RANGES, DEFAULT_WEIGHT_RANGE,
+import { BACKUP_REMINDER_DAYS, BACKUP_SNOOZE_DAYS, BACKUP_MIN_DATA_DAYS, BACKUP_MILESTONE, WEIGHT_RANGES, DEFAULT_WEIGHT_RANGE,
   THEME_OPTIONS, PALETTE_OPTIONS, TEXT_SIZE_OPTIONS, CONTRAST_OPTIONS, DEFAULT_APPEARANCE, STATS_PERIODS, DEFAULT_STATS_PERIOD } from './config.js';
 
 const MS_PER_DAY = 86_400_000;
@@ -68,14 +68,18 @@ export const setStatsPeriod = (meta, id) => (isStatsPeriod(id) ? { ...meta, stat
  *   - rinvio ("Più tardi") ancora attivo -> null
  *   - nessun backup mai fatto -> { kind: 'never' }, ma solo con almeno BACKUP_MIN_DATA_DAYS giorni di diario (al primo avvio non c'è nulla da salvare)
  *   - ultimo backup più vecchio di BACKUP_REMINDER_DAYS giorni INTERI -> { kind: 'stale', days }
+ *   - oggi si è raggiunto un traguardo della serie e il backup non è fresco (BACKUP_MILESTONE) -> { kind: 'milestone', streak }: vale solo quel giorno
  *   - data dell'ultimo backup nel futuro (orologio sballato) -> null
- * @param {{ meta: ReturnType<typeof emptyMeta>, dataDays: number, now?: Date }} input dataDays = giorni con almeno un alimento (daysWithEntries)
+ * @param {{ meta: ReturnType<typeof emptyMeta>, dataDays: number, streak?: { current: number, milestone: number | null, todayLogged: boolean } | null, now?: Date }} input
+ *   dataDays = giorni con almeno un alimento (daysWithEntries), streak = computeStreak
  */
-export function backupReminder({ meta, dataDays, now = new Date() }) {
+export function backupReminder({ meta, dataDays, streak = null, now = new Date() }) {
   if (meta.backupSnoozedUntil && now < new Date(meta.backupSnoozedUntil)) return null;
   if (!meta.lastBackupAt) return dataDays >= BACKUP_MIN_DATA_DAYS ? { kind: 'never' } : null;
   const days = Math.floor((now - new Date(meta.lastBackupAt)) / MS_PER_DAY);
-  return days > BACKUP_REMINDER_DAYS ? { kind: 'stale', days } : null;
+  if (days > BACKUP_REMINDER_DAYS) return { kind: 'stale', days };
+  const reachedToday = streak?.todayLogged && streak.current === streak.milestone && streak.milestone >= BACKUP_MILESTONE.from;
+  return reachedToday && days >= BACKUP_MILESTONE.minDays ? { kind: 'milestone', streak: streak.current } : null;
 }
 
 /**

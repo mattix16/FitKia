@@ -4,6 +4,7 @@
 //   { mode: 'grams', protein, carbs, fat }       = grammi interi: restano quelli anche se l'obiettivo cambia, e si dice di quanto se ne discostano
 import { MACRO_KCAL, MACRO_KEYS, MACRO_GRAM_LIMITS, MACRO_WARNINGS } from './config.js';
 import { calculateMacroTargets, effectiveKcal } from './nutrition.js';
+import { parseNumber } from './numbers.js';
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const pickMacros = source => Object.fromEntries(MACRO_KEYS.map(key => [key, source[key]]));
@@ -73,8 +74,6 @@ export function macroWarnings(grams, kcal) {
   return warnings;
 }
 
-const whole = raw => { const text = String(raw ?? '').trim().replace(',', '.'); return text === '' ? NaN : Math.round(Number(text)); };
-
 /** Il modulo dei macro: `raw` = { mode, protein, carbs, fat } come scritti. Errori per campo, più `total` se le percentuali non fanno 100 (o i grammi sono tutti zero). */
 export function validateMacroGoals(raw) {
   const mode = raw.mode === 'grams' ? 'grams' : 'percent';
@@ -82,11 +81,11 @@ export function validateMacroGoals(raw) {
   const values = {};
   for (const key of MACRO_KEYS) {
     const max = mode === 'percent' ? 100 : MACRO_GRAM_LIMITS[key];
-    values[key] = whole(raw[key]);
+    values[key] = Math.round(parseNumber(raw[key], max));
     if (!(values[key] >= 0 && values[key] <= max)) errors[key] = mode === 'percent' ? 'Da 0 a 100.' : `Da 0 a ${max} g.`;
   }
   if (Object.keys(errors).length === 0) {
-    if (mode === 'percent' && sum(values) !== 100) errors.total = `Il totale fa ${sum(values)}%: deve fare 100%.`;
+    if (mode === 'percent' && sum(values) !== 100) errors.total = `Il totale fa ${sum(values)}%: per salvare serve 100%.`;
     if (mode === 'grams' && kcalOfMacros(values) === 0) errors.total = 'Scrivi almeno un macro.';
   }
   const ok = Object.keys(errors).length === 0;

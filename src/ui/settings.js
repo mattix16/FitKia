@@ -1,29 +1,31 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
 import { forgetProgressPhotos } from './progressPhotos.js';
 import { renderStorageInfo } from './storageInfo.js';
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
+import { APP_VERSION, GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
-import { estimateTdee } from '../adaptiveTdee.js';
+import { estimateTdee, minDayKcal } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
-import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
-import { buildBackup, serializeBackup, backupFileName, describeBackup } from '../backup.js';
-import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
-import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
-import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
+import { validateGoalSettings, validateProfile, validateNutrientGoals } from '../validation.js';
+import { buildBackup, serializeBackup, backupFileName } from '../backup.js';
+import { getState, updateProfile, savePersonalData, resetAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
+import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
+import { exercisePausedText } from './exercise.js';
+import { formatInput } from '../numbers.js';
+import { describeTargets, formatInt, formatRate, formatNutrientGrams, keepUnits } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
-import { mountAppearance, renderAppearance } from './appearance.js';
+import { applyAppearance, mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
+import { askRestore, mountRestore, mountRestoreButton } from './restore.js';
 import { mountManualKcal, renderManualKcal } from './manualKcal.js';
 import { mountMacroGoals, renderMacroGoals } from './macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
-import { showUndo, showMessage } from './toast.js';
+import { showMessage } from './toast.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
-const exportedAtFmt = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'short' });
 const lastBackupFmt = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long' });
 
 /** Fa scaricare un oggetto come file .json (Blob + link temporaneo). Il revoke aspetta: Safari legge l'URL in modo asincrono. */
@@ -58,24 +60,6 @@ export async function exportBackup() {
   return name;
 }
 
-/** Legge un File come testo con FileReader (Promise). Rifiuta se la lettura fallisce. */
-function readFileAsText(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener('load', () => resolve(String(reader.result)));
-    reader.addEventListener('error', () => reject(reader.error));
-    reader.readAsText(file, 'utf-8');
-  });
-}
-
-/** Errori di import: un elenco leggibile (i messaggi sono nostri, ma passano comunque da escapeHtml). */
-function showImportErrors(errors) {
-  const messages = Object.values(errors);
-  $('import-error').innerHTML = messages.length === 0 ? ''
-    : `<p class="font-semibold">Backup non importato: nessun dato è stato modificato.</p>
-       <ul class="mt-1 list-disc pl-5">${messages.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
-}
-
 /** Il ritmo si sceglie solo se si dimagrisce o si ingrassa; sotto le schede dice quanto è (kg a settimana) e quante kcal al giorno
  *  (es. "0,5 kg a settimana: circa −550 kcal al giorno rispetto al tuo fabbisogno."). */
 function showRateField() {
@@ -85,25 +69,26 @@ function showRateField() {
   const chosen = RATE_OPTIONS.find(option => option.id === rate);
   $('rate-field').classList.toggle('hidden', goal === 'maintain');
   $('rate-hint').textContent = goal !== 'maintain' && chosen
-    ? `${chosen.hint}: circa ${goal === 'lose' ? '−' : '+'}${formatInt(dailyEnergyDelta(rate))} kcal al giorno rispetto al tuo fabbisogno.` : '';
+    ? keepUnits(`${chosen.hint}: circa ${goal === 'lose' ? '−' : '+'}${formatInt(dailyEnergyDelta(rate))} kcal al giorno rispetto al tuo fabbisogno.`) : '';
 }
 
 const labelOf = key => EXTENDED_NUTRIENTS.find(nutrient => nutrient.key === key).label;
 
-/** Le righe del modulo «Obiettivi dei nutrienti» (testo HTML: si prova senza DOM). Una casella «Segui» e un campo dei grammi per nutriente; il segnaposto del campo è il valore
+/** Le righe del modulo «Obiettivi dei nutrienti» (testo HTML: si prova senza DOM). Un interruttore «Segui» e un campo dei grammi per nutriente; il segnaposto del campo è il valore
  *  consigliato, che renderSettings aggiorna (saturi e zuccheri dipendono dall'obiettivo di kcal). Solo testi nostri. */
 export function nutrientGoalFieldsMarkup() {
-  return NUTRIENT_GOALS.map(({ key, reference, limits }) => {
+  return NUTRIENT_GOALS.map(({ key, reference }) => {
     const label = labelOf(key);
     return `<div class="flex flex-col gap-1">
-      <div class="flex items-center gap-3">
-        <label class="flex min-h-11 flex-1 items-center gap-3">
-          <input type="checkbox" name="${key}On" class="h-5 w-5 shrink-0 accent-action">
-          <span class="text-sm font-medium">${label}</span>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label class="flex min-h-11 min-w-0 flex-[1_1_8rem] items-center gap-3">
+          <input type="checkbox" name="${key}On" class="switch">
+          <span class="min-w-0 text-sm font-medium">${label}</span>
         </label>
-        <input name="${key}" type="number" step="0.1" min="${limits.min}" max="${limits.max}" inputmode="decimal" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
-          class="field-input !w-24 text-right tabular-nums">
-        <span aria-hidden="true" class="w-3 text-sm text-muted">g</span>
+        <span class="ml-auto flex items-center gap-3">
+          <input name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
+            class="field-input !w-20 text-right tabular-nums">
+          <span aria-hidden="true" class="w-3 text-sm text-muted">g</span></span>
       </div>
       <p id="${key}-reference" class="text-xs text-muted">Consigliato: ${reference}<span data-reference-for="${key}"></span>.</p>
       <p data-error-for="${key}" role="alert" class="text-sm text-danger empty:hidden"></p>
@@ -111,7 +96,7 @@ export function nutrientGoalFieldsMarkup() {
   }).join('');
 }
 
-/** Riallinea il modulo dei nutrienti al profilo: caselle, grammi scritti e valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
+/** Riallinea il modulo dei nutrienti al profilo: interruttori, grammi scritti e valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
 function renderNutrientGoals(profile) {
   const form = $('nutrient-goals-form');
   const choices = normalizeNutrientGoals(profile.nutrientGoals);
@@ -120,10 +105,10 @@ function renderNutrientGoals(profile) {
     const choice = choices[spec.key];
     const grams = referenceGrams(spec, kcalGoal);
     form.elements[`${spec.key}On`].checked = choice !== 'off';
-    form.elements[spec.key].value = typeof choice === 'number' ? String(choice) : '';   // type=number vuole il punto (la virgola lo svuoterebbe)
+    form.elements[spec.key].value = typeof choice === 'number' ? formatInput(choice) : '';
     form.elements[spec.key].placeholder = formatNutrientGrams(grams);
     form.elements[spec.key].disabled = choice === 'off';
-    form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? `, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal` : '';
+    form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? keepUnits(`, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal`) : '';
   }
   showFieldErrors(form, {});
 }
@@ -143,6 +128,10 @@ export function adaptiveTdeeText(profile, estimate) {
     }
     return parts.join(' e ');
   };
+  // I giorni lasciati a metà si dicono solo quando mancano giorni: è il motivo per cui il conto non torna con quello che si ricorda.
+  const skipped = estimate.partialDays ?? 0;
+  const partial = skipped > 0 && estimate.loggedDays < ADAPTIVE_TDEE.minLoggedDays
+    ? ` ${skipped} ${skipped === 1 ? 'giorno' : 'giorni'} sotto ${formatInt(minDayKcal(calculateBmr(profile)))} kcal non ${skipped === 1 ? 'conta' : 'contano'}: di solito manca un pasto.` : '';
   if (on && used !== null) {
     const date = profile.adaptiveTdee.updatedAt ? shortDayFmt.format(new Date(`${profile.adaptiveTdee.updatedAt}T12:00:00`)) : null;
     const day = date ? ` · aggiornato ${/^(8|11) /.test(date) ? 'l\'' : 'il '}${date}` : '';   // «l'8 dicembre», «l'11 dicembre»
@@ -151,28 +140,13 @@ export function adaptiveTdeeText(profile, estimate) {
   if (estimate.status === 'unreliable') {
     return `Nelle ultime 3 settimane il diario sembra incompleto (verrebbero ${formatInt(estimate.kcal)} kcal): ${on ? 'resto sulla formula' : 'la formula dice'} ${formula} kcal.`;
   }
-  if (on) return `Per ora uso la formula: ${formula} kcal al giorno. Negli ultimi 21 giorni: ${missing()}.`;
+  if (on) return `Per ora uso la formula: ${formula} kcal al giorno. Negli ultimi 21 giorni: ${missing()}.${partial}`;
   if (estimate.status === 'ok') return `Dal tuo diario risulta circa ${formatInt(estimate.kcal)} kcal al giorno (la formula dice ${formula}). Attivalo per usarlo.`;
   return '';
 }
 
-/** Quanto resta il tasto «Annulla» dopo un ripristino: più dei 5 secondi di un alimento, perché si legge il riassunto prima di capire. */
-const RESTORE_UNDO_MS = 15_000;
-let pendingRestore = null;   // il backup controllato in attesa della conferma
-
-/** Controlla il testo di un backup (da un file scelto o dalla cartella del backup automatico) e, se va bene, chiede conferma mostrando cosa contiene.
- *  Se non va bene mostra gli errori e non tocca nulla. */
-export function askRestore(text) {
-  const { ok, errors, value } = validateBackup(text);
-  showImportErrors(errors);
-  if (!ok) return;
-  pendingRestore = value;
-  $('import-date').textContent = value.exportedAt ? `Backup del ${exportedAtFmt.format(new Date(value.exportedAt))}` : '';
-  $('import-summary').textContent = describeBackup(value); // textContent: il nome nel file non diventa mai HTML
-  openSheet($('import-dialog'));
-}
-
 export function mountSettings() {
+  $('app-version').textContent = `Fitkia ${APP_VERSION}`;
   mountAppearance();
   mountExport();
   mountManualKcal($('settings-manual-kcal'));
@@ -206,7 +180,7 @@ export function mountSettings() {
     event.preventDefault();
     // Con il peso attuale si controlla che l'obiettivo stia dalla parte giusta (sotto per dimagrire, sopra per ingrassare).
     const { ok, errors, value } = validateGoalSettings(Object.fromEntries(new FormData(goalForm)), { weightKg: getState().profile.weightKg });
-    $('goal-error').textContent = Object.values(errors)[0] ?? '';
+    $('goal-error').textContent = keepUnits(Object.values(errors)[0] ?? '');
     if (!ok) return;
     updateProfile(value);                                  // lo store salva e notifica: la dashboard si ricalcola da sola
     flashStatus($('goal-status'), 'Salvato ✓');
@@ -223,11 +197,11 @@ export function mountSettings() {
     if (!ok) { $('goal-preview').textContent = ''; return; }
     const profile = { ...getState().profile, ...value };
     if (manualKcalOf(profile) !== null) {                  // con un obiettivo scritto a mano cambia solo il valore calcolato
-      $('goal-preview').textContent = `Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`;
+      $('goal-preview').textContent = keepUnits(`Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`);
       return;
     }
     const pace = value.goal === 'maintain' ? '' : ` · circa ${formatRate(effectiveWeeklyRateKg(profile))} kg a settimana`;
-    $('goal-preview').textContent = `Con queste scelte: ${describeTargets(profile)}${pace}`;
+    $('goal-preview').textContent = keepUnits(`Con queste scelte: ${describeTargets(profile)}${pace}`);
   });
 
   // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
@@ -253,34 +227,9 @@ export function mountSettings() {
     flashStatus($('personal-status'), [weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓', warning].filter(Boolean).join('. '), warning ? 8000 : 2500);
   });
 
-  // --- import: FileReader -> validateBackup (Result Pattern) -> conferma -> restoreAll SOLO se ok === true
-  $('import-button').addEventListener('click', () => { showImportErrors({}); $('import-file').click(); });
-  $('import-file').addEventListener('change', async event => {
-    const file = event.target.files[0];
-    event.target.value = '';                               // così si può scegliere di nuovo lo stesso file
-    if (!file) return;
-    if (file.size > BACKUP.maxBytes) return showImportErrors({ file: 'Il file è troppo grande per essere un backup di Fitkia.' });
-
-    let text;
-    try { text = await readFileAsText(file); } catch { return showImportErrors({ file: 'Impossibile leggere il file. Riprova.' }); }
-    askRestore(text);
-  });
-  $('import-dialog').addEventListener('close', () => { pendingRestore = null; });   // anche con Esc
-  $('import-cancel').addEventListener('click', () => $('import-dialog').close());
-  $('import-confirm').addEventListener('click', async () => {
-    const chosen = pendingRestore;
-    pendingRestore = null;                                 // un secondo tocco mentre si aspetta non ripristina due volte
-    if (!chosen) return;
-    await photosReady();                                   // appena aperta l'app le foto delle etichette possono non essere ancora lette: «Annulla» le perderebbe
-    // Copia di sicurezza dei dati di adesso, in memoria: «Annulla» li rimette com'erano (chi ha scelto per sbaglio un backup vecchio non perde nulla).
-    const before = buildBackup(getState());
-    restoreAll(chosen);                            // un solo setState: un solo salvataggio e un solo render
-    $('import-dialog').close();
-    showUndo($('import-status'), 'Dati ripristinati ✓', () => {
-      restoreAll(before);
-      flashStatus($('import-status'), 'Ripristino annullato: i dati sono tornati com\'erano.', 4000);
-    }, RESTORE_UNDO_MS);
-  });
+  // --- ripristino: il file si controlla, si vede che cosa contiene e si sceglie se unire o sostituire (ui/restore.js)
+  mountRestore();
+  mountRestoreButton($('import-button'), $('import-file'));
   mountAutoBackup(askRestore);                             // backup automatico settimanale (app Android): i suoi file si ripristinano con la stessa conferma
 
   // --- export e cancellazione
@@ -297,7 +246,12 @@ export function mountSettings() {
   // --- informativa sulla privacy: privacy.html (la stessa pagina pubblicata per il Play Store) in una finestra, così «indietro» la chiude
   $('privacy-button').addEventListener('click', () => {
     const frame = $('privacy-frame');
-    if (!frame.getAttribute('src')) frame.setAttribute('src', 'privacy.html');   // caricata solo la prima volta che serve
+    const dress = () => {                                  // è una pagina a sé: il tema e la dimensione del testo scelti nell'app glieli diamo noi, prima di mostrarla (di notte non abbaglia)
+      applyAppearance(getState().meta.appearance, frame.contentDocument.documentElement);
+      frame.classList.remove('opacity-0');
+    };
+    if (frame.getAttribute('src')) dress();
+    else { frame.addEventListener('load', dress, { once: true }); frame.setAttribute('src', 'privacy.html'); }   // caricata solo la prima volta che serve
     openSheet($('privacy-dialog'));
   });
   $('privacy-close').addEventListener('click', () => $('privacy-dialog').close());
@@ -320,19 +274,18 @@ export function renderSettings(state) {
   setChoice($('goal-form'), 'goal', profile.goal);
   setChoice($('goal-form'), 'activity', profile.activity);
   setChoice($('goal-form'), 'weeklyRateKg', profile.weeklyRateKg);
-  $('goal-form').elements.targetWeightKg.value = profile.targetWeightKg ?? '';
+  $('goal-form').elements.targetWeightKg.value = formatInput(profile.targetWeightKg);
   showRateField();
-  $('goal-current').textContent = describeTargets(profile);
+  $('goal-current').textContent = keepUnits(describeTargets(profile));
   renderManualKcal($('settings-manual-kcal'), profile);
   renderMacroGoals(profile);
   $('exercise-to-goal').checked = profile.exerciseToGoal === true;
-  $('exercise-to-goal-paused').textContent = profile.exerciseToGoal === true && profile.adaptiveTdee?.on === true
-    ? 'In pausa: con il fabbisogno adattivo le kcal delle attività sono già nel conto, sommarle le conterebbe due volte.' : '';
+  $('exercise-to-goal-paused').textContent = exercisePausedText(profile);
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
-  $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
-    estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));
+  $('adaptive-tdee-status').textContent = keepUnits(adaptiveTdeeText(profile,
+    estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) })));
   $('goal-preview').textContent = '';
-  PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = profile[field]; });
+  PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = typeof profile[field] === 'number' ? formatInput(profile[field]) : profile[field]; });
   renderAppearance(state);
   renderExport(state);
   renderAutoBackup(state);

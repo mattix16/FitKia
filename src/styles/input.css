@@ -4,103 +4,107 @@
 @tailwind components;
 @tailwind utilities;
 
-/* THEME-START — palette "wellness": colori pastello e contrasti morbidi, grigi neutri senza sottotoni verdi.
+/* THEME-START — palette «Comfort» (2.0): superfici a strati morbidi, niente nero o bianco puri, colori che non gridano.
    Il tema segue il telefono (prefers-color-scheme), a meno che in Impostazioni › Aspetto non si scelga Chiaro o Scuro:
    allora ui/appearance.js mette data-theme="light" | "dark" su <html>. Allo stesso modo data-contrast="high" (contrasto alto)
    e data-text="large" | "xlarge" (testo più grande). Senza attributi vale questo CSS da solo: funziona anche prima che parta il JS.
-   canvas = sfondo; surface = card; track = riempimenti secondari e binari delle barre; line = bordo "capello" delle card.
-   ink / muted / faint = testo primario / secondario / terziario. ink non è più nero/bianco puro (meno stacco), ma
-   ink e muted restano >= 4,5:1 su card, sfondo e campi (WCAG AA; contrasto alto: >= 7:1, AAA). Anche faint (testo terziario) resta >= 4,5:1.
-   brand = accento grafico pastello (anello, punti, icone); deep = accento come TESTO (abbastanza scuro/chiaro per l'AA) e colore degli anelli di focus e di selezione (>= 3:1, il brand pastello non basta nei temi chiari);
-   ok = «in target» (testo e grafica, verde), ice = giorno salvato da un Recupero (ghiaccio), flame = la fiamma della serie: >= 4,5:1 in ogni tema.
-   action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe).
-   glass-* / lens-bg = vetro della vecchia barra (non più usati, restano per i temi); wash = velature dello sfondo (diverse alla luce e al buio).
+   canvas = sfondo (chiaro: neutro appena caldo; scuro: grafite, non nero); surface = card; tint = campi e pulsanti tenui; track = binari delle barre.
+   line = bordo «capello» delle card; dash-alpha = quanto si vede il tratteggio di ciò che è pianificato; lift = l'ombra leggerissima che le stacca (al buio: un filo di luce sul bordo alto).
+   ink / muted / faint = testo primario / secondario / terziario: tutti >= 4,5:1 su sfondo, card e campi (WCAG AA); con il contrasto alto ink e muted >= 7:1 (AAA).
+   brand = l'azzurro Fitkia per la grafica (anello, barre, punti); deep = lo stesso come TESTO e come anello di focus e selezione (>= 4,5:1).
+   Colori con un significato, sempre in coppia: uno per la grafica (-fill, >= 3:1 sulla card) e uno per il testo (>= 4,5:1). In salita = brand / deep; in target = ok-fill / ok
+   (salvia); oltre il target = over-fill / over (terracotta: non è un errore). danger = solo errori ed eliminazioni. ice = giorno salvato da un Recupero; flame = la fiamma della serie.
+   action / on-action = pulsante pieno pastello con testo SCURO (il bianco su un pastello non si leggerebbe). tone-alpha = quanto si tingono i quadratini delle icone.
    I valori del tema scuro compaiono DUE volte (tema automatico al buio e tema scuro scelto): test/contrast.test.js controlla che coincidano. */
 :root {
   color-scheme: light;
-  --canvas: 244 244 247; --surface: 255 255 255; --ink: 36 36 40; --muted: 102 102 110; --faint: 110 110 118;
-  --track: 234 234 239; --line: 0 0 0; --line-alpha: .05; --tint: 240 240 245;
-  --brand: 122 162 247; --brand-hover: 108 148 235; --deep: 52 94 190; --action: 166 194 250; --on-action: 22 34 66;
-  --danger: 168 60 60; --ok: 34 120 74; --ice: 32 112 146; --flame: 180 72 24;
-  --accent: 167 160 240; --water: 125 200 240; --protein: 167 160 240; --carbs: 247 178 120; --fat: 238 206 104;
-  --glass-bg: 255 255 255 / .55; --glass-border: 255 255 255 / .7; --glass-shine: 255 255 255 / .45; --lens-bg: 36 36 40 / .06; --wash: .14;
-  --glass-shadow: 0 8px 24px -10px rgb(30 30 60 / .25), 0 1px 3px rgb(30 30 60 / .08), inset 0 1px 1px rgb(255 255 255 / .9);
+  --canvas: 243 242 239; --surface: 253 252 250; --tint: 242 240 237; --track: 234 232 228;
+  --ink: 42 42 47; --muted: 96 95 102; --faint: 106 105 112; --deep: 58 88 164;
+  --brand: 108 139 218; --brand-hover: 150 175 236; --action: 171 192 243; --on-action: 26 38 70;
+  --ok: 48 112 82; --ok-fill: 90 156 124; --over: 156 76 52; --over-fill: 186 104 78;
+  --danger: 160 66 68; --ice: 42 108 136;
+  --protein: 163 156 222; --carbs: 236 176 126; --fat: 224 196 112; --water: 126 186 216;
+  --line: 64 56 46; --line-alpha: .09; --dash-alpha: .42; --tone-alpha: .2; --wash: .07;
+  --lift: 0 1px 2px rgb(64 56 46 / .04), 0 6px 16px -10px rgb(64 56 46 / .12);
+  /* Movimento: due tempi e una curva sola, morbida e senza rimbalzi. */
+  --quick: 150ms; --calm: 220ms; --ease: cubic-bezier(.2, .7, .2, 1);
 }
 /* Contrasto alto, tema chiaro: testo quasi nero, secondario >= 7:1, bordi di card e campi visibili. */
 :root[data-contrast="high"] {
-  --ink: 16 16 20; --muted: 62 62 70; --faint: 92 92 100; --deep: 26 62 150; --danger: 140 28 28; --ok: 18 92 52; --ice: 14 84 114; --flame: 158 58 16; --line-alpha: .28;
+  --ink: 18 18 22; --muted: 60 59 66; --faint: 88 87 94; --deep: 32 58 134; --brand: 78 108 192;
+  --ok: 22 84 56; --ok-fill: 50 118 86; --over: 122 48 26; --over-fill: 138 56 32; --danger: 130 34 36; --ice: 18 78 102;
+  --line-alpha: .3; --dash-alpha: .8;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    /* DARK-START */
     color-scheme: dark;
-    --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 133 133 141;
-    --track: 44 44 48; --line: 255 255 255; --line-alpha: .07; --tint: 40 40 45;
-    --brand: 143 176 245; --brand-hover: 160 190 250; --deep: 165 192 250; --action: 143 176 245; --on-action: 14 22 44;
-    --danger: 240 140 140; --ok: 120 210 150; --ice: 140 212 240; --flame: 250 160 96;
-    --accent: 176 168 245; --water: 140 205 240; --protein: 176 168 245; --carbs: 245 182 132; --fat: 238 212 128;
-    --glass-bg: 40 40 46 / .55; --glass-border: 255 255 255 / .12; --glass-shine: 255 255 255 / .10; --lens-bg: 255 255 255 / .10; --wash: 0;
-    --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
-    /* DARK-END */
+    --canvas: 19 21 26; --surface: 29 32 39; --tint: 39 43 52; --track: 48 52 62;
+    --ink: 228 229 234; --muted: 166 169 180; --faint: 144 147 159; --deep: 168 189 238;
+    --brand: 134 160 222; --brand-hover: 158 181 234; --action: 142 167 226; --on-action: 16 24 44;
+    --ok: 140 198 166; --ok-fill: 96 160 126; --over: 232 172 150; --over-fill: 216 150 124;
+    --danger: 230 156 154; --ice: 164 208 226;
+    --protein: 160 154 210; --carbs: 222 172 130; --fat: 212 190 124; --water: 134 184 208;
+    --line: 214 222 255; --line-alpha: .08; --dash-alpha: .24; --tone-alpha: .13; --wash: 0;
+    --lift: inset 0 1px 0 rgb(255 255 255 / .03);
   }
   :root[data-contrast="high"]:not([data-theme="light"]) {
-    /* DARK-HIGH-START */
-    --ink: 250 250 252; --muted: 206 206 214; --faint: 160 160 168; --deep: 196 214 255; --danger: 255 176 176; --ok: 160 236 186; --ice: 176 230 252; --flame: 255 190 140; --line-alpha: .30;
-    /* DARK-HIGH-END */
+    --ink: 248 248 251; --muted: 206 208 216; --faint: 168 171 182; --deep: 198 214 252; --brand: 166 190 244;
+    --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248;
+    --line-alpha: .3; --dash-alpha: .8;
   }
 }
-/* Tema scuro scelto a mano: gli stessi valori di sopra (DARK-START…END e DARK-HIGH-START…END), anche se il telefono è in chiaro. */
+/* Tema scuro scelto a mano: gli stessi valori di sopra, anche se il telefono è in chiaro. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: 9 9 11; --surface: 28 28 31; --ink: 236 236 241; --muted: 160 160 168; --faint: 133 133 141;
-  --track: 44 44 48; --line: 255 255 255; --line-alpha: .07; --tint: 40 40 45;
-  --brand: 143 176 245; --brand-hover: 160 190 250; --deep: 165 192 250; --action: 143 176 245; --on-action: 14 22 44;
-  --danger: 240 140 140; --ok: 120 210 150; --ice: 140 212 240; --flame: 250 160 96;
-  --accent: 176 168 245; --water: 140 205 240; --protein: 176 168 245; --carbs: 245 182 132; --fat: 238 212 128;
-  --glass-bg: 40 40 46 / .55; --glass-border: 255 255 255 / .12; --glass-shine: 255 255 255 / .10; --lens-bg: 255 255 255 / .10; --wash: 0;
-  --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+  --canvas: 19 21 26; --surface: 29 32 39; --tint: 39 43 52; --track: 48 52 62;
+  --ink: 228 229 234; --muted: 166 169 180; --faint: 144 147 159; --deep: 168 189 238;
+  --brand: 134 160 222; --brand-hover: 158 181 234; --action: 142 167 226; --on-action: 16 24 44;
+  --ok: 140 198 166; --ok-fill: 96 160 126; --over: 232 172 150; --over-fill: 216 150 124;
+  --danger: 230 156 154; --ice: 164 208 226;
+  --protein: 160 154 210; --carbs: 222 172 130; --fat: 212 190 124; --water: 134 184 208;
+  --line: 214 222 255; --line-alpha: .08; --dash-alpha: .24; --tone-alpha: .13; --wash: 0;
+  --lift: inset 0 1px 0 rgb(255 255 255 / .03);
 }
 :root[data-theme="dark"][data-contrast="high"] {
-  --ink: 250 250 252; --muted: 206 206 214; --faint: 160 160 168; --deep: 196 214 255; --danger: 255 176 176; --ok: 160 236 186; --ice: 176 230 252; --flame: 255 190 140; --line-alpha: .30;
+  --ink: 248 248 251; --muted: 206 208 216; --faint: 168 171 182; --deep: 198 214 252; --brand: 166 190 244;
+  --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248;
+  --line-alpha: .3; --dash-alpha: .8;
 }
 /* Colore «Rosa» (Impostazioni › Aspetto › Colore: ui/appearance.js mette data-palette="pink" su <html>). Cambia solo la tinta: accento, pulsanti,
-   sfondo e grigi presi verso il rosa; i colori dei macro (proteine, carboidrati, grassi) e dell'acqua restano quelli di sempre, così i grafici si leggono uguali.
+   sfondo e grigi presi verso il rosa; i colori dei macro (proteine, carboidrati, grassi), dell'acqua, del target e della serie restano quelli di sempre, così i grafici si leggono uguali.
    Vale con tutti i temi e i contrasti. Ordine e specificità contano: il rosa chiaro (0,2,0) viene DOPO lo scuro di base e lo copre, il rosa scuro (0,3,0) copre il
    rosa chiaro. Per questo il rosa scuro riscrive TUTTE le variabili del rosa chiaro (test/appearance.test.js lo controlla) ed è scritto due volte come lo scuro. */
 :root[data-palette="pink"] {
-  --canvas: 250 244 247; --surface: 255 255 255; --ink: 42 32 38; --muted: 108 90 100; --faint: 126 106 116;
-  --track: 242 230 236; --tint: 248 238 243;
-  --brand: 236 120 170; --brand-hover: 224 100 155; --deep: 176 50 108; --action: 246 176 206; --on-action: 74 16 44;
-  --danger: 178 52 36; --ok: 34 120 74; --ice: 32 112 146; --flame: 180 72 24;
-  --accent: 214 160 236; --wash: .16;
-  --glass-shadow: 0 8px 24px -10px rgb(90 20 60 / .22), 0 1px 3px rgb(90 20 60 / .08), inset 0 1px 1px rgb(255 255 255 / .9);
+  --canvas: 247 242 243; --surface: 254 252 252; --tint: 246 238 241; --track: 240 230 234;
+  --ink: 48 40 45; --muted: 106 90 98; --faint: 118 101 109; --deep: 160 56 104;
+  --brand: 204 110 152; --brand-hover: 240 178 203; --action: 242 184 208; --on-action: 70 20 44;
+  --danger: 162 62 50; --wash: .08;
 }
 :root[data-palette="pink"][data-contrast="high"] {
-  --ink: 20 12 16; --muted: 70 52 62; --faint: 100 80 90; --deep: 132 20 72; --danger: 140 28 20; --ok: 18 92 52; --ice: 14 84 114; --flame: 158 58 16; --line-alpha: .28;
+  --ink: 22 14 18; --muted: 70 54 62; --faint: 98 80 89; --deep: 124 28 74; --brand: 178 74 122;
+  --danger: 130 34 24;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-palette="pink"]:not([data-theme="light"]) {
-    --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 144 128 137;
-    --track: 50 38 45; --tint: 44 34 40;
-    --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
-    --danger: 255 146 128; --ok: 120 210 150; --ice: 140 212 240; --flame: 250 160 96;
-    --accent: 214 176 246; --wash: 0;
-    --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+    --canvas: 24 20 23; --surface: 36 30 34; --tint: 48 40 45; --track: 58 48 54;
+    --ink: 236 229 232; --muted: 182 167 175; --faint: 160 145 153; --deep: 240 178 204;
+    --brand: 224 148 182; --brand-hover: 234 170 199; --action: 224 152 184; --on-action: 46 14 30;
+    --danger: 238 156 140; --wash: 0;
   }
   :root[data-palette="pink"][data-contrast="high"]:not([data-theme="light"]) {
-    --ink: 252 248 250; --muted: 214 200 208; --faint: 168 150 160; --deep: 255 200 225; --danger: 255 186 170; --ok: 160 236 186; --ice: 176 230 252; --flame: 255 190 140; --line-alpha: .30;
+    --ink: 251 246 248; --muted: 214 202 208; --faint: 172 157 165; --deep: 252 204 224; --brand: 244 178 206;
+    --danger: 252 190 176;
   }
 }
 :root[data-palette="pink"][data-theme="dark"] {
-  --canvas: 12 9 11; --surface: 31 25 29; --ink: 240 232 236; --muted: 172 156 165; --faint: 144 128 137;
-  --track: 50 38 45; --tint: 44 34 40;
-  --brand: 244 150 192; --brand-hover: 250 170 205; --deep: 249 178 210; --action: 244 150 192; --on-action: 50 10 30;
-  --danger: 255 146 128; --ok: 120 210 150; --ice: 140 212 240; --flame: 250 160 96;
-  --accent: 214 176 246; --wash: 0;
-  --glass-shadow: 0 10px 28px -10px rgb(0 0 0 / .7), inset 0 1px 1px rgb(255 255 255 / .16);
+  --canvas: 24 20 23; --surface: 36 30 34; --tint: 48 40 45; --track: 58 48 54;
+  --ink: 236 229 232; --muted: 182 167 175; --faint: 160 145 153; --deep: 240 178 204;
+  --brand: 224 148 182; --brand-hover: 234 170 199; --action: 224 152 184; --on-action: 46 14 30;
+  --danger: 238 156 140; --wash: 0;
 }
 :root[data-palette="pink"][data-theme="dark"][data-contrast="high"] {
-  --ink: 252 248 250; --muted: 214 200 208; --faint: 168 150 160; --deep: 255 200 225; --danger: 255 186 170; --ok: 160 236 186; --ice: 176 230 252; --flame: 255 190 140; --line-alpha: .30;
+  --ink: 251 246 248; --muted: 214 202 208; --faint: 172 157 165; --deep: 252 204 224; --brand: 244 178 206;
+  --danger: 252 190 176;
 }
 /* Dimensione del testo: tutte le misure del testo sono in rem (anche quelle scritte a mano, text-[1.0625rem]), quindi crescono insieme. */
 html[data-text="large"] { font-size: 115%; }
@@ -113,15 +117,15 @@ html[data-text="xlarge"] { font-size: 130%; }
 [data-contrast="high"] .segmented .choice:not(:has(input:checked)) { box-shadow: none; }
 /* THEME-END */
 @layer components {
-  /* Bordo "capello" stile iOS: 1px quasi invisibile (bianco 8% al buio, nero 6% alla luce) */
+  /* Bordo "capello" stile iOS: 1px quasi invisibile (--line, --line-alpha) */
   .hairline { border: 1px solid rgb(var(--line) / var(--line-alpha)); }
   .field-input { @apply w-full rounded-xl border-0 bg-tint px-4 py-3 text-base text-ink transition-shadow
     placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-deep; }
-  .btn-primary { @apply w-full rounded-full bg-action py-3.5 font-semibold text-on-action transition duration-150 ease-spring
-    hover:bg-brand-hover active:scale-[.97] focus:outline-none focus:ring-2 focus:ring-deep focus:ring-offset-2 focus:ring-offset-surface; }
-  .btn-soft { @apply rounded-full bg-tint font-semibold text-deep transition duration-150 ease-spring hover:bg-track active:scale-[.97]; }
+  .btn-primary { @apply w-full rounded-full bg-action py-3.5 font-semibold text-on-action transition duration-150 ease-calm
+    hover:bg-brand-hover active:scale-[.97]; }
+  .btn-soft { @apply rounded-full bg-tint font-semibold text-deep transition duration-150 ease-calm hover:bg-track active:scale-[.97]; }
   .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3.5 text-xs font-semibold text-deep
-    transition duration-150 ease-spring hover:bg-track active:scale-95; }
+    transition duration-150 ease-calm hover:bg-track active:scale-95; }
   /* Il chip è alto 36 px ma si tocca su 44: l'area in più è invisibile, sopra e sotto. */
   .chip { position: relative; }
   .chip::after { content: ''; position: absolute; inset: -4px 0; border-radius: inherit; }
@@ -131,31 +135,38 @@ html[data-text="xlarge"] { font-size: 130%; }
   .chip:has(input:focus-visible) { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
   /* "+" di una riga del pannello alimenti (Recenti e risultati): aggiunge subito la porzione scritta nella riga. Subito dopo il tocco,
      per poco più di un secondo, diventa una spunta piena (data-added, vedi flashAdded in ui/foodPanel.js). */
-  .quick-add { @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/15 text-deep transition duration-150 ease-spring active:scale-90; }
+  .quick-add { @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand/15 text-deep transition duration-150 ease-calm active:scale-95; }
   .quick-add[data-added] { @apply bg-action text-on-action; }
   .quick-add .quick-add-check, .quick-add[data-added] .quick-add-plus { display: none; }
   .quick-add[data-added] .quick-add-check { display: block; }
   /* Scelta singola a schede (ui/forms.js, al posto della <select> di sistema): un radio vero, nascosto ma raggiungibile con la tastiera, dentro
      un'etichetta che fa da scheda. Scelta = sfondo del brand, anello deep e segno di spunta a destra; il contorno di tastiera sta sulla scheda. */
   .choice { @apply relative flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-tint px-4 py-2.5 text-left
-    transition duration-150 ease-spring active:scale-[.98]; }
+    transition duration-150 ease-calm active:scale-[.98]; }
   .choice:has(input:checked) { @apply bg-brand/15 ring-2 ring-deep; }
   .choice:has(input:focus-visible) { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
   .choice-mark { @apply ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-faint/60 text-on-action transition duration-150; }
-  .choice-mark svg { @apply scale-50 opacity-0 transition duration-150 ease-spring; }
+  .choice-mark svg { @apply scale-50 opacity-0 transition duration-150 ease-calm; }
   .choice:has(input:checked) .choice-mark { @apply border-brand bg-brand; }
   .choice:has(input:checked) .choice-mark svg { @apply scale-100 opacity-100; }
-  /* Variante affiancata (Sesso, Ritmo): come i pulsanti 30g / 90g / Tutto del grafico del peso */
-  .segmented { @apply flex gap-1 rounded-full bg-tint p-1; }
-  .segmented .choice { @apply min-h-11 flex-1 justify-center rounded-full bg-transparent px-3 py-1.5 text-sm font-semibold text-muted; }
+  /* Variante affiancata (Sesso, Ritmo): come i pulsanti 30g / 90g / Tutto del grafico del peso. Parti uguali, ma nessuna più stretta della sua scritta:
+     a 360 px «30 giorni» sta su una riga; con il testo molto grande quello che non ci sta va nella riga sotto, senza uscire di lato. */
+  .segmented { @apply flex flex-wrap gap-1 rounded-[1.625rem] bg-tint p-1; }
+  .segmented .choice { @apply min-h-11 flex-1 justify-center whitespace-nowrap rounded-full bg-transparent px-1.5 py-1.5 text-sm font-semibold text-muted; }
   .segmented .choice:has(input:checked) { @apply bg-surface text-ink shadow-sm ring-0; }
  /* Pallino del colore dentro una scelta (Aspetto › Colore): mostra il colore anche quando non è il tema attivo; il bordo lo stacca dal fondo */
   .swatch { @apply h-3.5 w-3.5 shrink-0 rounded-full; background: rgb(var(--swatch)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
   .segmented .choice .swatch { @apply -ml-0.5; }
   .segmented .choice { @apply gap-2; }
   /* Pillola "Aggiungi" (sostituisce il vecchio cerchio con il "+" testuale) */
+  /* Con il testo molto grande su un telefono resta il «+»: la parola si ripete in ogni scheda e ruberebbe lo spazio al nome. A voce c'è sempre (l'aria-label del pulsante). */
+  @media (max-width: 430px) { html[data-text="xlarge"] .pill-word { display: none; } }
+  /* Le cifre accanto all'anello: «kcal» sta a fianco di tutte oppure, se «1.930 kcal» non ci sta, sotto tutte, mai una sì e una no. Decide lo spazio misurato nel carattere in uso
+     (quattro cifre, il punto e l'unità), quindi vale con ogni grandezza del testo: sotto la misura la base diventa enorme e l'unità va a capo, sopra diventa zero. */
+  .kcal-figure { @apply mt-0.5 flex flex-wrap items-baseline gap-x-[.25em] text-[1.375rem] font-semibold leading-tight tabular-nums; }
+  .kcal-unit { flex: 1 0 clamp(0px, (4.5ch + 1.3em - 100%) * 999, 100%); line-height: 1; }
   .pill-add { @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-tint px-3 py-1.5 text-xs font-semibold text-deep transition-colors; }
-  .card { @apply hairline rounded-3xl bg-surface p-5; }
+  .card { @apply hairline rounded-3xl bg-surface p-5; box-shadow: var(--lift); }
   /* Pagine diverse dalla Home (Diario, Ricette, Progressi, Impostazioni): stesso respiro ovunque. Titolo grande con una riga che dice a cosa serve la pagina,
      poi 28 px prima del contenuto e 24 px tra una scheda e l'altra (prima erano 16: le schede sembravano un blocco unico). */
   .page { @apply px-4 pb-8 pt-14; }
@@ -163,15 +174,40 @@ html[data-text="xlarge"] { font-size: 130%; }
   .page-title { @apply px-1 text-[2.125rem] font-bold leading-tight tracking-tight; }
   .page-header .page-title { @apply px-0; }
   .page-lede { @apply mt-1.5 max-w-[34ch] text-[0.9375rem] leading-snug text-muted; }
-  .section-label { @apply px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted; }
+  .section-label { @apply px-1 text-sm font-semibold text-muted; }
   /* Pagina Ricette: i due riquadri «Nuova ricetta» / «Nuovo alimento» e i filtri (pulsanti con aria-pressed, affiancati come Settimana / Mese delle statistiche) */
-  .create-tile { @apply hairline flex flex-col items-start gap-1.5 rounded-3xl bg-surface p-4 text-left transition-transform duration-150 ease-spring active:scale-[.97]; }
+  .create-tile { @apply hairline flex flex-col items-start gap-1.5 rounded-3xl bg-surface p-4 text-left transition-transform duration-150 ease-calm active:scale-[.98]; box-shadow: var(--lift); }
   .create-tile .tone-icon { @apply mb-1.5; }
-  .filter-chip { @apply min-h-10 flex-1 whitespace-nowrap rounded-full px-2 text-sm font-semibold text-muted transition duration-150 ease-spring; }
+  /* Quattro filtri su una riga. Se lo spazio non arriva a 19,25rem (testo grande su un telefono stretto) ognuno vale almeno metà riga: due e due, invece di uscire dallo schermo. */
+  .filter-chip { @apply min-h-10 flex-auto whitespace-nowrap rounded-full px-1.5 text-sm font-semibold text-muted transition duration-150 ease-calm;
+    min-width: clamp(0px, calc((19.25rem - 100%) * 999), calc(50% - .125rem)); }
   .filter-chip[aria-pressed="true"] { @apply bg-surface text-ink shadow-sm; }
+  /* Ciò che è pianificato e non conta ancora: un tratteggio solo, uguale ovunque. Al buio è più tenue (--dash-alpha), così non ruba la scena al resto. */
+  .planned { border: 1px dashed rgb(var(--deep) / var(--dash-alpha)); }
+  /* Righe dentro una scheda della Home (le attività): si tocca tutta la riga, da bordo a bordo. Il testo parte dove parte il titolo della scheda (16 + 40 + 12 px);
+     sui telefoni stretti dove parte l'icona, così un nome lungo ha 52 px in più. .card-inset = lo stesso margine per un testo che non è una riga da toccare. */
+  .card-row { @apply block w-full text-left text-sm transition-colors duration-150 ease-calm active:bg-tint; }
+  .card-row, .card-inset { padding-left: 4.25rem; padding-right: 1rem; }
+  @media (max-width: 390px) { .card-row, .card-inset { padding-left: 1rem; } }
+  @media (hover: hover) { .card-row:hover { background-color: rgb(var(--tint) / .7); } }
+  /* Interruttore delle impostazioni che si accendono e si spengono: una casella vera (tastiera e lettore di schermo come sempre) con un aspetto più morbido.
+     Spento = contorno e pomello piccolo; acceso = pieno e pomello a destra: si capisce anche senza il colore. */
+  .switch { -webkit-appearance: none; appearance: none; position: relative; width: 3rem; height: 1.75rem; flex-shrink: 0; margin: 0; cursor: pointer; border-radius: 9999px;
+    background-color: rgb(var(--track)); box-shadow: inset 0 0 0 1.5px rgb(var(--faint) / .6); transition: background-color var(--quick) var(--ease), box-shadow var(--quick) var(--ease); }
+  .switch::before { content: ''; position: absolute; left: .1875rem; top: .1875rem; width: 1.375rem; height: 1.375rem; border-radius: inherit;
+    background-color: rgb(var(--faint)); transform: scale(.7); transition: transform var(--quick) var(--ease), background-color var(--quick) var(--ease); }
+  .switch:checked { background-color: rgb(var(--brand)); box-shadow: none; }
+  .switch:checked::before { background-color: rgb(var(--surface)); transform: translateX(1.25rem); }
+  .switch:focus-visible { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
+  .switch:disabled { cursor: default; opacity: .5; }
+  @media (forced-colors: active) { .switch { -webkit-appearance: auto; appearance: auto; } .switch::before { content: none; } }
+  /* Campi e scelte direttamente sullo sfondo della pagina (il primo avvio, la ricerca di Ricette): lì il fondo tenue dei campi non si staccherebbe, quindi sono chiari come le card, con il loro bordo sottile. */
+  .on-canvas .field-input, .on-canvas > * .choice:not(.segmented .choice):not(:has(input:checked)) { background-color: rgb(var(--surface)); box-shadow: inset 0 0 0 1px rgb(var(--line) / calc(var(--line-alpha) + .05)); }
+  .on-canvas .field-input:focus { box-shadow: inset 0 0 0 2px rgb(var(--deep)); }
+  .on-canvas .segmented { background-color: rgb(var(--track)); }
   /* Umore del giorno (ui/journal.js): 5 pulsanti con un volto SVG ed etichetta. Grigi finché non si sceglie; quello scelto (aria-pressed) prende la sua tinta
      (--tone, da MOODS in config.js) come le icone tinte (.tone-icon): sfondo pastello, glifo mescolato col colore del testo e un anello. */
-  .mood { @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-spring active:scale-95; }
+  .mood { @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-calm active:scale-95; }
   .mood[aria-pressed="true"] { background-color: rgb(var(--tone) / .22); color: color-mix(in srgb, rgb(var(--tone)) 62%, rgb(var(--ink)));
     box-shadow: inset 0 0 0 2px rgb(var(--tone) / .9); }
   .mood[aria-pressed="true"] span { color: rgb(var(--ink)); }
@@ -179,35 +215,34 @@ html[data-text="xlarge"] { font-size: 130%; }
      ruota da sola quando la riga è aperta (stato nativo [open]: nessun JS). Alta almeno 48 px, così si prende col pollice. */
   .disclosure-summary { @apply flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl text-sm font-semibold text-deep; }
   .disclosure-summary::-webkit-details-marker { display: none; }
-  .disclosure-chevron { @apply ml-auto shrink-0 text-muted transition-transform duration-150 ease-spring; }
+  .disclosure-chevron { @apply ml-auto shrink-0 text-muted transition-transform duration-150 ease-calm; }
   details[open] > .disclosure-summary .disclosure-chevron { @apply rotate-90; }
   /* Pallini della settimana (ui/dashboard.js) e della griglia della serie: 22 px, il segno dentro dice lo stato anche senza il colore */
   .week-dot { @apply flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-transparent; }
   .eating-button { @apply hairline w-full rounded-2xl bg-surface p-4 flex items-center gap-3 text-left
-    transition-transform duration-150 ease-out active:scale-[0.98]; }
-  .meal-button { @apply flex w-full items-center gap-3 rounded-2xl p-4 text-left transition-transform duration-150 ease-out active:scale-[0.98]; }
+    transition-transform duration-150 ease-calm active:scale-[0.99]; }
+  .meal-button { @apply flex w-full items-center gap-3 rounded-2xl p-4 text-left transition-transform duration-150 ease-calm active:scale-[0.99]; }
   /* Riquadro che si apre scorrendo (nutrienti di un pasto): la riga della griglia va da 0 al contenuto; chiuso è anche fuori dalla lettura e dal Tab (visibility) */
-  .expand-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease, visibility 0s .22s; }
-  .expand-panel[data-open="true"] { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .22s ease, visibility 0s; }
+  .expand-panel { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--calm) var(--ease), visibility 0s var(--calm); }
+  .expand-panel[data-open="true"] { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--calm) var(--ease), visibility 0s; }
   .expand-panel > * { min-height: 0; overflow: hidden; }
   .expand-chevron { @apply shrink-0 text-muted transition-transform duration-200; }
   [aria-expanded="true"] > .expand-chevron { @apply rotate-180; }
   .eating-button:hover .pill-add, .meal-button:hover .pill-add { background-color: rgb(var(--brand) / .15); }
   /* Nel foglio degli alimenti le righe sono più basse (due righe di testo e 10 px sopra e sotto invece di 16): più risultati per schermata, bersaglio comunque di oltre 44 px. */
   #food-dialog .eating-button { @apply py-2.5; }
-  /* Vetro smerigliato per barre e fogli (glassmorphism) */
-  .glass { @apply backdrop-blur-xl backdrop-saturate-150; background-color: rgb(var(--canvas) / .75); }
   /* Icona monocromatica su quadratino tinto (stile Salute). --tone = colore della categoria (vedi ui/icons.js).
-     Il glifo mescola il pastello con il colore del testo: più scuro alla luce, più chiaro al buio, sempre leggibile. */
+     Il glifo mescola il pastello con il colore del testo: più scuro alla luce, più chiaro al buio, sempre leggibile. Al buio il fondo si tinge meno (--tone-alpha):
+     i colori caldi e quelli freddi restano una famiglia sola, senza macchie marroni o blu. */
   .tone-icon { @apply flex shrink-0 items-center justify-center;
-    background-color: rgb(var(--tone) / .22); color: color-mix(in srgb, rgb(var(--tone)) 62%, rgb(var(--ink))); }
+    background-color: rgb(var(--tone) / var(--tone-alpha)); color: color-mix(in srgb, rgb(var(--tone)) 62%, rgb(var(--ink))); }
 }
-/* Sfondo "wellness": due velature pastello appena percettibili, solo alla luce (--wash è 0 al buio: resta quasi nero) */
+/* Sfondo: due velature pastello appena percettibili, solo alla luce (--wash è 0 al buio) */
 body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / var(--wash)), transparent 70%),
                          radial-gradient(80% 45% at 100% 8%, rgb(var(--water) / var(--wash)), transparent 70%); background-attachment: fixed; }
 /* Rosa: le due velature sono rosa e lilla invece di lavanda e azzurro */
 [data-palette="pink"] body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--brand) / var(--wash)), transparent 70%),
-                         radial-gradient(80% 45% at 100% 8%, rgb(var(--accent) / var(--wash)), transparent 70%); }
+                         radial-gradient(80% 45% at 100% 8%, rgb(var(--protein) / var(--wash)), transparent 70%); }
 /* Elenco alimenti: senza testo mostra tutto il dizionario (centinaia di righe). Il browser disegna solo quelle in vista (altezza di riserva 60 px):
    misurato, la lista passa da ~28 ms a ~8 ms a ogni ricerca. */
 #food-results > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
@@ -227,106 +262,123 @@ html.scanning #scan-dialog { visibility: visible; }
 
 /* Il pannello alimenti è un "foglio" che sale dal basso; le altre finestre "sbocciano" al centro */
 .sheet { max-height: 90vh; max-height: 90dvh; }
-dialog[open].sheet { animation: sheet-up 280ms cubic-bezier(.2,.8,.2,1); }
-dialog[open]:not(.sheet) { animation: pop-in 220ms cubic-bezier(.2,.8,.2,1); }
-dialog::backdrop { animation: fade-in 200ms ease-out; }
-@keyframes sheet-up { from { transform: translateY(48px); opacity: 0; } }
-@keyframes pop-in { from { transform: scale(.94); opacity: 0; } }
+dialog[open].sheet { animation: sheet-up var(--calm) var(--ease); }
+dialog[open]:not(.sheet) { animation: pop-in var(--calm) var(--ease); }
+/* Il velo dietro le finestre: grafite, non nero (i valori sono scritti qui perché ::backdrop non eredita le variabili nei browser meno recenti). */
+dialog::backdrop { background: rgb(20 22 28 / .42); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fade-in 220ms ease-out; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes pop-in { from { transform: translateY(6px) scale(.985); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* Ingresso delle schede: salgono una dopo l'altra (--i = ordine) quando la vista diventa visibile */
-[data-view]:not(.hidden) .reveal { animation: rise 460ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+[data-view]:not(.hidden) .reveal { animation: rise var(--calm) var(--ease) both; animation-delay: calc(var(--i, 0) * 20ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* Sopra le calorie, una cosa alla volta: il primo blocco visibile nasconde quelli dopo (l'ordine è quello della pagina). */
+.home-notice:not(.hidden) ~ .home-notice { display: none; }
+
+/* L'aiuto se l'app non parte: compare da solo dopo 4 secondi, main.js lo toglie appena disegna la prima schermata. */
+.boot-help { animation: boot-in 200ms 4s ease-out both; }
+.boot-help.now { animation: none; }
+@keyframes boot-in { from { opacity: 0; visibility: hidden; } }
 
 /* Movimento: breve e con uno scopo (mostra cosa è cambiato). */
-.ring { transition: stroke-dasharray 700ms cubic-bezier(.2,.8,.2,1), stroke 300ms; }
-.bar-fill { transition: width 600ms cubic-bezier(.2,.8,.2,1); }
-.animate-toast { animation: toast-in 240ms cubic-bezier(.2,.8,.2,1); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.ring { transition: stroke-dasharray 250ms var(--ease), stroke 250ms var(--ease); }
+.bar-fill { transition: width 250ms var(--ease); }
+.animate-toast { animation: toast-in var(--calm) var(--ease); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* La fiamma della serie (ui/streakVisual.js): uno stato = una forma. Il respiro è solo per «in attesa»; l'accensione parte una volta (.streak-ignite). */
-.streak-visual { overflow: visible; }
-.streak-body { transform-origin: 50% 85%; transform-box: fill-box; }
-.streak-outer { stroke-width: 1.8; }
-.streak-dormant .streak-outer { stroke: rgb(var(--faint)); }
-.streak-pending .streak-outer { stroke: rgb(var(--flame)); fill: rgb(var(--flame) / .2); }
-.streak-pending .streak-body { animation: streak-breathe 3.2s ease-in-out infinite; }
-.streak-active .streak-outer { stroke: rgb(var(--flame)); fill: rgb(var(--flame)); }
-.streak-frozen .streak-outer { stroke: rgb(var(--ice)); fill: rgb(var(--ice)); }
-.streak-mid { fill: rgb(var(--carbs)); }
-.streak-frozen .streak-mid { fill: rgb(var(--water)); }
-.streak-core { fill: rgb(var(--fat)); }
-.streak-frozen .streak-core { fill: rgb(var(--surface)); }
-.streak-crystal circle { fill: rgb(var(--surface)); stroke: rgb(var(--ice)); stroke-width: 1.4; }
-.streak-crystal path { stroke: rgb(var(--ice)); stroke-width: 1.2; }
-.streak-arc, .streak-arc-on { stroke: rgb(var(--track)); stroke-width: 1.8; }
-.streak-arc-on { stroke: rgb(var(--flame)); }
-.streak-sparks { stroke: rgb(var(--flame)); stroke-width: 1.6; animation: streak-spark 900ms ease-out both; }
-.streak-ignite .streak-body { animation: streak-ignite 700ms cubic-bezier(.2,.8,.2,1); }
-@keyframes streak-breathe { 50% { opacity: .55; } }
-@keyframes streak-ignite { from { transform: scale(.55); opacity: .3; } 60% { transform: scale(1.18); } }
-@keyframes streak-spark { from { opacity: 0; transform: translateY(5px); } 40% { opacity: 1; } to { opacity: 0; transform: translateY(-2px); } }
+/* La fiamma della serie (ui/streakVisual.js). I colori di ogni fascia stanno in STREAK_TIERS (config.js) e arrivano qui come variabili scritte sull'elemento:
+   il CSS sceglie solo la coppia del tema. Uno stato = una forma: spenta (contorno di cenere), in attesa (contorno e velo), accesa (piena), salvata (ghiaccio e cristallo). */
+.tier { --flame: var(--flame-light); --glow: var(--glow-light); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tier { --flame: var(--flame-dark); --glow: var(--glow-dark); } }
+:root[data-theme="dark"] .tier { --flame: var(--flame-dark); --glow: var(--glow-dark); }
+.tier-fill { background-color: var(--flame); }
+.streak-visual { flex: none; overflow: visible; }
+.streak-outer { fill: var(--flame); stroke: var(--flame); stroke-width: 1.8; }
+.streak-dormant .streak-outer { fill-opacity: .14; stroke-width: 1.5; }
+.streak-pending .streak-outer { fill-opacity: .3; }
+.streak-ahead .streak-outer { fill: none; stroke-width: 1.6; opacity: .5; }
+.streak-frozen .streak-outer { fill: var(--glow); }
+.streak-inner { fill: var(--glow); fill-opacity: .65; }
+.streak-line { stroke: var(--glow); stroke-width: .9; stroke-opacity: .75; }
+.streak-core { fill: var(--glow); }
+.streak-inner ~ .streak-core, .streak-frozen .streak-core { fill: #FFFDF8; }
+.streak-glint, .streak-rise { fill: var(--flame); }
+.streak-halo-in { stop-color: var(--flame); stop-opacity: .16; }
+.streak-halo-out { stop-color: var(--flame); stop-opacity: 0; }
+.streak-blend-low { stop-color: var(--flame); }
+.streak-blend-high { stop-color: var(--glow); }
+.streak-crystal { stroke: var(--flame); stroke-width: 1.2; }
+.streak-crystal circle { fill: rgb(var(--surface)); stroke-width: 1.4; }
+[data-contrast="high"] .streak-outer { stroke: rgb(var(--ink)); }
+/* In attesa: un respiro lentissimo, poche volte e poi fermo (invoglia, non insiste). L'accensione è una dissolvenza dalla fiamma di prima a quella nuova, una volta al giorno:
+   dura più degli altri movimenti perché un cambio di tinta più svelto non si vede. */
+.streak-pending .streak-body { animation: streak-breathe 4.8s ease-in-out 4; }
+.streak-was { animation: streak-out 600ms var(--ease) both; }
+.streak-now { transform-box: fill-box; transform-origin: 50% 90%; animation: streak-in 600ms var(--ease) both; }
+.streak-rise { transform-box: fill-box; transform-origin: center; animation: streak-rise 900ms var(--ease) both; }
+@keyframes streak-breathe { 50% { opacity: .6; } }
+@keyframes streak-out { to { opacity: 0; } }
+@keyframes streak-in { from { opacity: 0; transform: scale(.9); } }
+@keyframes streak-rise { from { opacity: 0; transform: scale(.5); } 35% { opacity: .18; } to { opacity: 0; transform: scale(1.25); } }
 
 /* Grafico peso: la linea si "disegna" (pathLength=1), la media compare dopo */
-.draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 900ms cubic-bezier(.2,.8,.2,1) forwards; }
-.fade-late { animation: fade-in 500ms 500ms ease-out both; }
+.draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 250ms var(--ease) forwards; }
+.fade-late { animation: fade-in 200ms 150ms var(--ease) both; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
-.chart-dot { cursor: pointer; transition: r 150ms ease-out; }
+.chart-dot { cursor: pointer; transition: r var(--quick) var(--ease); }
 .chart-dot:hover, .chart-dot:focus-visible, .chart-dot[aria-pressed="true"] { r: 6; }
 .chart-dot:focus-visible { outline: none; stroke: rgb(var(--ink)); stroke-width: 2; }
 
 /* Grafico delle kcal (Statistiche): le colonne crescono dal basso; il giorno toccato resta pieno e gli altri si attenuano.
    touch-action: pan-y = il dito che scorre in orizzontale sceglie i giorni, quello che scorre in verticale muove la pagina. */
 .kcal-chart { touch-action: pan-y; cursor: pointer; }
-.kcal-bar { transform-origin: bottom; transition: opacity 150ms ease-out; }
-.kcal-grow .kcal-bar { animation: grow 500ms cubic-bezier(.2,.8,.2,1) both; }
+.kcal-bar { transform-origin: bottom; transition: opacity var(--quick) var(--ease); }
+.kcal-grow .kcal-bar { animation: grow 250ms var(--ease) both; }
 @keyframes grow { from { transform: scaleY(0); } }
 .kcal-chart:has([aria-pressed="true"]) .kcal-col:not([aria-pressed="true"]) .kcal-bar { opacity: .4; }
 .kcal-col:focus-visible { outline: none; }
 .kcal-col:focus-visible .kcal-bar, .kcal-col[aria-pressed="true"] .kcal-bar { box-shadow: 0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(--deep)); }
 .weight-chart { touch-action: pan-y; }
-.weight-tip { pointer-events: none; transition: transform 120ms ease-out; }
+.weight-tip { pointer-events: none; transition: transform var(--quick) var(--ease); }
 
 /* ---------- Barra in basso ----------
-   Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida e un velo sfocato.
+   Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida. È piena: con il velo
+   trasparente le righe della pagina si leggevano tra un nome e l'altro, e sfocarle a ogni scorrimento costa a un telefono lento.
    Ogni voce: icona dentro una «pillola» e nome sotto. La voce attiva (aria-current, lo mette ui/nav.js) colora la pillola come le icone tinte delle schede
-   e riempie l'icona; al centro il pulsante Aggiungi, pieno nel colore delle azioni (come «Salva» o «Nuova ricetta»). */
+   e riempie l'icona; al centro il pulsante Aggiungi, pieno nel colore delle azioni (come «Salva» o «Nuova ricetta») e SENZA alone: di notte, su uno schermo OLED,
+   una macchia di luce intorno al «+» stanca gli occhi. Lo stacca il colore pieno. */
 .tab-bar {
   border-radius: 1.75rem;
-  background: rgb(var(--surface) / .88);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-          backdrop-filter: blur(16px) saturate(160%);
+  background: rgb(var(--surface));
   border: 1px solid rgb(var(--line) / calc(var(--line-alpha) + .03));
-  box-shadow: 0 10px 30px -12px rgb(20 20 50 / .28), 0 1px 3px rgb(20 20 50 / .06);
-}
-[data-palette="pink"] .tab-bar { box-shadow: 0 10px 30px -12px rgb(90 20 60 / .26), 0 1px 3px rgb(90 20 60 / .06); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .tab-bar { background: rgb(var(--surface)); }
+  box-shadow: 0 8px 24px -16px rgb(30 28 40 / .3), 0 1px 2px rgb(30 28 40 / .04);
 }
 .nav-link {
   position: relative; display: flex; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
-  border-radius: 1.25rem; font-size: 0.6875rem; font-weight: 500; color: rgb(var(--muted)); -webkit-tap-highlight-color: transparent;
+  border-radius: 1.25rem; font-size: min(0.6875rem, 12.5px, 3.3vw); font-weight: 500;   /* le cinque voci stanno in una barra che non si allarga */
+  color: rgb(var(--muted)); -webkit-tap-highlight-color: transparent;
 }
 .nav-pill {
-  display: flex; height: 1.875rem; width: 3.25rem; align-items: center; justify-content: center; border-radius: 9999px;
-  transition: background-color 200ms cubic-bezier(.2,.8,.2,1), transform 200ms cubic-bezier(.2,.8,.2,1);
+  display: flex; height: 1.875rem; width: min(3.25rem, 100%); align-items: center; justify-content: center; border-radius: 9999px;
+  transition: background-color var(--calm) var(--ease), transform var(--quick) var(--ease);
 }
-.nav-link:active .nav-pill { transform: scale(.9); }
+.nav-link:active .nav-pill { transform: scale(.95); }
 .nav-link[aria-current="page"] { color: rgb(var(--deep)); font-weight: 600; }
 .nav-link[aria-current="page"] .nav-pill { background: rgb(var(--brand) / .2); }
 .nav-link[aria-current="page"] svg .fill-when-active { fill: currentColor; fill-opacity: .22; }
 .nav-add {
   margin-inline: auto; display: flex; height: 3rem; width: 3rem; align-items: center; justify-content: center; border-radius: 1.125rem;
   background: rgb(var(--action)); color: rgb(var(--on-action));
-  box-shadow: 0 6px 16px -6px rgb(var(--brand) / .7);
-  transition: transform 200ms cubic-bezier(.34, 1.56, .64, 1), background-color 150ms;
+  transition: transform var(--quick) var(--ease), background-color var(--quick) var(--ease);
 }
 .nav-add:hover { background: rgb(var(--brand-hover)); }
-.nav-add:active { transform: scale(.9); }
-[data-contrast="high"] .tab-bar { border-color: rgb(var(--muted) / .6); background: rgb(var(--surface)); }
+.nav-add:active { transform: scale(.95); }
+[data-contrast="high"] .tab-bar { border-color: rgb(var(--muted) / .6); }
 /* Con la tastiera aperta (ui/keyboard.js imposta data-keyboard su html) la barra sparisce SUBITO (nello stesso fotogramma in cui la pagina si
    restringe: così non si vede mai saltare sopra la tastiera) e non riceve tocchi; quando la tastiera si chiude risale con una breve animazione. */
-#main-nav { transition: transform 240ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease-out; }
+#main-nav { transition: transform var(--calm) var(--ease), opacity var(--calm) var(--ease); }
 html[data-keyboard] #main-nav { transform: translateY(110%); opacity: 0; visibility: hidden; transition: none; }
 /* Barra del pasto nel foglio alimenti (#food-meal-bar): con la tastiera aperta lo spazio è poco, si ritira come la barra in basso dell'app */
 html[data-keyboard] #food-meal-bar, html[data-keyboard] #recipe-picking-bar { display: none; }
@@ -336,6 +388,7 @@ html[data-keyboard] #food-meal-bar, html[data-keyboard] #recipe-picking-bar { di
 :focus-visible { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
 /* Chi ha chiesto "riduci animazioni" nel telefono non ne vede nessuna */
 @media (prefers-reduced-motion: reduce) {
-  .streak-sparks { display: none; }
+  .streak-rise { display: none; }
+  .boot-help.boot-help { animation-delay: 4s !important; }   /* non è un'animazione: è il tempo di aprirsi */
   *, ::before, ::after { animation-delay: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

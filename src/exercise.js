@@ -3,8 +3,7 @@
 // Le kcal bruciate non toccano l'obiettivo, se non lo si chiede (profile.exerciseToGoal): il livello di attività del profilo tiene già conto dell'allenamento.
 import { EXERCISE } from './config.js';
 import { effectiveKcal } from './nutrition.js';
-import { parseKcal } from './targets.js';
-import { formatInt } from './numbers.js';
+import { formatInt, parseKcal } from './numbers.js';
 import { newId } from './id.js';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatGrams, formatInt, describeTargets, formatWeekdayShort, formatEditingDay, titleForDay, ofDay, formatNutrientGrams, describeExtendedTotal, describeExtended,
-  describeMacros, formatIngredientCount, describeExtendedGaps } from '../src/ui/format.js';
+  describeMacros, formatIngredientCount, describeExtendedGaps, formatAmount, formatFoodsDone } from '../src/ui/format.js';
 
 test('formatGrams: virgola decimale all\'italiana, al massimo un decimale, e niente «,0» sui numeri interi', () => {
   assert.equal(formatGrams(6.8), '6,8');
@@ -10,8 +10,9 @@ test('formatGrams: virgola decimale all\'italiana, al massimo un decimale, e nie
   assert.equal(formatGrams(120), '120');
   assert.equal(formatGrams(37.56), '37,6');
   assert.equal(formatGrams(0.04), '0');
-  assert.equal(formatGrams(12345.5), '12.345,5');                                  // come formatInt: il punto dei migliaia da cinque cifre (usanza italiana)
-  assert.equal(formatGrams(1234.5), '1234,5');
+  assert.equal(formatGrams(12345.5), '12.345,5');
+  assert.equal(formatGrams(1234.5), '1.234,5');                                    // come formatInt: il punto delle migliaia da quattro cifre, così «1.850 g» e «1.850 kcal» si leggono uguali
+  assert.equal(formatAmount(1850), '1.850 g');
   assert.equal(formatGrams(0), '0');
   assert.equal(formatGrams(14.5), '14,5');
 });
@@ -51,14 +52,14 @@ test('formatNutrientGrams: virgola italiana, fino a un decimale (due per il sale
   assert.equal(formatNutrientGrams(0.06, 2), '0,06');
   assert.equal(formatNutrientGrams(1.256, 2), '1,26');
   assert.equal(formatNutrientGrams(3.25, 2), '3,25');
-  assert.equal(formatNutrientGrams(1234.5, 1), '1234,5');
+  assert.equal(formatNutrientGrams(1234.5, 1), '1.234,5');
 });
 
-test('describeExtendedTotal: «14 g · 6 alimenti su 9»; se tutti gli alimenti hanno il dato solo il totale; nessun dato = niente numero (la schermata scrive «—», mai «0 g»)', () => {
-  assert.deepEqual(describeExtendedTotal({ value: 14, knownCount: 6, totalCount: 9 }, 1), { amount: '14 g', coverage: '6 alimenti su 9' });
-  assert.deepEqual(describeExtendedTotal({ value: 3.2, knownCount: 1, totalCount: 4 }, 1), { amount: '3,2 g', coverage: '1 alimento su 4' });
+test('describeExtendedTotal: «14 g · 6 su 9 alimenti»; se tutti gli alimenti hanno il dato solo il totale; nessun dato = niente numero (la schermata scrive «—», mai «0 g»)', () => {
+  assert.deepEqual(describeExtendedTotal({ value: 14, knownCount: 6, totalCount: 9 }, 1), { amount: '14 g', coverage: '6 su 9 alimenti' });
+  assert.deepEqual(describeExtendedTotal({ value: 3.2, knownCount: 1, totalCount: 4 }, 1), { amount: '3,2 g', coverage: '1 su 4 alimenti' });
   assert.deepEqual(describeExtendedTotal({ value: 14, knownCount: 9, totalCount: 9 }, 1), { amount: '14 g', coverage: null });
-  assert.deepEqual(describeExtendedTotal({ value: 0.06, knownCount: 3, totalCount: 5 }, 2), { amount: '0,06 g', coverage: '3 alimenti su 5' });
+  assert.deepEqual(describeExtendedTotal({ value: 0.06, knownCount: 3, totalCount: 5 }, 2), { amount: '0,06 g', coverage: '3 su 5 alimenti' });
   assert.deepEqual(describeExtendedTotal({ value: 0, knownCount: 0, totalCount: 9 }, 1), { amount: null, coverage: null });
   assert.deepEqual(describeExtendedTotal({ value: 0, knownCount: 0, totalCount: 0 }, 1), { amount: null, coverage: null });      // giorno vuoto
   assert.deepEqual(describeExtendedTotal({ value: 0, knownCount: 2, totalCount: 2 }, 1), { amount: '0 g', coverage: null });     // uno zero noto è un dato
@@ -108,4 +109,11 @@ test('describeExtendedGaps: per ogni nuovo valore che non tutti gli ingredienti 
   assert.deepEqual(describeExtendedGaps({ fiberG: entry(0, 1), satFatG: entry(0, 1), saltG: entry(0, 1), sugarsG: entry(0, 1) }),
     ['fibre (nessun dato)', 'grassi saturi (nessun dato)', 'sale (nessun dato)', 'zuccheri (nessun dato)']);
   assert.deepEqual(describeExtendedGaps({ fiberG: entry(0, 0), satFatG: entry(0, 0), saltG: entry(0, 0), sugarsG: entry(0, 0) }), []);     // nessun ingrediente: niente da dire
+});
+
+test('formatFoodsDone: il participio segue il numero (uno solo è «copiato», non «copiati»)', () => {
+  assert.equal(formatFoodsDone('copiat', 1), 'copiato 1 alimento');
+  assert.equal(formatFoodsDone('copiat', 3), 'copiati 3 alimenti');
+  assert.equal(formatFoodsDone('Copiat', 1, 'su domani'), 'Copiato su domani 1 alimento');
+  assert.equal(formatFoodsDone('Aggiunt', 2), 'Aggiunti 2 alimenti');
 });

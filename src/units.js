@@ -3,8 +3,6 @@
 // Il numero della quantità resta nel campo `grams` di voci, porzioni e ingredienti (lo stesso calcolo: valori per 100 × quantità / 100), così i dati di prima
 // valgono così come sono; `unit: 'ml'` accanto dice solo come leggerlo. Assente (o qualunque altro valore) = grammi: nessuna migrazione.
 
-export const UNITS = ['g', 'ml'];
-
 /** 'ml' per un alimento, una voce, una porzione o un ingrediente misurato in millilitri; 'g' per tutto il resto (anche null). */
 export const unitOf = item => (item?.unit === 'ml' ? 'ml' : 'g');
 

@@ -8,7 +8,7 @@ import { dayGoal } from '../exercise.js';
 import { periodBounds, periodSummary, comparePeriods, kcalChart } from '../stats.js';
 import { todayKey } from '../log.js';
 import { setStatsPeriod, getState } from '../store.js';
-import { formatInt, formatDecimal, formatSigned, formatWeekdayShort, formatWeekdayDate } from './format.js';
+import { formatInt, formatDecimal, formatSigned, formatWeekdayShort, formatWeekdayDate, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
 const BAR_HEADROOM = 1.3;   // la cima del grafico vale almeno il 130% dell'obiettivo (di più se un giorno lo supera: vedi kcalChart in stats.js)
@@ -41,9 +41,9 @@ export const periodDates = (kind, bounds) => (kind === 'month' ? monthYear.forma
 /** Una differenza col segno: «+120», «−5», «0». `decimals` 1 per il peso. */
 const signed = (n, decimals = 0) => (decimals ? formatSigned(n) : `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatInt(Math.abs(n))}`);
 
-/** Colore di una colonna (classi intere: Tailwind le trova solo così). Nel target = verde, sotto = tinta chiara del tema, sopra = rosso: la stessa codifica dell'anello della Home. */
+/** Colore di una colonna (classi intere: Tailwind le trova solo così). Nel target = salvia, sotto = tinta chiara del tema, sopra = terracotta: la stessa codifica dell'anello della Home. */
 const BAR_TONES = {
-  in: 'bg-ok', under: 'bg-brand/45', over: 'bg-danger', today: 'bg-brand/25 ring-1 ring-inset ring-brand', empty: 'bg-track', future: '',
+  in: 'bg-ok-fill', under: 'bg-brand/50', over: 'bg-over-fill', today: 'bg-brand/25 ring-1 ring-inset ring-brand', empty: 'bg-track', future: '',
 };
 
 /** Il giorno sotto il dito, a parole: { value, note }. «2.150» + «lunedì 7 dic · 370 kcal sopra l'obiettivo». */
@@ -66,7 +66,7 @@ export function kcalReadoutMarkup(day, goalKcal, avgKcal) {
     : avgKcal === null ? { value: '—', note: `Media al giorno · obiettivo ${formatInt(goalKcal)} kcal` }
     : { value: formatInt(avgKcal), note: `Media al giorno · obiettivo ${formatInt(goalKcal)} kcal` };
   return `<p class="leading-none"><b class="text-[1.625rem] font-bold tracking-tight tabular-nums">${value}</b>${value === '—' ? '' : ' <span class="text-sm font-medium text-muted">kcal</span>'}</p>
-      <p class="mt-1 text-xs font-medium text-muted">${note}</p>`;
+      <p class="mt-1 text-xs font-medium text-muted">${keepUnits(note)}</p>`;
 }
 
 /**
@@ -99,25 +99,25 @@ export function kcalColumnsMarkup(days, goalKcal, kind, { avgKcal = null, select
     </div>
     <div class="grid" aria-hidden="true" ${grid}>${labels}</div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" aria-hidden="true">
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-ok"></span>Nel target</span>
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand/45"></span>Sotto</span>
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-danger"></span>Sopra</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-ok-fill"></span>Nel target</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand/50"></span>Sotto</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-over-fill"></span>Sopra</span>
       <span class="inline-flex items-center gap-1.5"><span class="w-3.5 border-t border-dashed border-deep"></span>Obiettivo ${formatInt(goalKcal)}</span>
     </div>
   </div>`;
 }
 
-/** I tre macro, media al giorno: barra rispetto all'obiettivo del giorno (come in Home, ma senza il rosso: è una media) e differenza col periodo prima. */
+/** I tre macro, media al giorno: barra rispetto all'obiettivo del giorno (come in Home, ma senza cambiare colore: è una media) e differenza col periodo prima. */
 export function macroAveragesMarkup(avg, targets, diff, versus) {
   const columns = STATS_MACROS.map(({ key, label, colorClass }) => {
-    const value = avg[key];
+    const value = avg[key];                                          // null = nessun giorno li dice tutti: «—», mai 0 g
     const target = targets?.[key];
-    const bar = target ? `<div role="progressbar" aria-label="${label}, media al giorno" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(value, target)}" aria-valuetext="${value} g su ${target} g"
+    const bar = target && value !== null ? `<div role="progressbar" aria-label="${label}, media al giorno" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${Math.min(value, target)}" aria-valuetext="${value} g su ${target} g"
           class="h-1.5 overflow-hidden rounded-full bg-track"><div class="bar-fill h-1.5 rounded-full ${colorClass}" style="width:${toPercent(value, target)}%"></div></div>` : '';
     const change = diff[key] === null ? '' : diff[key] === 0 ? 'uguale' : `${signed(diff[key])} g`;
     return `<div class="flex flex-1 flex-col gap-1.5">
         <span class="text-xs font-medium text-muted">${label}</span>${bar}
-        <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold text-ink">${formatInt(value)}</b>${target ? ` / ${formatInt(target)}` : ''} g</span>
+        <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold text-ink">${value === null ? '—' : formatInt(value)}</b>${value === null ? '' : `${target ? ` / ${formatInt(target)}` : ''}\u00a0g`}</span>
         ${change ? `<span class="text-xs font-medium text-muted tabular-nums">${change}</span>` : ''}
       </div>`;
   }).join('');
@@ -132,7 +132,7 @@ export function macroAveragesMarkup(avg, targets, diff, versus) {
 /** Una riga del riepilogo: etichetta, valore e (se c'è) la differenza con il periodo prima, in grigio: un confronto, non un giudizio. */
 const statRow = (label, value, delta = '') => `<div class="flex items-baseline justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <dt class="shrink-0 text-muted">${label}</dt>
-      <dd class="text-right tabular-nums"><span class="font-semibold">${value}</span>${delta ? ` <span class="block text-xs font-medium text-muted">${delta}</span>` : ''}</dd>
+      <dd class="text-right tabular-nums"><span class="font-semibold">${keepUnits(value)}</span>${delta ? ` <span class="block text-xs font-medium text-muted">${keepUnits(delta)}</span>` : ''}</dd>
     </div>`;
 
 /**
@@ -164,11 +164,18 @@ export function statsBodyMarkup({ kind, summary, previous, goalKcal, macroTarget
         <a href="#home" data-stats-empty-action class="btn-soft inline-flex min-h-11 items-center px-4 text-sm">Registra i pasti di oggi</a>
       </div>`
     : '';
-  const macros = summary.avg ? macroAveragesMarkup(summary.avg, macroTargets, { protein: diff.protein, carbs: diff.carbs, fat: diff.fat }, versus) : '';
+  const macros = summary.avg ? macroAveragesMarkup(summary.avg, macroTargets, { protein: diff.protein, carbs: diff.carbs, fat: diff.fat }, versus) + macroDaysNote(summary) : '';
   return `${chart}
     ${macros}
     ${rows.length ? `<dl class="flex flex-col divide-y divide-[rgb(var(--ink)/.08)] text-sm">${rows.join('')}</dl>` : ''}
     ${empty}${logged}`;
+}
+
+/** Su quanti giorni è la media dei macro, se non sono tutti quelli registrati (vedi periodSummary); '' altrimenti. */
+function macroDaysNote({ macroDays, completeDays }) {
+  if (macroDays === completeDays) return '';
+  return `<p class="text-xs text-muted">${macroDays === 0 ? 'Ogni giorno ha una voce «Solo calorie» che non dice i macro: qui non c\'è una media.'
+    : `Media su ${macroDays} dei ${completeDays} giorni: negli altri una voce «Solo calorie» non dice i macro.`}</p>`;
 }
 
 /** Il selettore Settimana / Mese (testi nostri, da config.js). */

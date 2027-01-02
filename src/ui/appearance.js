@@ -8,7 +8,7 @@ import { fillChoices, setChoice } from './forms.js';
 const $ = id => document.getElementById(id);
 const FIELDS = { theme: 'appearance-theme', palette: 'appearance-palette', textSize: 'appearance-text', contrast: 'appearance-contrast' };
 // Il colore della barra di sistema (Android, Safari): lo stesso di --canvas nei due temi, per ogni colore dell'app.
-export const BAR_COLORS = { blue: { light: '#F4F4F7', dark: '#09090B' }, pink: { light: '#FAF4F7', dark: '#0C090B' } };
+export const BAR_COLORS = { blue: { light: '#F3F2EF', dark: '#13151A' }, pink: { light: '#F7F2F3', dark: '#181417' } };
 
 /** Gli attributi da mettere su <html> (pura: si prova senza DOM). 'auto', 'blue' e 'normal' non mettono nulla: vale il CSS di base, che segue il telefono. */
 export function appearanceAttributes(appearance) {

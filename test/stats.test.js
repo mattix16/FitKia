@@ -48,6 +48,20 @@ test('periodSummary: medie sui soli giorni completi (oggi e i giorni vuoti esclu
   assert.equal(periodSummary({}, [], periodBounds('week', TODAY), 2000, TODAY).avg, null);
 });
 
+test('periodSummary: una voce «Solo calorie» senza macro non li abbassa: la media dei macro conta solo i giorni in cui ogni alimento li dice', () => {
+  const quick = { ...entry(700, 0, 0, 0), foodId: null, quick: true, missing: ['protein', 'carbs', 'fat'] };
+  const logs = { '2026-11-30': dayWith(entry(2000, 100, 200, 60)), '2026-12-01': dayWith(entry(1300, 60, 150, 40), quick) };
+  const { avg, macroDays, completeDays } = periodSummary(logs, [], periodBounds('week', TODAY), 2000, TODAY);
+  assert.deepEqual(avg, { kcal: 2000, protein: 100, carbs: 200, fat: 60 });
+  assert.deepEqual([macroDays, completeDays], [1, 2]);
+  // Uno zero scritto è un dato; se nessun giorno li dice tutti non c'è una media (mai 0 g).
+  const zero = periodSummary({ '2026-11-30': dayWith({ ...quick, missing: [] }) }, [], periodBounds('week', TODAY), 2000, TODAY);
+  assert.deepEqual([zero.avg.protein, zero.macroDays], [0, 1]);
+  const none = periodSummary({ '2026-11-30': dayWith(quick) }, [], periodBounds('week', TODAY), 2000, TODAY);
+  assert.deepEqual([none.avg, none.macroDays], [{ kcal: 700, protein: null, carbs: null, fat: null }, 0]);
+  assert.deepEqual(comparePeriods(none, zero), { kcal: 0, protein: null, carbs: null, fat: null, weightKg: null });
+});
+
 test('periodSummary: il peso del periodo è la media delle pesate, con la variazione tra la prima e l\'ultima; pesate rovinate ignorate', () => {
   const weights = [{ date: '2026-11-29', kg: 81 }, { date: '2026-12-04', kg: 79.6 }, { date: '2026-11-30', kg: 80.2 }, { date: '2026-12-02', kg: 'x' }];
   const { weight } = periodSummary({}, weights, periodBounds('week', TODAY), 2000, TODAY);
@@ -100,7 +114,7 @@ test('kcalColumnsMarkup: un pulsante per giorno passato (con il valore a parole)
   const { days } = periodSummary(logs, [], periodBounds('week', TODAY), 2000, TODAY);
   const markup = kcalColumnsMarkup(days, 2000, 'week', { avgKcal: 1867 });
   assert.match(markup, /repeat\(7,minmax\(0,1fr\)\)/);
-  assert.equal((markup.match(/class="kcal-bar[^"]*bg-danger/g) ?? []).length, 1);
+  assert.equal((markup.match(/class="kcal-bar[^"]*bg-over-fill/g) ?? []).length, 1);
   assert.equal((markup.match(/<button/g) ?? []).length, 7);                           // domenica = oggi: anche oggi si tocca
   assert.equal((markup.match(/tabindex="0"/g) ?? []).length, 1);
   assert.match(markup, /aria-label="lunedì 30 nov: 2.200 kcal, 200 kcal sopra l'obiettivo"/);
@@ -145,7 +159,19 @@ test('macroAveragesMarkup: barra sull\'obiettivo del giorno, mai rossa (è una m
   const markup = macroAveragesMarkup({ protein: 180, carbs: 200, fat: 60 }, { protein: 144, carbs: 230, fat: 67 }, { protein: null, carbs: null, fat: null }, 'sul mese prima');
   assert.match(markup, /aria-valuetext="180 g su 144 g"/);
   assert.match(markup, /style="width:100%"/);
-  assert.equal(/bg-danger|±/.test(markup), false);
+  assert.equal(/bg-over-fill|±/.test(markup), false);
+});
+
+test('macro non detti: «—» al posto di 0 g, e la scheda dice su quanti giorni è la media', () => {
+  const none = macroAveragesMarkup({ protein: null, carbs: null, fat: null }, { protein: 144, carbs: 230, fat: 67 }, { protein: null, carbs: null, fat: null }, 'sul mese prima');
+  assert.match(plain(none), /Proteine — Carboidrati — Grassi —/);
+  assert.equal(/progressbar|NaN|null| 0 /.test(none), false);
+  const quick = { ...entry(700, 0, 0, 0), foodId: null, quick: true, missing: ['protein', 'carbs', 'fat'] };
+  const logs = { '2026-11-30': dayWith(entry(2000)), '2026-12-01': dayWith(entry(1300), quick) };
+  const summary = periodSummary(logs, [], periodBounds('week', TODAY), 2000, TODAY);
+  const previous = periodSummary({}, [], periodBounds('week', TODAY, -1), 2000, TODAY);
+  const body = plain(statsBodyMarkup({ kind: 'week', summary, previous, goalKcal: 2000, macroTargets: { protein: 144, carbs: 230, fat: 67 } }));
+  assert.match(body, /Media su 1 dei 2 giorni: negli altri una voce «Solo calorie» non dice i macro\./);
 });
 
 test('periodTitle: «Questa settimana», «Settimana scorsa», poi le date; «Questo mese», «Mese scorso», poi mese e anno', () => {

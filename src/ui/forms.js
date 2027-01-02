@@ -1,4 +1,5 @@
 // Piccole utilità per i form, condivise da più schermate.
+import { keepUnits } from '../numbers.js';
 
 /** Neutralizza i caratteri speciali: obbligatoria per OGNI testo scelto dall'utente (o da un'API) messo in innerHTML. */
 export const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,7 +62,7 @@ export function showFieldErrors(form, errors) {
 
    // 1. Aggiorniamo il testo: se c'è un errore mostriamo il messaggio, altrimenti lo svuotiamo
     if (hasError) {
-      p.textContent = message;
+      p.textContent = keepUnits(message);
     } else {
       p.textContent = "";
     }

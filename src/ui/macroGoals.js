@@ -5,7 +5,8 @@ import { effectiveKcal } from '../nutrition.js';
 import { normalizeMacroGoals, macroTargets, percentToGrams, gramsToPercent, shareOfTarget, balancePercent, macroDelta, macroWarnings, validateMacroGoals } from '../macroGoals.js';
 import { getState, setMacroGoals } from '../store.js';
 import { fillChoices, setChoice, flashStatus, showFieldErrors } from './forms.js';
-import { formatInt, formatGrams } from './format.js';
+import { parseNumber } from '../numbers.js';
+import { formatInt, formatGrams, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
 const LABELS = { protein: 'Proteine', carbs: 'Carboidrati', fat: 'Grassi' };
@@ -20,12 +21,12 @@ const signedKcal = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatInt(Math.abs
 
 /** Le tre righe del modulo (testo HTML, una volta sola): etichetta, campo e il valore nell'altra unità. */
 export const macroFieldsMarkup = () => MACRO_KEYS.map(key => `<div class="flex flex-col gap-1">
-    <div class="flex items-center gap-3">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span aria-hidden="true" class="h-2.5 w-2.5 shrink-0 rounded-full ${COLORS[key]}"></span>
-      <label for="macro-${key}" class="min-w-0 flex-1 text-sm font-medium">${LABELS[key]} <span class="block text-xs font-normal text-muted">${MACRO_KCAL[key]} kcal/g</span></label>
-      <span id="macro-${key}-other" data-other="${key}" class="shrink-0 text-sm tabular-nums text-muted"></span>
-      <input id="macro-${key}" name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="macro-${key}-other" class="field-input !w-20 text-right tabular-nums">
-      <span aria-hidden="true" data-unit class="w-4 text-sm text-muted">%</span>
+      <label for="macro-${key}" class="flex-[1_1_5rem] text-sm font-medium">${LABELS[key]} <span class="block text-xs font-normal text-muted">${MACRO_KCAL[key]} kcal/g</span></label>
+      <span class="ml-auto flex items-center gap-3"><span id="macro-${key}-other" data-other="${key}" class="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted"></span>
+        <input id="macro-${key}" name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="macro-${key}-other" class="field-input !w-20 text-right tabular-nums">
+        <span aria-hidden="true" data-unit class="w-4 text-sm text-muted">%</span></span>
     </div>
     <p data-error-for="${key}" role="alert" class="text-right text-sm text-danger empty:hidden"></p>
   </div>`).join('');
@@ -35,7 +36,7 @@ export function macroSummary({ mode: kind, ...values }, kcal) {
   if (!MACRO_KEYS.every(key => Number.isFinite(values[key]) && values[key] >= 0)) return { total: 'Completa i tre valori.', tone: 'muted', warnings: [] };
   if (kind === 'percent') {
     const sum = MACRO_KEYS.reduce((n, key) => n + values[key], 0);
-    if (sum !== 100) return { total: `Totale ${sum}% · ${sum < 100 ? `mancano ${100 - sum}` : `${sum - 100} di troppo`}`, tone: 'danger', warnings: [] };
+    if (sum !== 100) return { total: `Totale ${sum}% · ${sum < 100 ? `mancano ${100 - sum}` : `${sum - 100} in più`}`, tone: 'danger', warnings: [] };
   }
   const grams = kind === 'percent' ? percentToGrams(values, kcal) : values;
   const { total, delta } = macroDelta(grams, kcal);
@@ -59,8 +60,7 @@ export function macroStatusText(profile) {
 }
 
 const form = () => $('macro-form');
-const number = raw => { const text = String(raw).trim().replace(',', '.'); return text === '' ? NaN : Math.round(Number(text)); };
-const readValues = () => Object.fromEntries(MACRO_KEYS.map(key => [key, number(form().elements[key].value)]));
+const readValues = () => Object.fromEntries(MACRO_KEYS.map(key => [key, Math.round(parseNumber(form().elements[key].value, 1000))]));
 const write = values => MACRO_KEYS.forEach(key => { form().elements[key].value = String(values[key]); });
 
 /** Riscrive totale, conversioni e avvisi dai valori nei campi. */
@@ -72,10 +72,10 @@ function refresh() {
   MACRO_KEYS.forEach(key => { form().querySelector(`[data-other="${key}"]`).textContent = other ? `${other[key]}${mode === 'percent' ? ' g' : '%'}` : ''; });
   form().querySelectorAll('[data-unit]').forEach(unit => { unit.textContent = mode === 'percent' ? '%' : 'g'; });
   const { total, tone, warnings } = macroSummary({ mode, ...values }, kcal);
-  $('macro-total').textContent = total;
+  $('macro-total').textContent = keepUnits(total);
   $('macro-total').classList.toggle('text-danger', tone === 'danger');
   $('macro-total').classList.toggle('text-ink', tone !== 'danger');
-  $('macro-warnings').innerHTML = warnings.map(text => `<li>${text}</li>`).join('');
+  $('macro-warnings').innerHTML = warnings.map(text => `<li>${keepUnits(text)}</li>`).join('');
   $('macro-balance').classList.toggle('hidden', mode !== 'percent' || total.startsWith('Totale 100%'));
   $('macro-presets').querySelectorAll('[data-preset]').forEach(chip => {
     const preset = MACRO_PRESETS.find(p => p.id === chip.dataset.preset);
@@ -145,7 +145,7 @@ export function mountMacroGoals() {
 
 export function renderMacroGoals(profile) {
   const signature = JSON.stringify([profile.macroGoals ?? null, effectiveKcal(profile), profile.weightKg]);
-  $('macro-current').textContent = macroStatusText(profile);
+  $('macro-current').textContent = keepUnits(macroStatusText(profile));
   $('macro-kcal').textContent = `${formatInt(effectiveKcal(profile))} kcal`;
   $('macro-reset').disabled = !profile.macroGoals;
   if (signature === drawnFor) return;                    // niente è cambiato: la bozza resta com'è

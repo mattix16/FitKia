@@ -15,9 +15,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
 (async () => {
   ok('app.css generato (npm run build:css)', fs.existsSync(path.join(root, 'app.css')));
   const browser = await chromium.launch();
+  const outside = [];                                        // richieste verso altri siti: l'app non ne fa nessuna (i file e la ricerca sono tutti suoi)
   const newContext = async (options = {}) => {
     const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 844 }, locale: 'it-IT', serviceWorkers: 'block', ...options });
     await serveFiles(ctx);
+    ctx.on('request', request => { if (!/^(?:data|blob):/.test(request.url()) && !request.url().startsWith(BASE)) outside.push(request.url()); });
     return ctx;
   };
   const ctx = await newContext();
@@ -26,7 +28,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
   const $ = s => page.locator(s);
-  const text = async s => ((await $(s).textContent()) ?? '').trim();
+  const text = async s => ((await $(s).textContent()) ?? '').replace(/\s+/g, ' ').trim();   // anche gli spazi che non si spezzano («300 ml») diventano spazi
   const isOpen = s => $(s).evaluate(d => d.open);
   // Le Impostazioni non sono nella barra in basso: ci si va dall'icona in alto nella Home.
   const goTo = async view => {
@@ -255,7 +257,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForSelector('#food-copy-view', { state: 'visible' });
   ok('«Da un altro giorno»: ieri con la cena da copiare', (await $('#copy-sources [data-copy-date]').count()) === 1 && /Pizza margherita, Birra/.test(await text('#copy-sources')), await text('#copy-sources'));
   await $('#copy-meals label:has(input[value=lunch])').click();
-  ok('«Da un altro giorno»: cambiando pasto cambiano i giorni', /Nessun|sempre vuoto/.test(await text('#copy-sources')), await text('#copy-sources'));
+  ok('«Da un altro giorno»: cambiando pasto cambiano i giorni', /non c'è niente da copiare per il pranzo/.test(await text('#copy-sources')), await text('#copy-sources'));
   await $('#copy-meals label:has(input[value=dinner])').click();
   await shot('da-un-altro-giorno');
   await $('#copy-sources [data-copy-date]').first().click();
@@ -391,7 +393,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
   await $('#appearance-palette label:has(input[value=pink])').click();
   ok('aspetto: colore rosa su <html>, accento e barra di sistema rosa', (await page.evaluate(() => [document.documentElement.dataset.palette,
-    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,236 120 170,#FAF4F7');
+    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,178 74 122,#F7F2F3');
 
   // --- i dati restano dopo il riavvio
   const eaten = await (async () => { await goTo('home'); return text('#kcal-eaten'); })();
@@ -426,7 +428,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('ripristino: un file sbagliato si rifiuta', /non è un backup/.test(await text('#import-error')) && !(await isOpen('#import-dialog')), await text('#import-error'));
   await $('#import-file').setInputFiles(backupFile);
   await page.waitForFunction(() => document.getElementById('import-dialog').open);
-  ok('ripristino: riepilogo prima di sovrascrivere (oggi, ieri e i 3 giorni della mela)', /Mattia · 5 giorni di diario/.test(await text('#import-summary')), await text('#import-summary'));
+  ok('ripristino: anteprima prima di scrivere (oggi, ieri e i 3 giorni della mela)', /^Di Mattia/.test(await text('#import-date')) && /Giorni di diario ?5/.test((await text('#import-preview')).replace(/\s+/g, ' ')), await text('#import-preview'));
   await $('#import-confirm').click();
   ok('ripristino: «Annulla» per qualche secondo; nel browser niente backup automatico ma la riga che rimanda all\'app Android',
     /Dati ripristinati/.test(await text('#import-status')) && await $('#import-status [data-undo]').isVisible()
@@ -478,10 +480,11 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
       window.__scanStarts = 0;
       const listeners = {};
       window.Capacitor = { isNativePlatform: () => true, Plugins: { BarcodeScanner: {
-        checkPermissions: async () => ({ camera: 'granted' }),
-        requestPermissions: async () => ({ camera: 'granted' }),
+        checkPermissions: async () => ({ camera: window.__camera ?? 'granted' }),
+        requestPermissions: async () => ({ camera: window.__camera ?? 'granted' }),
         addListener: async (event, fn) => { (listeners[event] ??= []).push(fn); return { remove: async () => { listeners[event] = listeners[event].filter(f => f !== fn); } }; },
         startScan: async () => {
+          if (window.__cameraBroken) throw new Error('Camera in use');
           window.__scanStarts += 1;
           const next = window.__scanQueue.shift();
           if (next) setTimeout(() => (listeners.barcodesScanned ?? []).forEach(f => f({ barcodes: [{ rawValue: next.code, format: 'EAN_13' }] })), next.delay ?? 50);
@@ -492,7 +495,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     const p = await c.newPage();
     p.on('pageerror', e => errors.push('pageerror (scansione): ' + e.message));
     const q = s => p.locator(s);
-    const txt = async s => ((await q(s).textContent()) ?? '').trim();
+    const txt = async s => ((await q(s).textContent()) ?? '').replace(/\s+/g, ' ').trim();
     const lunch = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('fitkia:v1:logs') ?? 'null')?.data ?? {})[0]?.lunch ?? []);
     const FOUND = '8013355999143';      // Gocciole Pavesi, nel dizionario grande
     const MISSING = '8009990001235';    // codice valido che il dizionario non ha
@@ -500,6 +503,15 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     await p.waitForSelector('#app-section', { state: 'visible' });
     await q('[data-meal-id=lunch]').click();
     ok('scansione: il pulsante della fotocamera c\'è, «Scansiona il prossimo» non ancora', await q('#food-scan').isVisible() && !(await q('#scan-next').isVisible()));
+    const fallback = async (setup, words) => {
+      await p.evaluate(setup); await q('#food-scan').click();
+      await p.waitForFunction(() => document.getElementById('food-scan-status').textContent !== '');
+      const result = words.test(await txt('#food-scan-status')) && (await p.evaluate(() => document.activeElement.id === 'food-search' && !document.documentElement.classList.contains('scanning') && !document.getElementById('scan-dialog').open));
+      await p.evaluate(() => { delete window.__camera; delete window.__cameraBroken; });
+      return result;
+    };
+    ok('scansione: permesso negato, lo si spiega e si può scrivere subito il codice', await fallback(() => { window.__camera = 'denied'; }, /impostazioni di Android.*scrivere il codice/), await txt('#food-scan-status'));
+    ok('scansione: fotocamera che non si apre, idem', await fallback(() => { window.__cameraBroken = true; }, /non si è aperta.*scrivi il codice/), await txt('#food-scan-status'));
     await p.evaluate(code => window.__scanQueue.push({ code }), FOUND);
     await q('#food-scan').click();
     await p.waitForFunction(() => document.querySelectorAll('#food-results [data-quick-add-id]').length > 0, null, { timeout: 15000 });
@@ -541,6 +553,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   }
 
   ok('nessun errore JavaScript in tutto il percorso', errors.length === 0, errors.join(' | '));
+  ok('nessuna richiesta verso altri siti in tutto il percorso', outside.length === 0, outside.join(' | '));
   console.log(`\n${results.filter(Boolean).length}/${results.length} controlli superati`);
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });

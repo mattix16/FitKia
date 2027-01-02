@@ -7,8 +7,8 @@ import { resolveNutrientGoals } from '../src/nutrientGoals.js';
 
 const TARGETS = { protein: 120, carbs: 187, fat: 50 };
 const bars = markup => markup.split('<div class="flex-1').slice(1);   // una voce per barra: Proteine, Carboidrati, Grassi
-const isRed = bar => bar.includes('bg-danger') && bar.includes('text-danger');
-const isCalm = bar => !bar.includes('bg-danger') && !bar.includes('text-danger');
+const isRed = bar => bar.includes('bg-over-fill') && bar.includes('text-over');
+const isCalm = bar => !bar.includes('bg-over-fill') && !bar.includes('text-over');
 
 test('macroBarsMarkup: sotto l\'obiettivo le tre barre hanno i loro colori e nessuna è rossa', () => {
   const [protein, carbs, fat] = bars(macroBarsMarkup({ protein: 90, carbs: 150, fat: 20 }, TARGETS));
@@ -18,14 +18,14 @@ test('macroBarsMarkup: sotto l\'obiettivo le tre barre hanno i loro colori e nes
   assert.match(carbs, /style="width:80%"/);
 });
 
-test('macroBarsMarkup: oltre l\'obiettivo la barra e il numero diventano rossi (come l\'anello), la barra resta piena e gli altri macro non cambiano', () => {
+test('macroBarsMarkup: oltre l\'obiettivo la barra e il numero diventano terracotta (come l\'anello), la barra resta piena e gli altri macro non cambiano', () => {
   const [protein, carbs, fat] = bars(macroBarsMarkup({ protein: 90, carbs: 265, fat: 20 }, TARGETS));
   assert.ok(isRed(carbs));
-  assert.equal(carbs.includes('bg-carbs'), false);                      // il colore del macro lascia il posto al rosso
+  assert.equal(carbs.includes('bg-carbs'), false);                      // il colore del macro lascia il posto alla terracotta
   assert.match(carbs, /style="width:100%"/);                            // la larghezza non supera il 100%
   assert.match(carbs, /aria-valuenow="265"/);                           // ...ma il valore sì: 265 su 187
   assert.match(carbs, /aria-valuemax="187"/);
-  assert.match(carbs, />265<\/b> \/ 187 g/);
+  assert.match(carbs, />265<\/b> \/ 187\u00a0g/);                            // lo spazio prima di «g» non si spezza: se serve si va a capo prima di 187
   assert.ok(isCalm(protein) && isCalm(fat));
   assert.ok(protein.includes('bg-protein') && fat.includes('bg-fat'));
 });
@@ -50,16 +50,16 @@ const rowsOf = markup => markup.match(/<div class="flex[\s\S]*?<\/div>/g) ?? [];
 const NONE = { value: 0, knownCount: 0, totalCount: 9 };
 const DETAILS = { fiberG: { value: 14, knownCount: 6, totalCount: 9 }, satFatG: NONE, saltG: { value: 3.25, knownCount: 9, totalCount: 9 }, sugarsG: { value: 41.5, knownCount: 4, totalCount: 9 } };
 
-test('extendedDetailsMarkup: quattro righe in ordine fisso; il totale con la copertura («Fibre 14 g · 6 alimenti su 9»), da solo se tutti gli alimenti hanno il dato, «—» se nessuno', () => {
+test('extendedDetailsMarkup: quattro righe in ordine fisso; il totale con la copertura («Fibre 14 g · 6 su 9 alimenti»), da solo se tutti gli alimenti hanno il dato, «—» se nessuno', () => {
   const rows = rowsOf(extendedDetailsMarkup(DETAILS));
   assert.equal(rows.length, 4);
-  assert.equal(plainText(rows[0]), 'Fibre 14 g · 6 alimenti su 9');
+  assert.equal(plainText(rows[0]), 'Fibre 14 g · 6 su 9 alimenti');
   assert.equal(plainText(rows[1]), 'Grassi saturi — nessun dato');                                            // «—» per chi vede, «nessun dato» per chi ascolta
   assert.equal(plainText(rows[2]), 'Sale 3,25 g');
-  assert.equal(plainText(rows[3]), 'Zuccheri 41,5 g · 4 alimenti su 9');
+  assert.equal(plainText(rows[3]), 'Zuccheri 41,5 g · 4 su 9 alimenti');
   assert.match(rows[1], /<span aria-hidden="true">—<\/span><span class="sr-only">nessun dato<\/span>/);
   assert.match(rows[0], /<span class="whitespace-nowrap">14 g<\/span>/);                                       // «14 g» non si spezza tra il numero e il g...
-  assert.match(rows[0], /<span class="whitespace-nowrap text-xs font-medium text-muted">· 6 alimenti su 9<\/span>/);   // ...e la copertura va a capo tutta intera o per niente
+  assert.match(rows[0], /<span class="whitespace-nowrap text-xs font-medium text-muted">· 6 su 9 alimenti<\/span>/);   // ...e la copertura va a capo tutta intera o per niente
 });
 
 test('extendedDetailsMarkup: senza dati (giorno vuoto, o i vecchi dati) è «—» ovunque e mai «0 g»; uno zero noto resta «0 g»', () => {
@@ -76,7 +76,7 @@ test('extendedDetailsMarkup senza obiettivi (tutti spenti): nessun avviso rosso,
   for (const totals of [DETAILS, { fiberG: huge, satFatG: huge, saltG: huge, sugarsG: huge }]) {
     const markup = extendedDetailsMarkup(totals);
     assert.equal(/danger|progressbar|aria-valuemax|aria-valuetext|bg-fat|bg-protein|bg-carbs/.test(markup), false);
-    assert.equal(rowsOf(markup).some(row => /\bsu \d+ g\b|\/ \d+ g\b|obiettivo|oltre/i.test(plainText(row))), false);   // «6 alimenti su 9» sì, «14 g su 25 g» no
+    assert.equal(rowsOf(markup).some(row => /\bsu \d+ g\b|\/ \d+ g\b|obiettivo|oltre/i.test(plainText(row))), false);   // «6 su 9 alimenti» sì, «14 g su 25 g» no
   }
 });
 
@@ -93,7 +93,7 @@ test('extendedDetailsMarkup con obiettivi: una barra per nutriente; il sale oltr
   assert.equal(/danger/.test(fiber), false);
   assert.match(plainText(satFat), /Limite: 22 g/);                                           // senza dati: «—» e la sola riga dell'obiettivo
   assert.match(satFat, /aria-valuetext="nessun dato; limite: 22 g"/);
-  assert.match(salt, /bg-danger/);
+  assert.match(salt, /bg-over-fill/);
   assert.match(plainText(salt), /Oltre il limite di 5 g/);
   assert.match(salt, /aria-valuetext="6,2 g su 5 g: oltre il limite di 5 g"/);
   assert.match(salt, /style="width:100%"/);

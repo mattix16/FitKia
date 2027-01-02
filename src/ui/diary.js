@@ -45,11 +45,11 @@ export function dayCardMarkup(day, baseGoal, today) {
     <span class="flex items-center gap-3">
       <span class="min-w-0 flex-1">
         <span class="block text-[1.0625rem] font-semibold tracking-tight">${dayTitle(day.date, today)}</span>
-        <span class="block text-sm text-muted"><span class="font-semibold ${over ? 'text-danger' : 'text-ink'}">${formatInt(day.kcal)}</span> / ${formatInt(goal)} kcal${band === 'in' ? ' · <span class="font-semibold text-ok">In target</span>' : ''}</span>
+        <span class="block text-sm text-muted"><span class="font-semibold ${over ? 'text-over' : 'text-ink'}">${formatInt(day.kcal)}</span> / ${formatInt(goal)} kcal${band === 'in' ? ' · <span class="font-semibold text-ok">In target</span>' : ''}</span>
       </span>
       ${day.mood ? toneIcon(`mood${day.mood}`, { size: 20, box: 'h-9 w-9 rounded-xl' }) : ''}${CHEVRON}
     </span>
-    <span aria-hidden="true" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><span class="block h-1.5 rounded-full ${over ? 'bg-danger' : band === 'in' ? 'bg-ok' : 'bg-brand'}" style="width:${width}%"></span></span>
+    <span aria-hidden="true" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><span class="block h-1.5 rounded-full ${over ? 'bg-over-fill' : band === 'in' ? 'bg-ok-fill' : 'bg-brand'}" style="width:${width}%"></span></span>
     <span class="mt-3 flex flex-col gap-1.5 text-sm">${meals}${exercise}</span>${day.planned > 0 ? `<span class="mt-2.5 block text-xs font-medium text-deep">Da confermare: ${day.planned === 1 ? '1 alimento pianificato' : `${day.planned} alimenti pianificati`}</span>` : ''}${note}
   </button></li>`;
 }

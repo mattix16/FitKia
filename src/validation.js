@@ -14,27 +14,25 @@ import { cleanNutrientGoals } from './nutrientGoals.js';
 import { normalizeAdaptiveTdee } from './adaptiveTdee.js';
 import { normalizeMacroGoals } from './macroGoals.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
-import { formatInt } from './numbers.js';
+import { formatInput, formatInt, parseKcal, parseNumber } from './numbers.js';
 import { unitField } from './units.js';
 import { normalizeStreakMeta } from './streak.js';
 import { normalizeMeasures } from './measures.js';
 import { cleanExercise } from './exercise.js';
 import { normalizePlans } from './plans.js';
 
-/** Funzione di integrazione "72,5" e "72.5" -> 72.5 ; stringa vuota o testo -> NaN */
-export const parseNumber = s => Number(String(s).trim().replace(',', '.'));
 // Funzione di verifica - Dove (n-any parameters), deve essere compreso e finito fra i limiti.
 const inRange = (n, { min, max }) => Number.isFinite(n) && n >= min && n <= max;
 
 export function validateProfile(raw) {
   const errors = {};
   const name = String(raw.name ?? '').trim();
-  const age = parseNumber(raw.age);
-  const heightCm = parseNumber(raw.heightCm);
-  const weightKg = parseNumber(raw.weightKg);
+  const age = parseNumber(raw.age, LIMITS.age.max);
+  const heightCm = parseNumber(raw.heightCm, LIMITS.heightCm.max);
+  const weightKg = parseNumber(raw.weightKg, LIMITS.weightKg.max);
   const sex = String(raw.sex ?? '').trim();
 
-  if (!name) errors.name = 'Inserisci il tuo nome.';
+  if (!name) errors.name = 'Scrivi il tuo nome.';
   else if (name.length > LIMITS.profileName.max) errors.name = `Il nome può avere al massimo ${LIMITS.profileName.max} caratteri.`;
   if (!inRange(age, LIMITS.age)) errors.age = `Età tra ${LIMITS.age.min} e ${LIMITS.age.max} anni.`;
   if (!inRange(weightKg, LIMITS.weightKg)) errors.weightKg = `Peso tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`;
@@ -62,20 +60,20 @@ export function validateGoalSettings(raw, { weightKg = null } = {}) {
   const goal = String(raw.goal ?? '').trim();
   const activity = String(raw.activity ?? '').trim();
 
-  if (!GOALS.includes(goal)) errors.goal = 'Seleziona un obiettivo valido.';
-  if (!Object.hasOwn(ACTIVITY, activity)) errors.activity = 'Seleziona un livello di attività valido.';
+  if (!GOALS.includes(goal)) errors.goal = 'Scegli un obiettivo.';
+  if (!Object.hasOwn(ACTIVITY, activity)) errors.activity = 'Scegli un livello di attività.';
 
   let targetWeightKg = null;
   const rawTarget = String(raw.targetWeightKg ?? '').trim();
   if (rawTarget !== '') {
-    const target = Math.round(parseNumber(rawTarget) * 10) / 10;
+    const target = Math.round(parseNumber(rawTarget, LIMITS.weightKg.max) * 10) / 10;
     if (!inRange(target, LIMITS.weightKg)) errors.targetWeightKg = `Peso obiettivo tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`;
     else targetWeightKg = target;
   }
   if (targetWeightKg !== null && Number.isFinite(weightKg)) {
-    const shown = String(weightKg).replace('.', ',');
-    if (goal === 'lose' && targetWeightKg >= weightKg) errors.targetWeightKg = `Per perdere peso l'obiettivo deve stare sotto i ${shown} kg attuali.`;
-    if (goal === 'gain' && targetWeightKg <= weightKg) errors.targetWeightKg = `Per aumentare di peso l'obiettivo deve stare sopra i ${shown} kg attuali.`;
+    const shown = formatInput(weightKg);
+    if (goal === 'lose' && targetWeightKg >= weightKg) errors.targetWeightKg = `Per perdere peso scegli un obiettivo sotto i ${shown} kg attuali.`;
+    if (goal === 'gain' && targetWeightKg <= weightKg) errors.targetWeightKg = `Per aumentare di peso scegli un obiettivo sopra i ${shown} kg attuali.`;
   }
 
   let weeklyRateKg = DEFAULT_RATE[goal] ?? DEFAULT_RATE.lose;
@@ -83,7 +81,7 @@ export function validateGoalSettings(raw, { weightKg = null } = {}) {
   if (rawRate !== '') {
     const rate = parseNumber(rawRate);
     if (RATES.includes(rate)) weeklyRateKg = rate;
-    else errors.weeklyRateKg = 'Scegli un ritmo valido.';
+    else errors.weeklyRateKg = 'Scegli un ritmo.';
   }
 
   const ok = Object.keys(errors).length === 0;
@@ -104,7 +102,7 @@ export function validateNutrientGoals(raw) {
     if (raw[`${key}On`] !== 'on') { value[key] = 'off'; continue; }
     const text = String(raw[key] ?? '').trim();
     if (text === '') { value[key] = 'auto'; continue; }
-    const grams = Math.round(parseNumber(text) * 10) / 10;
+    const grams = Math.round(parseNumber(text, limits.max) * 10) / 10;
     if (inRange(grams, limits)) value[key] = grams;
     else errors[key] = `Tra ${limits.min} e ${limits.max} g, oppure vuoto per il valore consigliato.`;
   }
@@ -114,7 +112,7 @@ export function validateNutrientGoals(raw) {
 
 /** Peso del diario: stessi limiti del profilo, arrotondato a 1 decimale. */
 export function validateWeightInput(raw) {
-  const kg = Math.round(parseNumber(raw.weightKg) * 10) / 10; // se non è un numero resta NaN
+  const kg = Math.round(parseNumber(raw.weightKg, LIMITS.weightKg.max) * 10) / 10; // se non è un numero resta NaN
   if (!inRange(kg, LIMITS.weightKg)) {
     return { ok: false, errors: { weightKg: `Peso tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.` }, value: null };
   }
@@ -128,7 +126,7 @@ export function validateSupplementName(raw, existingNames = []) {
   let error = null;
   if (name.length < min) error = "Scrivi il nome dell'integratore.";
   else if (name.length > max) error = `Massimo ${max} caratteri.`;
-  else if (existingNames.length >= MAX_SUPPLEMENTS) error = `Massimo ${MAX_SUPPLEMENTS} integratori.`;
+  else if (existingNames.length >= MAX_SUPPLEMENTS) error = `Hai già ${MAX_SUPPLEMENTS} integratori, il massimo: toglierne uno fa posto.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un integratore con questo nome.';
   return { ok: !error, errors: error ? { name: error } : {}, value: error ? null : { name } };
 }
@@ -148,7 +146,7 @@ function checkFoodName(rawName, existingNames, customCount, emptyMessage) {
   let error = null;
   if (!name) error = emptyMessage;
   else if (name.length > nameMax) error = `Massimo ${nameMax} caratteri.`;
-  else if (customCount >= MAX_CUSTOM_FOODS) error = `Massimo ${MAX_CUSTOM_FOODS} alimenti personali.`;
+  else if (customCount >= MAX_CUSTOM_FOODS) error = `Hai già ${MAX_CUSTOM_FOODS} alimenti tuoi, il massimo: eliminarne uno fa posto.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un alimento con questo nome.';
   return { name, error };
 }
@@ -164,18 +162,22 @@ export function validateCustomFood(raw, existingNames = [], customCount = 0, tak
   const { name, error: nameError } = checkFoodName(raw.name, existingNames, customCount, "Scrivi il nome dell'alimento.");
   if (nameError) errors.name = nameError;
 
-  const kcal = Math.round(parseNumber(raw.kcal));
-  const [protein, carbs, fat] = ['protein', 'carbs', 'fat'].map(k => Math.round(parseNumber(raw[k]) * 10) / 10);
-  if (!inRange(kcal, { min: 0, max: kcalMax })) errors.kcal = `Kcal tra 0 e ${kcalMax}.`;
-  if (!inRange(protein, { min: 0, max: macroMax })) errors.protein = `Tra 0 e ${macroMax} g.`;
-  if (!inRange(carbs, { min: 0, max: macroMax })) errors.carbs = `Tra 0 e ${macroMax} g.`;
-  if (!inRange(fat, { min: 0, max: macroMax })) errors.fat = `Tra 0 e ${macroMax} g.`;
+  // Kcal e macro servono tutti: uno lasciato vuoto non si salva come zero di nascosto. «0» scritto è un dato.
+  const isBlank = key => String(raw[key] ?? '').trim() === '';
+  const kcal = parseKcal(raw.kcal);
+  const [protein, carbs, fat] = MACRO_KEYS.map(key => Math.round(parseNumber(raw[key], macroMax) * 10) / 10);
+  if (isBlank('kcal')) errors.kcal = 'Scrivi le kcal che leggi sull\'etichetta.';
+  else if (!inRange(kcal, { min: 0, max: kcalMax })) errors.kcal = `Kcal tra 0 e ${kcalMax}.`;
+  for (const [key, grams] of Object.entries({ protein, carbs, fat })) {
+    if (isBlank(key)) errors[key] = 'Scrivi i grammi dell\'etichetta: 0 se non ce ne sono.';
+    else if (!inRange(grams, { min: 0, max: macroMax })) errors[key] = `Tra 0 e ${macroMax} g.`;
+  }
 
   const extended = {};
   for (const { key, decimals } of EXTENDED_NUTRIENTS) {
     const typed = raw[key];
     if (typed === undefined || typed === null || String(typed).trim() === '') continue;     // vuoto = sconosciuto
-    const amount = roundTo(parseNumber(typed), decimals);
+    const amount = roundTo(parseNumber(typed, macroMax), decimals);
     if (inRange(amount, { min: 0, max: macroMax })) extended[key] = amount;
     else errors[key] = `Tra 0 e ${macroMax} g.`;
   }
@@ -209,11 +211,11 @@ function readPortion(raw, ml = false) {
   const typed = String(raw.portionGrams ?? '').trim();
   if (label === '' && typed === '') return {};
   const errors = {};
-  const grams = roundTo(parseNumber(typed), 1);
+  const grams = roundTo(parseNumber(typed, LIMITS.grams.max), 1);
   if (label === '') errors.portionLabel = ml ? 'Dai un nome alla porzione (es. «1 shaker»), o svuota i ml.' : 'Dai un nome alla porzione (es. «1 barretta»), o svuota i grammi.';
   else if (label.length > LIMITS.customFood.portionLabelMax) errors.portionLabel = `Massimo ${LIMITS.customFood.portionLabelMax} caratteri.`;
   if (typed === '') errors.portionGrams = ml ? 'Scrivi quanti ml è la porzione.' : 'Scrivi quanti grammi pesa la porzione.';
-  else if (!inRange(grams, LIMITS.grams)) errors.portionGrams = `La porzione va da ${LIMITS.grams.min} a ${LIMITS.grams.max} ${ml ? 'ml' : 'grammi'}.`;
+  else if (!inRange(grams, LIMITS.grams)) errors.portionGrams = `La porzione va da ${LIMITS.grams.min} a ${formatInt(LIMITS.grams.max)} ${ml ? 'ml' : 'grammi'}.`;
   return Object.keys(errors).length > 0 ? { errors } : { value: { label, grams } };
 }
 
@@ -239,14 +241,13 @@ function isPossibleRecipe(per100g) {
     && EXTENDED_KEYS.every(key => per100g[key] === undefined || isPer100Amount(per100g[key]));
 }
 
-/** Il peso della ricetta dopo la cottura come lo scrive il modulo: { value } in grammi con un decimale, o { error } a parole. Vuoto non è 0 (parseNumber('') darebbe 0), e senza
- *  non si può calcolare nulla. Lo usano validateRecipe e l'anteprima in diretta del foglio, così le regole sono una sola. */
+/** Il peso della ricetta dopo la cottura come lo scrive il modulo: { value } in grammi con un decimale, o { error } a parole: senza non si può calcolare nulla. Lo usano validateRecipe e l'anteprima in diretta del foglio, così le regole sono una sola. */
 export function readCookedWeight(raw) {
   const limits = LIMITS.recipe.cookedWeightG;
   const typed = String(raw ?? '').trim();
-  const value = roundTo(parseNumber(typed), 1);
-  if (typed === '' || !Number.isFinite(value)) return { error: 'Scrivi il peso totale dopo la cottura, in grammi.' };
-  if (!inRange(value, limits)) return { error: `Il peso dopo la cottura va da ${limits.min} a ${limits.max} g.` };
+  const value = roundTo(parseNumber(typed, limits.max), 1);
+  if (!Number.isFinite(value)) return { error: 'Scrivi il peso totale dopo la cottura, in grammi.' };
+  if (!inRange(value, limits)) return { error: `Il peso dopo la cottura va da ${limits.min} a ${formatInt(limits.max)} g.` };
   return { value };
 }
 
@@ -255,7 +256,7 @@ export function readServings(raw) {
   const limits = LIMITS.recipe.servings;
   const typed = String(raw ?? '').trim();
   if (typed === '') return { value: undefined };
-  const count = parseNumber(typed);
+  const count = parseNumber(typed, limits.max);
   return Number.isInteger(count) && inRange(count, limits) ? { value: count } : { error: `Le porzioni sono un numero intero da ${limits.min} a ${limits.max}.` };
 }
 
@@ -276,7 +277,7 @@ export function validateRecipe(raw, existingNames = [], customCount = 0) {
   const ingredients = list.length > 0 && list.length <= maxIngredients ? list.map(item => cleanEntry(item, false)) : [];   // cleanEntry: copia pulita, o null se i valori non sono validi
   if (list.length === 0) errors.ingredients = 'Aggiungi almeno un ingrediente.';
   else if (list.length > maxIngredients) errors.ingredients = `Massimo ${maxIngredients} ingredienti.`;
-  else if (ingredients.includes(null)) errors.ingredients = 'Un ingrediente ha valori non validi.';
+  else if (ingredients.includes(null)) errors.ingredients = 'I valori di un ingrediente non tornano: toglilo e aggiungilo di nuovo.';
 
   const weight = readCookedWeight(raw.cookedWeightG);
   const cookedWeightG = weight.value;
@@ -288,14 +289,14 @@ export function validateRecipe(raw, existingNames = [], customCount = 0) {
   if (!errors.ingredients && !errors.cookedWeightG) {
     computed = computeRecipe(ingredients, cookedWeightG);
     if (!computed || !isPossibleRecipe(computed.per100g)) {
-      errors.cookedWeightG = 'Il peso dopo la cottura è troppo basso per questi ingredienti: 100 g di ricetta avrebbero più di 100 g di nutrienti.';
+      errors.cookedWeightG = 'Ricontrolla il peso dopo la cottura: così 100 g di ricetta avrebbero più di 100 g di nutrienti.';
     }
   }
   const portions = recipePortions(cookedWeightG, servings);
   if (servings !== undefined && portions.length === 0 && !errors.servings && !errors.cookedWeightG) {
     errors.servings = cookedWeightG / servings > LIMITS.grams.max
-      ? `Una porzione non può superare i ${LIMITS.grams.max} g: scrivi più porzioni.`      // una porzione sola di una pentola grande: non entrerebbe in una voce del diario
-      : 'Troppe porzioni per il peso del piatto.';
+      ? `Una porzione non può superare i ${formatInt(LIMITS.grams.max)} g: scrivi più porzioni.`      // una porzione sola di una pentola grande: non entrerebbe in una voce del diario
+      : `Ogni porzione peserebbe meno di ${LIMITS.grams.min} g: scrivi meno porzioni.`;
   }
 
   const ok = Object.keys(errors).length === 0;
@@ -322,14 +323,14 @@ export function validateQuickAdd(raw) {
   const name = String(raw.name ?? '').trim().replace(/\s+/g, ' ') || QUICK_ADD.defaultName;
   if (name.length > QUICK_ADD.nameMax) errors.name = `Massimo ${QUICK_ADD.nameMax} caratteri.`;
   const typedKcal = String(raw.kcal ?? '').trim();
-  const kcal = Math.round(parseNumber(typedKcal));
+  const kcal = parseKcal(typedKcal);
   if (typedKcal === '') errors.kcal = 'Scrivi le kcal.';
   else if (!inRange(kcal, { min: 1, max: QUICK_ADD.kcalMax })) errors.kcal = `Le kcal vanno da 1 a ${formatInt(QUICK_ADD.kcalMax)}.`;
   const macros = {}, missing = [];                       // un macro lasciato vuoto non è «0 g»: si segna che non lo sappiamo
   for (const key of MACRO_KEYS) {
     const typed = String(raw[key] ?? '').trim();
     if (typed === '') missing.push(key);
-    const value = typed === '' ? 0 : roundTo(parseNumber(typed), 1);
+    const value = typed === '' ? 0 : roundTo(parseNumber(typed, QUICK_ADD.macroMax), 1);
     if (!inRange(value, { min: 0, max: QUICK_ADD.macroMax })) errors[key] = `Da 0 a ${QUICK_ADD.macroMax} g.`;
     macros[key] = value;
   }
@@ -346,7 +347,7 @@ export function validateFavoriteName(raw, existingNames = [], itemCount = 0) {
   else if (itemCount > MAX_FAVORITE_ITEMS) error = `Massimo ${MAX_FAVORITE_ITEMS} alimenti in un preferito.`;
   else if (name.length < min) error = 'Dai un nome al pasto preferito.';
   else if (name.length > max) error = `Massimo ${max} caratteri.`;
-  else if (existingNames.length >= MAX_FAVORITES) error = `Massimo ${MAX_FAVORITES} pasti preferiti.`;
+  else if (existingNames.length >= MAX_FAVORITES) error = `Hai già ${MAX_FAVORITES} preferiti, il massimo: eliminarne uno fa posto.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un preferito con questo nome.';
   return { ok: !error, errors: error ? { name: error } : {}, value: error ? null : { name } };
 }
@@ -364,12 +365,12 @@ export function validateFavorite(raw, existingNames = []) {
   const itemErrors = [];
   const items = rows.map(({ item, grams: typed }, index) => {
     if (isQuickEntry(item)) { const { id, ...snapshot } = item; return snapshot; }   // un'aggiunta rapida non ha grammi da cambiare: resta com'è
-    const grams = roundTo(parseNumber(typed), 1);
-    if (String(typed ?? '').trim() === '' || !inRange(grams, LIMITS.grams)) { itemErrors.push(index); return null; }
+    const grams = roundTo(parseNumber(typed, LIMITS.grams.max), 1);
+    if (!inRange(grams, LIMITS.grams)) { itemErrors.push(index); return null; }
     const { id, ...snapshot } = grams === item.grams ? item : scaleEntry(item, grams);
     return snapshot;
   });
-  if (itemErrors.length > 0) errors.items = `I grammi vanno da ${LIMITS.grams.min} a ${LIMITS.grams.max}.`;
+  if (itemErrors.length > 0) errors.items = `I grammi vanno da ${LIMITS.grams.min} a ${formatInt(LIMITS.grams.max)}.`;
   const ok = Object.keys(errors).length === 0;
   return { ok, errors, itemErrors, value: ok ? { name: named.value.name, items } : null };
 }

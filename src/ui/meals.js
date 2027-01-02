@@ -5,7 +5,7 @@ import { todayKey, mealTotals, mealMacroTotals, mealExtendedTotals, isQuickEntry
 import { repeatPreviousDay, removeFood, getViewedDay } from '../store.js';
 import { showUndo } from './toast.js';
 import { PLANNED_BADGE, plannedMealMarkup } from './plans.js';
-import { formatInt, dayBeforeWords, formatFoodCount, formatAmount, formatNutrientGrams } from './format.js';
+import { formatCoverage, formatInt, dayBeforeWords, formatFoodCount, formatFoodsDone, formatAmount, formatNutrientGrams, keepUnits } from './format.js';
 import { toneIcon } from './icons.js';
 
 const MACROS = [{ key: 'protein', label: 'Proteine' }, { key: 'carbs', label: 'Carboidrati' }, { key: 'fat', label: 'Grassi' }];
@@ -17,7 +17,7 @@ export function mealNutrientsMarkup(entries, macros, extended) {
   const cell = ({ label, key }, { value, knownCount, totalCount }, decimals) => {
     const amount = knownCount === 0 ? '<span class="text-xs font-medium text-muted">non specificati</span>' : `${formatNutrientGrams(value, decimals)} g`;
     const coverage = knownCount > 0 && knownCount < totalCount
-      ? `<span aria-hidden="true" class="block text-xs font-medium text-muted">${knownCount}/${totalCount} alimenti</span><span class="sr-only">, dato noto per ${knownCount} su ${totalCount} alimenti</span>` : '';
+      ? `<span aria-hidden="true" class="block text-xs font-medium text-muted">${knownCount}/${totalCount} alimenti</span><span class="sr-only">, dato noto per ${formatCoverage(knownCount, totalCount)}</span>` : '';
     return `<div data-nutrient="${key}" class="min-w-0"><dt class="text-xs font-medium text-muted">${label}</dt><dd class="font-semibold tabular-nums">${amount}${coverage}</dd></div>`;
   };
   const known = EXTENDED_NUTRIENTS.filter(({ key }) => extended[key].knownCount > 0);
@@ -28,7 +28,7 @@ export function mealNutrientsMarkup(entries, macros, extended) {
 
 /** `plan` = ciò che era pianificato per questo giorno e non è ancora confermato; `planning` = si guarda domani: tutto quello che c'è è pianificato. */
 export function renderMeals(container, day, yesterday = {}, { before = 'ieri', plan = {}, planning = false } = {}) {
-  const frame = planning ? 'border border-dashed border-deep/50' : 'hairline';
+  const frame = planning ? 'planned' : 'hairline';
   container.innerHTML = MEALS.map(meal => {
     const entries = day[meal.id] ?? [];
     const previous = yesterday[meal.id] ?? [];
@@ -44,14 +44,14 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
           <span class="mt-0.5 line-clamp-2 text-xs text-muted" data-summary-for="${meal.id}"></span>
           ${entries.length > 0 ? '' : '<span class="mt-0.5 block text-xs font-semibold tabular-nums">0 <span class="font-medium text-muted">kcal</span></span>'}</span>
         <span aria-hidden="true" class="pill-add">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Aggiungi</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg><span class="pill-word">Aggiungi</span></span>
       </button>
       ${entries.length > 0 ? nutrientsToggle(meal, day, entries) : ''}
       </div>
       ${plannedMealMarkup(meal.id, waiting)}
-      ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip self-start ml-2 tabular-nums"
-          aria-label="Copia ${meal.label.toLowerCase()}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
-          <span aria-hidden="true">↻</span> Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
+      ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip hairline ml-2 self-start !bg-surface tabular-nums"
+          aria-label="Copia ${meal.named}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
+          <span aria-hidden="true">↻</span> ${keepUnits(`Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal`)}</button>` : ''}
     </li>`;
   }).join('');
 
@@ -59,7 +59,7 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
   MEALS.forEach(meal => {
     const entries = day[meal.id] ?? [];
     container.querySelector(`[data-summary-for="${meal.id}"]`).textContent = entries.length > 0
-      ? entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${formatInt(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', ')   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
+      ? keepUnits(entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${formatInt(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', '))   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
       : meal.empty;                                            // es. "Aggiungi il pranzo": invita invece di dire "vuoto"
   });
 }
@@ -94,7 +94,7 @@ export function mountMeals(container, onSelect) {
       const from = dayBeforeWords(date, todayKey()).of;
       const copies = repeatPreviousDay(mealId, date);      // snapshot copiati con id nuovi: i totali si ricalcolano da soli
       const label = MEALS.find(meal => meal.id === mealId).label;
-      showUndo(document.getElementById('app-toast'), `${label}: copiati ${formatFoodCount(copies.length)} ${from}`,
+      showUndo(document.getElementById('app-toast'), `${label}: ${formatFoodsDone('copiat', copies.length)} ${from}`,
         () => copies.forEach(copy => removeFood(mealId, copy.id, date)));
       return;
     }

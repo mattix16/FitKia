@@ -1,7 +1,7 @@
 // Pagina Ricette (library.js + ui/recipesPage.js): voci, filtri, ricerca e schede.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { libraryItems, libraryCounts, filterLibrary, foldText, knownExtendedCount } from '../src/library.js';
+import { libraryItems, libraryCounts, filterLibrary, foldText } from '../src/library.js';
 import { libraryCardMarkup, libraryListMarkup, filtersMarkup } from '../src/ui/recipesPage.js';
 
 const ing = (name, grams, kcal, extra = {}) => ({ foodId: null, name, grams, kcal, protein: 1, carbs: 1, fat: 1, ...extra });
@@ -28,7 +28,6 @@ test('voci: ricette per porzione (o per 100 g), pasti salvati per il pasto inter
   assert.equal(meal.values.kcal, 293);
   assert.equal(meal.values.fiberG, 4);                // lo conoscono tutti e tre
   assert.equal('sugarsG' in meal.values, false);      // l'avena non lo dice: niente somma parziale
-  assert.equal(knownExtendedCount(meal.values), 1);
 });
 
 test('conteggi, filtri e ricerca senza accenti, anche negli ingredienti', () => {
@@ -50,15 +49,21 @@ test('scheda: nome escapato, azioni giuste per tipo, valori e «—» per i dati
   assert.match(html, /data-library-edit="recipe" data-id="r1"/);
   assert.match(html, /data-library-add="food" data-id="r1"/);
   assert.match(html, /3 ingredienti · 4 porzioni/);
-  assert.match(html, /per 1 porzione \(250 g\)/);
-  assert.match(html, /Zuccheri<\/dt><dd class="tabular-nums font-semibold">5 g/);
-  assert.match(html, /Fibre<\/dt><dd class="tabular-nums text-faint">—/);
+  assert.match(html, /per 1 porzione \(250\u00a0g\)/);                                        // il numero resta con la sua unità anche se la riga va a capo
+  assert.match(html, /Zuccheri<\/dt><dd class="[^"]*font-semibold">5 g/);
+  assert.match(html, /Fibre<\/dt><dd class="[^"]*text-faint">—/);
   assert.match(libraryCardMarkup(meal), /data-library-edit="edit-favorite" data-id="f1"/);
   assert.match(libraryCardMarkup(meal), /data-library-add="favorite"/);
   assert.match(libraryCardMarkup(meal), /per il pasto intero/);
   assert.match(libraryCardMarkup(milkItem), /data-library-edit="custom"/);
-  assert.match(libraryCardMarkup(milkItem), /per 100 ml/);
+  assert.match(libraryCardMarkup(milkItem), /per 100\u00a0ml/);
   assert.match(libraryCardMarkup(ragu), /non indicati/);
+});
+
+test('scheda: il sale ha due decimali come ovunque (0,45 g non diventa 0,5 g)', () => {
+  const [item] = libraryItems({ customFoods: [{ ...own, per100g: { ...own.per100g, saltG: 0.45, sugarsG: 12.34 } }], favorites: [] });
+  assert.match(libraryCardMarkup(item), /Sale<\/dt><dd class="[^"]*">0,45 g/);
+  assert.match(libraryCardMarkup(item), /Zuccheri<\/dt><dd class="[^"]*">12,3 g/);
 });
 
 test('elenco: con «Tutto» tre gruppi con titolo; vuoto o senza risultati, una spiegazione', () => {

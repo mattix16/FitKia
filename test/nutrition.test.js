@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateBmr, calculateTargets, ringDashArray, nutrientsFor, toPercent, dailyEnergyDelta, weeklyRateFor, effectiveWeeklyRateKg,
-  weightTrendKgPerWeek, estimateGoalDate, projectGoal, summarizeDays, isPortion } from '../src/nutrition.js';
+  weightTrendKgPerWeek, estimateGoalDate, projectGoal, isPortion } from '../src/nutrition.js';
 import { RING_CIRCUMFERENCE, BACKUP } from '../src/config.js';
 
 const man = { weightKg: 80, heightCm: 180, age: 30, sex: 'male' };
@@ -130,28 +130,6 @@ test('projectGoal: usa il trend osservato se è nel verso giusto, altrimenti il 
 test('projectGoal: nessun peso obiettivo o obiettivo mantenimento -> null', () => {
   assert.equal(projectGoal({ ...moderate, weightKg: 80, targetWeightKg: null }, [], TODAY), null);
   assert.equal(projectGoal({ ...moderate, goal: 'maintain', weightKg: 80, targetWeightKg: 78 }, [], TODAY), null);
-});
-
-// ---------- B1: riepilogo degli ultimi giorni ----------
-test('summarizeDays: medie sui giorni completi (oggi e i giorni vuoti esclusi) e giorni in target', () => {
-  const days = [
-    { date: '2026-11-19', kcal: 500, protein: 20 },      // oggi: incompleto
-    { date: '2026-11-18', kcal: 2000, protein: 100 },    // in target
-    { date: '2026-11-17', kcal: 2500, protein: 140 },    // oltre il 105%
-    { date: '2026-11-16', kcal: 0, protein: 0 },         // non registrato
-    { date: '2026-11-15', kcal: 1000, protein: 60 },     // sotto l'85%
-  ];
-  assert.deepEqual(summarizeDays(days, 2000, TODAY), { completeDays: 3, avgKcal: 1833, avgProtein: 100, daysInTarget: 1 });
-});
-
-test('summarizeDays: la banda è 85%-105% dell\'obiettivo; nessun giorno completo -> medie null', () => {
-  const day = kcal => [{ date: '2026-11-18', kcal, protein: 50 }];
-  assert.equal(summarizeDays(day(1699), 2000, TODAY).daysInTarget, 0);
-  assert.equal(summarizeDays(day(1700), 2000, TODAY).daysInTarget, 1);
-  assert.equal(summarizeDays(day(2099), 2000, TODAY).daysInTarget, 1);
-  assert.equal(summarizeDays(day(2101), 2000, TODAY).daysInTarget, 0);
-  assert.deepEqual(summarizeDays([{ date: TODAY, kcal: 900, protein: 30 }], 2000, TODAY), { completeDays: 0, avgKcal: null, avgProtein: null, daysInTarget: 0 });
-  assert.deepEqual(summarizeDays([], 2000, TODAY), { completeDays: 0, avgKcal: null, avgProtein: null, daysInTarget: 0 });
 });
 
 // ---------- porzioni (Fase 3): una porzione valida, una sola regola per il file letto dal disco e per il backup ----------

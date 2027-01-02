@@ -1,7 +1,7 @@
 // src/data/searchText.js: le parole cercate (pure). Qui le frasi naturali (Beta Testing Report, S5): «una mela», «100g di pasta», «pasta 80 g», «2 uova».
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseQuery, queryTokens, FILLER_WORDS } from '../src/data/searchText.js';
+import { parseQuery, queryWords, FILLER_WORDS } from '../src/data/searchText.js';
 import { createFoodIndex } from '../src/data/foodIndex.js';
 import { FOODS, matchFoods } from '../src/data/foods.js';
 
@@ -58,11 +58,11 @@ test('parseQuery: una quantità fuori dai limiti (grammi da 1 a 2000) si toglie 
   assert.deepEqual(parseQuery('2000 g pasta'), { text: 'pasta', grams: 2000, count: null });
 });
 
-test('queryTokens: gli articoli sono parole di servizio, ma una ricerca fatta solo di quelle si tiene intera', () => {
-  assert.deepEqual(queryTokens('una mela'), ['mel']);
-  assert.deepEqual(queryTokens('la molisana'), ['molisan']);
-  assert.deepEqual(queryTokens('di'), ['di']);
-  assert.deepEqual(queryTokens('il'), ['il']);
+test('queryWords: gli articoli sono parole di servizio, ma una ricerca fatta solo di quelle si tiene intera', () => {
+  assert.deepEqual(queryWords('una mela'), ['mela']);
+  assert.deepEqual(queryWords('la molisana'), ['molisana']);
+  assert.deepEqual(queryWords('di'), ['di']);
+  assert.deepEqual(queryWords('il'), ['il']);
   for (const article of ['un', 'uno', 'una', 'il', 'lo', 'la', 'l', 'i', 'gli', 'le']) assert.ok(FILLER_WORDS.has(article), article);
 });
 

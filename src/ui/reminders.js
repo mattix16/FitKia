@@ -18,7 +18,7 @@ const everyLabel = hours => (hours === 1 ? 'Ogni ora' : `Ogni ${hours} ore`);
 const mealRow = ({ id, label }) => `
   <div class="flex min-h-11 items-center gap-3 rounded-2xl bg-tint px-4 py-2">
     <label class="flex flex-1 items-center gap-3">
-      <input name="meal-on" value="${id}" type="checkbox" class="h-5 w-5 accent-action">
+      <input name="meal-on" value="${id}" type="checkbox" class="switch">
       <span class="text-sm font-medium">${label}</span>
     </label>
     <input name="meal-time" data-meal="${id}" type="time" step="900" aria-label="Orario promemoria ${label.toLowerCase()}" class="w-32 rounded-xl border-0 bg-surface px-3 py-2 text-base text-ink disabled:opacity-50">

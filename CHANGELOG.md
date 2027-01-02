@@ -1,25 +1,57 @@
 # Changelog
 
-Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json` e `versionName` in `android/app/build.gradle` (devono coincidere: un test lo controlla); la PWA si aggiorna quando cambia `VERSION` in `sw.js`.
+Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/). La versione dell'app è `"version"` di `package.json`; app, `versionName` Android, `VERSION` in `sw.js`, README e questo file la ripetono, e un test controlla che coincidano.
 
-## Non ancora pubblicato
+## 2.0.0 · 2 gennaio 2027
 
-Controllo approfondito di sicurezza e affidabilità: nessuna funzione nuova.
+Più calma da guardare, più attenta ai numeri, più difficile perdere i dati. I diari e i backup della 1.0, della 1.1 e della 1.2 si aprono senza perdere niente.
+
+### Novità
+- **La fiamma cambia colore con i giorni di fila**: ambra dal primo giorno, albicocca a 3, corallo a 7, miele a 14, zaffiro a 30, lavanda a 60, giada a 100. Finché non registri il primo pasto resta del suo colore, in trasparenza; un giorno salvato dal Recupero è di ghiaccio. Toccandola si vedono il prossimo colore, le tappe e un calendario con i colori che la fiamma ha avuto. Il badge si può nascondere in Impostazioni.
+- **Ripristino con anteprima**: prima di toccare i tuoi dati l'app mostra che cosa c'è nel file, accanto a quello che hai già. Poi scegli **Unisci** (aggiunge solo quello che manca) o **Sostituisci**. «Annulla» vale per tutti e due. Su un telefono nuovo si ripristina dalla prima schermata.
+- **PDF per il nutrizionista riscritto**: in cima le kcal medie, i giorni nel target, il peso e le proteine; poi medie con la copertura dei dati, misure, attività e una riga per settimana. I giorni vengono dopo.
+- **«Segnala errore su questo alimento»**: prepara un testo con nome, marca, codice e valori, da copiare e incollare dove vuoi. L'app non invia nulla.
+- **«Già usati» in cima alla ricerca**, con la porzione dell'ultima volta. Quando il nome non lo chiarisce, la riga dice se il peso è a crudo o da cotto.
+- **Versione nuova quando vuoi tu**: in Home compare «Aggiorna ora»; altrimenti arriva da sola quando riapri l'app.
+- **«Cambia» in Attività** apre un foglio rapido che mostra l'effetto in numeri («1.910 + 270 = 2.180 kcal») senza uscire dalla Home.
 
 ### Aspetto
-- **Fondo della Home**: attività, umore e note stanno in una scheda sola, «Il resto della giornata», con le stesse misure dei pasti.
+- **Palette nuova, chiara e scura**: uno sfondo neutro appena caldo di giorno, grafite a strati di notte. Niente bianco puro su nero, niente aloni: anche il «+» al centro ha perso il suo.
+- **Tre stati senza allarmi**: blu mentre sali, verde salvia nel target, terracotta oltre, sempre con un segno accanto. Il rosso resta solo a errori ed eliminazioni.
+- **Testi più gentili**: «5 in più» invece di «5 di troppo», e ogni errore dice come andare avanti.
+- **Home più ordinata in fondo**: attività, umore e note stanno in «Il resto della giornata». In Attività si tocca tutta la riga; «Com'è andata oggi?» tiene insieme umore, nota e riepilogo.
+- **Testo grande**: fino alla misura più grande, da 360 px in su e con qualsiasi carattere di sistema, niente esce dallo schermo e nessun numero si stacca dalla sua unità.
+- **Movimenti brevi e senza rimbalzi** (tra 150 e 220 ms; l'accensione della fiamma, una volta al giorno, dura meno di un secondo). Chi chiede al telefono di ridurli non ne vede nessuno.
+
+### Modifiche
+- **Primo avvio più corto**: prima la promessa (gratis, senza account, senza pubblicità, offline), poi le domande.
+- **Promemoria del backup** dopo 30 giorni, o il giorno di un traguardo della serie. «Più tardi» lo rimanda di una settimana.
+- **Impostazioni › Backup** dice anche se il browser protegge i dati dalla pulizia automatica.
+- **Scanner**: se la fotocamera non va, il cursore è già nella ricerca per scrivere il codice a mano.
+- **Ricerca più veloce**: su un telefono lento le lettere non aspettano più l'elenco.
 
 ### Correzioni
-- **Salvataggi falliti**: se il diario non entra nella memoria del browser l'avviso resta acceso finché non è davvero salvato, e ogni salvataggio successivo ci riprova. Prima bastava segnare un bicchiere d'acqua per spegnerlo.
-- **Due finestre aperte** (la scheda e l'app installata): ognuna vede subito ciò che scrive l'altra, invece di sovrascriverlo.
-- **Backup sempre ripristinabili**: il file pesa circa il 40% in meno, il limite passa da 8 a 16 MB e un nome del profilo troppo lungo si accorcia invece di bloccare il ripristino. Il nome ha un massimo di 60 caratteri.
-- **«Annulla» dopo un ripristino** fatto appena aperta l'app: rimette anche le foto delle etichette.
-- **Date inesistenti** (31 febbraio) in un backup si rifiutano.
-- **Aggiornamenti dell'app installata**: i file nuovi arrivano sempre dalla rete, mai un misto di vecchi e nuovi.
+- **Fabbisogno adattivo**: un giorno lasciato a metà (sotto il 60% del metabolismo basale) non abbassa più la stima. Impostazioni dice quanti giorni ha escluso.
+- **Riepilogo del giorno**: nessun complimento su fibre, sale, saturi e zuccheri se qualche alimento non riporta il valore; sotto si legge «4 su 5 alimenti».
+- **Medie dei macro**: una voce «Solo calorie» senza macro non conta più come zero.
+- **Virgole e punti**: «72,5» e «1.200» si leggono giusti in ogni campo, anche con il browser in inglese. Le migliaia hanno sempre il punto, anche nei grammi.
+- **Salvataggi falliti**: l'avviso resta acceso finché il diario non è davvero salvato, e ogni salvataggio successivo ci riprova.
+- **Due finestre aperte**: ognuna vede subito ciò che scrive l'altra, invece di sovrascriverlo.
+- **Backup sempre ripristinabili**: il file pesa circa il 40% in meno, il limite passa da 8 a 16 MB, un nome troppo lungo si accorcia invece di bloccare tutto, le date inesistenti (31 febbraio) si rifiutano.
+- **«Annulla» dopo un ripristino** fatto appena aperta l'app rimette anche le foto delle etichette.
+- **Mai una pagina bianca**: se un file non arriva compare un aiuto con «Ricarica», e l'app installata non mescola più file vecchi e nuovi.
+- **CSV**: un giorno senza alimenti ha celle vuote, non «0 kcal».
 
-### Sicurezza
-- **Content-Security-Policy** nella pagina e nell'informativa: solo codice di Fitkia, nessuna connessione verso altri siti.
-- **Strumenti di sviluppo** aggiornati (`cross-spawn`, `tar`, `minimatch`, Capacitor CLI 8.7.1). Non fanno parte dell'app.
+### Sicurezza e privacy
+- **Content-Security-Policy** nella pagina e nell'informativa: solo codice di Fitkia, nessuna connessione verso altri siti. Le prove nel browser controllano che non ne parta nessuna.
+- **CSV protetto dalle formule** anche con uno spazio o un carattere insolito davanti.
+- **Informativa aggiornata**: spiega le segnalazioni e i collegamenti esterni, e segue il tema e il testo scelti nell'app.
+
+### Sotto il cofano
+- `test/upgrade1x.test.js` apre dati scritti dal codice vero delle versioni 1.0, 1.1 e 1.2. I contrasti dei colori, le durate dei movimenti e il tono dei testi hanno i loro test.
+- Un solo posto per scrivere e leggere i numeri (`numbers.js`), per le fasce della serie (`STREAK_TIERS`) e per i colori (`input.css`).
+- Lo schema dei dati resta 5. `versionCode` 4; il service worker porta la versione dell'app.
+- Strumenti di sviluppo aggiornati (`cross-spawn`, `tar`, `minimatch`, Capacitor CLI 8.7.1). Non fanno parte dell'app.
 
 ## 1.2.0 · 22 dicembre 2026
 

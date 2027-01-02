@@ -99,6 +99,15 @@ export async function storageEstimate(manager = globalThis.navigator?.storage) {
   }
 }
 
+/** I dati sono già protetti dalla pulizia automatica del browser? Si guarda e basta, senza chiedere permessi; null = il browser non lo dice. */
+export async function isPersisted(manager = globalThis.navigator?.storage) {
+  try {
+    return manager?.persisted ? Boolean(await manager.persisted()) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Chiede al browser di NON cancellare i dati di Fitkia quando serve spazio. Chrome decide da solo, senza chiedere (e senza
  *  engagement può rifiutare: si riprova a ogni avvio); Firefox può mostrare un permesso; Safari lo supporta da 15.2.
  *  Mai un errore verso l'utente: restituisce true solo se la persistenza è attiva. `manager` si può passare nei test. */

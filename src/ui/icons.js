@@ -21,6 +21,7 @@ const PATHS = {
   edit: '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/><path d="M14 6.5l3.5 3.5"/>',
   // Avvisi (ui/notices.js)
   backup: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  update: '<path d="M12 3.5l1.9 5.1a2 2 0 0 0 1.2 1.2l5.1 1.9-5.1 1.9a2 2 0 0 0-1.2 1.2L12 19.9l-1.9-5.1a2 2 0 0 0-1.2-1.2l-5.1-1.9 5.1-1.9a2 2 0 0 0 1.2-1.2z"/>',
   install: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
   // Pagina Ricette (ui/recipesPage.js) e barra in basso
   recipe: '<path d="M4 10h16v4.5a5.5 5.5 0 0 1-5.5 5.5h-5A5.5 5.5 0 0 1 4 14.5z"/><path d="M2.5 10h19"/><path d="M9 6.8c0-1 1-1.5 1-2.6M14 6.8c0-1 1-1.5 1-2.6"/>',
@@ -38,9 +39,9 @@ const PATHS = {
 
 /** Colore (token della palette) di ogni icona: come in Salute, ogni categoria ha la sua tinta pastello. */
 export const ICON_TONES = { breakfast: 'carbs', lunch: 'brand', dinner: 'protein', snack: 'fat', repeat: 'brand', log: 'brand',
-  weight: 'carbs', water: 'water', supplements: 'protein', exercise: 'fat', backup: 'water', install: 'brand',
+  weight: 'carbs', water: 'water', supplements: 'protein', exercise: 'fat', backup: 'water', install: 'brand', update: 'brand',
   recipe: 'carbs', favorite: 'fat', customFood: 'protein',
-  note: 'protein', mood1: 'danger', mood2: 'carbs', mood3: 'fat', mood4: 'water', mood5: 'brand' };   // umori: le stesse tinte di MOODS in config.js
+  note: 'protein', mood1: 'over-fill', mood2: 'carbs', mood3: 'fat', mood4: 'water', mood5: 'brand' };   // umori: le stesse tinte di MOODS in config.js
 
 /** Solo il glifo, senza quadratino (es. dentro i pulsanti dell'umore, che si tingono da soli). */
 export const icon = (name, size = 22) => svg(PATHS[name], size);

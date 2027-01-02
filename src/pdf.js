@@ -18,18 +18,22 @@ const WIN_ANSI_EXTRA = {
   '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e,
   '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f,
 };
-const LOOKALIKE = { '−': '-', '\u2009': ' ', '\u202f': ' ', '\u00a0': ' ', '\t': ' ' };   // meno matematico, spazi sottili e "non a capo"
+const LOOKALIKE = { '−': '-', '→': '->', '≥': '>=', '≤': '<=', '≈': '~', '\u2009': ' ', '\u202f': ' ', '\u00a0': ' ', '\t': ' ' };   // segni, spazi sottili e "non a capo"
+// Le emoji (anche fatte di più caratteri, e le bandiere) con lo spazio prima. ® © ™ sono «pittogrammi» per Unicode, ma Helvetica li ha: restano.
+const EMOJI = /\s*(?:(?![©®™])\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*|\p{Regional_Indicator}+)/gu;
 
 /** Testo -> stringa WinAnsi (un byte per carattere). Gli a capo diventano spazi (vanno gestiti prima, riga per riga); ciò che non esiste in WinAnsi
- *  perde gli accenti se li ha (ā -> a) o diventa "?". Le emoji (anche quelle fatte di più caratteri) diventano un solo "?". */
+ *  perde gli accenti se li ha (ā -> a) o diventa "?". Le emoji spariscono: un "?" in fondo a una nota sembrerebbe una domanda. */
 export function toWinAnsi(text) {
+  const source = String(text ?? '').normalize('NFC');
+  const plain = source.replace(EMOJI, '');
   let out = '';
-  for (const char of String(text ?? '').normalize('NFC').replace(/\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*/gu, '?').replace(/[\r\n]+/g, ' ')) {
+  for (const char of (plain === source ? source : plain.trim()).replace(/[\r\n]+/g, ' ')) {
     const mapped = LOOKALIKE[char] ?? char;
     const code = mapped.codePointAt(0);
     if ((code >= 32 && code <= 126) || (code >= 160 && code <= 255)) out += mapped;
     else if (WIN_ANSI_EXTRA[mapped]) out += String.fromCharCode(WIN_ANSI_EXTRA[mapped]);
-    else if (code === 0xfe0f || (code >= 0x300 && code <= 0x36f)) continue;          // selettore di variante, accenti staccati
+    else if (/\p{M}|\u200d/u.test(mapped)) continue;                  // accenti staccati, selettori di variante
     else {
       const base = mapped.normalize('NFD')[0];
       out += base.charCodeAt(0) >= 32 && base.charCodeAt(0) <= 126 ? base : '?';
@@ -116,6 +120,35 @@ export class PdfDocument {
       this.drawText(line, this.margin + x, this.y + size, { size, bold, color });
       this.y += size * lineHeight;
     }
+  }
+
+  /** Titolo di una sezione: se sotto non ci stanno altri `keep` punti va a pagina nuova, così non resta da solo in fondo. */
+  heading(text, { size = 12.5, keep = 60 } = {}) {
+    this.ensure(size * 1.35 + 4 + keep);
+    this.text(text, { size, bold: true });
+    this.gap(4);
+  }
+
+  /** Una fila di riquadri, ognuno con un numero grande: [{ label, value, note }]. Etichetta e nota vanno a capo da sole; la fila è alta quanto il più alto. */
+  tiles(items, { gap = 8, padding = 8 } = {}) {
+    const width = (this.contentWidth - gap * (items.length - 1)) / items.length, inner = width - 2 * padding;
+    const parts = items.map(({ label, value, note }) => [
+      ...wrapText(label, inner, 8).map(line => ({ line, size: 8, color: [90, 90, 100], leading: 11 })),
+      { line: fitText(toWinAnsi(value), inner, 16, true), size: 16, bold: true, color: INK, leading: 22 },
+      ...wrapText(note, inner, 8).map(line => ({ line, size: 8, color: [90, 90, 100], leading: 11 })),
+    ]);
+    const height = 2 * padding + Math.max(...parts.map(lines => lines.reduce((sum, { leading }) => sum + leading, 0)));
+    this.ensure(height);
+    parts.forEach((lines, i) => {
+      const left = this.margin + i * (width + gap);
+      this.ops.push(`0.95 0.95 0.965 rg ${num(left)} ${num(PAGE.height - this.y - height)} ${num(width)} ${num(height)} re f`);
+      let y = this.y + padding;
+      for (const { line, size, bold = false, color, leading } of lines) {
+        this.drawText(line, left + padding, y + (leading + size * 0.72) / 2, { size, bold, color });   // centrato nella sua riga (le maiuscole sono alte il 72% del corpo)
+        y += leading;
+      }
+    });
+    this.y += height;
   }
 
   /** Linea orizzontale sottile su tutta la larghezza. */

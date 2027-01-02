@@ -16,7 +16,7 @@ test('ingredientRowMarkup: nome, kcal dei grammi usati, campo grammi e pulsante 
   assert.match(html, /Pasta \(cruda\)/);
   assert.match(html, /<[^>]*data-ingredient-kcal="2"[^>]*>284 kcal</);
   const [input] = html.match(/<input\b[^>]*>/);
-  for (const attribute of ['type="number"', 'inputmode="decimal"', 'data-ingredient-grams="2"', 'value="80"']) assert.ok(input.includes(attribute), `${attribute} in ${input}`);
+  for (const attribute of ['type="text"', 'inputmode="decimal"', 'data-ingredient-grams="2"', 'value="80"']) assert.ok(input.includes(attribute), `${attribute} in ${input}`);
   assert.match(html, /<button[^>]*data-remove-ingredient="2"/);
   assert.match(html, /aria-label="Grammi di Pasta \(cruda\)"/);
   assert.match(html, /aria-label="Togli Pasta \(cruda\) dalla ricetta"/);
@@ -30,8 +30,8 @@ test('ingredientRowMarkup: il nome è un testo scelto da altri (dizionario, prod
   assert.match(html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt; &amp; &quot;co\.&quot;/);
 });
 
-test('ingredientRowMarkup: i grammi con la virgola finiscono nel campo come numero con il punto (un <input type="number"> non legge la virgola)', () => {
-  assert.match(ingredientRowMarkup(makeIngredient(PASTA, 37.5), 0), /value="37\.5"/);
+test('ingredientRowMarkup: i grammi con i decimali finiscono nel campo con la virgola, come si scrivono', () => {
+  assert.match(ingredientRowMarkup(makeIngredient(PASTA, 37.5), 0), /value="37,5"/);
 });
 
 // ---------- il riepilogo in diretta ----------
