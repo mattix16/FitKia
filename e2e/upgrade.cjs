@@ -412,6 +412,55 @@ const scenarios = {
     ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
   },
 
+  // Ripristino: l'anteprima dice cosa c'è nel file e cosa c'è qui, «Unisci» aggiunge solo quello che manca, «Sostituisci» cambia tutto, e «Annulla» rimette com'era.
+  async ripristino({ start, ok }) {
+    const file = backup => ({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+    const mine = { logs: { [dayKey(0)]: day({ breakfast: [entry(300, { id: 'mia' })] }) }, habits: { water: {}, weight: [{ date: dayKey(1), kg: 64 }], supplements: [], checks: {} } };
+    // Un backup della 1.0 (schema 1): niente misure, attività, piani, serie, preferiti; il profilo non ha obiettivo né attività.
+    const v1 = { app: 'fitkia', schema: 1, exportedAt: '2026-11-02T09:00:00.000Z', profile: { name: 'Ada <b>', age: 30, sex: 'female', weightKg: 66, heightCm: 168 },
+      logs: { [dayKey(40)]: day({ lunch: [entry(500, { id: 'vecchia' })] }), [dayKey(0)]: day({ breakfast: [entry(300, { id: 'mia' })], dinner: [entry(600, { id: 'sua' })] }) },
+      habits: { water: {}, weight: [{ date: dayKey(40), kg: 67 }], supplements: [], checks: {} },
+      customFoods: [{ id: 'c1', name: 'Ragù', per100g: { kcal: 150, protein: 8, carbs: 6, fat: 10 } }] };
+    const a = await start({ seed: mine, hash: '#settings/data' });
+    const choose = async backup => { await a.$('#import-file').setInputFiles(file(backup)); await a.page.waitForSelector('#import-dialog[open]'); };
+    await choose(v1);
+    ok('anteprima: nel file e qui ora', /Giorni di diario ?2 ?1/.test(await a.text('#import-preview')) && /Pesate ?1 ?1/.test(await a.text('#import-preview')) && /Alimenti tuoi ?1 ?0/.test(await a.text('#import-preview')), await a.text('#import-preview'));
+    ok('il periodo, chi e quando, senza HTML dal file', /Diario dal 31 ottobre al 10 dicembre 2026/.test(await a.text('#import-preview')) && /^Di Ada <b>, salvato il 2 novembre 2026/.test(await a.text('#import-date')), await a.text('#import-date'));
+    ok('parte da «Unisci», che non toglie niente, e dice che cosa aggiunge', (await a.text('#import-confirm')) === 'Unisci'
+      && (await a.text('#import-effect')) === 'Si aggiungono 1 giorno di diario, 1 alimento in giorni che avevi già, 1 pesata e 1 alimento tuo.', await a.text('#import-effect'));
+    ok('la finestra sta a 360 px', await a.noOverflow());
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
+    ok('«Sostituisci»: cambiano il pulsante e la spiegazione', (await a.text('#import-confirm')) === 'Sostituisci' && /vengono tolti/.test(await a.text('#import-effect')));
+    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80);
+    ok('Esc chiude e non tocca nulla', !(await a.isOpen('#import-dialog')) && Object.keys(await a.stored('logs')).length === 1);
+    await choose(v1);
+    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    const merged = await a.stored('logs');
+    ok('unito: il giorno vecchio, la cena che mancava, niente doppioni; il profilo resta il tuo', merged[dayKey(40)].lunch.length === 1 && merged[dayKey(0)].breakfast.length === 1 && merged[dayKey(0)].dinner.length === 1
+      && (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && (await a.stored('foods')).length === 1);
+    ok('e lo dice', /Backup unito: 1 giorno di diario/.test(await a.text('#import-status')), await a.text('#import-status'));
+    await choose(v1);
+    ok('la seconda volta non c\'è più niente da aggiungere', /Hai già tutto/.test(await a.text('#import-effect')));
+    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    ok('e infatti non cambia nulla', JSON.stringify(await a.stored('logs')) === JSON.stringify(merged) && /Avevi già tutto/.test(await a.text('#import-status')));
+    await choose(v1);
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
+    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    ok('sostituito: restano solo i dati del file', (await a.stored('profile')).weightKg === 66 && (await a.stored('habits')).weight.length === 1 && (await a.stored('profile')).goal === 'lose');
+    await a.$('#import-status [data-undo]').click(); await a.page.waitForTimeout(150);
+    ok('«Annulla» rimette i dati di prima', (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && JSON.stringify(await a.stored('logs')) === JSON.stringify(merged));
+    // Telefono nuovo: dall'onboarding, senza riscrivere i propri dati e senza una scelta che non serve.
+    const b = await start({ profile: null });
+    await b.$('#onboarding-restore-file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"altro"}') });
+    await b.page.waitForFunction(() => document.getElementById('onboarding-restore-error').textContent.length > 0);
+    ok('onboarding: un file sbagliato si spiega lì', /non è un backup di Fitkia/.test(await b.text('#onboarding-restore-error')));
+    await b.$('#onboarding-restore-file').setInputFiles(file(v1));
+    await b.page.waitForSelector('#import-dialog[open]');
+    ok('onboarding: niente scelta tra unire e sostituire', !(await b.$('#import-choice').isVisible()) && (await b.text('#import-confirm')) === 'Ripristina' && !/Qui ora/.test(await b.text('#import-preview')));
+    await b.$('#import-confirm').click(); await b.page.waitForSelector('#app-section', { state: 'visible' });
+    ok('onboarding: si entra nell\'app con i propri dati', Object.keys(await b.stored('logs')).length === 2 && /Ada <b>/.test(await b.text('#welcome-header')), await b.text('#welcome-header'));
+  },
+
   async foto({ start, ok }) {
     const a = await start({ hash: '#progress', seed: { habits: { water: {}, weight: [{ date: dayKey(0), kg: 64.5 }, { date: dayKey(60), kg: 67 }], supplements: [], checks: {} } } });
     // Un'immagine vera (2000x3000) con un blocco EXIF finto, fatta nel browser

@@ -426,7 +426,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('ripristino: un file sbagliato si rifiuta', /non è un backup/.test(await text('#import-error')) && !(await isOpen('#import-dialog')), await text('#import-error'));
   await $('#import-file').setInputFiles(backupFile);
   await page.waitForFunction(() => document.getElementById('import-dialog').open);
-  ok('ripristino: riepilogo prima di sovrascrivere (oggi, ieri e i 3 giorni della mela)', /Mattia · 5 giorni di diario/.test(await text('#import-summary')), await text('#import-summary'));
+  ok('ripristino: anteprima prima di scrivere (oggi, ieri e i 3 giorni della mela)', /^Di Mattia/.test(await text('#import-date')) && /Giorni di diario ?5/.test((await text('#import-preview')).replace(/\s+/g, ' ')), await text('#import-preview'));
   await $('#import-confirm').click();
   ok('ripristino: «Annulla» per qualche secondo; nel browser niente backup automatico ma la riga che rimanda all\'app Android',
     /Dati ripristinati/.test(await text('#import-status')) && await $('#import-status [data-undo]').isVisible()

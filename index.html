@@ -86,6 +86,10 @@
 
       <button type="submit" class="btn-primary mt-2">Salva e inizia</button>
     </form>
+    <!-- Chi cambia telefono non riscrive nulla: il backup porta anche il profilo (ui/restore.js) -->
+    <button id="onboarding-restore" type="button" class="mt-3 min-h-11 w-full text-sm font-semibold text-deep">Hai già un backup? Ripristinalo</button>
+    <input id="onboarding-restore-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" class="sr-only">
+    <div id="onboarding-restore-error" role="alert" class="mt-2 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger empty:hidden"></div>
   </section>
 
   <!-- VISTA 2: dashboard -->
@@ -640,7 +644,7 @@
             <button id="import-button" type="button" aria-describedby="import-hint" class="btn-soft inline-flex h-12 items-center justify-center gap-2">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>
               Ripristina da un backup</button>
-            <p id="import-hint" class="-mt-1 text-center text-xs text-muted">Prima di sostituire i dati ti mostriamo cosa contiene il file.</p>
+            <p id="import-hint" class="-mt-1 text-center text-xs text-muted">Prima vedi che cosa contiene il file, poi scegli se unirlo ai tuoi dati o sostituirli.</p>
             <input id="import-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" class="sr-only">
             <div id="import-error" role="alert" class="text-sm text-danger empty:hidden rounded-2xl bg-danger/10 px-4 py-3"></div>
             <p id="import-status" role="status" class="min-h-5 text-sm font-semibold text-deep"></p>
@@ -1235,15 +1239,20 @@
     </div>
   </dialog>
 
+  <!-- Ripristino: cosa c'è nel file accanto a cosa c'è ora, poi «Unisci» o «Sostituisci» (ui/restore.js, mergeBackup.js). Su un dispositivo ancora vuoto la scelta non serve. -->
   <dialog id="import-dialog" aria-labelledby="import-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
-    <div class="flex flex-col gap-4 p-5">
-      <h2 id="import-title" class="text-[1.0625rem] font-semibold tracking-tight">Ripristinare questo backup?</h2>
-      <p id="import-date" class="-mt-2 text-xs text-muted"></p>
-      <p id="import-summary" class="rounded-2xl bg-tint px-4 py-3 text-sm font-semibold text-deep"></p>
-      <p class="text-sm text-muted">I dati che hai ora su questo dispositivo verranno <b class="text-ink">sostituiti</b> da quelli del file. Se vuoi, scarica prima un backup di quelli attuali.</p>
-      <button id="import-confirm" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Sì, ripristina</button>
+    <form id="import-form" class="flex flex-col gap-4 p-5">
+      <div>
+        <h2 id="import-title" class="text-[1.0625rem] font-semibold tracking-tight">Ripristina da un backup</h2>
+        <p id="import-date" class="mt-1 text-xs text-muted"></p>
+      </div>
+      <div id="import-preview"></div>
+      <fieldset id="import-choice" class="flex min-w-0 flex-col"><legend class="mb-2 text-sm font-medium">E i dati che hai ora?</legend>
+        <div id="import-mode"></div></fieldset>
+      <p id="import-effect" aria-live="polite" class="text-sm text-muted"></p>
+      <button id="import-confirm" type="submit" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Unisci</button>
       <button id="import-cancel" type="button" class="h-12 rounded-full bg-tint font-semibold text-deep">Annulla</button>
-    </div>
+    </form>
   </dialog>
 
   <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">

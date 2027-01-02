@@ -4,6 +4,7 @@ import { fillChoices, showFieldErrors, watchFieldErrors } from './forms.js';
 import { describeTargets } from './format.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
 import { mountManualKcal, renderManualKcal } from './manualKcal.js';
+import { mountRestoreButton } from './restore.js';
 import { getState } from '../store.js';
 
 const $ = id => document.getElementById(id);
@@ -33,6 +34,7 @@ export function mountOnboarding(form, onValid) {
   mountManualKcal($('welcome-manual-kcal'), () => renderWelcome(getState().profile));   // il riepilogo sopra segue subito
   $('welcome-macros').addEventListener('click', () => goFromSheet('#settings/macros'));
   $('welcome-close').addEventListener('click', () => $('welcome-dialog').close());
+  mountRestoreButton($('onboarding-restore'), $('onboarding-restore-file'), { error: $('onboarding-restore-error'), status: $('app-toast') });
   form.elements.name.maxLength = LIMITS.profileName.max;
   watchFieldErrors(form, validateProfile);                 // un errore sparisce appena il campo diventa valido (non resta fino al nuovo invio)
   form.addEventListener('submit', event => {

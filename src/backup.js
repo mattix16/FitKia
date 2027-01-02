@@ -1,5 +1,5 @@
-// Logica PURA del backup: cosa finisce nel file e come si riassume. Il CONTROLLO del file importato è validateBackup
-// (validation.js); scaricare e leggere il file (Blob, FileReader) è compito della UI.
+// Logica PURA del backup: cosa finisce nel file. Il CONTROLLO del file importato è validateBackup (validation.js), l'anteprima e «Unisci» sono in mergeBackup.js;
+// scaricare e leggere il file (Blob, FileReader) è compito della UI.
 import { SCHEMA_VERSION, BACKUP } from './config.js';
 import { normalizeLabelPhotos } from './labelPhoto.js';
 import { normalizeStreakMeta } from './streak.js';
@@ -30,22 +30,3 @@ export const serializeBackup = backup => JSON.stringify(backup);
 
 /** fitkia-backup-YYYY-MM-DD.json con la data LOCALE ('sv-SE' formatta già come ISO). */
 export const backupFileName = (now = new Date()) => `fitkia-backup-${now.toLocaleDateString('sv-SE')}.json`;
-
-/** "1 peso" / "3 pesi" (anche "0 pesi"). */
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-/** Riassunto da mostrare prima di sovrascrivere i dati: "Mattia · 12 giorni di diario · 1 peso · ... · 4 giorni con note" */
-export function describeBackup({ profile, logs, habits, customFoods, favorites = [], journal = {}, labelPhotos = {}, measures = [], exercises = {} }) {
-  return [
-    profile.name,
-    count(Object.keys(logs).length, 'giorno di diario', 'giorni di diario'),
-    count(habits.weight.length, 'peso', 'pesi'),
-    count(customFoods.length, 'alimento personale', 'alimenti personali'),
-    count(favorites.length, 'pasto preferito', 'pasti preferiti'),
-    // Le note si nominano solo se ci sono: un backup di prima delle note non deve dire «0 giorni con note».
-    ...(Object.keys(journal).length > 0 ? [count(Object.keys(journal).length, 'giorno con note', 'giorni con note')] : []),
-    ...(measures.length > 0 ? [count(measures.length, 'giorno con misure', 'giorni con misure')] : []),
-    ...(Object.keys(exercises).length > 0 ? [count(Object.keys(exercises).length, 'giorno con attività', 'giorni con attività')] : []),
-    ...(Object.keys(labelPhotos).length > 0 ? [count(Object.keys(labelPhotos).length, 'foto di etichetta', 'foto di etichette')] : []),
-  ].join(' · ');
-}

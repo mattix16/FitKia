@@ -1,30 +1,30 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
 import { forgetProgressPhotos } from './progressPhotos.js';
 import { renderStorageInfo } from './storageInfo.js';
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, BACKUP, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
+import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
 import { estimateTdee, minDayKcal } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
 import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
-import { validateGoalSettings, validateProfile, validateBackup, validateNutrientGoals } from '../validation.js';
-import { buildBackup, serializeBackup, backupFileName, describeBackup } from '../backup.js';
-import { getState, updateProfile, savePersonalData, resetAll, restoreAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
-import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus, escapeHtml as esc } from './forms.js';
+import { validateGoalSettings, validateProfile, validateNutrientGoals } from '../validation.js';
+import { buildBackup, serializeBackup, backupFileName } from '../backup.js';
+import { getState, updateProfile, savePersonalData, resetAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
+import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
 import { formatInput } from '../numbers.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
+import { askRestore, mountRestore, mountRestoreButton } from './restore.js';
 import { mountManualKcal, renderManualKcal } from './manualKcal.js';
 import { mountMacroGoals, renderMacroGoals } from './macroGoals.js';
 import { manualKcalWarning } from '../targets.js';
-import { showUndo, showMessage } from './toast.js';
+import { showMessage } from './toast.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 const PERSONAL_FIELDS = ['name', 'age', 'weightKg', 'heightCm', 'sex'];
-const exportedAtFmt = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'short' });
 const lastBackupFmt = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long' });
 
 /** Fa scaricare un oggetto come file .json (Blob + link temporaneo). Il revoke aspetta: Safari legge l'URL in modo asincrono. */
@@ -57,24 +57,6 @@ export async function exportBackup() {
   }
   markBackupDone();
   return name;
-}
-
-/** Legge un File come testo con FileReader (Promise). Rifiuta se la lettura fallisce. */
-function readFileAsText(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener('load', () => resolve(String(reader.result)));
-    reader.addEventListener('error', () => reject(reader.error));
-    reader.readAsText(file, 'utf-8');
-  });
-}
-
-/** Errori di import: un elenco leggibile (i messaggi sono nostri, ma passano comunque da escapeHtml). */
-function showImportErrors(errors) {
-  const messages = Object.values(errors);
-  $('import-error').innerHTML = messages.length === 0 ? ''
-    : `<p class="font-semibold">Backup non importato: nessun dato è stato modificato.</p>
-       <ul class="mt-1 list-disc pl-5">${messages.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
 }
 
 /** Il ritmo si sceglie solo se si dimagrisce o si ingrassa; sotto le schede dice quanto è (kg a settimana) e quante kcal al giorno
@@ -161,22 +143,6 @@ export function adaptiveTdeeText(profile, estimate) {
   return '';
 }
 
-/** Quanto resta il tasto «Annulla» dopo un ripristino: più dei 5 secondi di un alimento, perché si legge il riassunto prima di capire. */
-const RESTORE_UNDO_MS = 15_000;
-let pendingRestore = null;   // il backup controllato in attesa della conferma
-
-/** Controlla il testo di un backup (da un file scelto o dalla cartella del backup automatico) e, se va bene, chiede conferma mostrando cosa contiene.
- *  Se non va bene mostra gli errori e non tocca nulla. */
-export function askRestore(text) {
-  const { ok, errors, value } = validateBackup(text);
-  showImportErrors(errors);
-  if (!ok) return;
-  pendingRestore = value;
-  $('import-date').textContent = value.exportedAt ? `Backup del ${exportedAtFmt.format(new Date(value.exportedAt))}` : '';
-  $('import-summary').textContent = describeBackup(value); // textContent: il nome nel file non diventa mai HTML
-  openSheet($('import-dialog'));
-}
-
 export function mountSettings() {
   mountAppearance();
   mountExport();
@@ -258,34 +224,9 @@ export function mountSettings() {
     flashStatus($('personal-status'), [weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓', warning].filter(Boolean).join('. '), warning ? 8000 : 2500);
   });
 
-  // --- import: FileReader -> validateBackup (Result Pattern) -> conferma -> restoreAll SOLO se ok === true
-  $('import-button').addEventListener('click', () => { showImportErrors({}); $('import-file').click(); });
-  $('import-file').addEventListener('change', async event => {
-    const file = event.target.files[0];
-    event.target.value = '';                               // così si può scegliere di nuovo lo stesso file
-    if (!file) return;
-    if (file.size > BACKUP.maxBytes) return showImportErrors({ file: 'Il file è troppo grande per essere un backup di Fitkia.' });
-
-    let text;
-    try { text = await readFileAsText(file); } catch { return showImportErrors({ file: 'Impossibile leggere il file. Riprova.' }); }
-    askRestore(text);
-  });
-  $('import-dialog').addEventListener('close', () => { pendingRestore = null; });   // anche con Esc
-  $('import-cancel').addEventListener('click', () => $('import-dialog').close());
-  $('import-confirm').addEventListener('click', async () => {
-    const chosen = pendingRestore;
-    pendingRestore = null;                                 // un secondo tocco mentre si aspetta non ripristina due volte
-    if (!chosen) return;
-    await photosReady();                                   // appena aperta l'app le foto delle etichette possono non essere ancora lette: «Annulla» le perderebbe
-    // Copia di sicurezza dei dati di adesso, in memoria: «Annulla» li rimette com'erano (chi ha scelto per sbaglio un backup vecchio non perde nulla).
-    const before = buildBackup(getState());
-    restoreAll(chosen);                            // un solo setState: un solo salvataggio e un solo render
-    $('import-dialog').close();
-    showUndo($('import-status'), 'Dati ripristinati ✓', () => {
-      restoreAll(before);
-      flashStatus($('import-status'), 'Ripristino annullato: i dati sono tornati com\'erano.', 4000);
-    }, RESTORE_UNDO_MS);
-  });
+  // --- ripristino: il file si controlla, si vede che cosa contiene e si sceglie se unire o sostituire (ui/restore.js)
+  mountRestore();
+  mountRestoreButton($('import-button'), $('import-file'));
   mountAutoBackup(askRestore);                             // backup automatico settimanale (app Android): i suoi file si ripristinano con la stessa conferma
 
   // --- export e cancellazione
