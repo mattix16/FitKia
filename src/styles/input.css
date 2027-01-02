@@ -340,20 +340,16 @@ dialog::backdrop { background: rgb(20 22 28 / .42); -webkit-backdrop-filter: blu
 .weight-tip { pointer-events: none; transition: transform var(--quick) var(--ease); }
 
 /* ---------- Barra in basso ----------
-   Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida e un velo sfocato.
+   Una scheda come quelle della pagina (superficie, bordo sottile, angoli di 28 px) che galleggia sopra il contenuto con un'ombra morbida. È piena: con il velo
+   trasparente le righe della pagina si leggevano tra un nome e l'altro, e sfocarle a ogni scorrimento costa a un telefono lento.
    Ogni voce: icona dentro una «pillola» e nome sotto. La voce attiva (aria-current, lo mette ui/nav.js) colora la pillola come le icone tinte delle schede
    e riempie l'icona; al centro il pulsante Aggiungi, pieno nel colore delle azioni (come «Salva» o «Nuova ricetta») e SENZA alone: di notte, su uno schermo OLED,
    una macchia di luce intorno al «+» stanca gli occhi. Lo stacca il colore pieno. */
 .tab-bar {
   border-radius: 1.75rem;
-  background: rgb(var(--surface) / .88);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-          backdrop-filter: blur(16px) saturate(160%);
+  background: rgb(var(--surface));
   border: 1px solid rgb(var(--line) / calc(var(--line-alpha) + .03));
   box-shadow: 0 8px 24px -16px rgb(30 28 40 / .3), 0 1px 2px rgb(30 28 40 / .04);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .tab-bar { background: rgb(var(--surface)); }
 }
 .nav-link {
   position: relative; display: flex; min-height: 3.25rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
@@ -375,7 +371,7 @@ dialog::backdrop { background: rgb(20 22 28 / .42); -webkit-backdrop-filter: blu
 }
 .nav-add:hover { background: rgb(var(--brand-hover)); }
 .nav-add:active { transform: scale(.95); }
-[data-contrast="high"] .tab-bar { border-color: rgb(var(--muted) / .6); background: rgb(var(--surface)); }
+[data-contrast="high"] .tab-bar { border-color: rgb(var(--muted) / .6); }
 /* Con la tastiera aperta (ui/keyboard.js imposta data-keyboard su html) la barra sparisce SUBITO (nello stesso fotogramma in cui la pagina si
    restringe: così non si vede mai saltare sopra la tastiera) e non riceve tocchi; quando la tastiera si chiude risale con una breve animazione. */
 #main-nav { transition: transform var(--calm) var(--ease), opacity var(--calm) var(--ease); }
