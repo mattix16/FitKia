@@ -41,6 +41,9 @@ Più calma da guardare, più attenta ai numeri, più difficile perdere i dati. I
 - **«Annulla» dopo un ripristino** fatto appena aperta l'app rimette anche le foto delle etichette.
 - **Mai una pagina bianca**: se un file non arriva compare un aiuto con «Ricarica», e l'app installata non mescola più file vecchi e nuovi.
 - **CSV**: un giorno senza alimenti ha celle vuote, non «0 kcal».
+- **Ricerca ferma sotto il dito**: il foglio non cambia più altezza mentre arrivano i prodotti di marca, e un tocco vale per la riga che stavi toccando.
+- **Foto dei progressi in Safari, navigazione privata**: ora si salvano.
+- **Finestre aperte con un tocco**: su iPhone non compare più un contorno blu sul primo pulsante, e «Integratori» non apre da sola la tastiera.
 
 ### Sicurezza e privacy
 - **Content-Security-Policy** nella pagina e nell'informativa: solo codice di Fitkia, nessuna connessione verso altri siti. Le prove nel browser controllano che non ne parta nessuna.
@@ -51,6 +54,7 @@ Più calma da guardare, più attenta ai numeri, più difficile perdere i dati. I
 - `test/upgrade1x.test.js` apre dati scritti dal codice vero delle versioni 1.0, 1.1 e 1.2. I contrasti dei colori, le durate dei movimenti e il tono dei testi hanno i loro test.
 - Un solo posto per scrivere e leggere i numeri (`numbers.js`), per le fasce della serie (`STREAK_TIERS`) e per i colori (`input.css`).
 - Lo schema dei dati resta 5. `versionCode` 4; il service worker porta la versione dell'app.
+- Le prove nel browser girano con tre motori: Chromium, WebKit (quello di Safari) e Firefox.
 - Strumenti di sviluppo aggiornati (`cross-spawn`, `tar`, `minimatch`, Capacitor CLI 8.7.1). Non fanno parte dell'app.
 
 ## 1.2.0 · 22 dicembre 2026
