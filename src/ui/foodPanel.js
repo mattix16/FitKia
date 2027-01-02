@@ -1065,7 +1065,7 @@ function startSeries() {
   startScan();
 }
 
-const SCAN_HINT = 'Tieni il telefono a circa 15-20 cm, con il codice dritto nel riquadro.';
+const SCAN_HINT = 'Tieni il telefono a circa 15-20\u00a0cm, con il codice dritto nel riquadro.';
 const SCAN_HINT_SLOW = 'Non lo legge? Allontana un po\' il telefono, prova un altro zoom o accendi la torcia.';
 const SCAN_SLOW_MS = 8000;   // dopo quanto, senza lettura, il consiglio cambia
 

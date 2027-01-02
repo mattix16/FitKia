@@ -48,8 +48,8 @@ test('scheda: nome escapato, azioni giuste per tipo, valori e «—» per i dati
   assert.doesNotMatch(html, /<della>/);
   assert.match(html, /data-library-edit="recipe" data-id="r1"/);
   assert.match(html, /data-library-add="food" data-id="r1"/);
-  assert.match(html, /3 ingredienti · 4 porzioni/);
-  assert.match(html, /per 1 porzione \(250\u00a0g\)/);                                        // il numero resta con la sua unità anche se la riga va a capo
+  assert.match(html, /3\u00a0ingredienti · 4\u00a0porzioni/);                                  // il numero resta con la sua parola anche se la riga va a capo
+  assert.match(html, /per 1 porzione \(250\u00a0g\)/);
   assert.match(html, /Zuccheri<\/dt><dd class="[^"]*font-semibold">5 g/);
   assert.match(html, /Fibre<\/dt><dd class="[^"]*text-faint">—/);
   assert.match(libraryCardMarkup(meal), /data-library-edit="edit-favorite" data-id="f1"/);

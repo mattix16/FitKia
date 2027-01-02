@@ -6,7 +6,7 @@ import { libraryItems, libraryCounts, filterLibrary, LIBRARY_FILTERS } from '../
 import { defaultMealId } from '../log.js';
 import { setViewedDay } from '../store.js';
 import { escapeHtml as esc } from './forms.js';
-import { formatInt, formatGrams, formatNutrientGrams, formatIngredientCount, formatFoodCount, keepUnits } from './format.js';
+import { formatInt, formatGrams, formatNutrientGrams, formatIngredientCount, formatFoodCount, noBreak, keepUnits } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -33,7 +33,7 @@ let query = '';
 function itemFacts(item) {
   if (item.kind === 'recipe') {
     const { ingredients, servings, cookedWeightG } = item.facts;
-    return [formatIngredientCount(ingredients), servings ? `${servings} porzioni` : keepUnits(`${formatInt(cookedWeightG)} g cotto`)].join(' · ');
+    return [formatIngredientCount(ingredients), servings ? `${servings} porzioni` : `${formatInt(cookedWeightG)} g cotto`].map(noBreak).join(' · ');
   }
   if (item.kind === 'meal') return `${formatFoodCount(item.facts.items)}: ${esc(item.facts.names.join(', '))}`;
   return item.facts.brand ? esc(item.facts.brand) : 'Alimento tuo';
