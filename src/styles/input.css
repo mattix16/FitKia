@@ -243,9 +243,9 @@ body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / 
 /* Rosa: le due velature sono rosa e lilla invece di lavanda e azzurro */
 [data-palette="pink"] body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--brand) / var(--wash)), transparent 70%),
                          radial-gradient(80% 45% at 100% 8%, rgb(var(--protein) / var(--wash)), transparent 70%); }
-/* Elenco alimenti: senza testo mostra tutto il dizionario (centinaia di righe). Il browser disegna solo quelle in vista (altezza di riserva 60 px):
-   misurato, la lista passa da ~28 ms a ~8 ms a ogni ricerca. */
-#food-results > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+/* Risultati della ricerca: sono anche 130 righe, e il browser disegna solo quelle in vista (misurato: da ~28 ms a ~8 ms a ogni lettera). Le altre tengono il posto di una riga vera,
+   i due testi con lo spazio sopra e sotto (3,75rem) più il bordo: con un'altra altezza, entrando nello schermo, farebbero saltare quelle sotto. I titoli, bassi e pochi, si disegnano sempre. */
+.food-row { content-visibility: auto; contain-intrinsic-size: auto calc(3.75rem + 2px); }
 /* Con la finestra aperta la pagina dietro non scorre. :has() legge lo stato nativo del <dialog>
    ([open]), quindi funziona anche quando si chiude con Esc, senza codice JS. */
 html:has(dialog[open]) { overflow: hidden; }
@@ -272,8 +272,10 @@ dialog::backdrop { background: rgb(20 22 28 / .42); -webkit-backdrop-filter: blu
 @keyframes pop-in { from { transform: translateY(6px) scale(.985); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 
-/* Ingresso delle schede: salgono una dopo l'altra (--i = ordine) quando la vista diventa visibile */
+/* Ingresso di una pagina: le schede salgono una dopo l'altra (--i = ordine); Diario e Ricette, che hanno solo elenchi, sfumano intere.
+   Qui e non con la dissolvenza del browser (View Transitions): quella copre lo schermo, e per 0,3 secondi i tocchi andrebbero persi, anche sulla barra in basso. */
 [data-view]:not(.hidden) .reveal { animation: rise var(--calm) var(--ease) both; animation-delay: calc(var(--i, 0) * 20ms); }
+:is([data-view="diary"], [data-view="recipes"]):not(.hidden) { animation: fade-in var(--calm) var(--ease); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
 /* Sopra le calorie, una cosa alla volta: il primo blocco visibile nasconde quelli dopo (l'ordine è quello della pagina). */

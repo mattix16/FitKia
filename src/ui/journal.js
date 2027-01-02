@@ -62,6 +62,7 @@ export function mountJournal() {
   $('journal-open').addEventListener('click', () => openSheet(dialog));
   $('journal-done').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', flush);              // Fatto, Esc, Indietro di Android: la nota in sospeso si salva comunque
+  $('journal-mood').innerHTML = moodButtonsMarkup(null);   // una volta sola: ridisegnati a ogni salvataggio, un tocco appena scritta la nota andrebbe perso (e il fuoco da tastiera pure)
   $('journal-mood').addEventListener('click', event => {
     const button = event.target.closest('[data-mood]');
     if (!button) return;
@@ -81,7 +82,7 @@ export function renderJournal(state, date, summary = null) {
   $('journal-open-title').textContent = question;
   $('journal-open-summary').textContent = journalSummary(pending && pending.date === date ? { note: pending.text, mood } : day);
   $('journal-title').textContent = question;
-  $('journal-mood').innerHTML = moodButtonsMarkup(mood);
+  for (const button of $('journal-mood').children) button.setAttribute('aria-pressed', String(Number(button.dataset.mood) === mood));
   $('journal-summary').classList.toggle('hidden', !summary);
   $('journal-summary-body').innerHTML = summary ? daySummaryMarkup(summary) : '';
   const field = $('journal-note');

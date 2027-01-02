@@ -48,6 +48,7 @@ function openTomorrow() {
   setViewedDay(planDay(todayKey()));
   if (location.hash !== '#home' && location.hash !== '') location.hash = '#home';
   window.scrollTo(0, 0);
+  $('day-banner-back').focus({ preventScroll: true });   // «Pianifica domani» non c'è più: con la tastiera si riparte dalla fascia in cima, che dice che giorno è
 }
 
 export function mountPlans() {

@@ -18,6 +18,7 @@ import { mountNotices, renderNotices } from './ui/notices.js';
 import { createAppUpdate } from './ui/appUpdate.js';
 import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
+import { mountFocus } from './ui/focus.js';
 import { mountPlans } from './ui/plans.js';
 import { mountExercise } from './ui/exercise.js';
 import { mountJournal } from './ui/journal.js';
@@ -54,6 +55,7 @@ function render(state) {
   // Cambiando scheda (o aprendo un giorno dal Diario) la pagina è la stessa e restava scorsa dov'era: le pagine si aprivano a metà.
   const section = state.view === 'settings' ? settingsSectionFromHash(location.hash) : null;
   if ((shownView !== null && shownView !== state.view) || section !== shownSection) window.scrollTo(0, 0);
+  const opened = shownView !== state.view || section !== shownSection;
   shownView = state.view;
   shownSection = section;
   renderNav(state.view);
@@ -64,10 +66,11 @@ function render(state) {
   if (state.view === 'diary') renderDiary(state);
   if (state.view === 'recipes') renderRecipesPage(state);
   if (state.view === 'progress') renderProgress(state);
-  if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state); renderReminders(state); }
+  if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state, opened); renderReminders(state); }
 }
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
+const windowOpen = () => document.querySelector('dialog[open]') !== null;
 
 // Service worker e versioni nuove: si propongono con una card in Home, non si impongono. In sviluppo niente: la cache nasconderebbe le tue modifiche.
 const appUpdate = createAppUpdate({
@@ -75,23 +78,12 @@ const appUpdate = createAppUpdate({
   document,
   reload: () => location.reload(),
   onReady: () => setState({ updateReady: true }),
-  busy: () => document.querySelector('dialog[open]') !== null,
+  busy: windowOpen,
+  watched: () => getState().view === 'home' && !document.hidden && !windowOpen(),
 });
 
-// L'indirizzo (#diary...) è la fonte della vista: così funzionano anche il tasto "indietro" e i segnalibri.
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** Allinea lo stato all'indirizzo. Con `animate` usa la View Transitions API (dissolvenza) dove esiste; altrimenti cambia e basta. */
-function syncView(animate = true) {
-  const update = () => setState({ view: viewFromHash(location.hash) });
-  if (animate && document.startViewTransition && !prefersReducedMotion()) {
-    const transition = document.startViewTransition(update);
-    transition.ready.catch(() => {});      // transizione saltata (es. scheda in background): non è un errore
-    transition.finished.catch(() => {});
-  } else {
-    update();
-  }
-}
+// L'indirizzo (#diary...) è la fonte della vista: così funzionano anche il tasto "indietro" e i segnalibri. Come entra la pagina nuova lo dice il CSS (vedi .reveal in input.css).
+const syncView = () => setState({ view: viewFromHash(location.hash) });
 
 function init() {
   hydrate();                                                                  // 1. leggi i dati salvati
@@ -121,11 +113,12 @@ function init() {
   });
   mountNotices({ onUpdate: appUpdate.apply });
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
+  mountFocus();                                          // e il fuoco non si perde quando una lista si ridisegna
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.
   $('add-food-button').addEventListener('click', () => openFoodPanel(isViewingToday() ? defaultMealId() : firstEmptyMealId(getDayLog())));
   // La tab Home vuol dire "oggi": toccarla riporta sempre al giorno corrente (un giorno passato si apre dal Diario).
   document.querySelector('[data-nav="home"]').addEventListener('click', () => setViewedDay(null));
-  window.addEventListener('hashchange', () => syncView());
+  window.addEventListener('hashchange', syncView);
   // Android: il tasto "indietro" chiude la finestra aperta, poi torna a oggi / alla Home; dalla Home di oggi esce dall'app (nel browser non fa nulla).
   onHardwareBack(() => {
     if (sheetBack()) return true;                        // la finestra in cima: nel foglio alimenti prima si scarta ciò che è aperto (dalla vista «Pasto» si torna ad aggiungere), poi si chiude
@@ -162,10 +155,11 @@ function init() {
     goFromSheet('#home');
     if (extra.kind === 'meal' && MEALS.some(meal => meal.id === extra.meal)) openFoodPanel(extra.meal);
   });
-  syncView(false);                                                            // vista iniziale dall'indirizzo (senza animazione)
+  syncView();                                                                 // vista iniziale dall'indirizzo
   subscribe(render);                                                          // 3. ogni cambio di stato -> render
   subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
   subscribe(syncStreak);                                                      //    la serie: registro dei Recuperi e accensione della fiamma
+  subscribe(appUpdate.propose);                                               //    una versione nuova che aspettava si propone appena si lascia la Home
   render(getState());                                                         // 4. primo render
   syncStreak(getState());
   syncReminders();

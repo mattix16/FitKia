@@ -41,7 +41,12 @@ Più calma da guardare, più attenta ai numeri, più difficile perdere i dati. I
 - **«Annulla» dopo un ripristino** fatto appena aperta l'app rimette anche le foto delle etichette.
 - **Mai una pagina bianca**: se un file non arriva compare un aiuto con «Ricarica», e l'app installata non mescola più file vecchi e nuovi.
 - **CSV**: un giorno senza alimenti ha celle vuote, non «0 kcal».
-- **Ricerca ferma sotto il dito**: il foglio non cambia più altezza mentre arrivano i prodotti di marca, e un tocco vale per la riga che stavi toccando.
+- **Ricerca ferma sotto il dito**: il foglio non cambia più altezza mentre arrivano i prodotti di marca, e un tocco vale per la riga che stavi toccando. In Safari e Firefox le righe non saltano più mentre scorri i risultati, nemmeno con il testo grande.
+- **Ricerca che non trova niente**: un tocco su «Crea un alimento tuo» mentre finisci di scrivere apre sempre il modulo, con il nome appena scritto. Un refuso si corregge senza dire prima «Nessun risultato».
+- **Il primo tocco vale sempre**: «Salva» e l'umore rispondono anche se hai appena finito di scrivere in un campo, e una pagina prende i tocchi appena si apre.
+- **Impostazioni**: quello che stai scrivendo non si cancella più da solo se intanto la pagina si aggiorna.
+- **Ripristino**: chiudere un file e aprirne subito un altro non fa più perdere la scelta. «Annulla» resta per tutto il suo tempo, anche se prima c'era un altro messaggio.
+- **Da tastiera e con un lettore di schermo**: il fuoco resta dove sei quando una lista si ridisegna, una riga si toglie o una finestra si chiude. Prima si ripartiva dall'inizio della pagina.
 - **Foto dei progressi in Safari, navigazione privata**: ora si salvano.
 - **Finestre aperte con un tocco**: su iPhone non compare più un contorno blu sul primo pulsante, e «Integratori» non apre da sola la tastiera.
 

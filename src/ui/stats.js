@@ -8,6 +8,7 @@ import { dayGoal } from '../exercise.js';
 import { periodBounds, periodSummary, comparePeriods, kcalChart } from '../stats.js';
 import { todayKey } from '../log.js';
 import { setStatsPeriod, getState } from '../store.js';
+import { setOff } from './focus.js';
 import { formatInt, formatDecimal, formatSigned, formatWeekdayShort, formatWeekdayDate, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
@@ -260,8 +261,8 @@ export function renderStats(state) {
   renderPeriodSwitch(kind);
   $('stats-title-period').textContent = periodTitle(kind, bounds, offset);
   $('stats-dates').textContent = periodDates(kind, bounds);
-  $('stats-prev').disabled = offset <= -MAX_STATS_BACK;
-  $('stats-next').disabled = offset >= 0;
+  setOff($('stats-prev'), offset <= -MAX_STATS_BACK);
+  setOff($('stats-next'), offset >= 0);
   if (!summary.days.some(day => day.date === selectedDay && day.state !== 'future')) selectedDay = null;
   lastView = { summary, goalKcal };
   const targets = macroTargets(state.profile, goalKcal);

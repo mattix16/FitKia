@@ -4,7 +4,7 @@ import { MANUAL_KCAL } from '../config.js';
 import { computedKcal, manualKcalOf } from '../nutrition.js';
 import { validateManualKcal, kcalFloor, describeManualKcal, manualKcalWarning } from '../targets.js';
 import { getState, setManualKcal } from '../store.js';
-import { showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
+import { fillWhenChanged, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
 import { formatInt, keepUnits } from './format.js';
 
 const markup = id => `<p data-mk="compare" class="text-sm font-semibold tabular-nums text-deep empty:hidden"></p>
@@ -49,7 +49,7 @@ export function mountManualKcal(root, onChange = () => {}) {
   });
 }
 
-/** `force`: riscrive il campo anche mentre ci si sta scrivendo (dopo un salvataggio). */
+/** `force`: riscrive il campo anche se l'obiettivo salvato è lo stesso di prima (dopo un salvataggio, o aprendo la pagina); se no quello che si sta scrivendo resta. */
 export function renderManualKcal(root, profile, { force = false } = {}) {
   const manual = manualKcalOf(profile);
   part(root, 'compare').textContent = describeManualKcal(profile) ?? '';
@@ -58,8 +58,8 @@ export function renderManualKcal(root, profile, { force = false } = {}) {
   part(root, 'hint').textContent = keepUnits(`Da ${formatInt(kcalFloor(profile))} (il tuo metabolismo basale) a ${formatInt(MANUAL_KCAL.max)} kcal.`);
   const input = part(root, 'form').elements.manualKcal;
   input.placeholder = `Calcolato: ${formatInt(computedKcal(profile))}`;
-  if (force || document.activeElement !== input) {
+  fillWhenChanged(part(root, 'form'), manual, () => {
     input.value = manual === null ? '' : formatInt(manual);
     showFieldErrors(part(root, 'form'), {});
-  }
+  }, force);
 }

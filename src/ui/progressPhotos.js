@@ -11,7 +11,7 @@ import { isNativeApp, shareTextParts } from '../native.js';
 import { prepareProgressPhoto, blobToDataUrl } from './progressImage.js';
 import { choiceMarkup, escapeHtml as esc, flashStatus, showFieldErrors, watchFieldErrors } from './forms.js';
 import { formatDecimal, formatSigned, formatDateWithYear, keepUnits } from './format.js';
-import { openSheet } from './sheetStack.js';
+import { onClosed, openSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 const monthFmt = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
@@ -243,8 +243,6 @@ function openCompare(withId = null) {
   openSheet($('compare-dialog'));
   drawCompare();
 }
-/** Dopo un ridisegno il fuoco torna sul pulsante appena usato. */
-const refocus = selector => $('compare-dialog').querySelector(selector)?.focus({ preventScroll: true });
 
 // ---------- esportare e importare ----------
 async function exportPhotos() {
@@ -307,19 +305,18 @@ export function mountProgressPhotos() {
   watchFieldErrors(form, raw => validatePhotoForm(raw, todayKey()));
   form.elements.date.addEventListener('change', showFormWeight);
   form.addEventListener('submit', submitForm);
-  $('photo-form-dialog').addEventListener('close', () => { editing = prepared = null; $('photo-form-error').textContent = ''; $('photo-form-preview').removeAttribute('src'); if (!$('photo-view-dialog').open) freeFull(); });
+  onClosed($('photo-form-dialog'), () => { editing = prepared = null; $('photo-form-error').textContent = ''; $('photo-form-preview').removeAttribute('src'); if (!$('photo-view-dialog').open) freeFull(); });
   $('photo-view-edit').addEventListener('click', () => openForm(shown, thumbUrl(shown)));
   $('photo-view-compare').addEventListener('click', () => openCompare(shown.id));
   $('photo-view-delete').addEventListener('click', () => openSheet($('photo-delete-dialog')));
   $('photo-delete-confirm').addEventListener('click', removeShown);
-  $('photo-view-dialog').addEventListener('close', () => { shown = null; $('photo-view-image').removeAttribute('src'); freeFull(); });
+  onClosed($('photo-view-dialog'), () => { shown = null; $('photo-view-image').removeAttribute('src'); freeFull(); });
   $('photos-compare').addEventListener('click', () => openCompare());
   $('compare-side').addEventListener('click', event => {
     const side = event.target.closest('[data-compare-side]')?.dataset.compareSide;
     if (!side) return;
     changing = side;
     drawCompare();
-    refocus(`[data-compare-side="${side}"]`);
   });
   $('compare-strip').addEventListener('click', event => {
     const id = event.target.closest('[data-compare-photo]')?.dataset.comparePhoto;
@@ -328,9 +325,8 @@ export function mountProgressPhotos() {
     const { scrollLeft } = $('compare-strip');
     drawCompare();
     $('compare-strip').scrollLeft = scrollLeft;
-    refocus('#compare-strip [aria-pressed="true"]');
   });
-  $('compare-dialog').addEventListener('close', () => { for (const { id } of SIDES) $(`compare-${id}-image`).removeAttribute('src'); if (!$('photo-view-dialog').open) freeFull(); });
+  onClosed($('compare-dialog'), () => { for (const { id } of SIDES) $(`compare-${id}-image`).removeAttribute('src'); if (!$('photo-view-dialog').open) freeFull(); });
   $('photos-export').addEventListener('click', exportPhotos);
   $('photos-restore').addEventListener('change', importFile);
 }

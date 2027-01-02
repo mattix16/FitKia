@@ -360,12 +360,12 @@
           <h2 id="stats-title" class="text-[1.0625rem] font-semibold tracking-tight">Statistiche</h2>
           <div id="stats-period" role="group" aria-label="Periodo delle statistiche" class="flex gap-1 rounded-full bg-tint p-1"></div>
           <div class="flex items-center gap-2">
-            <button id="stats-prev" type="button" aria-label="Periodo precedente" class="btn-soft h-11 w-11 shrink-0 text-lg disabled:opacity-40">‹</button>
+            <button id="stats-prev" type="button" aria-label="Periodo precedente" class="btn-soft h-11 w-11 shrink-0 text-lg aria-disabled:opacity-40">‹</button>
             <div class="min-w-0 flex-1 text-center" aria-live="polite">
               <p id="stats-title-period" class="text-sm font-semibold"></p>
               <p id="stats-dates" class="text-xs text-muted"></p>
             </div>
-            <button id="stats-next" type="button" aria-label="Periodo successivo" class="btn-soft h-11 w-11 shrink-0 text-lg disabled:opacity-40">›</button>
+            <button id="stats-next" type="button" aria-label="Periodo successivo" class="btn-soft h-11 w-11 shrink-0 text-lg aria-disabled:opacity-40">›</button>
           </div>
           <div id="stats-body" class="flex flex-col gap-4"></div>
           <p class="text-xs text-muted">Medie sui giorni completi; il peso si confronta sulla media delle pesate di ciascun periodo.</p>
@@ -548,7 +548,7 @@
             <p id="macro-error" role="alert" class="px-1 text-sm text-danger empty:hidden"></p>
             <p id="macro-status" role="status" class="px-1 text-sm text-deep empty:hidden"></p>
             <button type="submit" class="btn-primary">Salva</button>
-            <button id="macro-reset" type="button" class="btn-soft min-h-11 px-4 text-sm disabled:opacity-50">Ripristina default Fitkia</button>
+            <button id="macro-reset" type="button" class="btn-soft min-h-11 px-4 text-sm aria-disabled:opacity-50">Ripristina default Fitkia</button>
           </form>
         </section>
         <!-- Obiettivi giornalieri per fibre, grassi saturi, sale e zuccheri: le righe le genera ui/settings.js da NUTRIENT_GOALS (config.js). Vuoto = valore consigliato. -->
@@ -1046,7 +1046,7 @@
       <!-- Quante porzioni (2026-12-08): «2 × fetta (9 g)» con − e +, così non serve fare il conto dei grammi. Solo per un alimento con porzioni; la quantità
            scritta sotto resta quella che conta, e si può sempre correggere a mano (vedi portionCount in units.js). -->
       <div id="food-count" class="hidden items-center gap-2">
-        <button id="food-count-minus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 7h10"/></svg></button>
+        <button id="food-count-minus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 aria-disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 7h10"/></svg></button>
         <p id="food-count-text" aria-live="polite" class="min-w-0 flex-1 text-center text-sm font-semibold tabular-nums"></p>
         <button id="food-count-plus" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tint text-deep transition active:scale-90 disabled:opacity-40"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg></button>
       </div>

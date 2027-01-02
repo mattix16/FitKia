@@ -11,6 +11,8 @@ const PROFILE = { name: 'Ada', age: 30, sex: 'female', weightKg: 65, heightCm: 1
 let ids = 0;
 const entry = (kcal, extra = {}) => ({ id: `e${++ids}`, foodId: 'pasta-cotta', name: 'Pasta', grams: 200, kcal, protein: 10, carbs: 40, fat: 5, ...extra });
 const day = meals => ({ breakfast: [], lunch: [], dinner: [], snack: [], ...meals });
+/** Riprova finché `test`, fatta da qui (i dati salvati, il database), risponde sì: al massimo 5 s. Nella pagina la stessa cosa la fa `until`. */
+const soon = async test => { for (const end = Date.now() + 5000; !(await test()) && Date.now() < end;) await new Promise(done => setTimeout(done, 25)); };
 
 /** Apre l'app con i dati `seed` ({ profile, logs, ... } come nello store) all'ora `at`; `storage` = un localStorage già fatto ({ chiave: busta }), al posto di `seed`. */
 async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', context = {}, profile = PROFILE, noIdb = false } = {}) {
@@ -31,7 +33,7 @@ async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', c
   }, storage ?? Object.fromEntries(Object.entries({ ...(profile ? { profile } : {}), ...seed }).map(([key, data]) => [`fitkia:v1:${KEYS[key] ?? key}`, { v: seed.v ?? 3, data }]).filter(([key]) => !key.endsWith(':v'))));
   await page.goto(BASE + hash);
   await page.waitForSelector(profile ? '#app-section' : '#onboarding-section', { state: 'visible' });
-  const $ = s => page.locator(s);
+  const $ = s => page.locator(s), until = (test, arg) => page.waitForFunction(test, arg, { timeout: 5000 }).catch(() => {});
   return {
     ctx, page, errors, outside, $,
     text: async s => ((await $(s).textContent()) ?? '').replace(/\s+/g, ' ').trim(),
@@ -44,6 +46,9 @@ async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', c
       await page.waitForSelector(`[data-view="${h.replace(/^#/, '').split('/')[0]}"]`, { state: 'visible', timeout: 5000 }); await page.waitForTimeout(60);
     },
     isOpen: s => $(s).evaluate(d => d.open),
+    // Al posto di un'attesa fissa: ciò che di solito arriva in 30 ms, con il computer carico può metterne 500. Se non arriva affatto lo dice il controllo che segue.
+    until,
+    settled: () => until(() => (document.querySelector('dialog[open]') !== null) === (history.state?.sheet === true)),      // dopo un «indietro»: la finestra si è chiusa, o la sua voce è di nuovo nella cronologia
     noOverflow: () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   };
 }
@@ -199,14 +204,24 @@ const scenarios = {
       await second.goto(url); await second.waitForSelector('#streak-badge');
 
       release = 'b'; await page.bringToFront();
+      // La card sta in cima alla Home: comparendo mentre la si guarda sposterebbe tutto il resto sotto il dito. Aspetta che la si riapra.
+      const reopenHome = async () => {
+        await page.locator('[data-nav=diary]').click(); await page.waitForSelector('[data-view=diary]', { state: 'visible' });
+        await page.locator('[data-nav=home]').click(); await page.waitForSelector('#notice [data-notice=update]');
+      };
       await page.evaluate(() => navigator.serviceWorker.getRegistration().then(registration => registration.update()));
-      await page.waitForSelector('#notice [data-notice=update]');
+      await soon(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then(({ waiting }) => Boolean(waiting))));
+      await page.waitForTimeout(200);
+      ok('una versione nuova pronta non sposta la Home mentre la si guarda', !(await page.locator('#notice').isVisible()));
+      await reopenHome();
       ok('una versione nuova si propone in Home, senza ricaricare niente', (await releaseOf(page)) === 'a' && /versione nuova.*Aggiorna ora.*Più tardi/s.test(await page.locator('#notice').innerText()), await page.locator('#notice').innerText());
-      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      await page.reload(); await page.waitForSelector('#streak-badge'); await page.waitForTimeout(200);
+      ok('nemmeno appena aperta l\'app', !(await page.locator('#notice').isVisible()));
+      await reopenHome();
       ok('finché aspetta, la pagina resta tutta alla versione di prima', (await releaseOf(page)) === 'a' && (await caches(page)).length === 2, String(await caches(page)));
       await page.locator('#notice [data-notice=later]').click();
       ok('«Più tardi» toglie l\'avviso', !(await page.locator('#notice').isVisible()));
-      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      await page.reload(); await page.waitForSelector('#streak-badge'); await reopenHome();
       loads = 0;
       await page.locator('#notice [data-notice=update]').click();
       await page.waitForFunction(() => document.documentElement.dataset.release === 'b');
@@ -286,23 +301,37 @@ const scenarios = {
     await a.$('#food-variants label', { hasText: 'Cotta' }).filter({ hasText: /^Cotta$/ }).click();
     ok('cambiando tipo cambia la frase', (await a.text('#food-state')) === 'Peso da cotto, dopo la cottura.', await a.text('#food-state'));
     await a.$('#food-picker-close').click();
-    await a.page.waitForTimeout(400);
-    await a.page.evaluate(() => { window.searches.length = 0; });
-    await search.fill('');
-    await search.pressSequentially('mozzarella', { delay: 40 });
+    // L'orologio della pagina fermo, e avanti a passi: «in fretta» e «dopo 400 ms» valgono anche su un computer carico.
+    const freeze = async () => a.page.clock.pauseAt(await a.page.evaluate(() => Date.now()) + 1000);
+    await search.fill(''); await freeze(); await a.page.evaluate(() => { window.searches.length = 0; });
+    for (const letter of 'mozzarella') { await search.press(letter); await a.page.clock.runFor(40); }
+    await a.page.clock.resume();
     await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1 && /mozzarella/i.test(document.querySelector('#food-results').textContent), null, { timeout: 20000 });
     await a.page.waitForTimeout(300);
     const asked = await a.page.evaluate(() => window.searches);
     ok('scrivendo dieci lettere in fretta il dizionario grande si cerca una volta sola', asked.length === 1 && asked[0] === 'mozzarella', JSON.stringify(asked));
     ok('nessun overflow a 360 px', await a.noOverflow());
-    // Il foglio sta fermo sotto il dito: a ogni fotogramma si guarda dov'è il campo, che cosa c'è al posto della prima riga se si è appena spostata, e quando compare «Crea…».
-    await search.fill(''); await a.page.waitForTimeout(200);
+    // Le righe lontane non si disegnano, ma tengono il loro posto: se fosse un altro, scorrendo, quella che entra cambierebbe altezza e quelle sotto salterebbero (Safari e Firefox la disegnano quando è già in vista).
+    const places = [];
+    for (const size of ['', 'xlarge']) {
+      await a.page.evaluate(x => { document.documentElement.dataset.text = x; document.querySelector('#food-scroll').scrollTop = 0; }, size);
+      await search.fill(''); await search.fill('p'); await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1);
+      const heights = () => a.$('#food-results [data-section=brand]').evaluate(title => [title, title.previousElementSibling].map(li => Math.round(li.getBoundingClientRect().height)));
+      const far = await heights();
+      await a.$('#food-results [data-section=brand]').evaluate(title => title.scrollIntoView({ block: 'center' }));
+      await a.page.waitForFunction(() => document.querySelector('#food-results [data-section=brand]').previousElementSibling.querySelector('button').checkVisibility({ contentVisibilityAuto: true }));
+      const near = await heights();
+      places.push(...['titolo', 'riga'].map((what, i) => ({ text: `${what}${size && ' con il testo più grande'} ${far[i]} → ${near[i]} px`, same: Math.abs(far[i] - near[i]) <= 1 })));
+    }
+    await a.page.evaluate(() => { delete document.documentElement.dataset.text; });
+    ok('scorrendo i risultati niente salta: una riga lontana occupa lo stesso posto di quando si vede', places.every(place => place.same), places.map(place => place.text).join(', '));
+    // Il foglio sta fermo sotto il dito: a ogni fotogramma, e subito dopo ogni cambio dell'elenco, si guarda dov'è il campo, che cosa c'è al posto della prima riga se si è appena spostata, e quando compare «Crea…».
+    await search.fill(''); await a.page.waitForTimeout(400);   // passata la pausa di settle(): si comincia con l'elenco che prende i tocchi
     await a.page.evaluate(() => {
       const el = selector => document.querySelector(selector);
       window.seen = { tops: new Set(), early: 0, wrong: new Set() };
       let before = null;
       const look = () => {
-        window.looking = requestAnimationFrame(look);
         if (el('#food-search').value === '') return;
         window.seen.tops.add(Math.round(el('#food-search').getBoundingClientRect().top));
         if (el('#custom-food-offer').offsetParent && /Cerco/.test(el('#food-results').textContent + el('#food-big-note').textContent)) window.seen.early++;
@@ -313,12 +342,14 @@ const scenarios = {
         }
         before = now;
       };
-      look();
+      const frame = () => { window.looking = requestAnimationFrame(frame); look(); };
+      frame();
+      window.changes = new MutationObserver(look); window.changes.observe(el('#food-results'), { childList: true });
     });
     const brands = () => a.page.waitForFunction(() => document.querySelector('#food-brands').offsetParent !== null && document.querySelectorAll('#food-results [data-section=brand]').length === 1);
     await search.pressSequentially('mela', { delay: 60 }); await brands();
     await search.fill('yogurt greco'); await brands(); await search.fill('zzzz'); await a.page.waitForSelector('#empty-search-actions', { state: 'visible' });
-    const seen = await a.page.evaluate(() => { cancelAnimationFrame(window.looking); return { tops: [...window.seen.tops], early: window.seen.early, wrong: [...window.seen.wrong] }; });
+    const seen = await a.page.evaluate(() => { cancelAnimationFrame(window.looking); window.changes.disconnect(); return { tops: [...window.seen.tops], early: window.seen.early, wrong: [...window.seen.wrong] }; });
     ok('scrivendo, e mentre arrivano le marche, il campo resta dov\'è', seen.tops.length === 1, `a ${seen.tops.join(', ')} px`);
     ok('quando le marche spingono giù l\'elenco, il dito già in arrivo non prende un\'altra cosa', seen.wrong.length === 0, seen.wrong.join(' | '));
     ok('«Crea…» compare a ricerca finita, non mentre si cerca ancora', seen.early === 0, `${seen.early} fotogrammi`);
@@ -331,6 +362,36 @@ const scenarios = {
     await a.page.mouse.up(); await a.page.waitForTimeout(40);
     ok('un tocco cominciato prima che arrivino le marche vale per la riga sotto il dito', /^Mela aggiunt/.test(await a.text('#food-undo')), await a.text('#food-undo'));
     await brands(); ok('e quando il dito si alza le marche arrivano', await a.$('#food-brands button').first().isVisible());
+    // Un testo che qui non trova niente: per un attimo si vede ancora la ricerca di prima. Chi la sta toccando tocca quella, e il dito in arrivo non prende ciò che la sostituisce.
+    const pressWhileTyping = async (text, selector) => {
+      await freeze(); await search.fill(text);
+      const box = await a.$(selector).first().boundingBox();
+      await a.page.mouse.move(box.x + 40, box.y + box.height / 2); await a.page.mouse.down(); await a.page.clock.runFor(400);
+      await a.page.mouse.up(); await a.page.clock.runFor(100); await a.page.clock.resume();
+    };
+    await pressWhileTyping('melaqqq', '#food-results [data-food-id]');
+    const opened = await a.$('#food-picker').isVisible() && await a.text('#food-selected');
+    ok('scrivendo altro, un tocco già cominciato su una riga apre quella riga', opened === 'Mela', String(opened));
+    if (opened) await a.$('#food-picker-close').click();
+    await search.fill('xqzwv'); await a.page.locator('#custom-food-offer', { hasText: 'xqzwv' }).waitFor({ state: 'visible' });
+    await pressWhileTyping('Barretta di Chiara', '#custom-food-offer');
+    const typed = await a.$('#food-custom-view').isVisible() && await a.$('#custom-food-form [name=name]').inputValue();
+    ok('e su «Crea un alimento tuo» apre il modulo, con il nome appena scritto', typed === 'Barretta di Chiara', String(typed));
+    if (typed) await a.page.keyboard.press('Escape');
+    await search.fill('mela'); await brands(); await a.page.waitForTimeout(400); await freeze();
+    await a.page.evaluate(() => {
+      const list = document.querySelector('#food-results'), offer = document.querySelector('#custom-food-offer'), { left, top } = list.querySelector('[data-food-id]').getBoundingClientRect();
+      window.under = () => document.elementFromPoint(left + 40, top + 30)?.closest('button')?.textContent.trim().replace(/\s+/g, ' ').slice(0, 24) ?? 'niente';
+      window.said = []; window.changes = new MutationObserver(() => window.said.push({ text: `${list.textContent.trim().slice(0, 16)}${offer.offsetParent ? ' + Crea' : ''}`, under: window.under() }));
+      window.changes.observe(list, { childList: true });
+    });
+    await search.fill('mozarella'); await a.page.clock.runFor(200); await a.page.waitForFunction(() => document.querySelector('#food-suggest').offsetParent);
+    const landed = await a.page.evaluate(() => window.said.at(-1).under); await a.page.clock.resume(); await a.page.waitForTimeout(400);
+    ok('quando l\'elenco cambia da solo, il dito già in arrivo non prende la riga nuova', landed === 'niente' && (await a.page.evaluate(() => window.under())) !== 'niente', landed);
+    await a.page.evaluate(() => { window.said.length = 0; }); await search.fill('activvia');
+    await a.page.waitForFunction(() => document.querySelector('#food-suggest').offsetParent && document.querySelector('#food-results [data-food-id]') && /activ/i.test(document.querySelector('#food-results').textContent));
+    const said = await a.page.evaluate(() => { window.changes.disconnect(); return window.said.map(one => one.text); });
+    ok('un refuso si corregge senza dire prima «Nessun risultato»', said.length > 0 && !said.some(text => /^Nessun risultato|Crea$/.test(text) && !/^Prodotti/.test(text)), said.join(' | '));
   },
 
   // Con il dito il contorno del fuoco non si vede e aprire una finestra non apre la tastiera; con la tastiera il contorno c'è. (Safari lo disegna anche quando è il codice a spostare il fuoco.)
@@ -343,17 +404,68 @@ const scenarios = {
     const note = ({ name, ring, keyboard, inside }, dialog = true) => { if (ring) rings.push(name); if (keyboard) keyboards.push(name); if (dialog && !inside) outside.push(name); };
     for (const opener of ['#add-food-button', '#streak-badge', '#journal-open', '#plan-tomorrow', '[data-open-dialog="water-dialog"]', '[data-open-dialog="supplements-dialog"]', '[data-meal-id=breakfast]']) {
       await a.$(opener).first().tap(); await a.page.waitForTimeout(300); note(await focused(), opener !== '#plan-tomorrow');
-      if (opener === '#plan-tomorrow') await a.$('#day-banner-back').tap(); else { await a.page.goBack(); await a.page.waitForTimeout(80); note(await focused(), false); }
+      if (opener === '#plan-tomorrow') await a.$('#day-banner-back').tap(); else { await a.page.goBack(); await a.settled(); note(await focused(), false); }
     }
     await a.$('#add-food-button').tap(); await a.$('#food-search').fill('mela'); await a.$('#food-results [data-food-id]').first().tap(); await a.page.waitForSelector('#food-picker', { state: 'visible' }); note(await focused());
     ok('con il dito: nessun contorno aprendo e chiudendo le finestre, o scegliendo un alimento', rings.length === 0, rings.join(' | '));
     ok('aprire una finestra non apre la tastiera', keyboards.length === 0, keyboards.join(' | '));
     ok('il fuoco entra nella finestra aperta', outside.length === 0, outside.join(' | '));
-    while (await a.isOpen('#food-dialog')) { await a.page.goBack(); await a.page.waitForTimeout(100); }
+    while (await a.isOpen('#food-dialog')) { await a.page.goBack(); await a.settled(); }
     await a.$('#streak-badge').tap(); await a.page.waitForTimeout(100);
     await a.page.keyboard.press('Tab');
     const typed = await focused();
     ok('con la tastiera il contorno c\'è, e il primo Tab porta al primo pulsante della finestra', typed.ring && typed.name === 'streak-dialog: streak-close', typed.name);
+  },
+
+  // Da tastiera o con un lettore di schermo: premuto un comando il fuoco resta lì anche se la sua lista si ridisegna, e se il comando sparisce passa a quello accanto. Mai all'inizio della pagina.
+  async tastiera({ start, ok }) {
+    const food = id => ({ id, name: `Zuppa ${id}`, custom: true, per100g: { kcal: 60, protein: 3, carbs: 8, fat: 2 } });
+    const items = ['Riso', 'Uova'].map(name => ({ foodId: null, name, grams: 100, kcal: 130, protein: 8, carbs: 20, fat: 2 }));
+    const a = await start({ seed: {
+      profile: { ...PROFILE, macroGoals: { mode: 'percent', protein: 30, carbs: 40, fat: 30 } },
+      logs: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [dayKey(i), day({ breakfast: [entry(200), entry(90, { foodId: 'uovo', name: 'Uovo' })] })])), customFoods: [food('mio-1'), food('mio-2')],
+      favorites: [{ id: 'f1', name: 'Cena tipo', items }, { id: 'f2', name: 'Pranzo tipo', items }], exercises: { [dayKey(0)]: [{ id: 'x1', name: 'Corsa', kcal: 200 }, { id: 'x2', name: 'Nuoto', kcal: 100 }] },
+      habits: { water: {}, weight: [0, 3, 6].map(back => ({ date: dayKey(back), kg: 65 })), supplements: [{ id: 's1', name: 'Magnesio' }, { id: 's2', name: 'Vitamina D' }], checks: {} } } });
+    const wrong = [];
+    /** Preme `command` e guarda dove finisce il fuoco: lì, o su `then`. Due fotogrammi: a ciò che si nasconde il browser toglie il fuoco un attimo dopo. */
+    const press = async (command, then = command, key = 'Enter') => {
+      await a.$(command).first().focus(); await a.page.keyboard.press(key);
+      await a.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))); await a.until(s => document.activeElement.matches(s), then);
+      const at = await a.page.evaluate(s => { const el = document.activeElement; return el.matches(s) ? null : el.getAttribute('aria-label') || el.id || el.outerHTML.slice(0, 90); }, then);
+      if (at !== null) wrong.push(`${command} → ${at}`);
+    };
+    await a.go('#recipes'); await press('[data-library-filter="food"]'); await press('[data-library-filter="all"]');
+    await a.go('#progress'); await press('#stats-period [data-period="month"]'); await press('#weight-range [data-range]:not([aria-pressed="true"])', '#weight-range [aria-pressed="true"]');
+    // Arrivati in fondo il pulsante si spegne ma il fuoco ci resta: passando a quello accanto, chi lo tiene premuto tornerebbe indietro.
+    await press('#stats-prev'); await press('#stats-next'); await press('#stats-next');
+    // Tenendo premuto Invio si toglie una riga sola, anche se il fuoco è già su quella dopo.
+    await a.$(`[data-weight-date="${dayKey(3)}"]`).focus(); for (let i = 0; i < 3; i++) { await a.page.keyboard.down('Enter'); await a.page.waitForTimeout(60); } await a.page.keyboard.up('Enter');
+    if ((await a.stored('habits')).weight.length !== 2) wrong.push(`Invio tenuto premuto: restano ${(await a.stored('habits')).weight.length} pesate su 3`);
+    await press(`[data-weight-date="${dayKey(6)}"]`, `[data-weight-date="${dayKey(0)}"]`);
+    await a.go('#settings/macros'); await press('#macro-reset');
+    await a.go('#diary'); await press('#diary-more', `[data-open-day="${dayKey(14)}"]`);
+    await a.go('#home'); await press('#notice [data-notice="snooze"]', '[data-view="home"] :is(button, a)'); await press(`[data-week-day="${dayKey(1)}"]`); await press('#day-banner-back', '[data-view="home"] :is(button, a)');
+    await press('#plan-tomorrow', '#day-banner-back'); await a.$('#day-banner-back').click();
+    ok('filtri, periodi, righe tolte, avvisi chiusi: il fuoco resta lì o passa a quello accanto', wrong.length === 0, wrong.splice(0).join(' | '));
+    await a.$('[data-exercise="x1"]').focus(); await a.page.keyboard.press('Enter'); await a.page.fill('#exercise-form [name=kcal]', '300'); await press('#exercise-form [type=submit]', '[data-exercise="x1"]');
+    await a.$('[data-open-dialog="supplements-dialog"]').focus(); await a.page.keyboard.press('Enter'); await press('[data-supplement-id="s1"]', '[data-supplement-id="s1"]', 'Space'); await press('[data-remove-id="s1"]', '[data-remove-id="s2"]');
+    await a.page.keyboard.press('Escape'); await a.settled();
+    await a.go('#recipes'); await a.$('[data-library-edit="custom"][data-id="mio-2"]').focus(); await a.page.keyboard.press('Enter'); await press('#food-close', '[data-library-edit="custom"][data-id="mio-2"]'); await a.settled(); await a.go('#home');
+    await a.$('[data-meal-id=dinner]').focus(); await a.page.keyboard.press('Enter'); await press('[data-recent-add-id="uovo"]'); await press('[data-favorite-id="f1"]');
+    await a.page.fill('#food-search', 'zuppa'); await a.page.waitForSelector('[data-delete-food-id="mio-1"]'); await press('[data-delete-food-id="mio-1"]', '#food-results button');
+    await a.page.fill('#food-search', 'yogurt'); await a.page.waitForSelector('#food-more', { state: 'visible' });
+    const shown = await a.$('#food-results [data-food-id]').count();
+    await a.$('#food-more').focus(); await a.page.keyboard.press('Enter'); await a.until(n => document.querySelectorAll('#food-results [data-food-id]').length > n, shown);
+    await a.until(n => document.activeElement === document.querySelectorAll('#food-results [data-food-id]')[n], shown);
+    if (!(await a.page.evaluate(n => document.activeElement === document.querySelectorAll('#food-results [data-food-id]')[n], shown))) wrong.push(`#food-more → ${await a.page.evaluate(() => document.activeElement.id || document.activeElement.tagName)}`);
+    // Scelto e aggiunto: un recente resta nell'elenco, e si torna lì; una riga trovata cercando non c'è più (la ricerca si svuota), e si resta nella finestra come appena aperta.
+    await a.$('#food-results [data-food-id]').first().focus(); await a.page.keyboard.press('Enter'); await press('#food-add', '#food-dialog');
+    await a.$('[data-recent-id="uovo"]').focus(); await a.page.keyboard.press('Enter');
+    for (let i = 0; i < 5; i++) await press('#food-count-minus'); if (!/^½ ×/.test(await a.text('#food-count-text'))) wrong.push(`«−» premuto fino in fondo: ${await a.text('#food-count-text')}`);
+    await press('#food-add', '[data-recent-id="uovo"]');
+    await a.page.keyboard.press('Escape'); await a.settled(); await a.$('[data-meal-id=breakfast]').focus(); await a.page.keyboard.press('Enter'); await a.$('#food-meal-bar').click();
+    await a.$('#food-entries [data-edit-entry-id]').first().focus(); await a.page.keyboard.press('Enter'); await a.page.fill('#food-grams', '120'); await press('#food-add', '#food-entries [data-edit-entry-id]');
+    ok('anche nelle finestre, e chiudendole si torna alla riga da cui si era partiti', wrong.length === 0, wrong.join(' | '));
   },
 
   async onboarding({ start, ok }) {
@@ -366,9 +478,9 @@ const scenarios = {
     await a.$('#welcome-manual-kcal input').fill('1650'); await a.$('#welcome-manual-kcal button[type=submit]').click();
     ok('riepilogo: l\'obiettivo a mano aggiorna subito i target', /^1\.650 kcal/.test(await a.text('#welcome-targets')) && (await a.stored('profile')).manualKcal === 1650, await a.text('#welcome-targets'));
     ok('nessun overflow nella finestra', await a.$('#welcome-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
-    await a.$('#welcome-macros').click(); await a.page.waitForTimeout(100);
+    await a.$('#welcome-macros').click(); await a.until(() => document.querySelector('#macro-card').offsetParent);
     ok('«Personalizza i macro» apre la scheda e chiude la finestra', !(await a.isOpen('#welcome-dialog')) && await a.$('#macro-card').isVisible());
-    await a.page.goBack(); await a.page.waitForTimeout(100);
+    await a.page.goBack(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('«indietro» torna alla Home in un passo', (await a.page.evaluate(() => location.hash)) === '' && await a.$('[data-view=home]').isVisible());
   },
 
@@ -406,9 +518,9 @@ const scenarios = {
     ok('sette pallini, i futuri tratteggiati', (await a.$('#week-dots li').count()) === 7 && (await a.$('#week-dots .border-dashed').count()) === 3);
     ok('stati a parole: in, in, sopra, sotto', /7 dic: in target.*8 dic: in target.*9 dic: sopra il target.*oggi: sotto il target/.test(await a.text('#week-dots')), await a.text('#week-dots'));
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.page.waitForTimeout(100);
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal in più/.test(await ring()), await ring());
-    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('2.200 su 2.000 è terracotta, e lo dice a parole', /stroke-over-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
   },
 
@@ -447,7 +559,7 @@ const scenarios = {
     ok('«Segnala errore su questo alimento» prepara il testo con id, fonte e valori', await a.isOpen('#report-dialog') && /ID: uovo\nFonte: Curato Fitkia/.test(await a.$('#report-text').inputValue()) && /- Proteine: 12,6 g/.test(await a.$('#report-text').inputValue()));
     ok('una voce curata non manda a Open Food Facts', !(await a.$('#report-off').isVisible()));
     const report = await a.$('#report-text').inputValue();
-    await a.$('#report-copy').click(); await a.page.waitForTimeout(100);
+    await a.$('#report-copy').click(); await a.until(() => document.querySelector('#report-status').textContent.trim());
     const said = await a.text('#report-status');
     await a.$('#report-text').fill(''); await a.$('#report-text').press('Control+V');
     ok('il testo finisce negli appunti', (await a.$('#report-text').inputValue()) === report && /Testo copiato/.test(said), said);
@@ -507,18 +619,20 @@ const scenarios = {
       return fits && height < 20;
     }));
     await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
-    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
+    await a.settled(); await a.$('#streak-badge').click(); await a.page.goBack(); await a.settled();
     ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
     await a.$('#streak-badge').click(); await a.page.mouse.click(180, 5); ok('tocco fuori chiude', !(await a.isOpen('#streak-dialog')));
-    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.$('[data-streak-add]').click();
+    await a.settled(); await a.$('#streak-badge').click(); await a.$('[data-streak-add]').click();
     ok('«Aggiungi pasto» apre il foglio alimenti', await a.isOpen('#food-dialog') && !(await a.isOpen('#streak-dialog')));
     await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
     await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
     ok('finché il foglio copre la Home la fiamma aspetta', (await a.stored('streak'))?.ignitedOn == null);
-    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
+    // Il browser annuncia la chiusura un attimo dopo, e con il computer carico l'attimo si allunga: l'orologio della pagina sta fermo, così l'accensione non finisce prima di averla guardata.
+    await a.page.clock.pauseAt(await a.page.evaluate(() => Date.now()) + 1000); await a.page.keyboard.press('Escape'); await soon(async () => (await a.$('#streak-badge .streak-ignite').count()) === 1);
     ok('chiuso il foglio si accende, cambia colore e lo dice', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.$('#streak-badge .streak-rise').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /7 giorni di fila: la fiamma ora è Corallo\./.test(await a.text('#app-toast')), await a.text('#app-toast'));
     await a.page.clock.runFor(1500);
     ok('finito il passaggio resta la fiamma corallo', (await a.$('#streak-badge .streak-ignite').count()) === 0 && (await a.$('#streak-badge .streak-was').count()) === 0 && (await color(a)) === 'rgb(201, 84, 90)', await color(a));
+    await a.page.clock.resume();
     // Una volta per data: togliendo e rimettendo il pasto la fiamma torna in attesa e si riaccende, ma senza ripetere l'animazione.
     const today = await a.stored('logs');
     await a.page.evaluate(key => { const box = JSON.parse(localStorage.getItem('fitkia:v1:logs')); delete box.data[key]; localStorage.setItem('fitkia:v1:logs', JSON.stringify(box)); }, dayKey(0));
@@ -559,7 +673,7 @@ const scenarios = {
     const logs = { [dayKey(0)]: day({ lunch: [entry(900, { saltG: 1 }), entry(300)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) };
     const a = await start({ seed: { logs } });
     ok('a pranzo non c\'è ancora', !(await a.$('#day-summary').isVisible()));
-    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('su un giorno passato c\'è sempre', /Bene\s*Calorie in target/.test(await a.text('#day-summary-body')), await a.text('#day-summary-body'));
     const b = await start({ seed: { logs }, at: '2026-12-10T18:00:00' });
     ok('dalle 18 compare su oggi, con i dati parziali dichiarati', /Da migliorare\s*Ti restano/.test(await b.text('#day-summary-body')) && /noti/i.test(await b.text('#day-summary-body')), await b.text('#day-summary-body'));
@@ -612,7 +726,7 @@ const scenarios = {
     ok('«Cambia» apre un foglio rapido, senza lasciare la Home', (await a.isOpen('#exercise-goal-dialog')) && (await a.page.evaluate(() => location.hash)) === '#home' && /Obiettivo del giorno: [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
     await a.$('#exercise-goal-dialog input').check();
     ok('il foglio dice subito quanto cambia', /Obiettivo del giorno: [\d.]+ \+ 300 = [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
-    await a.page.goBack(); await a.page.waitForTimeout(80);
+    await a.page.goBack(); await a.settled();
     ok('«indietro» chiude il foglio e resta in Home', !(await a.isOpen('#exercise-goal-dialog')) && await a.$('#kcal-goal').isVisible());
     const n = t => Number(t.replace('.', ''));
     ok('da acceso: Base + Attività = Obiettivo', /^Base [\d.]+ \+ Attività 300 = Obiettivo [\d.]+$/.test(await a.text('#kcal-formula')) && n(await a.text('#kcal-goal')) === n(base) + 300, await a.text('#kcal-formula'));
@@ -693,17 +807,17 @@ const scenarios = {
     const backup = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
     ok('dopo il riavvio il backup contiene le foto', Object.keys(backup.labelPhotos).length === 2 && backup.labelPhotos['custom-a'] === PHOTO);
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await soon(async () => (await read(a)).length === 0);
     ok('«Elimina tutti i dati» svuota anche IndexedDB', (await read(a)).length === 0);
     await a.page.goto(BASE); await a.page.waitForTimeout(200);
     // Ripristino del backup in un'app nuova
     const b = await start({ hash: '#settings/data' });
     await b.$('#import-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
-    await b.$('#import-confirm').click(); await b.page.waitForTimeout(300);
+    await b.$('#import-confirm').click(); await soon(async () => (await read(b)).length === 2);
     ok('il ripristino scrive le foto in IndexedDB', (await read(b)).length === 2 && (await b.stored('labels')) === null);
     // Senza IndexedDB
     const c = await start({ seed, hash: '#settings/data', noIdb: true });
-    await c.page.waitForTimeout(200);
+    await c.until(() => document.querySelector('#storage-warning').textContent.trim());
     ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
   },
 
@@ -729,20 +843,26 @@ const scenarios = {
     await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80);
     ok('Esc chiude e non tocca nulla', !(await a.isOpen('#import-dialog')) && Object.keys(await a.stored('logs')).length === 1);
     await choose(v1);
-    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     const merged = await a.stored('logs');
     ok('unito: il giorno vecchio, la cena che mancava, niente doppioni; il profilo resta il tuo', merged[dayKey(40)].lunch.length === 1 && merged[dayKey(0)].breakfast.length === 1 && merged[dayKey(0)].dinner.length === 1
       && (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && (await a.stored('foods')).length === 1);
     ok('e lo dice', /Backup unito: 1 giorno di diario/.test(await a.text('#import-status')), await a.text('#import-status'));
     await choose(v1);
     ok('la seconda volta non c\'è più niente da aggiungere', /Hai già tutto/.test(await a.text('#import-effect')));
-    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('e infatti non cambia nulla', JSON.stringify(await a.stored('logs')) === JSON.stringify(merged) && /Avevi già tutto/.test(await a.text('#import-status')));
+    // Il browser annuncia la chiusura di una finestra un attimo dopo: se in quell'attimo si apre un altro file, la scelta è di quello nuovo e non si perde.
     await choose(v1);
+    await a.page.evaluate(async text => { const { askRestore } = await import('/src/ui/restore.js'); document.querySelector('#import-dialog').close(); askRestore(text); }, JSON.stringify(v1));
+    await a.page.waitForTimeout(100);
     await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
-    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    ok('chiuso un file e aperto subito un altro: si può ancora scegliere', (await a.text('#import-confirm')) === 'Sostituisci');
+    await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('sostituito: restano solo i dati del file', (await a.stored('profile')).weightKg === 66 && (await a.stored('habits')).weight.length === 1 && (await a.stored('profile')).goal === 'lose');
-    await a.$('#import-status [data-undo]').click(); await a.page.waitForTimeout(150);
+    await a.page.clock.runFor(5000);                          // «Avevi già tutto» durava 4 secondi: scadendo non si porta via il messaggio nuovo
+    ok('«Annulla» resta anche se prima c\'era un altro messaggio', await a.$('#import-status [data-undo]').isVisible());
+    await a.$('#import-status [data-undo]').click(); await soon(async () => (await a.stored('profile')).weightKg === 65);
     ok('«Annulla» rimette i dati di prima', (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && JSON.stringify(await a.stored('logs')) === JSON.stringify(merged));
     // Telefono nuovo: dall'onboarding, senza riscrivere i propri dati e senza una scelta che non serve.
     const b = await start({ profile: null });
@@ -772,6 +892,7 @@ const scenarios = {
       await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
       return weight;
     };
+    await a.until(() => document.querySelector('#photos-empty').checkVisibility());      // l'invito compare quando l'archivio delle foto ha risposto che è vuoto
     ok('badge e invito', /Salvate solo su questo dispositivo/.test(await a.text('#photos-card')) && await a.$('#photos-empty').isVisible());
     await a.$('#photo-file').setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('non è una foto') });
     await a.page.waitForFunction(() => /Non riesco a leggere/.test(document.querySelector('#photos-status').textContent));
@@ -790,7 +911,7 @@ const scenarios = {
     await a.$('#photo-form button[type=submit]').click();
     await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
     ok('quando lo spazio torna, «Salva» riesce', (await a.$('#photos-list img').count()) === 1);
-    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click(); await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click(); await a.$('#photo-delete-confirm').click(); await a.until(() => document.querySelectorAll('#photos-list img').length === 0);
     ok('il peso del giorno si prende da solo', /64,5 kg/.test(await add('#336699', null, 'Fronte')));
     await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
     ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
@@ -798,13 +919,14 @@ const scenarios = {
       const [{ type, data }] = q.result, blob = new Blob([data], { type }), bitmap = await createImageBitmap(blob); done({ type, w: bitmap.width, h: bitmap.height, text: await blob.text() }); }; }; }));
     ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#photos-compare').click(); await a.page.waitForTimeout(300);
+    await a.$('#photos-compare').click(); await a.until(() => ['before', 'after'].every(side => document.querySelector(`#compare-${side}-image`).naturalHeight > 0));
     ok('confronto: la più recente con la più vecchia di fronte', /60 giorni dopo · −2,5 kg/.test(await a.text('#compare-distance')) && await a.$('#compare-before-image').evaluate(i => i.naturalHeight === 1280), await a.text('#compare-distance'));
-    ok('affiancate anche a 360 px', await a.page.evaluate(() => { const [x, y] = ['before', 'after'].map(s => document.querySelector(`#compare-${s}-image`).getBoundingClientRect()); return x.top === y.top && y.right <= innerWidth && x.width > 130; }));
+    const pair = await a.page.evaluate(() => ['before', 'after'].map(s => { const { top, right, width } = document.querySelector(`#compare-${s}-image`).getBoundingClientRect(); return { top, right, width }; }));
+    ok('affiancate anche a 360 px', pair[0].top === pair[1].top && pair[1].right <= 360 && pair[0].width > 130, JSON.stringify(pair));
     await a.$('#compare-strip button').nth(1).click();
     ok('dalla striscia si cambia la foto «Prima»', /30 giorni dopo/.test(await a.text('#compare-distance')) && /Lato/.test(await a.text('#compare-before-caption')), await a.text('#compare-distance'));
     if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
-    await a.page.goBack(); await a.page.waitForTimeout(100);
+    await a.page.goBack(); await a.settled();
     ok('«indietro» chiude il confronto e resta nella pagina', !(await a.isOpen('#compare-dialog')) && a.page.url().endsWith('#progress'));
     // Riavvio: ci sono ancora; backup senza foto; esporta e importa
     await a.page.reload(); await a.page.waitForSelector('#photos-list img');
@@ -814,7 +936,7 @@ const scenarios = {
     ok('esportazione separata', /^fitkia-foto-progressi-/.test(file.suggestedFilename()) && JSON.parse(text).photos.length === 3 && /3 foto, un file di circa/.test(await a.text('#photos-size')));
     await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click();
     ok('eliminare chiede conferma', /non si può recuperare/.test(await a.text('#photo-delete-dialog')) && (await a.$('#photos-list img').count()) === 3);
-    await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#photo-delete-confirm').click(); await a.until(() => document.querySelectorAll('#photos-list img').length === 2 && !document.querySelector('#photo-view-dialog').open);
     ok('ed elimina', (await a.$('#photos-list img').count()) === 2 && !(await a.isOpen('#photo-view-dialog')));
     await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
@@ -842,11 +964,12 @@ const scenarios = {
     const saved = require('fs').readFileSync(await backup.path(), 'utf8'), labels = Object.values(JSON.parse(saved).labelPhotos ?? {}).map(photo => Buffer.from(photo.split(',')[1], 'base64').toString('latin1'));
     ok('il backup dei dati non contiene le foto dei progressi', !/image\/webp|progress/i.test(saved));
     ok('la foto dell\'etichetta c\'è, senza metadati', labels.length === 1 && labels[0].length > 500 && !/Exif|SEGRETO/.test(labels[0]), `${labels.length} foto, ${labels[0]?.length ?? 0} byte`);
-    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
-    const left = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => done(q.result); }; }));
-    ok('«Elimina tutti i dati» le toglie', left === 0);
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click();
+    const left = () => a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; }));
+    await soon(async () => (await left()) === 0);
+    ok('«Elimina tutti i dati» le toglie', (await left()) === 0);
     const b = await start({ hash: '#progress', noIdb: true });
-    await b.page.waitForTimeout(200);
+    await b.until(() => document.querySelector('#photos-unavailable').offsetParent);
     ok('senza IndexedDB lo dice e nasconde i pulsanti', await b.$('#photos-unavailable').isVisible() && !(await b.$('#photos-body').isVisible()));
   },
   // Il telefono di chi usava la 1.0, la 1.1 o la 1.2: dati scritti dal codice vero di quelle versioni (vedi test/upgrade1x.test.js), aperti con la 2.0.
@@ -937,7 +1060,7 @@ const scenarios = {
     await a.$('#import-file').setInputFiles({ name: '<img src=x onerror=window.__bucato=1>.json', mimeType: 'application/json', buffer: require('fs').readFileSync(await saved.path()) });
     await a.page.waitForSelector('#import-dialog[open]').catch(async () => ok(`anteprima: ${await a.text('#import-error')}`, false)); await a.page.waitForTimeout(100);
     ok('l\'anteprima del ripristino mostra solo testo', await clean());
-    await a.$('#import-form [name=importMode][value=replace]').check({ force: true }); await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click(); await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     for (const hash of ['#home', '#diary', '#recipes', '#progress', '#home']) await a.go(hash);
     ok('e dopo averlo ripristinato anche le pagine', await clean() && (await a.text('#meal-list')).includes(EVIL));
     ok('nessun errore della politica nell\'uso normale', a.errors.length === 0, a.errors.join(' | '));
@@ -962,9 +1085,8 @@ const scenarios = {
     for (const [system, theme, canvas] of [['light', 'dark', 'rgb(19, 21, 26)'], ['dark', 'light', 'rgb(243, 242, 239)']]) {
       const a = await start({ seed: { meta: { appearance: { theme, textSize: 'large' } } }, hash: '#settings/privacy', context: { colorScheme: system } });
       await a.$('#privacy-button').click();
-      const page = a.page.frameLocator('#privacy-frame');
       await a.page.waitForFunction(() => getComputedStyle(document.getElementById('privacy-frame')).opacity === '1');
-      const look = await page.locator('body').evaluate(el => ({ canvas: getComputedStyle(el).backgroundColor, text: getComputedStyle(document.documentElement).fontSize }));
+      const look = await a.$('#privacy-frame').evaluate(({ contentWindow: page, contentDocument: { body, documentElement } }) => ({ canvas: page.getComputedStyle(body).backgroundColor, text: page.getComputedStyle(documentElement).fontSize }));
       ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && Math.abs(parseFloat(look.text) - 18.4) < .05, JSON.stringify(look));
     }
   },
@@ -990,6 +1112,75 @@ const scenarios = {
     }
   },
 
+  // Un tocco vale subito: appena scritto in un campo (uscendone niente deve spostarsi o ridisegnarsi sotto il dito, o il browser non fa partire il clic e non si salva niente) e appena cambiata pagina.
+  async subito({ start, ok }) {
+    const food = (id, extra = {}) => ({ id, name: `Zuppa ${id}`, custom: true, per100g: { kcal: 60, protein: 3, carbs: 8, fat: 2 }, ...extra });
+    const items = ['Riso', 'Uova'].map(name => ({ foodId: null, name, grams: 100, kcal: 130, protein: 8, carbs: 20, fat: 2 }));
+    const a = await start({ profile: { ...PROFILE, goal: 'lose', targetWeightKg: 60 }, context: { hasTouch: true }, seed: {
+      logs: { [dayKey(0)]: day({ breakfast: [entry(200)] }) }, favorites: [{ id: 'f1', name: 'Cena tipo', items }], customFoods: [food('mio-1', { recipe: { cookedWeightG: 200, servings: 2, ingredients: items } })] } });
+    const lost = [];
+    const tapReaches = async button => {                       // si tocca dov'è adesso: il clic arriva proprio lì?
+      const box = await a.$(button).first().evaluate((el, button) => {
+        window.reached = false; document.addEventListener('click', event => { window.reached = Boolean(event.target.closest(button)); }, { capture: true, once: true });
+        el.scrollIntoView({ block: 'center' }); const { left, top, width, height } = el.getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2 };
+      }, button);
+      await a.page.touchscreen.tap(box.x, box.y); await a.page.waitForTimeout(50);
+      return a.page.evaluate(() => window.reached);
+    };
+    const typeAndTap = async (field, text, button) => {
+      await a.$(field).first().fill(''); await a.$(field).first().pressSequentially(text);
+      if (!(await tapReaches(button))) lost.push(button);
+    };
+    const closeAll = async () => { while (await a.page.evaluate(() => document.querySelector('dialog[open]') !== null)) { await a.page.goBack(); await a.settled(); } };
+    await a.go('#settings/goal');
+    await typeAndTap('#goal-form [name=targetWeightKg]', '58', '#goal-form [type=submit]');
+    ok('il peso obiettivo si salva al primo tocco', (await a.stored('profile')).targetWeightKg === 58, JSON.stringify((await a.stored('profile')).targetWeightKg));
+    await typeAndTap('#settings-manual-kcal input', '1900', '#settings-manual-kcal button');
+    await a.go('#settings/macros'); await typeAndTap('#macro-form [name=protein]', '33', '#macro-balance'); await typeAndTap('#macro-form [name=protein]', '31', '#macro-form [type=submit]');
+    await a.go('#settings/nutrients'); await typeAndTap('#nutrient-goals-form input[type=text]:not([disabled])', '22', '#nutrient-goals-form [type=submit]');
+    await a.go('#settings/personal'); await typeAndTap('#personal-form [name=age]', '31', '#personal-form [type=submit]');
+    await a.go('#progress'); await typeAndTap('#weight-form [name=weightKg]', '64,2', '#weight-form [type=submit]');
+    await a.$('#body-metric button').nth(1).tap(); await typeAndTap('#measures-fields input', '70', '#measures-form [type=submit]');
+    await a.go('#recipes'); await a.$('[data-library-edit="edit-favorite"]').tap(); await typeAndTap('#favorite-edit-items input', '120', '#favorite-edit-items li:nth-child(2) button'); await closeAll();
+    await a.go('#home'); await a.$('#exercise-add').tap(); await a.page.fill('#exercise-form [name=name]', 'Corsa'); await typeAndTap('#exercise-form [name=kcal]', '250', '#exercise-form [type=submit]');
+    await a.settled(); await a.$('[data-open-dialog="supplements-dialog"]').tap(); await typeAndTap('#supplement-form input', 'Magnesio', '#supplement-form [type=submit]'); await closeAll();
+    await a.$('[data-meal-id=lunch]').tap(); await a.$('#quick-add-open').tap(); await typeAndTap('#quick-form [name=kcal]', '500', '#quick-save'); await closeAll();
+    await a.$('#journal-open').tap(); await typeAndTap('#journal-note', 'Cena con amici', '[data-mood="4"]');
+    const { note, mood } = Object.values(await a.stored('journal'))[0];
+    ok('l\'umore si salva anche toccandolo appena scritta la nota', note === 'Cena con amici' && mood === 4, JSON.stringify({ note, mood }));
+    await typeAndTap('#journal-note', 'Cena con amici e dolce', '#journal-done');
+    ok('in ogni modulo il tocco arriva al suo pulsante', lost.length === 0, lost.join(', '));
+    await closeAll(); const late = [];
+    for (const [page, button] of [['progress', '[data-nav=diary]'], ['diary', '[data-nav=recipes]'], ['recipes', '#recipes-new-food'], ['home', '#add-food-button']]) {
+      await closeAll(); await a.page.evaluate(page => { location.hash = `#${page}`; }, page); await a.page.waitForSelector(`[data-view=${page}]`, { state: 'visible' });
+      if (!(await tapReaches(button))) late.push(`${page}: ${button}`);
+    }
+    ok('appena cambiata pagina il tocco vale subito, anche sulla barra in basso', late.length === 0, late.join(', '));
+  },
+
+  // Quello che si scrive e non si è ancora salvato resta com'è quando l'app si ridisegna: un interruttore lì accanto, una versione nuova pronta, un'altra finestra aperta.
+  async bozze({ start, ok }) {
+    const a = await start({ hash: '#settings/goal', profile: { ...PROFILE, goal: 'lose', targetWeightKg: 60 } });
+    const redraw = () => a.page.evaluate(async () => { const { setState } = await import('/src/store.js'); setState({ updateReady: true }); });
+    await a.$('#goal-form [name=targetWeightKg]').fill('58'); await a.$('#settings-rate label:has([value="0.25"])').click();
+    const preview = await a.text('#goal-preview');
+    await a.$('#exercise-to-goal').click();
+    const kept = () => a.page.evaluate(() => { const { targetWeightKg, weeklyRateKg } = document.querySelector('#goal-form').elements; return `${targetWeightKg.value} ${weeklyRateKg.value}`; });
+    ok('accendendo un interruttore lì accanto il nuovo obiettivo, non ancora salvato, resta scritto', (await kept()) === '58 0.25' && preview !== '' && (await a.text('#goal-preview')) === preview, await kept());
+    await a.$('#goal-form [type=submit]').click();
+    ok('e poi si salva quello', (await a.stored('profile')).targetWeightKg === 58 && (await a.stored('profile')).weeklyRateKg === 0.25 && (await a.text('#goal-preview')) === '');
+    await a.$('#settings-manual-kcal input').fill('1900'); await a.$('#goal-form [name=targetWeightKg]').focus(); await redraw();
+    const lost = [(await a.$('#settings-manual-kcal input').inputValue()) === '1900' ? '' : 'obiettivo a mano'];
+    for (const [section, field, text] of [['personal', '#personal-form [name=age]', '45'], ['nutrients', '#nutrient-goals-form input[type=text]', '22'], ['macros', '#macro-protein', '33']]) {
+      await a.go(`#settings/${section}`); await a.$(field).first().fill(text); await redraw();
+      if ((await a.$(field).first().inputValue()) !== text) lost.push(section);
+    }
+    ok('una versione nuova che arriva mentre si scrive non cancella niente', lost.filter(Boolean).length === 0, lost.filter(Boolean).join(', '));
+    await a.go('#settings/goal');
+    await a.$('#goal-form [name=targetWeightKg]').fill('55'); await a.go('#settings/personal'); await a.go('#settings/goal');
+    ok('uscendo dalla pagina senza salvare si ritrovano i valori salvati', (await kept()) === '58 0.25' && (await a.text('#goal-preview')) === '', await kept());
+  },
+
   // Esc, un tocco fuori e «indietro» chiudono OGNI finestra, e la pagina sotto resta quella.
   async chiusure({ start, ok }) {
     const a = await start({ hash: '#diary' });
@@ -1001,7 +1192,7 @@ const scenarios = {
       for (const [way, leave] of Object.entries(WAYS)) {
         await open(id); await a.page.waitForTimeout(20);
         if (way === 'Esc') { const box = await a.$(`#${id}`).boundingBox(); if (box.x < 0 || box.width > 360 || box.height > 780) small.push(id); }
-        await leave(); await a.page.waitForTimeout(40);
+        await leave(); await a.until(id => !document.getElementById(id).open && history.state?.sheet !== true, id);
         if (await a.isOpen(`#${id}`) || (await a.page.evaluate(() => location.hash)) !== '#diary') { stuck.push(`${id} con ${way}`); await a.page.evaluate(id => document.getElementById(id).close(), id); await a.page.waitForTimeout(40); }
       }
     }
@@ -1017,12 +1208,13 @@ const scenarios = {
     await other.goto(BASE); await other.waitForSelector('#app-section', { state: 'visible' });
     const water = '#water-dialog [data-water="250"]';
     const drink = page => page.evaluate(s => document.querySelector(s).click(), water);
-    await drink(a.page); await other.waitForTimeout(150);
+    const drunk = '[data-open-dialog="water-dialog"]', was = await other.locator(drunk).textContent();
+    await drink(a.page); await other.waitForFunction(([s, was]) => document.querySelector(s).textContent !== was, [drunk, was], { timeout: 5000 }).catch(() => {});
     await drink(other); await other.waitForTimeout(150);
     const total = Object.values((await a.stored('habits')).water)[0];
     ok('un bicchiere per finestra: sono due', total === 500, String(total));
     await a.go('#settings/data');
-    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await other.waitForTimeout(300);
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await other.waitForSelector('#onboarding-section', { state: 'visible', timeout: 5000 }).catch(() => {});
     ok('cancellare tutto in una finestra vale anche nell\'altra, che non riscrive niente', await other.locator('#onboarding-section').isVisible() && (await a.stored('profile')) === null && (await a.stored('logs')) === null);
   },
 };

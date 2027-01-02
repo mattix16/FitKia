@@ -9,7 +9,7 @@ import { normalizeNutrientGoals, referenceGrams } from '../nutrientGoals.js';
 import { validateGoalSettings, validateProfile, validateNutrientGoals } from '../validation.js';
 import { buildBackup, serializeBackup, backupFileName } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
-import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
+import { fillChoices, fillWhenChanged, setChoice, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
 import { exercisePausedText } from './exercise.js';
 import { formatInput } from '../numbers.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams, keepUnits } from './format.js';
@@ -96,22 +96,57 @@ export function nutrientGoalFieldsMarkup() {
   }).join('');
 }
 
-/** Riallinea il modulo dei nutrienti al profilo: interruttori, grammi scritti e valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
-function renderNutrientGoals(profile) {
+/** Riallinea il modulo dei nutrienti al profilo: interruttori e grammi scritti (`again`: vedi fillWhenChanged), e i valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
+function renderNutrientGoals(profile, again) {
   const form = $('nutrient-goals-form');
   const choices = normalizeNutrientGoals(profile.nutrientGoals);
   const kcalGoal = effectiveKcal(profile);
   for (const spec of NUTRIENT_GOALS) {
-    const choice = choices[spec.key];
     const grams = referenceGrams(spec, kcalGoal);
-    form.elements[`${spec.key}On`].checked = choice !== 'off';
-    form.elements[spec.key].value = typeof choice === 'number' ? formatInput(choice) : '';
     form.elements[spec.key].placeholder = formatNutrientGrams(grams);
-    form.elements[spec.key].disabled = choice === 'off';
     form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? keepUnits(`, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal`) : '';
   }
-  showFieldErrors(form, {});
+  fillWhenChanged(form, choices, () => {
+    for (const { key } of NUTRIENT_GOALS) {
+      form.elements[`${key}On`].checked = choices[key] !== 'off';
+      form.elements[key].value = typeof choices[key] === 'number' ? formatInput(choices[key]) : '';
+      form.elements[key].disabled = choices[key] === 'off';
+    }
+    showFieldErrors(form, {});
+  }, again);
 }
+
+/** Anteprima: cosa risulterebbe con le scelte del modulo «Obiettivo e attività», SENZA salvare. */
+function showGoalPreview() {
+  const { ok, value } = validateGoalSettings(Object.fromEntries(new FormData($('goal-form'))));
+  if (!ok) { $('goal-preview').textContent = ''; return; }
+  const profile = { ...getState().profile, ...value };
+  if (manualKcalOf(profile) !== null) {                    // con un obiettivo scritto a mano cambia solo il valore calcolato
+    $('goal-preview').textContent = keepUnits(`Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`);
+    return;
+  }
+  const pace = value.goal === 'maintain' ? '' : ` · circa ${formatRate(effectiveWeeklyRateKg(profile))} kg a settimana`;
+  $('goal-preview').textContent = keepUnits(`Con queste scelte: ${describeTargets(profile)}${pace}`);
+}
+
+/** Riallinea il modulo «Obiettivo e attività» al profilo. Se invece ci si sta scrivendo, resta com'è e si rifà solo l'anteprima: un interruttore lì accanto può averla cambiata. */
+function renderGoalForm({ goal, activity, weeklyRateKg, targetWeightKg }, again) {
+  const form = $('goal-form');
+  const filled = fillWhenChanged(form, [goal, activity, weeklyRateKg, targetWeightKg], () => {
+    setChoice(form, 'goal', goal);
+    setChoice(form, 'activity', activity);
+    setChoice(form, 'weeklyRateKg', weeklyRateKg);
+    form.elements.targetWeightKg.value = formatInput(targetWeightKg);
+    $('goal-preview').textContent = '';
+  }, again);
+  if (!filled && $('goal-preview').textContent !== '') showGoalPreview();
+  showRateField();
+}
+
+/** Riallinea il modulo «Dati personali» al profilo. */
+const renderPersonalForm = (profile, again) => fillWhenChanged($('personal-form'), PERSONAL_FIELDS.map(field => profile[field]), () => {
+  PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = typeof profile[field] === 'number' ? formatInput(profile[field]) : profile[field]; });
+}, again);
 
 const shortDayFmt = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' });
 
@@ -167,6 +202,7 @@ export function mountSettings() {
     showFieldErrors(nutrientForm, errors);
     if (!ok) return;
     updateProfile({ nutrientGoals: value });
+    renderNutrientGoals(getState().profile, true);
     flashStatus($('nutrient-goals-status'), 'Salvato ✓');
   });
 
@@ -183,25 +219,18 @@ export function mountSettings() {
     $('goal-error').textContent = keepUnits(Object.values(errors)[0] ?? '');
     if (!ok) return;
     updateProfile(value);                                  // lo store salva e notifica: la dashboard si ricalcola da sola
+    renderGoalForm(getState().profile, true);
     flashStatus($('goal-status'), 'Salvato ✓');
   });
-  // Un solo gestore sul form: il "change" di un radio sale fino a lì (un gruppo di radio non si ascolta radio per radio).
-  goalForm.addEventListener('change', event => {
+  // Un solo gestore sul form: l'evento di un radio sale fino a lì (un gruppo di radio non si ascolta radio per radio). «input» e non «change», che per un campo di testo arriva solo
+  // quando se ne esce: l'anteprima comparirebbe mentre si tocca «Salva», e spostandolo farebbe perdere il tocco.
+  goalForm.addEventListener('input', event => {
     if (event.target.name === 'goal') {                    // cambiando obiettivo, il ritmo torna a quello proposto per il nuovo obiettivo
       const proposed = DEFAULT_RATE[goalForm.elements.goal.value];
       if (proposed) setChoice(goalForm, 'weeklyRateKg', proposed);
     }
     if (event.target.name === 'goal' || event.target.name === 'weeklyRateKg') showRateField();
-    // Anteprima: cosa risulterebbe con le scelte attuali, SENZA salvare.
-    const { ok, value } = validateGoalSettings(Object.fromEntries(new FormData(goalForm)));
-    if (!ok) { $('goal-preview').textContent = ''; return; }
-    const profile = { ...getState().profile, ...value };
-    if (manualKcalOf(profile) !== null) {                  // con un obiettivo scritto a mano cambia solo il valore calcolato
-      $('goal-preview').textContent = keepUnits(`Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`);
-      return;
-    }
-    const pace = value.goal === 'maintain' ? '' : ` · circa ${formatRate(effectiveWeeklyRateKg(profile))} kg a settimana`;
-    $('goal-preview').textContent = keepUnits(`Con queste scelte: ${describeTargets(profile)}${pace}`);
+    showGoalPreview();
   });
 
   // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
@@ -223,6 +252,7 @@ export function mountSettings() {
     showFieldErrors(personalForm, errors);
     if (!ok) return;
     const weightLogged = savePersonalData(value);          // i target si ricalcolano; se il peso è cambiato registra anche la pesata
+    renderPersonalForm(getState().profile, true);
     const warning = manualKcalWarning(getState().profile);  // solo se il nuovo metabolismo basale ha superato l'obiettivo scritto a mano
     flashStatus($('personal-status'), [weightLogged ? 'Salvato ✓ · peso registrato nel diario' : 'Salvato ✓', warning].filter(Boolean).join('. '), warning ? 8000 : 2500);
   });
@@ -264,30 +294,25 @@ export function mountSettings() {
   });
 }
 
-/** Riallinea i form ai valori salvati. */
-export function renderSettings(state) {
+/** Riallinea la pagina ai valori salvati. `opened`: si è appena aperta, e quello che era stato scritto senza salvare non c'è più. */
+export function renderSettings(state, opened = false) {
   renderStorageInfo(state);
   const { profile } = state;
   $('last-backup').textContent = state.meta.lastBackupAt
     ? `Ultimo backup: ${lastBackupFmt.format(new Date(state.meta.lastBackupAt))}`
     : 'Non hai ancora scaricato un backup.';
-  setChoice($('goal-form'), 'goal', profile.goal);
-  setChoice($('goal-form'), 'activity', profile.activity);
-  setChoice($('goal-form'), 'weeklyRateKg', profile.weeklyRateKg);
-  $('goal-form').elements.targetWeightKg.value = formatInput(profile.targetWeightKg);
-  showRateField();
+  renderGoalForm(profile, opened);
   $('goal-current').textContent = describeTargets(profile);
-  renderManualKcal($('settings-manual-kcal'), profile);
+  renderManualKcal($('settings-manual-kcal'), profile, { force: opened });
   renderMacroGoals(profile);
   $('exercise-to-goal').checked = profile.exerciseToGoal === true;
   $('exercise-to-goal-paused').textContent = exercisePausedText(profile);
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
   $('adaptive-tdee-status').textContent = keepUnits(adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) })));
-  $('goal-preview').textContent = '';
-  PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = typeof profile[field] === 'number' ? formatInput(profile[field]) : profile[field]; });
+  renderPersonalForm(profile, opened);
   renderAppearance(state);
   renderExport(state);
   renderAutoBackup(state);
-  renderNutrientGoals(profile);
+  renderNutrientGoals(profile, opened);
 }

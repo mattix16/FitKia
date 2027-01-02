@@ -19,6 +19,7 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
+import { setOff } from './focus.js';
 import { formatFoodCount, formatFoodsDone, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, noBreak, keepUnits, dayBeforeWords } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
@@ -279,6 +280,8 @@ async function showResults() {
       } else fix = null;
     }
   }
+  // Qui non si trova niente, e finora si vedeva la ricerca di prima: un tocco cominciato lì vale per ciò che c'è sotto il dito, e quello in arrivo non prende ciò che la sostituisce.
+  if (searching && !local) { await untouched(); if (token !== searchToken) return; settle(); }
   usedResults = already;
   results = curated.filter(food => !already.some(one => one.id === food.id));
   bigResults = searching ? stillMatching(bigBrand === null ? bigResults : [], query) : [];
@@ -293,9 +296,7 @@ async function showResults() {
   renderResults();                                       // subito: i già usati, i tuoi alimenti e quelli curati; i prodotti di marca arrivano dopo, senza far aspettare
   if (!searching) return;
   if (local) { await pause(SEARCH_PAUSE_MS); if (token !== searchToken) return; }
-  await loadBigPage(token);
-  // Nessun risultato in nessuno dei due elenchi: si prova la correzione col vocabolario dei prodotti di marca.
-  if (token === searchToken && !fix && forceRaw !== text && !local && bigState === 'ready' && bigTotal === 0) await suggestFromProducts(token, text, query);
+  await loadBigPage(token, !local && !fix && forceRaw !== text ? () => suggestFromProducts(token, text, query) : null);
 }
 
 /** Un codice a barre nella ricerca (Beta Testing Report, S7): le cifre non sono una parola, quindi niente ricerca per nome. Si cerca quel prodotto nel dizionario grande:
@@ -338,18 +339,15 @@ async function showBarcode(token, code) {
   }
 }
 
-/** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto e si avvisa. */
+/** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto, si avvisa e si risponde true. */
 async function suggestFromProducts(token, text, query) {
   const fix = await bigDictionary.suggest(query);
-  if (!fix || token !== searchToken) return;
+  if (!fix || token !== searchToken) return false;
   suggestion = { from: text.trim(), to: fix.text };
   bigQuery = fix.text;
-  bigResults = [];
-  bigStale = false;
-  bigTotal = 0;
-  bigState = 'loading';
   renderResults();
   await loadBigPage(token);
+  return true;
 }
 
 /** L'avviso «Forse cercavi «…»?» sopra l'elenco, con il tasto per cercare invece il testo scritto. Testi sempre con `esc`: il testo scritto è dell'utente. */
@@ -363,13 +361,15 @@ function renderSuggestion() {
 }
 
 /** La pagina successiva dei prodotti del dizionario grande (la prima, a ricerca nuova o a marca cambiata), senza i nomi che l'elenco curato mostra già.
- *  La prima è corta e porta con sé le marche per i chip; con una marca scelta le pagine sono solo di quella marca. */
-async function loadBigPage(token) {
+ *  La prima è corta e porta con sé le marche per i chip; con una marca scelta le pagine sono solo di quella marca.
+ *  `correct` (facoltativo) prova a correggere un refuso quando non c'è niente neanche qui: solo dopo si dice «Nessun risultato», o comparirebbe per un attimo con «Crea…» già sotto il dito. */
+async function loadBigPage(token, correct = null) {
   const exclude = new Set([...usedResults.filter(food => !food.big), ...results].map(food => nameKey(food.name)));
   const first = bigStale || bigResults.length === 0;
   const prefer = usage().ids.filter(isBigId).map(id => id.slice('off-'.length));   // i prodotti di marca che hai registrato di recente vengono per primi
   const page = await bigDictionary.search(bigQuery, { limit: first ? BIG_FIRST_PAGE : BIG_PAGE, offset: first ? 0 : bigResults.length, exclude,
     brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined, prefer });
+  if (correct && token === searchToken && !page.failed && page.total === 0 && await correct()) return;
   await untouched();
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
   bigBusy = false;
@@ -406,7 +406,8 @@ function watchPresses() {
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (lift) setTimeout(lift, CLICK_MS); lift = null; });
 }
 
-/** Le marche compaiono (o spariscono) sopra le righe, che si spostano: per un attimo l'elenco non prende tocchi, o il dito già in arrivo aggiungerebbe l'alimento accanto. */
+/** L'elenco cambia o si sposta da solo (le marche compaiono sopra le righe, una ricerca nuova prende il posto di quella di prima): per un attimo non prende tocchi, o il dito già in arrivo
+ *  aggiungerebbe un altro alimento. */
 function settle() {
   const view = $('food-add-view');
   view.classList.add('pointer-events-none');
@@ -442,7 +443,7 @@ function renderBigFooter() {
   const remaining = bigTotal - bigResults.length;
   const more = $('food-more');
   more.classList.toggle('hidden', !(bigState === 'ready' && remaining > 0));
-  more.disabled = bigBusy;
+  setOff(more, bigBusy);
   more.textContent = bigBusy ? 'Carico…' : 'Mostra altri';   // senza il totale: "2.826" scoraggia e non serve, per vederne meno si sceglie una marca o si scrive di più
   const listEmpty = visibleFoods().length === 0;
   const note = bigState === 'loading' ? (listEmpty ? '' : 'Cerco anche tra i prodotti di marca…')
@@ -502,7 +503,7 @@ function renderResults() {
     const kind = resultSection(food);
     const heading = searching && kind !== section ? [`<li class="pt-1 text-xs font-semibold text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>`] : [];
     section = kind;
-    return [...heading, `<li class="flex items-center gap-2">
+    return [...heading, `<li class="food-row flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-2"><span class="min-w-0 truncate">${esc(name)}${detail ? `<span class="text-muted"> · ${esc(detail)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
@@ -636,7 +637,7 @@ function markPortions(grams) {
   const amount = noBreak(formatAmount(portion.grams, unitSourceNow()));
   const one = portion.label.replace(/^1 (?=\S)/, '');                  // «3 × fetta», non «3 × 1 fetta»; «2 × 5 cracker» resta com'è
   $('food-count-text').textContent = grams ? `${exact ? '' : 'circa '}${formatPortionCount(count)} × ${one} (${amount})` : `${portion.label} = ${amount}`;
-  $('food-count-minus').disabled = !grams || count <= 0.5;
+  setOff($('food-count-minus'), !grams || count <= 0.5);
   $('food-count-minus').setAttribute('aria-label', `Mezza porzione o una porzione in meno: ${portion.label}`);
   $('food-count-plus').setAttribute('aria-label', `Una porzione in più: ${portion.label}`);
 }
@@ -751,13 +752,16 @@ function closePicker() {
   renderMealBar();                                       // piede libero: tornano le barre (del pasto, o della ricetta)
 }
 
-/** Scarta la scelta (o la modifica in corso) e torna all'elenco, con la ricerca intatta: la ✕ del picker, Esc e «indietro» passano da qui.
- *  Il focus torna al pulsante che aveva aperto il picker, se c'è ancora (l'elenco si ridisegna e può essere stato sostituito). */
+/** Chiuso il picker il focus torna al pulsante che lo aveva aperto (si cerca di nuovo: le liste si ridisegnano) o, se non c'è più, sulla finestra, come appena aperta.
+ *  Non su «Annulla», che viene subito dopo: un secondo Invio toglierebbe ciò che si è appena aggiunto. */
+const focusOpener = opener => ((opener && $('food-dialog').querySelector(opener)) || $('food-dialog')).focus({ preventScroll: true });
+
+/** Scarta la scelta (o la modifica in corso) e torna all'elenco, con la ricerca intatta: la ✕ del picker, Esc e «indietro» passano da qui. */
 function discardPicker() {
   const opener = pickerOpener;
   closePicker();
   renderEntries();                                       // toglie l'evidenziazione della voce che si stava modificando
-  if (opener) $('food-dialog').querySelector(opener)?.focus({ preventScroll: true });   // si cerca di nuovo: le liste si ridisegnano e l'elemento di prima non c'è più
+  focusOpener(opener);
 }
 
 /** Svuota la ricerca e riporta l'elenco predefinito (Recenti, preferiti, i tuoi alimenti). Scrivere di nuovo rimette anche la correzione dei refusi. */
@@ -1179,9 +1183,11 @@ export function mountFoodPanel() {
   search.addEventListener('mouseup', event => { if (keepSelection) event.preventDefault(); keepSelection = false; });
   $('food-more').addEventListener('click', async () => {  // "Mostra altri": la pagina successiva dei prodotti di marca
     if (bigBusy || bigState !== 'ready') return;
+    const rows = () => $('food-results').querySelectorAll('[data-food-id]'), shown = rows().length;
     bigBusy = true;
     renderBigFooter();
     await loadBigPage(searchToken);
+    if (document.activeElement === $('food-more') || document.activeElement === document.body) rows()[shown]?.focus({ preventScroll: true });   // con la tastiera si prosegue dalla prima riga nuova
   });
   $('food-suggest').addEventListener('click', event => {  // «Cerca «…»»: il testo scritto com'è, senza correzione
     if (!event.target.closest('[data-raw-search]')) return;
@@ -1236,7 +1242,7 @@ export function mountFoodPanel() {
   });
   $('empty-scan').addEventListener('click', startScan);
   $('copy-day-open').addEventListener('click', () => { openCopy(); setView('copy'); });
-  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); $('food-recents-tabs').querySelector('input:checked')?.focus(); });
+  $('food-recents-tabs').addEventListener('change', event => { recentsMode = event.target.value; renderQuick(); });
   $('custom-food-offer').addEventListener('click', openNewCustomFood);
   $('custom-edit').addEventListener('click', editSelectedFood);
   $('food-source').addEventListener('click', toggleSourceNote);
@@ -1325,8 +1331,8 @@ export function mountFoodPanel() {
     showUndo($('food-undo'), `${formatFoodsDone('Aggiunt', copies.length)} ${from}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
   });
 
-  $('food-add').addEventListener('click', () => {
-    const grams = readGrams();
+  $('food-add').addEventListener('click', async () => {
+    const grams = readGrams(), opener = pickerOpener;
     if (!grams) return;
     if (editing) {                                        // "Aggiorna": cambia i grammi della voce, con "Annulla"
       const { mealId, entry } = editing;
@@ -1337,13 +1343,15 @@ export function mountFoodPanel() {
         if (previous) showUndo($('food-undo'), `${previous.name}: ${formatAmount(previous.grams, previous)} → ${formatAmount(grams, previous)}`, () => replaceEntry(mealId, previous, day));
       }
       renderEntries();
+      focusOpener(opener);
       return;
     }
     if (!selected) return;
     if (!addWithUndo(chosenFood(), grams)) return;       // un gruppo registra il tipo scelto: id del tipo, nome "Gruppo (Tipo)"; false = la ricetta è piena, la scelta resta
     closePicker();
     $('food-search').value = '';
-    showResults();
+    await showResults();                                 // a elenco ridisegnato: una riga trovata cercando non c'è più
+    focusOpener(opener);
   });
 
   $('food-picker-close').addEventListener('click', discardPicker);                        // la ✕ dell'alimento scelto: un tocco e si torna all'elenco, la ricerca resta

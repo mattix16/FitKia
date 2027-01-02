@@ -6,7 +6,7 @@ import { escapeHtml as esc, showFieldErrors, watchFieldErrors } from './forms.js
 import { formatInt, keepUnits } from './format.js';
 import { icon, toneIcon } from './icons.js';
 import { showUndo } from './toast.js';
-import { openSheet } from './sheetStack.js';
+import { onClosed, openSheet } from './sheetStack.js';
 
 const $ = id => document.getElementById(id);
 let editing = null;        // { id, date }: l'attività che la finestra corregge (id null = nuova). La data si fissa all'apertura.
@@ -88,7 +88,7 @@ export function mountExercise() {
     const removed = deleteExercise(id, date);
     if (removed) showUndo($('app-toast'), `${removed.item.name}: tolta`, () => restoreExercise(removed, date));
   });
-  dialog.addEventListener('close', () => { editing = null; });
+  onClosed(dialog, () => { editing = null; });
   $('exercise-to-goal-quick').addEventListener('change', event => setExerciseToGoal(event.target.checked));   // vale subito, come in Impostazioni
 }
 

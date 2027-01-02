@@ -70,7 +70,12 @@ export function mountDiary({ onRender }) {
     setViewedDay(date === todayKey() ? null : date);     // oggi = oggi; un giorno passato resta aperto finché non si torna a oggi
     location.hash = '#home';
   });
-  $('diary-more').addEventListener('click', () => { limit += DIARY_PAGE_DAYS; onRender(); });
+  $('diary-more').addEventListener('click', () => {
+    const shown = $('diary-days').children.length;
+    limit += DIARY_PAGE_DAYS;
+    onRender();
+    $('diary-days').children[shown]?.querySelector('button').focus({ preventScroll: true });   // con la tastiera si prosegue dal primo giorno nuovo, non da dopo l'elenco
+  });
 }
 
 export function renderDiary(state) {

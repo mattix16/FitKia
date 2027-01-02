@@ -5,6 +5,7 @@ import { effectiveKcal } from '../nutrition.js';
 import { normalizeMacroGoals, macroTargets, percentToGrams, gramsToPercent, shareOfTarget, balancePercent, macroDelta, macroWarnings, validateMacroGoals } from '../macroGoals.js';
 import { getState, setMacroGoals } from '../store.js';
 import { fillChoices, setChoice, flashStatus, showFieldErrors } from './forms.js';
+import { setOff } from './focus.js';
 import { parseNumber } from '../numbers.js';
 import { formatInt, formatGrams, keepUnits } from './format.js';
 
@@ -147,7 +148,7 @@ export function renderMacroGoals(profile) {
   const signature = JSON.stringify([profile.macroGoals ?? null, effectiveKcal(profile), profile.weightKg]);
   $('macro-current').textContent = keepUnits(macroStatusText(profile));
   $('macro-kcal').textContent = `${formatInt(effectiveKcal(profile))} kcal`;
-  $('macro-reset').disabled = !profile.macroGoals;
+  setOff($('macro-reset'), !profile.macroGoals);
   if (signature === drawnFor) return;                    // niente è cambiato: la bozza resta com'è
   drawnFor = signature;
   resetDraft(profile);
