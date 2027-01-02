@@ -92,7 +92,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await $('#food-undo [data-undo]').click();
   ok('Annulla toglie la voce', Object.values((await stored('fitkia:v1:logs')) ?? {}).every(day => (day.lunch ?? []).length === 0));
   await page.fill('#food-search', 'pasta');
-  await page.waitForFunction(() => document.querySelectorAll('#food-results [data-quick-add-id]').length > 0);
+  await page.waitForFunction(() => /^Pasta/.test(document.querySelector('#food-results [data-food-id]')?.textContent.trim()));   // l'elenco della ricerca, non quello di prima
   await $('#food-results [data-quick-add-id]').first().click();
   ok('il «+» di una riga aggiunge subito la porzione proposta', Object.values((await stored('fitkia:v1:logs')) ?? {})[0]?.lunch?.length === 1);
   // piatti comuni senza marchio: in cima, tra gli «Alimenti comuni», con la porzione scritta nella ricerca

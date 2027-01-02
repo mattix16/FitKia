@@ -253,7 +253,12 @@ const scenarios = {
     await a.page.evaluate(() => {
       window.searches = [];
       const post = Worker.prototype.postMessage;
-      Worker.prototype.postMessage = function (message, ...rest) { if (message?.type === 'search') window.searches.push(message.query); return post.call(this, message, ...rest); };
+      // Con `window.held` a una lista, le domande al dizionario grande aspettano lì: così le marche arrivano quando vuole la prova.
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message?.type === 'search') window.searches.push(message.query);
+        if (window.held) return window.held.push(() => post.call(this, message, ...rest));
+        return post.call(this, message, ...rest);
+      };
     });
     await a.$('[data-meal-id=lunch]').click();
     const search = a.$('#food-search');
@@ -290,6 +295,42 @@ const scenarios = {
     const asked = await a.page.evaluate(() => window.searches);
     ok('scrivendo dieci lettere in fretta il dizionario grande si cerca una volta sola', asked.length === 1 && asked[0] === 'mozzarella', JSON.stringify(asked));
     ok('nessun overflow a 360 px', await a.noOverflow());
+    // Il foglio sta fermo sotto il dito: a ogni fotogramma si guarda dov'è il campo, che cosa c'è al posto della prima riga se si è appena spostata, e quando compare «Crea…».
+    await search.fill(''); await a.page.waitForTimeout(200);
+    await a.page.evaluate(() => {
+      const el = selector => document.querySelector(selector);
+      window.seen = { tops: new Set(), early: 0, wrong: new Set() };
+      let before = null;
+      const look = () => {
+        window.looking = requestAnimationFrame(look);
+        if (el('#food-search').value === '') return;
+        window.seen.tops.add(Math.round(el('#food-search').getBoundingClientRect().top));
+        if (el('#custom-food-offer').offsetParent && /Cerco/.test(el('#food-results').textContent + el('#food-big-note').textContent)) window.seen.early++;
+        const row = el('#food-results [data-food-id]'), now = row && { id: row.dataset.foodId, box: row.getBoundingClientRect() };
+        if (before && now && before.id === now.id && Math.abs(before.box.top - now.box.top) > 4) for (const part of [.1, .5, .9]) {
+          const hit = document.elementFromPoint(before.box.left + 40, before.box.top + before.box.height * part)?.closest('button');
+          if (hit && hit !== row) window.seen.wrong.add(hit.textContent.trim().replace(/\s+/g, ' ').slice(0, 30));
+        }
+        before = now;
+      };
+      look();
+    });
+    const brands = () => a.page.waitForFunction(() => document.querySelector('#food-brands').offsetParent !== null && document.querySelectorAll('#food-results [data-section=brand]').length === 1);
+    await search.pressSequentially('mela', { delay: 60 }); await brands();
+    await search.fill('yogurt greco'); await brands(); await search.fill('zzzz'); await a.page.waitForSelector('#empty-search-actions', { state: 'visible' });
+    const seen = await a.page.evaluate(() => { cancelAnimationFrame(window.looking); return { tops: [...window.seen.tops], early: window.seen.early, wrong: [...window.seen.wrong] }; });
+    ok('scrivendo, e mentre arrivano le marche, il campo resta dov\'è', seen.tops.length === 1, `a ${seen.tops.join(', ')} px`);
+    ok('quando le marche spingono giù l\'elenco, il dito già in arrivo non prende un\'altra cosa', seen.wrong.length === 0, seen.wrong.join(' | '));
+    ok('«Crea…» compare a ricerca finita, non mentre si cerca ancora', seen.early === 0, `${seen.early} fotogrammi`);
+    // Un tocco già cominciato quando arrivano le marche: l'elenco aspetta che il dito si alzi.
+    await search.fill(''); await a.page.waitForTimeout(400); await a.page.evaluate(() => { window.held = []; });
+    await search.fill('mela'); await a.page.waitForFunction(() => /^Mela/.test(document.querySelector('#food-results [data-food-id]')?.textContent.trim()) && window.held.length > 0);
+    const plus = await a.$('#food-results [data-quick-add-id]').first().boundingBox();
+    await a.page.mouse.move(plus.x + plus.width / 2, plus.y + plus.height / 2); await a.page.mouse.down();
+    await a.page.evaluate(() => { const held = window.held; window.held = null; held.forEach(ask => ask()); }); await a.page.waitForTimeout(500);
+    await a.page.mouse.up(); await a.page.waitForTimeout(40);
+    ok('un tocco cominciato prima che arrivino le marche vale per la riga sotto il dito', /^Mela aggiunt/.test(await a.text('#food-undo')), await a.text('#food-undo'));
+    await brands(); ok('e quando il dito si alza le marche arrivano', await a.$('#food-brands button').first().isVisible());
   },
 
   async onboarding({ start, ok }) {

@@ -262,6 +262,8 @@ html.scanning #scan-dialog { visibility: visible; }
 
 /* Il pannello alimenti è un "foglio" che sale dal basso; le altre finestre "sbocciano" al centro */
 .sheet { max-height: 90vh; max-height: 90dvh; }
+/* Mentre si cerca resta alto: l'elenco cambia a ogni lettera e quando arrivano i prodotti di marca, e un foglio che si accorcia e si allunga sposterebbe il campo e le righe sotto il dito. */
+#food-dialog:has(#food-search:not(.hidden, :placeholder-shown)) { height: 90vh; height: 90dvh; }
 dialog[open].sheet { animation: sheet-up var(--calm) var(--ease); }
 dialog[open]:not(.sheet) { animation: pop-in var(--calm) var(--ease); }
 /* Il velo dietro le finestre: grafite, non nero (i valori sono scritti qui perché ::backdrop non eredita le variabili nei browser meno recenti). */
