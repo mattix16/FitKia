@@ -502,7 +502,7 @@ function renderResults() {
     const kind = resultSection(food);
     const heading = searching && kind !== section ? [`<li class="pt-1 text-xs font-semibold text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>`] : [];
     section = kind;
-    return [...heading, `<li class="flex items-center gap-2">
+    return [...heading, `<li class="food-row flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-2"><span class="min-w-0 truncate">${esc(name)}${detail ? `<span class="text-muted"> · ${esc(detail)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>

@@ -243,9 +243,9 @@ body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--protein) / 
 /* Rosa: le due velature sono rosa e lilla invece di lavanda e azzurro */
 [data-palette="pink"] body { background-image: radial-gradient(90% 50% at 0% 0%, rgb(var(--brand) / var(--wash)), transparent 70%),
                          radial-gradient(80% 45% at 100% 8%, rgb(var(--protein) / var(--wash)), transparent 70%); }
-/* Elenco alimenti: senza testo mostra tutto il dizionario (centinaia di righe). Il browser disegna solo quelle in vista (altezza di riserva 60 px):
-   misurato, la lista passa da ~28 ms a ~8 ms a ogni ricerca. */
-#food-results > li { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+/* Risultati della ricerca: sono anche 130 righe, e il browser disegna solo quelle in vista (misurato: da ~28 ms a ~8 ms a ogni lettera). Le altre tengono il posto di una riga vera,
+   i due testi con lo spazio sopra e sotto (3,75rem) più il bordo: con un'altra altezza, entrando nello schermo, farebbero saltare quelle sotto. I titoli, bassi e pochi, si disegnano sempre. */
+.food-row { content-visibility: auto; contain-intrinsic-size: auto calc(3.75rem + 2px); }
 /* Con la finestra aperta la pagina dietro non scorre. :has() legge lo stato nativo del <dialog>
    ([open]), quindi funziona anche quando si chiude con Esc, senza codice JS. */
 html:has(dialog[open]) { overflow: hidden; }

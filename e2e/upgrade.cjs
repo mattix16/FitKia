@@ -295,14 +295,27 @@ const scenarios = {
     const asked = await a.page.evaluate(() => window.searches);
     ok('scrivendo dieci lettere in fretta il dizionario grande si cerca una volta sola', asked.length === 1 && asked[0] === 'mozzarella', JSON.stringify(asked));
     ok('nessun overflow a 360 px', await a.noOverflow());
-    // Il foglio sta fermo sotto il dito: a ogni fotogramma si guarda dov'è il campo, che cosa c'è al posto della prima riga se si è appena spostata, e quando compare «Crea…».
-    await search.fill(''); await a.page.waitForTimeout(200);
+    // Le righe lontane non si disegnano, ma tengono il loro posto: se fosse un altro, scorrendo, quella che entra cambierebbe altezza e quelle sotto salterebbero (Safari e Firefox la disegnano quando è già in vista).
+    const places = [];
+    for (const size of ['', 'xlarge']) {
+      await a.page.evaluate(x => { document.documentElement.dataset.text = x; document.querySelector('#food-scroll').scrollTop = 0; }, size);
+      await search.fill(''); await search.fill('p'); await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1);
+      const heights = () => a.$('#food-results [data-section=brand]').evaluate(title => [title, title.previousElementSibling].map(li => Math.round(li.getBoundingClientRect().height)));
+      const far = await heights();
+      await a.$('#food-results [data-section=brand]').evaluate(title => title.scrollIntoView({ block: 'center' }));
+      await a.page.waitForFunction(() => document.querySelector('#food-results [data-section=brand]').previousElementSibling.querySelector('button').checkVisibility({ contentVisibilityAuto: true }));
+      const near = await heights();
+      places.push(...['titolo', 'riga'].map((what, i) => ({ text: `${what}${size && ' con il testo più grande'} ${far[i]} → ${near[i]} px`, same: Math.abs(far[i] - near[i]) <= 1 })));
+    }
+    await a.page.evaluate(() => { delete document.documentElement.dataset.text; });
+    ok('scorrendo i risultati niente salta: una riga lontana occupa lo stesso posto di quando si vede', places.every(place => place.same), places.map(place => place.text).join(', '));
+    // Il foglio sta fermo sotto il dito: a ogni fotogramma, e subito dopo ogni cambio dell'elenco, si guarda dov'è il campo, che cosa c'è al posto della prima riga se si è appena spostata, e quando compare «Crea…».
+    await search.fill(''); await a.page.waitForTimeout(400);   // passata la pausa di settle(): si comincia con l'elenco che prende i tocchi
     await a.page.evaluate(() => {
       const el = selector => document.querySelector(selector);
       window.seen = { tops: new Set(), early: 0, wrong: new Set() };
       let before = null;
       const look = () => {
-        window.looking = requestAnimationFrame(look);
         if (el('#food-search').value === '') return;
         window.seen.tops.add(Math.round(el('#food-search').getBoundingClientRect().top));
         if (el('#custom-food-offer').offsetParent && /Cerco/.test(el('#food-results').textContent + el('#food-big-note').textContent)) window.seen.early++;
@@ -313,12 +326,14 @@ const scenarios = {
         }
         before = now;
       };
-      look();
+      const frame = () => { window.looking = requestAnimationFrame(frame); look(); };
+      frame();
+      window.changes = new MutationObserver(look); window.changes.observe(el('#food-results'), { childList: true });
     });
     const brands = () => a.page.waitForFunction(() => document.querySelector('#food-brands').offsetParent !== null && document.querySelectorAll('#food-results [data-section=brand]').length === 1);
     await search.pressSequentially('mela', { delay: 60 }); await brands();
     await search.fill('yogurt greco'); await brands(); await search.fill('zzzz'); await a.page.waitForSelector('#empty-search-actions', { state: 'visible' });
-    const seen = await a.page.evaluate(() => { cancelAnimationFrame(window.looking); return { tops: [...window.seen.tops], early: window.seen.early, wrong: [...window.seen.wrong] }; });
+    const seen = await a.page.evaluate(() => { cancelAnimationFrame(window.looking); window.changes.disconnect(); return { tops: [...window.seen.tops], early: window.seen.early, wrong: [...window.seen.wrong] }; });
     ok('scrivendo, e mentre arrivano le marche, il campo resta dov\'è', seen.tops.length === 1, `a ${seen.tops.join(', ')} px`);
     ok('quando le marche spingono giù l\'elenco, il dito già in arrivo non prende un\'altra cosa', seen.wrong.length === 0, seen.wrong.join(' | '));
     ok('«Crea…» compare a ricerca finita, non mentre si cerca ancora', seen.early === 0, `${seen.early} fotogrammi`);
