@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildBackup } from '../src/backup.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
@@ -268,4 +269,13 @@ test('Impostazioni: la card «Obiettivi dei nutrienti» tra «Obiettivo e attivi
     assert.match(markup, new RegExp(`name="${key}" type="text" inputmode="decimal"`));
     assert.match(markup, new RegExp(`data-error-for="${key}"`));
   }
+});
+
+test('il backup e «Elimina tutti i dati» dicono che cosa contengono davvero: un dato in più nel backup va nominato', () => {
+  const text = id => html.slice(html.indexOf(`id="${id}"`)).split('</section>')[0].split('</dialog>')[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const words = { profile: /profilo/i, logs: /pasti/, habits: /pesate.*acqua|acqua.*pesate/, customFoods: /alimenti/, favorites: /pasti preferiti|ricette/, journal: /note/, measures: /misure/, exercises: /attività/, plans: /pianificat/, labelPhotos: /foto delle etichette/ };
+  const contents = Object.keys(buildBackup({ profile: {}, logs: {}, habits: {}, customFoods: [] })).filter(key => !['app', 'schema', 'exportedAt', 'streak'].includes(key));
+  assert.deepEqual(contents.sort(), Object.keys(words).sort());
+  for (const key of contents) assert.match(text('data-card'), words[key], key);
+  for (const word of [/profilo/i, /diario/, /ricette/, /alimenti/, /pesate/, /misure/, /attività/, /note/, /foto/]) assert.match(text('delete-dialog'), word);
 });

@@ -1,5 +1,6 @@
 // «Spazio usato» in Impostazioni › Backup: quanto occupano i dati e se l'archivio delle foto funziona. Solo numeri e testi nostri.
-import { localUsage, storageEstimate } from '../storage.js';
+import { isPersisted, localUsage, storageEstimate } from '../storage.js';
+import { isNativeApp } from '../native.js';
 import { formatBytes } from '../numbers.js';
 
 const $ = id => document.getElementById(id);
@@ -8,6 +9,14 @@ const LOCAL_LIMIT = 5_000_000;                            // caratteri: il limit
 /** La frase sullo spazio totale. `estimate` = storageEstimate() (null = il browser non lo dice). */
 export const usageText = estimate => (estimate ? `Fitkia usa ${formatBytes(estimate.usage)}, compresa l'app per funzionare senza rete. Il browser ne mette a disposizione circa ${formatBytes(estimate.quota)}.`
   : 'Questo browser non dice quanto spazio è occupato.');
+
+/** Il browser può cancellare i dati da solo quando lo spazio finisce? `persisted` = isPersisted(): true, false o null (non lo dice: non si promette nulla). */
+export function persistenceText(persisted, native = false) {
+  if (native) return 'I dati restano sul telefono finché l\'app è installata.';
+  if (persisted === null) return '';
+  return persisted ? 'Dati protetti: il browser non li cancella da solo, nemmeno se lo spazio scarseggia.'
+    : 'Se lo spazio scarseggia, il browser potrebbe cancellare i dati da solo: un backup ogni tanto li tiene al sicuro.';
+}
 
 /** L'avviso se l'archivio delle foto non si apre; '' se va tutto bene. */
 export function photoWarning({ status, labelsUnreachable }) {
@@ -25,4 +34,5 @@ export function renderStorageInfo(state) {
   $('storage-meter').setAttribute('aria-valuenow', String(percent));
   $('storage-meter-fill').style.width = `${Math.max(percent, used ? 1 : 0)}%`;
   storageEstimate().then(estimate => { $('storage-usage').textContent = usageText(estimate); });
+  isPersisted().then(persisted => { $('storage-persisted').textContent = persistenceText(persisted, isNativeApp()); });
 }

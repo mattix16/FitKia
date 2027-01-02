@@ -663,7 +663,7 @@
             <button id="export-button" type="button" class="btn-primary inline-flex items-center justify-center gap-2">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
               Scarica backup (.json)</button>
-            <p class="-mt-1 text-center text-xs text-muted">Profilo, diario, acqua, peso, integratori, alimenti, pasti preferiti e note del giorno.</p>
+            <p class="-mt-1 text-center text-xs text-muted">Dentro c'è tutto: profilo, pasti segnati e pianificati, ricette, alimenti e pasti preferiti, pesate e misure, attività, acqua, integratori, note e foto delle etichette. Le foto dei progressi no: si esportano a parte, da Progressi.</p>
             <button id="import-button" type="button" aria-describedby="import-hint" class="btn-soft inline-flex h-12 items-center justify-center gap-2">
               <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>
               Ripristina da un backup</button>
@@ -687,7 +687,8 @@
         </section>
         <!-- Quanto spazio usano i dati (ui/storageInfo.js) -->
         <section id="storage-card" data-settings-section="data" aria-labelledby="storage-title" class="reveal card" style="--i:7">
-          <h2 id="storage-title" class="text-[1.0625rem] font-semibold tracking-tight">Spazio usato</h2>
+          <h2 id="storage-title" class="text-[1.0625rem] font-semibold tracking-tight">Dati su questo dispositivo</h2>
+          <p id="storage-persisted" class="mt-1 text-sm text-muted empty:hidden"></p>
           <p id="storage-usage" class="mt-1 text-sm text-muted"></p>
           <div id="storage-meter" role="progressbar" aria-label="Spazio per diario e impostazioni" aria-valuemin="0" aria-valuemax="100" class="mt-3 h-1.5 overflow-hidden rounded-full bg-track"><div id="storage-meter-fill" class="bar-fill h-1.5 rounded-full bg-brand"></div></div>
           <p id="storage-local" class="mt-1.5 text-xs text-muted"></p>
@@ -1281,7 +1282,8 @@
   <dialog id="delete-dialog" aria-labelledby="delete-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
     <div class="flex flex-col gap-4 p-5">
       <h2 id="delete-title" class="text-[1.0625rem] font-semibold tracking-tight">Eliminare tutti i dati?</h2>
-      <p class="text-sm text-muted">Profilo, diario dei pasti, acqua, peso, integratori, alimenti e ricette personali, pasti preferiti e le copie dei backup rimaste nell'app verranno cancellati da questo dispositivo. L'operazione non si può annullare: se vuoi una copia, esporta prima i dati. I file del backup automatico in Documenti/Fitkia restano: li elimini dall'app File.</p>
+      <p class="text-sm text-muted">Da questo dispositivo spariscono profilo, diario, ricette e alimenti tuoi, pesate e misure, attività, acqua, integratori, note e tutte le foto, comprese quelle dei progressi. Non si può tornare indietro: se pensi che possano servirti, scarica prima un backup.</p>
+      <p class="text-xs text-muted">I file del backup automatico dell'app Android (Documenti/Fitkia) restano: si eliminano dall'app File.</p>
       <button id="delete-confirm" type="button" class="h-12 rounded-full bg-danger/15 font-semibold text-danger transition active:scale-[.97]">Sì, elimina tutto</button>
       <button id="delete-cancel" type="button" class="h-12 rounded-full bg-tint font-semibold text-deep">Annulla</button>
     </div>

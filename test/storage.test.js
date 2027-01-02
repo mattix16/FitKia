@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { migrate, load, save, remove, requestPersistence, MIGRATIONS } from '../src/storage.js';
+import { migrate, load, save, remove, requestPersistence, isPersisted, MIGRATIONS } from '../src/storage.js';
 import { SCHEMA_VERSION, STORAGE_KEYS } from '../src/config.js';
 
 /** localStorage finto, in memoria: Node non ce l'ha. `failWrites` simula quota piena o navigazione privata. */
@@ -145,6 +145,13 @@ test('requestPersistence: già attiva, concessa, negata, API assente o che lanci
   assert.equal(await requestPersistence({}), false);
   assert.equal(await requestPersistence(null), false);
   assert.equal(await requestPersistence({ persisted: async () => { throw new Error('x'); }, persist: async () => true }), false);
+});
+
+test('isPersisted: lo stato senza chiedere nulla; null se il browser non lo sa dire', async () => {
+  const persist = async () => assert.fail('mostrare lo stato non deve chiedere permessi');
+  assert.equal(await isPersisted({ persisted: async () => true, persist }), true);
+  assert.equal(await isPersisted({ persisted: async () => false, persist }), false);
+  for (const manager of [null, {}, { persisted: async () => { throw new Error('x'); } }]) assert.equal(await isPersisted(manager), null);
 });
 
 // ---------- la migrazione v2 -> v3: i nutrienti estesi sono OPZIONALI, quindi i dati non cambiano forma (e non c'è nulla da inventare: assente = sconosciuto) ----------

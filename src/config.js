@@ -244,9 +244,11 @@ export const MEALS = [
 ];
 
 // Promemoria backup (meta.js): dopo quanti giorni si ricorda, per quanto si rimanda, e quanti giorni di diario servono per chiedere il primo.
-export const BACKUP_REMINDER_DAYS = 14;
-export const BACKUP_SNOOZE_DAYS = 3;
+export const BACKUP_REMINDER_DAYS = 30;
+export const BACKUP_SNOOZE_DAYS = 7;
 export const BACKUP_MIN_DATA_DAYS = 3;
+// Il giorno di un traguardo della serie (da `from` giorni) è una buona occasione, se l'ultimo backup ha almeno `minDays` giorni.
+export const BACKUP_MILESTONE = { from: 7, minDays: 7 };
 
 // Backup automatico (solo app Android, vedi autoBackup.js): se acceso, una volta ogni `everyDays` giorni scrive un file di backup in Documenti/<folder>
 // e tiene solo gli ultimi `keep`. È una cartella pubblica del telefono: i file restano anche se si disinstalla l'app, e nessun dato esce dal dispositivo.

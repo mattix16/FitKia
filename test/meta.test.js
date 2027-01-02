@@ -34,8 +34,8 @@ test('le azioni restituiscono un meta nuovo e non modificano quello di partenza'
   const done = markBackupDone(meta, NOW);
   assert.deepEqual(meta, emptyMeta());
   assert.equal(done.lastBackupAt, NOW.toISOString());
-  assert.equal(snoozeBackupReminder(meta, NOW).backupSnoozedUntil, daysAhead(3));      // BACKUP_SNOOZE_DAYS
-  assert.equal(snoozeBackupReminder(meta, NOW, 7).backupSnoozedUntil, daysAhead(7));
+  assert.equal(snoozeBackupReminder(meta, NOW).backupSnoozedUntil, daysAhead(7));      // BACKUP_SNOOZE_DAYS
+  assert.equal(snoozeBackupReminder(meta, NOW, 2).backupSnoozedUntil, daysAhead(2));
   assert.equal(dismissInstallHint(meta).installHintDismissed, true);
   assert.equal(meta.installHintDismissed, false);
 });
@@ -51,12 +51,24 @@ test('backupReminder: nessun backup mai fatto, solo con abbastanza giorni di dia
   assert.deepEqual(backupReminder({ meta: emptyMeta(), dataDays: 3, now: NOW }), { kind: 'never' });
 });
 
-test('backupReminder: con un backup si ricorda solo oltre i 14 giorni interi', () => {
+test('backupReminder: con un backup si ricorda solo oltre i 30 giorni interi', () => {
   const at = n => ({ ...emptyMeta(), lastBackupAt: daysAgo(n) });
   assert.equal(backupReminder({ meta: at(0), dataDays: 50, now: NOW }), null);
-  assert.equal(backupReminder({ meta: at(14), dataDays: 50, now: NOW }), null);
-  assert.deepEqual(backupReminder({ meta: at(15), dataDays: 1, now: NOW }), { kind: 'stale', days: 15 });
-  assert.deepEqual(backupReminder({ meta: at(40), dataDays: 1, now: NOW }), { kind: 'stale', days: 40 });
+  assert.equal(backupReminder({ meta: at(30), dataDays: 50, now: NOW }), null);
+  assert.deepEqual(backupReminder({ meta: at(31), dataDays: 1, now: NOW }), { kind: 'stale', days: 31 });
+  assert.deepEqual(backupReminder({ meta: at(70), dataDays: 1, now: NOW }), { kind: 'stale', days: 70 });
+});
+
+test('backupReminder: il giorno di un traguardo della serie, se l\'ultimo backup ha almeno una settimana', () => {
+  const at = n => ({ ...emptyMeta(), lastBackupAt: daysAgo(n) });
+  const streak = (current, milestone) => ({ current, milestone, todayLogged: true });
+  assert.deepEqual(backupReminder({ meta: at(12), dataDays: 40, streak: streak(14, 14), now: NOW }), { kind: 'milestone', streak: 14 });
+  assert.equal(backupReminder({ meta: at(12), dataDays: 40, streak: streak(15, 14), now: NOW }), null, 'solo quel giorno');
+  assert.equal(backupReminder({ meta: at(5), dataDays: 40, streak: streak(14, 14), now: NOW }), null, 'il backup è fresco');
+  assert.equal(backupReminder({ meta: at(12), dataDays: 40, streak: streak(3, 3), now: NOW }), null, 'tre giorni sono pochi per disturbare');
+  assert.equal(backupReminder({ meta: at(12), dataDays: 40, streak: { current: 14, milestone: 14, todayLogged: false }, now: NOW }), null, 'il traguardo è di ieri');
+  assert.equal(backupReminder({ meta: { ...at(12), backupSnoozedUntil: daysAhead(2) }, dataDays: 40, streak: streak(14, 14), now: NOW }), null, '«Più tardi» vale anche qui');
+  assert.deepEqual(backupReminder({ meta: at(31), dataDays: 40, streak: streak(30, 30), now: NOW }), { kind: 'stale', days: 31 }, 'uno solo alla volta');
 });
 
 test('backupReminder: il "Più tardi" attivo silenzia, scaduto no; una data nel futuro non dà promemoria', () => {
@@ -64,7 +76,7 @@ test('backupReminder: il "Più tardi" attivo silenzia, scaduto no; una data nel 
   assert.equal(backupReminder({ meta: never, dataDays: 30, now: NOW }), null);
   const expired = { ...emptyMeta(), backupSnoozedUntil: daysAgo(1) };
   assert.deepEqual(backupReminder({ meta: expired, dataDays: 30, now: NOW }), { kind: 'never' });
-  const stale = { ...emptyMeta(), lastBackupAt: daysAgo(30), backupSnoozedUntil: daysAhead(1) };
+  const stale = { ...emptyMeta(), lastBackupAt: daysAgo(45), backupSnoozedUntil: daysAhead(1) };
   assert.equal(backupReminder({ meta: stale, dataDays: 30, now: NOW }), null);
   assert.equal(backupReminder({ meta: { ...emptyMeta(), lastBackupAt: daysAhead(5) }, dataDays: 30, now: NOW }), null);
 });
