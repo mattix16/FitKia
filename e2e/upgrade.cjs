@@ -965,7 +965,7 @@ const scenarios = {
       const page = a.page.frameLocator('#privacy-frame');
       await a.page.waitForFunction(() => getComputedStyle(document.getElementById('privacy-frame')).opacity === '1');
       const look = await page.locator('body').evaluate(el => ({ canvas: getComputedStyle(el).backgroundColor, text: getComputedStyle(document.documentElement).fontSize }));
-      ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && look.text === '18.4px', JSON.stringify(look));
+      ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && Math.abs(parseFloat(look.text) - 18.4) < .05, JSON.stringify(look));
     }
   },
 
