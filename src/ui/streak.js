@@ -17,8 +17,7 @@ let igniting = false;        // l'animazione di accensione è in corso: il badge
 let cache = { logs: null, today: null, streak: null };
 
 /** La serie di oggi. Il diario si ripercorre solo se è cambiato (lo store lo sostituisce, non lo modifica) o se è cambiato il giorno. */
-export function currentStreak(state) {
-  const today = todayKey();
+export function currentStreak(state, today = todayKey()) {
   if (cache.logs !== state.logs || cache.today !== today) cache = { logs: state.logs, today, streak: computeStreak(state.logs, today) };
   return cache.streak;
 }

@@ -1,12 +1,12 @@
 // Service Worker di Fitkia. Cambia VERSION a ogni release: è ciò che fa arrivare gli aggiornamenti agli utenti.
-const VERSION = 'v52';
+const VERSION = 'v53';
 const CACHE = `fitkia-${VERSION}`;
 
 // App shell: tutto ciò che serve per aprire l'app senza rete.
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest', './app.css', './privacy.html',
   './src/main.js', './src/config.js', './src/nutriScore.js', './src/nutrition.js', './src/validation.js', './src/numbers.js', './src/targets.js', './src/targetBand.js', './src/streak.js', './src/daySummary.js', './src/measures.js', './src/exercise.js', './src/plans.js', './src/idb.js', './src/progressPhotos.js', './src/ui/progressPhotos.js', './src/ui/progressImage.js', './src/photoStore.js', './src/ui/storageInfo.js', './src/ui/plans.js', './src/ui/exercise.js', './src/ui/daySummary.js', './src/ui/streak.js', './src/ui/streakVisual.js', './src/macroGoals.js', './src/ui/manualKcal.js', './src/ui/macroGoals.js',
-  './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/recipes.js', './src/customFood.js', './src/units.js', './src/backup.js','./src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/foodReport.js', './src/foodReport.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/progress.js', './src/diaryDays.js', './src/ui/settingsNav.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js', './src/data/dishes.js', './src/data/dishesItaly.js', './src/data/dishesPat.js', './src/data/curatedExtended.js', './src/data/searchText.js', './src/data/spelling.js', './src/data/portions.js', './src/data/barcode.js','./src/data/foodIndex.js', './src/data/bigDictionary.js', './src/data/foodSource.js', './src/data/foodState.js', './src/data/foodsWorker.js',
+  './src/storage.js', './src/store.js', './src/log.js', './src/router.js', './src/profile.js', './src/id.js', './src/habits.js', './src/recipes.js', './src/customFood.js', './src/units.js', './src/backup.js','./src/ui/nav.js', './src/ui/forms.js', './src/ui/toast.js', './src/ui/foodReport.js', './src/ui/appUpdate.js', './src/foodReport.js', './src/ui/settings.js', './src/ui/format.js', './src/ui/icons.js', './src/ui/diary.js', './src/ui/progress.js', './src/diaryDays.js', './src/ui/settingsNav.js', './src/ui/water.js', './src/ui/weight.js', './src/ui/supplements.js', './src/data/foods.js', './src/data/dishes.js', './src/data/dishesItaly.js', './src/data/dishesPat.js', './src/data/curatedExtended.js', './src/data/searchText.js', './src/data/spelling.js', './src/data/portions.js', './src/data/barcode.js','./src/data/foodIndex.js', './src/data/bigDictionary.js', './src/data/foodSource.js', './src/data/foodState.js', './src/data/foodsWorker.js',
   './src/ui/onboarding.js', './src/ui/dashboard.js', './src/ui/meals.js', './src/ui/foodPanel.js', './src/ui/recipePanel.js', './src/ui/customFoodPanel.js', './src/ui/favoritePanel.js', './src/ui/quickAddPanel.js', './src/ui/sheetStack.js','./src/meta.js', './src/ui/notices.js', './src/native.js', './src/keyboard.js', './src/ui/keyboard.js', './src/reminders.js', './src/ui/reminders.js',
   './src/journal.js', './src/export.js', './src/exportSummary.js', './src/mergeBackup.js', './src/ui/restore.js', './src/pdf.js', './src/ui/journal.js', './src/ui/export.js', './src/ui/appearance.js', './src/labelPhoto.js', './src/ui/labelPhoto.js',
   './src/nutrientGoals.js', './src/stats.js', './src/ui/stats.js', './src/scanSeries.js', './src/library.js', './src/ui/recipesPage.js',
@@ -31,6 +31,12 @@ self.addEventListener('install', event => {
   })());
 });
 
+// La versione nuova aspetta: non prende il posto della vecchia sotto una pagina aperta (ne verrebbe un misto di file). Lo fa quando l'app si chiude,
+// oppure subito se dalla Home si tocca «Aggiorna» (ui/appUpdate.js).
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
@@ -46,21 +52,23 @@ self.addEventListener('fetch', event => {
   // Altre origini (es. API Open Food Facts, in futuro): non si intercettano qui.
   if (origin !== self.location.origin) return;
 
+  // Si legge SOLO dalla cache di questa versione: `caches.match` cercherebbe in tutte, anche in quella della versione nuova che sta aspettando.
   // Aprire la pagina offline: prima la cache, poi index.html, poi la rete.
   if (request.mode === 'navigate') {
-    event.respondWith((async () => (await caches.match(request)) ?? (await caches.match('./index.html')) ?? fetch(request))());
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      return (await cache.match(request)) ?? (await cache.match('./index.html')) ?? fetch(request);
+    })());
     return;
   }
 
   // Tutto il resto: cache-first. Se non c'è, rete, e la risposta si salva per la prossima volta.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
     if (cached) return cached;
     const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE);
-      cache.put(request, response.clone());
-    }
+    if (response.ok) cache.put(request, response.clone()).catch(() => {});   // memoria piena: la risposta arriva lo stesso
     return response;
   })());
 });

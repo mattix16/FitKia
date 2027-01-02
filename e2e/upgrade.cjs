@@ -63,6 +63,103 @@ const scenarios = {
     ok('nessun overflow a 360 px', await a.noOverflow());
   },
 
+  // L'app si apre sempre: con dati rovinati sul disco parte lo stesso, e se un file non arriva la pagina non resta bianca.
+  async avvio({ browser, start, ok }) {
+    const KEYS = ['logs', 'habits', 'foods', 'favorites', 'meta', 'journal', 'labels', 'streak', 'measures', 'exercises', 'plans'];
+    const JUNK = ['non è JSON', '{"v":3}', '{"v":3,"data":null}', '{"v":3,"data":7}', '{"v":3,"data":"x"}', '{"v":3,"data":[null,1,"x",{}]}', '{"v":3,"data":{"2026-12-10":null,"x":5,"weight":"no","water":[]}}', '{"v":99,"data":{}}', '[]'];
+    const broken = [];
+    const a = await start({});
+    for (const junk of JUNK) {
+      await a.page.evaluate(([keys, value]) => keys.forEach(key => localStorage.setItem(`fitkia:v1:${key}`, value)), [KEYS, junk]);
+      for (const hash of ['', '#diary', '#progress', '#settings/data']) {
+        await a.page.goto(`${BASE}?${Math.random()}${hash}`); await a.page.waitForTimeout(60);      // l'indirizzo cambia: la pagina si ricarica davvero
+        if (a.errors.length > 0 || !(await a.$('#app-section').isVisible())) { broken.push(`${hash || 'home'} con ${junk}: ${a.errors.join(' | ')}`); a.errors.length = 0; }
+      }
+    }
+    ok('dati rovinati sul disco: l\'app si apre lo stesso, in ogni pagina', broken.length === 0, broken.slice(0, 3).join('\n'));
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    await serveFiles(ctx);
+    await ctx.route('**/src/store.js', route => route.abort());
+    const page = await ctx.newPage();
+    await page.goto(BASE);
+    ok('un file che non arriva: l\'aiuto non lampeggia mentre l\'app si apre', !(await page.locator('#boot-help').evaluate(el => getComputedStyle(el).visibility === 'visible')));
+    await page.waitForFunction(() => /al loro posto/.test(document.getElementById('boot-help').innerText), null, { timeout: 8000 });
+    ok('dopo qualche secondo la pagina spiega che cosa fare, non resta bianca', /dati sono al loro posto.*Ricarica/s.test(await page.locator('#boot-help').innerText()), await page.locator('#boot-help').innerText());
+    await ctx.unroute('**/src/store.js');
+    await page.locator('#boot-help a').click();
+    await page.waitForSelector('#onboarding-section', { state: 'visible' });
+    ok('«Ricarica» riapre l\'app e l\'aiuto sparisce', (await page.locator('#boot-help').count()) === 0);
+    await ctx.close();
+  },
+
+  // Un server vero su un'origine sicura (fitkia.localhost): qui il service worker c'è, e si prova il passaggio da una versione all'altra.
+  async versione({ ok }) {
+    const http = require('http');
+    const fs = require('fs');
+    const path = require('path');
+    const { root, TYPES } = require('./serve.cjs');
+    let release = 'a', offline = false;
+    const server = http.createServer((req, res) => {
+      if (offline) return req.socket.destroy();
+      const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+      const file = path.join(root, rel);
+      if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+      let body = fs.readFileSync(file);
+      if (rel === 'sw.js') body = String(body).replace(/const VERSION = '([^']+)'/, `const VERSION = '$1-${release}'`);
+      if (rel === 'index.html') body = String(body).replace('<html lang="it">', `<html lang="it" data-release="${release}">`);
+      if (rel === 'src/data/foods-it.tsv') body = '';       // 6 MB che qui non servono
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      res.end(body);
+    });
+    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    const url = `http://fitkia.localhost:${server.address().port}/`;
+    const own = await chromium.launch();
+    try {
+      const ctx = await own.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT' });
+      await ctx.addInitScript(profile => localStorage.setItem('fitkia:v1:profile', JSON.stringify({ v: 5, data: profile })), PROFILE);
+      const page = await ctx.newPage();
+      const errors = [];
+      let loads = 0;
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('load', () => loads++);
+      const releaseOf = target => target.evaluate(() => document.documentElement.dataset.release);
+      const caches = target => target.evaluate(() => caches.keys());
+      const activated = target => target.evaluate(() => navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated' || new Promise(done => active.addEventListener('statechange', () => done(true)))));
+      await page.goto(url); await activated(page);
+      await page.reload(); await page.waitForSelector('#streak-badge');
+      ok('prima visita: installata, nessun avviso', (await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) && !(await page.locator('#notice').isVisible()));
+      const second = await ctx.newPage();                   // la stessa app aperta anche in un'altra finestra
+      await second.goto(url); await second.waitForSelector('#streak-badge');
+
+      release = 'b'; await page.bringToFront();
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then(registration => registration.update()));
+      await page.waitForSelector('#notice [data-notice=update]');
+      ok('una versione nuova si propone in Home, senza ricaricare niente', (await releaseOf(page)) === 'a' && /versione nuova.*Aggiorna ora.*Più tardi/s.test(await page.locator('#notice').innerText()), await page.locator('#notice').innerText());
+      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      ok('finché aspetta, la pagina resta tutta alla versione di prima', (await releaseOf(page)) === 'a' && (await caches(page)).length === 2, String(await caches(page)));
+      await page.locator('#notice [data-notice=later]').click();
+      ok('«Più tardi» toglie l\'avviso', !(await page.locator('#notice').isVisible()));
+      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      loads = 0;
+      await page.locator('#notice [data-notice=update]').click();
+      await page.waitForFunction(() => document.documentElement.dataset.release === 'b');
+      await page.waitForSelector('#streak-badge'); await page.waitForTimeout(300);
+      ok('«Aggiorna ora»: una ricarica sola, versione nuova, avviso sparito', loads === 1 && !(await page.locator('#notice').isVisible()), `ricariche: ${loads}`);
+      ok('resta solo la cache della versione nuova, e il profilo c\'è ancora', (await caches(page)).join().endsWith('-b') && (await caches(page)).length === 1 && (await page.locator('#app-section').isVisible()), String(await caches(page)));
+      ok('l\'altra finestra non si ricarica sotto gli occhi', (await releaseOf(second)) === 'a');
+      await second.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      await second.waitForFunction(() => document.documentElement.dataset.release === 'b', null, { timeout: 5000 });
+      ok('si aggiorna quando passa in secondo piano', true);
+      offline = true;
+      await page.reload(); await page.waitForSelector('#streak-badge');
+      ok('senza rete si apre la versione nuova', (await releaseOf(page)) === 'b');
+      ok('nessun errore', errors.length === 0, errors.join(' | '));
+    } finally {
+      await own.close();
+      server.closeAllConnections?.(); server.close();
+    }
+  },
+
   // I numeri si battono sulla tastiera, non con fill(): un <input type="number"> in un browser in inglese buttava via la virgola («72,5» -> 725) e leggeva «1.200» come 1,2.
   async numeri({ start, ok }) {
     for (const locale of ['it-IT', 'en-US']) {
@@ -271,9 +368,14 @@ const scenarios = {
     await a.go('#settings/appearance'); await a.$('#streak-visible').click(); await a.go('#home');
     ok('si nasconde dalle Impostazioni', !(await a.$('#streak-badge').isVisible()) && (await a.stored('streak')).hidden === true);
     // Ieri saltato con un Recupero in riserva, oggi registrato: conferma una volta sola.
-    const b = await start({ seed: { logs: logs([8, 7, 6, 5, 4, 3, 2, 0]) } });
+    const b = await start({ at: '2026-12-10T19:30:00', seed: { logs: logs([8, 7, 6, 5, 4, 3, 2, 0]) } });   // ora di cena: c'è anche un prossimo passo
     ok('Recupero: conferma chiara e fiamma ghiaccio', /ho usato un Recupero.*8 giorni/.test(await b.text('#streak-notice')) && (await b.$('#streak-badge .streak-frozen').count()) === 1, await b.text('#streak-notice'));
-    await b.$('#streak-notice-ok').click(); await b.page.reload(); await b.page.waitForSelector('#streak-badge');
+    ok('un avviso alla volta: il promemoria del backup e il prossimo passo aspettano', !(await b.$('#notice').isVisible()) && !(await b.$('#next-step').isVisible()));
+    await b.$('#streak-notice-ok').click();
+    ok('chiuso il primo, tocca al backup', /solo su questo dispositivo/.test(await b.text('#notice')) && (await b.$('#notice').isVisible()) && !(await b.$('#next-step').isVisible()));
+    await b.$('#notice [data-notice=snooze]').click();
+    ok('«Più tardi» lascia il posto al prossimo passo', !(await b.$('#notice').isVisible()) && (await b.$('#next-step').isVisible()));
+    await b.page.reload(); await b.page.waitForSelector('#streak-badge');
     ok('una volta confermato non torna', !(await b.$('#streak-notice').isVisible()) && (await b.stored('streak')).freezes.join() === dayKey(1));
     // «Riduci animazioni»
     const c = await start({ seed: { logs: logs([2, 1]) }, context: { reducedMotion: 'reduce', viewport: { width: 1000, height: 800 } } });
@@ -573,7 +675,7 @@ const scenarios = {
     const opened = [];
     const start = async options => { const app = await open(browser, options); app.page.setDefaultTimeout(8000); opened.push(app); return app; };
     const ok = check(name);
-    try { await scenarios[name]({ start, ok }); } catch (e) { ok(`scenario interrotto: ${e.message.split('\n').slice(0, 3).join(' ')}`, false); }
+    try { await scenarios[name]({ browser, start, ok }); } catch (e) { ok(`scenario interrotto: ${e.message.split('\n').slice(0, 3).join(' ')}`, false); }
     ok('nessun errore JavaScript', opened.every(app => app.errors.length === 0), opened.flatMap(app => app.errors).join(' | '));
     await Promise.all(opened.map(app => app.ctx.close()));
   };

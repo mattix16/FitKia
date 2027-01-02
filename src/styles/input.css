@@ -238,6 +238,14 @@ dialog::backdrop { animation: fade-in 200ms ease-out; }
 [data-view]:not(.hidden) .reveal { animation: rise 460ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
+/* Sopra le calorie, una cosa alla volta: il primo blocco visibile nasconde quelli dopo (l'ordine è quello della pagina). */
+.home-notice:not(.hidden) ~ .home-notice { display: none; }
+
+/* L'aiuto se l'app non parte: compare da solo dopo 4 secondi, main.js lo toglie appena disegna la prima schermata. */
+.boot-help { animation: boot-in 200ms 4s ease-out both; }
+.boot-help.now { animation: none; }
+@keyframes boot-in { from { opacity: 0; visibility: hidden; } }
+
 /* Movimento: breve e con uno scopo (mostra cosa è cambiato). */
 .ring { transition: stroke-dasharray 700ms cubic-bezier(.2,.8,.2,1), stroke 300ms; }
 .bar-fill { transition: width 600ms cubic-bezier(.2,.8,.2,1); }
@@ -337,5 +345,6 @@ html[data-keyboard] #food-meal-bar, html[data-keyboard] #recipe-picking-bar { di
 /* Chi ha chiesto "riduci animazioni" nel telefono non ne vede nessuna */
 @media (prefers-reduced-motion: reduce) {
   .streak-sparks { display: none; }
+  .boot-help.boot-help { animation-delay: 4s !important; }   /* non è un'animazione: è il tempo di aprirsi */
   *, ::before, ::after { animation-delay: 0s !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

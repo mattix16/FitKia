@@ -10,6 +10,12 @@
   <meta name="theme-color" content="#F4F4F7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#09090B" media="(prefers-color-scheme: dark)">
   <title>Fitkia</title>
+  <!-- Installata sul telefono: si apre a schermo intero (iPhone vecchi compresi) col suo nome; e i numeri del diario non diventano link da chiamare -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fitkia">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
@@ -20,6 +26,15 @@
 </head>
 
 <body class="bg-canvas text-ink font-sans antialiased tabular-nums">
+
+  <!-- Se l'app non parte (un file che non arriva, un browser troppo vecchio) la pagina non resta bianca: questo aiuto compare da solo dopo qualche secondo.
+       main.js lo toglie appena disegna la prima schermata (.boot-help in input.css). -->
+  <section id="boot-help" class="boot-help mx-auto flex min-h-screen max-w-md flex-col justify-center gap-3 px-6 text-center">
+    <h1 class="text-[1.375rem] font-bold tracking-tight">Fitkia non si è aperta</h1>
+    <p class="text-[0.9375rem] text-muted">I tuoi dati sono al loro posto. Di solito basta ricaricare la pagina; se non basta, prova ad aggiornare il browser.</p>
+    <noscript><p class="text-[0.9375rem] text-muted">In questo browser JavaScript è spento: a Fitkia serve per funzionare.</p></noscript>
+    <a href="./" class="btn-primary mt-2 inline-flex items-center justify-center">Ricarica</a>
+  </section>
 
   <!-- AVVISO "salvataggio non riuscito": resta in cima finché i dati non si salvano di nuovo. Nel flusso (sticky), non copre il contenuto.
        Lo gestisce ui/notices.js: compare quando lo stato ha saveFailed (quota piena, navigazione privata). -->
@@ -134,19 +149,18 @@
           </div>
         </div>
       </section>
-      <!-- Prossimo passo: UN suggerimento alla volta, scelto in base all'ora e a cosa manca oggi (dashboard.js) -->
-      <section id="next-step" aria-live="polite" class="reveal hidden" style="--i:0"></section>
-
-      <!-- Avviso discreto: "Aggiungi alla Home" (iOS) oppure promemoria backup. Uno alla volta (ui/notices.js) -->
-      <section id="notice" aria-live="polite" class="reveal hidden" style="--i:0"></section>
-
+      <!-- Una cosa alla volta sopra le calorie: il primo di questi tre blocchi che ha qualcosa da dire nasconde gli altri (.home-notice in input.css). -->
       <!-- Un Recupero ha salvato la giornata di ieri: si dice una volta sola (ui/streak.js) -->
-      <section id="streak-notice" role="status" class="hidden">
+      <section id="streak-notice" role="status" class="home-notice hidden">
         <div class="hairline flex items-center gap-3 rounded-2xl bg-surface p-4">
           <p id="streak-notice-text" class="min-w-0 flex-1 text-sm font-semibold text-ice"></p>
           <button id="streak-notice-ok" type="button" class="btn-soft h-11 shrink-0 px-4 text-sm">Ho capito</button>
         </div>
       </section>
+      <!-- Avviso discreto: versione nuova pronta, "Aggiungi alla Home" (iOS) oppure promemoria del backup (ui/notices.js) -->
+      <section id="notice" aria-live="polite" class="home-notice reveal hidden" style="--i:0"></section>
+      <!-- Prossimo passo: UN suggerimento alla volta, scelto in base all'ora e a cosa manca oggi (dashboard.js) -->
+      <section id="next-step" aria-live="polite" class="home-notice reveal hidden" style="--i:0"></section>
 
       <!-- Card calorie -->
       <section aria-label="Calorie del giorno" class="reveal card" style="--i:1">

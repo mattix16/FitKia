@@ -39,10 +39,10 @@ test('il dizionario grande si scarica a parte, "al meglio": esiste, non è nel p
 function loadServiceWorker({ addAll = async () => {}, add = async () => {}, match = async () => undefined, fetchFn = async () => { throw new TypeError('Failed to fetch'); } } = {}) {
   const handlers = {};
   const calls = { addAll: [], add: [], put: [] };
-  const cache = { addAll: async urls => { calls.addAll.push(urls); return addAll(urls); }, add: async url => { calls.add.push(url); return add(url); }, put: async (request, response) => { calls.put.push(request.url); } };
+  const cache = { addAll: async urls => { calls.addAll.push(urls); return addAll(urls); }, add: async url => { calls.add.push(url); return add(url); }, match, put: async (request, response) => { calls.put.push(request.url); } };
   const context = {
-    self: { addEventListener: (type, handler) => { handlers[type] = handler; }, location: { origin: 'https://fitkia.test' } },
-    caches: { open: async () => cache, keys: async () => [], match, delete: async () => true }, URL, fetch: fetchFn,
+    self: { addEventListener: (type, handler) => { handlers[type] = handler; }, skipWaiting: () => { calls.skipWaiting = (calls.skipWaiting ?? 0) + 1; }, location: { origin: 'https://fitkia.test' } },
+    caches: { open: async () => cache, keys: async () => [], match: async () => assert.fail('cerca in tutte le cache, anche in quella di un\'altra versione'), delete: async () => true }, URL, fetch: fetchFn,
     Request: class { constructor(url, options) { Object.assign(this, { url, ...options }); } },
   };
   vm.runInNewContext(sw, context);
@@ -81,6 +81,24 @@ test('il dizionario grande non arrivato all\'installazione si salva la prima vol
   const second = loadServiceWorker({ match: async () => cached, fetchFn: async () => assert.fail('con il file in cache non serve la rete') });
   second.handlers.fetch({ request: { method: 'GET', url: 'https://fitkia.test/src/data/foods-it.tsv', mode: 'cors' }, respondWith: promise => { answered = promise; } });
   assert.equal(await answered, cached);
+});
+
+test('una versione nuova aspetta: prende il posto della vecchia solo quando la pagina glielo chiede', async () => {
+  const { handlers, calls } = loadServiceWorker();
+  let done; handlers.install({ waitUntil: promise => { done = promise; } }); await done;
+  assert.equal(calls.skipWaiting, undefined, 'niente cambio di versione sotto una pagina aperta');
+  for (const data of [undefined, null, 'SKIP_WAITING', { type: 'altro' }]) handlers.message({ data });
+  assert.equal(calls.skipWaiting, undefined);
+  handlers.message({ data: { type: 'SKIP_WAITING' } });
+  assert.equal(calls.skipWaiting, 1);
+});
+
+test('aprire la pagina senza rete: index.html dalla propria cache, mai da quella di un\'altra versione', async () => {
+  const page = { ok: true };
+  const { handlers } = loadServiceWorker({ match: async request => (request === './index.html' ? page : undefined), fetchFn: async () => assert.fail('c\'è la copia in cache') });
+  let answered;
+  handlers.fetch({ request: { method: 'GET', url: 'https://fitkia.test/?utm=x', mode: 'navigate' }, respondWith: promise => { answered = promise; } });
+  assert.equal(await answered, page);
 });
 
 test('il precache include pagina, stili, manifest e tutte le icone del manifest', () => {

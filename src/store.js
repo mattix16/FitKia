@@ -29,8 +29,9 @@ const listeners = new Set();
 // plans: i pasti pianificati per domani, FUORI dal diario finché non si confermano (vedi plans.js)
 // streak: ciò che la serie non ricava dal diario (vedi streak.js)
 // photos: l'archivio delle foto (IndexedDB): status 'loading' | 'ready' | 'unavailable'; labelsUnreachable = le foto delle etichette ci sono ma ora non si leggono. NON si salva.
+// updateReady: una versione nuova dell'app è scaricata e aspetta (ui/appUpdate.js). NON si salva.
 // viewedDay: il giorno del diario che la Home mostra e modifica ('YYYY-MM-DD'), oppure null = OGGI (segue la mezzanotte da solo). NON si salva.
-const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, plans: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false, photos: { status: 'loading', labelsUnreachable: false } });
+const initialState = () => ({ profile: null, logs: {}, habits: emptyHabits(), customFoods: [], favorites: [], journal: {}, labelPhotos: {}, measures: [], exercises: {}, plans: {}, streak: emptyStreakMeta(), meta: emptyMeta(), view: 'home', viewedDay: null, saveFailed: false, updateReady: false, photos: { status: 'loading', labelsUnreachable: false } });
 let state = initialState();
 
 export const getState = () => state;

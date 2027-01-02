@@ -17,4 +17,4 @@ async function serveFiles(ctx) {
   });
 }
 
-module.exports = { root, BASE, serveFiles };
+module.exports = { root, BASE, TYPES, serveFiles };

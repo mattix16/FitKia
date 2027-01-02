@@ -15,6 +15,7 @@ import { renderSettingsNav } from './ui/settingsNav.js';
 import { mountMeals } from './ui/meals.js';
 import { mountFoodPanel, openFoodPanel, openFoodPanelOn } from './ui/foodPanel.js';
 import { mountNotices, renderNotices } from './ui/notices.js';
+import { createAppUpdate } from './ui/appUpdate.js';
 import { openSheet, sheetBack, goFromSheet } from './ui/sheetStack.js';
 import { mountKeyboard } from './ui/keyboard.js';
 import { mountPlans } from './ui/plans.js';
@@ -39,6 +40,7 @@ function render(state) {
   shownDay = todayKey();
   applyAppearance(state.meta.appearance);                // tema, testo e contrasto scelti (anche nell'onboarding: valgono per il dispositivo)
   const hasProfile = Boolean(state.profile);
+  $('boot-help')?.remove();                              // l'app è partita: l'aiuto «non si è aperta» non serve più
   renderNotices(state);                                  // avvisi: salvataggio non riuscito, suggerimento Home, promemoria backup
   $('onboarding-section').classList.toggle('hidden', hasProfile);
   $('app-section').classList.toggle('hidden', !hasProfile);
@@ -67,12 +69,14 @@ function render(state) {
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
 
-function registerServiceWorker() {
-  if (isLocalhost) return; // in sviluppo la cache nasconderebbe le tue modifiche
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW non registrato', err));
-  }
-}
+// Service worker e versioni nuove: si propongono con una card in Home, non si impongono. In sviluppo niente: la cache nasconderebbe le tue modifiche.
+const appUpdate = createAppUpdate({
+  serviceWorker: isLocalhost ? undefined : navigator.serviceWorker,
+  document,
+  reload: () => location.reload(),
+  onReady: () => setState({ updateReady: true }),
+  busy: () => document.querySelector('dialog[open]') !== null,
+});
 
 // L'indirizzo (#diary...) è la fonte della vista: così funzionano anche il tasto "indietro" e i segnalibri.
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -115,7 +119,7 @@ function init() {
     const closer = event.target.closest('[data-close-dialog]');
     if (closer) closer.closest('dialog')?.close();
   });
-  mountNotices();
+  mountNotices({ onUpdate: appUpdate.apply });
   mountKeyboard();                                       // con la tastiera aperta la barra in basso si ritira
   // Oggi il "+" propone il pasto dell'ora; su un giorno passato l'ora non c'entra: il primo pasto ancora vuoto di quel giorno.
   $('add-food-button').addEventListener('click', () => openFoodPanel(isViewingToday() ? defaultMealId() : firstEmptyMealId(getDayLog())));
@@ -167,10 +171,15 @@ function init() {
   syncReminders();
   connectPhotos();                                                            // archivio delle foto (IndexedDB), in background
   runAutoBackup();                                                            // backup automatico settimanale, se acceso e se è ora (in background)
-  registerServiceWorker();
+  appUpdate.start();
   // Chiede al browser di non cancellare i dati quando serve spazio. In background, solo con dati da proteggere (un profilo);
   // si riprova a ogni avvio finché non è concesso (Chrome decide da solo, Firefox può chiedere un permesso).
   if (getState().profile) requestPersistence();
 }
 
-init();
+try {
+  init();
+} catch (error) {                                        // un errore all'avvio non lascia la pagina bianca: compare subito l'aiuto di index.html
+  console.error(error);
+  $('boot-help')?.classList.add('now');
+}

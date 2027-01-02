@@ -6,7 +6,7 @@ import { foldText } from './data/searchText.js';
 import { unitField } from './units.js';
 
 /** Chiave del giorno YYYY-MM-DD in ora LOCALE (toISOString userebbe l'UTC e di notte sbaglierebbe giorno). */
-export const todayKey = () => new Date().toLocaleDateString('sv-SE');
+export const todayKey = (now = new Date()) => now.toLocaleDateString('sv-SE');
 
 export const emptyDay = () => Object.fromEntries(MEALS.map(meal => [meal.id, []]));
 /** Tutte le voci di un giorno, pasto per pasto ([] se il giorno non c'è). */
