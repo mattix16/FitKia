@@ -32,7 +32,7 @@ export function validateProfile(raw) {
   const weightKg = parseNumber(raw.weightKg, LIMITS.weightKg.max);
   const sex = String(raw.sex ?? '').trim();
 
-  if (!name) errors.name = 'Inserisci il tuo nome.';
+  if (!name) errors.name = 'Scrivi il tuo nome.';
   else if (name.length > LIMITS.profileName.max) errors.name = `Il nome può avere al massimo ${LIMITS.profileName.max} caratteri.`;
   if (!inRange(age, LIMITS.age)) errors.age = `Età tra ${LIMITS.age.min} e ${LIMITS.age.max} anni.`;
   if (!inRange(weightKg, LIMITS.weightKg)) errors.weightKg = `Peso tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`;
@@ -60,8 +60,8 @@ export function validateGoalSettings(raw, { weightKg = null } = {}) {
   const goal = String(raw.goal ?? '').trim();
   const activity = String(raw.activity ?? '').trim();
 
-  if (!GOALS.includes(goal)) errors.goal = 'Seleziona un obiettivo valido.';
-  if (!Object.hasOwn(ACTIVITY, activity)) errors.activity = 'Seleziona un livello di attività valido.';
+  if (!GOALS.includes(goal)) errors.goal = 'Scegli un obiettivo.';
+  if (!Object.hasOwn(ACTIVITY, activity)) errors.activity = 'Scegli un livello di attività.';
 
   let targetWeightKg = null;
   const rawTarget = String(raw.targetWeightKg ?? '').trim();
@@ -72,8 +72,8 @@ export function validateGoalSettings(raw, { weightKg = null } = {}) {
   }
   if (targetWeightKg !== null && Number.isFinite(weightKg)) {
     const shown = formatInput(weightKg);
-    if (goal === 'lose' && targetWeightKg >= weightKg) errors.targetWeightKg = `Per perdere peso l'obiettivo deve stare sotto i ${shown} kg attuali.`;
-    if (goal === 'gain' && targetWeightKg <= weightKg) errors.targetWeightKg = `Per aumentare di peso l'obiettivo deve stare sopra i ${shown} kg attuali.`;
+    if (goal === 'lose' && targetWeightKg >= weightKg) errors.targetWeightKg = `Per perdere peso scegli un obiettivo sotto i ${shown} kg attuali.`;
+    if (goal === 'gain' && targetWeightKg <= weightKg) errors.targetWeightKg = `Per aumentare di peso scegli un obiettivo sopra i ${shown} kg attuali.`;
   }
 
   let weeklyRateKg = DEFAULT_RATE[goal] ?? DEFAULT_RATE.lose;
@@ -81,7 +81,7 @@ export function validateGoalSettings(raw, { weightKg = null } = {}) {
   if (rawRate !== '') {
     const rate = parseNumber(rawRate);
     if (RATES.includes(rate)) weeklyRateKg = rate;
-    else errors.weeklyRateKg = 'Scegli un ritmo valido.';
+    else errors.weeklyRateKg = 'Scegli un ritmo.';
   }
 
   const ok = Object.keys(errors).length === 0;
@@ -126,7 +126,7 @@ export function validateSupplementName(raw, existingNames = []) {
   let error = null;
   if (name.length < min) error = "Scrivi il nome dell'integratore.";
   else if (name.length > max) error = `Massimo ${max} caratteri.`;
-  else if (existingNames.length >= MAX_SUPPLEMENTS) error = `Massimo ${MAX_SUPPLEMENTS} integratori.`;
+  else if (existingNames.length >= MAX_SUPPLEMENTS) error = `Hai già ${MAX_SUPPLEMENTS} integratori, il massimo: toglierne uno fa posto.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un integratore con questo nome.';
   return { ok: !error, errors: error ? { name: error } : {}, value: error ? null : { name } };
 }
@@ -146,7 +146,7 @@ function checkFoodName(rawName, existingNames, customCount, emptyMessage) {
   let error = null;
   if (!name) error = emptyMessage;
   else if (name.length > nameMax) error = `Massimo ${nameMax} caratteri.`;
-  else if (customCount >= MAX_CUSTOM_FOODS) error = `Massimo ${MAX_CUSTOM_FOODS} alimenti personali.`;
+  else if (customCount >= MAX_CUSTOM_FOODS) error = `Hai già ${MAX_CUSTOM_FOODS} alimenti tuoi, il massimo: eliminarne uno fa posto.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un alimento con questo nome.';
   return { name, error };
 }
@@ -277,7 +277,7 @@ export function validateRecipe(raw, existingNames = [], customCount = 0) {
   const ingredients = list.length > 0 && list.length <= maxIngredients ? list.map(item => cleanEntry(item, false)) : [];   // cleanEntry: copia pulita, o null se i valori non sono validi
   if (list.length === 0) errors.ingredients = 'Aggiungi almeno un ingrediente.';
   else if (list.length > maxIngredients) errors.ingredients = `Massimo ${maxIngredients} ingredienti.`;
-  else if (ingredients.includes(null)) errors.ingredients = 'Un ingrediente ha valori non validi.';
+  else if (ingredients.includes(null)) errors.ingredients = 'I valori di un ingrediente non tornano: toglilo e aggiungilo di nuovo.';
 
   const weight = readCookedWeight(raw.cookedWeightG);
   const cookedWeightG = weight.value;
@@ -289,14 +289,14 @@ export function validateRecipe(raw, existingNames = [], customCount = 0) {
   if (!errors.ingredients && !errors.cookedWeightG) {
     computed = computeRecipe(ingredients, cookedWeightG);
     if (!computed || !isPossibleRecipe(computed.per100g)) {
-      errors.cookedWeightG = 'Il peso dopo la cottura è troppo basso per questi ingredienti: 100 g di ricetta avrebbero più di 100 g di nutrienti.';
+      errors.cookedWeightG = 'Ricontrolla il peso dopo la cottura: così 100 g di ricetta avrebbero più di 100 g di nutrienti.';
     }
   }
   const portions = recipePortions(cookedWeightG, servings);
   if (servings !== undefined && portions.length === 0 && !errors.servings && !errors.cookedWeightG) {
     errors.servings = cookedWeightG / servings > LIMITS.grams.max
       ? `Una porzione non può superare i ${formatInt(LIMITS.grams.max)} g: scrivi più porzioni.`      // una porzione sola di una pentola grande: non entrerebbe in una voce del diario
-      : 'Troppe porzioni per il peso del piatto.';
+      : `Ogni porzione peserebbe meno di ${LIMITS.grams.min} g: scrivi meno porzioni.`;
   }
 
   const ok = Object.keys(errors).length === 0;
@@ -347,7 +347,7 @@ export function validateFavoriteName(raw, existingNames = [], itemCount = 0) {
   else if (itemCount > MAX_FAVORITE_ITEMS) error = `Massimo ${MAX_FAVORITE_ITEMS} alimenti in un preferito.`;
   else if (name.length < min) error = 'Dai un nome al pasto preferito.';
   else if (name.length > max) error = `Massimo ${max} caratteri.`;
-  else if (existingNames.length >= MAX_FAVORITES) error = `Massimo ${MAX_FAVORITES} pasti preferiti.`;
+  else if (existingNames.length >= MAX_FAVORITES) error = `Hai già ${MAX_FAVORITES} preferiti, il massimo: eliminarne uno fa posto.`;
   else if (existingNames.some(n => n.toLowerCase() === name.toLowerCase())) error = 'Esiste già un preferito con questo nome.';
   return { ok: !error, errors: error ? { name: error } : {}, value: error ? null : { name } };
 }

@@ -191,7 +191,7 @@ function renderChart(weight, state) {
   const message = points.length === 0
     ? (weight.length > 0 ? `Nessuna ${metric === WEIGHT ? 'pesata' : 'misura'} in questo periodo: scegli un intervallo più lungo.`
       : metric === WEIGHT ? `Registra il peso ${ofDay(dayOf(state), today)}: qui vedrai il tuo andamento.` : 'Scrivi la prima misura: qui vedrai il tuo andamento.')
-    : points.length === 1 ? `Ottimo inizio! Dalla prossima ${metric === WEIGHT ? 'pesata' : 'misura'} vedrai la linea del trend.` : '';
+    : points.length === 1 ? `Ottimo inizio: dalla prossima ${metric === WEIGHT ? 'pesata' : 'misura'} vedrai la linea del trend.` : '';
   empty.textContent = message;
   empty.classList.toggle('hidden', !message);
   empty.classList.toggle('flex', Boolean(message));
@@ -259,7 +259,7 @@ function renderGoalSummary(state) {
   const left = `${head} · mancano ${formatDecimal(projection.remainingKg)} kg`;
   el.textContent = projection.status === 'eta' ? `${left} · stima ${formatDateWithYear(projection.date)} (${which}, ${formatRate(projection.kgPerWeek)} kg a settimana)`
     : projection.status === 'far' ? `${left} · servono più di 2 anni ${which}`
-    : `${left} · il peso non si sta muovendo verso l'obiettivo`;
+    : `${left} · al ritmo di adesso non c'è ancora una stima`;
 }
 
 /** Sotto il grafico di una misura: quanto è cambiata dalla prima volta e dalla volta prima. */

@@ -16,7 +16,7 @@ export function validateManualKcal(raw, profile) {
   let error = null;
   if (String(raw ?? '').trim() === '') error = 'Scrivi quante kcal al giorno.';
   else if (!Number.isFinite(kcal)) error = 'Scrivi solo il numero, per esempio 1.850.';
-  else if (kcal < floor) error = `Il minimo è ${formatInt(floor)} kcal: è il tuo metabolismo basale, l'energia che il corpo usa a riposo. Sotto non si può salvare.`;
+  else if (kcal < floor) error = `Il minimo è ${formatInt(floor)} kcal: è il tuo metabolismo basale, l'energia che il corpo usa a riposo.`;
   else if (kcal > MANUAL_KCAL.max) error = `Il massimo è ${formatInt(MANUAL_KCAL.max)} kcal al giorno.`;
   return error ? { ok: false, errors: { manualKcal: error }, value: null } : { ok: true, errors: {}, value: { manualKcal: kcal } };
 }

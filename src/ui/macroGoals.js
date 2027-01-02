@@ -36,7 +36,7 @@ export function macroSummary({ mode: kind, ...values }, kcal) {
   if (!MACRO_KEYS.every(key => Number.isFinite(values[key]) && values[key] >= 0)) return { total: 'Completa i tre valori.', tone: 'muted', warnings: [] };
   if (kind === 'percent') {
     const sum = MACRO_KEYS.reduce((n, key) => n + values[key], 0);
-    if (sum !== 100) return { total: `Totale ${sum}% · ${sum < 100 ? `mancano ${100 - sum}` : `${sum - 100} di troppo`}`, tone: 'danger', warnings: [] };
+    if (sum !== 100) return { total: `Totale ${sum}% · ${sum < 100 ? `mancano ${100 - sum}` : `${sum - 100} in più`}`, tone: 'danger', warnings: [] };
   }
   const grams = kind === 'percent' ? percentToGrams(values, kcal) : values;
   const { total, delta } = macroDelta(grams, kcal);

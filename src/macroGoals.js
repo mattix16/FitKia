@@ -85,7 +85,7 @@ export function validateMacroGoals(raw) {
     if (!(values[key] >= 0 && values[key] <= max)) errors[key] = mode === 'percent' ? 'Da 0 a 100.' : `Da 0 a ${max} g.`;
   }
   if (Object.keys(errors).length === 0) {
-    if (mode === 'percent' && sum(values) !== 100) errors.total = `Il totale fa ${sum(values)}%: deve fare 100%.`;
+    if (mode === 'percent' && sum(values) !== 100) errors.total = `Il totale fa ${sum(values)}%: per salvare serve 100%.`;
     if (mode === 'grams' && kcalOfMacros(values) === 0) errors.total = 'Scrivi almeno un macro.';
   }
   const ok = Object.keys(errors).length === 0;

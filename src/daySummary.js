@@ -64,7 +64,7 @@ export function daySummary({ day, goalKcal, macros, nutrientGoals = {}, waterMl 
   if (fiber?.status === 'reached') good.push(`Fibre raggiunte: ${grams(fiber.value)} su ${grams(fiber.goal.grams)}.`);
   if (salt?.status === 'over') improve.push(`Sale a ${grams(salt.value, 2)}, oltre il limite di ${grams(salt.goal.grams, 2)}: spezie ed erbe aiutano a usarne meno.`);
   else if (salt?.known) good.push(`Sale entro il limite: ${grams(salt.value, 2)} su ${grams(salt.goal.grams, 2)}.`);
-  if (sugars?.status === 'over') improve.push(`Zuccheri a ${grams(sugars.value)}, oltre il limite di ${grams(sugars.goal.grams)}.`);
+  if (sugars?.status === 'over') improve.push(`Zuccheri a ${grams(sugars.value)}, oltre i ${grams(sugars.goal.grams)} di riferimento: conta la media della settimana, non un giorno.`);
   else if (sugars?.known) good.push(`Zuccheri entro il limite: ${grams(sugars.value)} su ${grams(sugars.goal.grams)}.`);
   if (fiber?.known && fiber.status === 'under') improve.push(`Fibre a ${grams(fiber.value)} su ${grams(fiber.goal.grams)}: verdura, frutta e legumi le fanno salire.`);
 

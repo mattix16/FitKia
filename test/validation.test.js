@@ -178,7 +178,7 @@ test('ricetta: il peso dopo la cottura è OBBLIGATORIO (vuoto, spazi, testo o ma
 test('ricetta: un peso troppo basso per gli ingredienti (100 g di piatto con più di 100 g di nutrienti) è un errore sul peso, non un alimento impossibile', () => {
   const low = validateRecipe(recipeInput({ cookedWeightG: '75' }));                          // 78,4 g di proteine, carboidrati e grassi + 2,6 g di fibre in 75 g di piatto
   assert.equal(low.ok, false);
-  assert.match(low.errors.cookedWeightG, /troppo basso/);
+  assert.match(low.errors.cookedWeightG, /^Ricontrolla il peso dopo la cottura/);
   assert.equal(low.value, null);
   assert.equal(validateRecipe(recipeInput({ cookedWeightG: '80' })).ok, false);              // 78,4 + 2,6 di fibre = 81 g di sostanza in 80 g di piatto: le fibre non sono nei carboidrati e contano, come per un alimento tuo
   assert.equal(validateRecipe(recipeInput({ cookedWeightG: '81' })).ok, true);               // 81 g su 81: al limite, ma possibile (olio e zucchero puri)
@@ -188,7 +188,7 @@ test('ricetta: il nome ha le regole degli alimenti tuoi (obbligatorio, massimo 4
   assert.equal(validateRecipe(recipeInput({ name: '  ' })).errors.name, 'Dai un nome alla ricetta.');
   assert.equal(validateRecipe(recipeInput({ name: 'x'.repeat(41) })).errors.name, 'Massimo 40 caratteri.');
   assert.equal(validateRecipe(recipeInput(), ['pasta al POMODORO']).errors.name, 'Esiste già un alimento con questo nome.');
-  assert.equal(validateRecipe(recipeInput(), [], 200).errors.name, 'Massimo 200 alimenti personali.');
+  assert.equal(validateRecipe(recipeInput(), [], 200).errors.name, 'Hai già 200 alimenti tuoi, il massimo: eliminarne uno fa posto.');
 });
 
 test('ricetta: servono ingredienti (da 1 a 20) e ognuno deve avere valori validi; un valore nuovo rovinato non passa in silenzio', () => {
@@ -200,7 +200,7 @@ test('ricetta: servono ingredienti (da 1 a 20) e ognuno deve avere valori validi
   assert.equal(validateRecipe(recipeInput({ ingredients: Array.from({ length: 20 }, () => makeIngredient(R_PASSATA, 10)) })).ok, true);
   const bad = mutate => { const ingredients = recipeInput().ingredients; mutate(ingredients[1]); return validateRecipe(recipeInput({ ingredients })); };
   for (const mutate of [i => { i.kcal = NaN; }, i => { i.grams = -3; }, i => { i.grams = 3000; }, i => { i.name = ''; }, i => { i.fiberG = -1; }, i => { i.saltG = 'molto'; }]) {
-    assert.equal(bad(mutate).errors.ingredients, 'Un ingrediente ha valori non validi.');
+    assert.equal(bad(mutate).errors.ingredients, 'I valori di un ingrediente non tornano: toglilo e aggiungilo di nuovo.');
   }
 });
 
@@ -212,7 +212,7 @@ test('ricetta: le porzioni sono facoltative; con N porzioni nasce la porzione «
   for (const servings of ['0', '2,5', '51', 'abc', '-1']) {
     assert.equal(validateRecipe(recipeInput({ servings })).errors.servings, 'Le porzioni sono un numero intero da 1 a 50.', `porzioni ${servings}`);
   }
-  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10', ingredients: [makeIngredient(R_PASSATA, 10)], servings: '50' })).errors.servings, 'Troppe porzioni per il peso del piatto.');   // 0,2 g a porzione
+  assert.equal(validateRecipe(recipeInput({ cookedWeightG: '10', ingredients: [makeIngredient(R_PASSATA, 10)], servings: '50' })).errors.servings, 'Ogni porzione peserebbe meno di 1 g: scrivi meno porzioni.');   // 0,2 g a porzione
 });
 
 test('ricetta: una porzione non può pesare più di una voce del diario (2000 g): con meno porzioni di così è un errore sul campo, con parole sue (non «troppe»)', () => {

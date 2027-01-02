@@ -239,9 +239,9 @@ const scenarios = {
     await a.$('[data-preset=balanced]').click();
     ok('preset Bilanciato', (await fields()) === '25/45/30' && (await a.$('[data-preset=balanced]').getAttribute('aria-pressed')) === 'true');
     await a.$('#macro-protein').fill('30');
-    ok('totale sbagliato: lo dice e offre «Porta a 100%»', /105% · 5 di troppo/.test(await a.text('#macro-total')) && await a.$('#macro-balance').isVisible());
+    ok('totale sbagliato: lo dice e offre «Porta a 100%»', /105% · 5 in più/.test(await a.text('#macro-total')) && await a.$('#macro-balance').isVisible());
     await a.$('#macro-form button[type=submit]').click();
-    ok('con un totale sbagliato non salva', /deve fare 100%/.test(await a.text('#macro-error')) && !(await a.stored('profile')).macroGoals);
+    ok('con un totale sbagliato non salva', /per salvare serve 100%/.test(await a.text('#macro-error')) && !(await a.stored('profile')).macroGoals);
     await a.$('#macro-balance').click();
     ok('bilanciato sui carboidrati', (await fields()) === '30/40/30');
     await a.$('#macro-form button[type=submit]').click();
