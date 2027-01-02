@@ -279,6 +279,8 @@ async function showResults() {
       } else fix = null;
     }
   }
+  // Qui non si trova niente, e finora si vedeva la ricerca di prima: un tocco cominciato lì vale per ciò che c'è sotto il dito, e quello in arrivo non prende ciò che la sostituisce.
+  if (searching && !local) { await untouched(); if (token !== searchToken) return; settle(); }
   usedResults = already;
   results = curated.filter(food => !already.some(one => one.id === food.id));
   bigResults = searching ? stillMatching(bigBrand === null ? bigResults : [], query) : [];
@@ -293,9 +295,7 @@ async function showResults() {
   renderResults();                                       // subito: i già usati, i tuoi alimenti e quelli curati; i prodotti di marca arrivano dopo, senza far aspettare
   if (!searching) return;
   if (local) { await pause(SEARCH_PAUSE_MS); if (token !== searchToken) return; }
-  await loadBigPage(token);
-  // Nessun risultato in nessuno dei due elenchi: si prova la correzione col vocabolario dei prodotti di marca.
-  if (token === searchToken && !fix && forceRaw !== text && !local && bigState === 'ready' && bigTotal === 0) await suggestFromProducts(token, text, query);
+  await loadBigPage(token, !local && !fix && forceRaw !== text ? () => suggestFromProducts(token, text, query) : null);
 }
 
 /** Un codice a barre nella ricerca (Beta Testing Report, S7): le cifre non sono una parola, quindi niente ricerca per nome. Si cerca quel prodotto nel dizionario grande:
@@ -338,18 +338,15 @@ async function showBarcode(token, code) {
   }
 }
 
-/** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto e si avvisa. */
+/** Il vocabolario dei prodotti di marca (nel Worker) propone una correzione: se c'è, si cerca di nuovo con il testo corretto, si avvisa e si risponde true. */
 async function suggestFromProducts(token, text, query) {
   const fix = await bigDictionary.suggest(query);
-  if (!fix || token !== searchToken) return;
+  if (!fix || token !== searchToken) return false;
   suggestion = { from: text.trim(), to: fix.text };
   bigQuery = fix.text;
-  bigResults = [];
-  bigStale = false;
-  bigTotal = 0;
-  bigState = 'loading';
   renderResults();
   await loadBigPage(token);
+  return true;
 }
 
 /** L'avviso «Forse cercavi «…»?» sopra l'elenco, con il tasto per cercare invece il testo scritto. Testi sempre con `esc`: il testo scritto è dell'utente. */
@@ -363,13 +360,15 @@ function renderSuggestion() {
 }
 
 /** La pagina successiva dei prodotti del dizionario grande (la prima, a ricerca nuova o a marca cambiata), senza i nomi che l'elenco curato mostra già.
- *  La prima è corta e porta con sé le marche per i chip; con una marca scelta le pagine sono solo di quella marca. */
-async function loadBigPage(token) {
+ *  La prima è corta e porta con sé le marche per i chip; con una marca scelta le pagine sono solo di quella marca.
+ *  `correct` (facoltativo) prova a correggere un refuso quando non c'è niente neanche qui: solo dopo si dice «Nessun risultato», o comparirebbe per un attimo con «Crea…» già sotto il dito. */
+async function loadBigPage(token, correct = null) {
   const exclude = new Set([...usedResults.filter(food => !food.big), ...results].map(food => nameKey(food.name)));
   const first = bigStale || bigResults.length === 0;
   const prefer = usage().ids.filter(isBigId).map(id => id.slice('off-'.length));   // i prodotti di marca che hai registrato di recente vengono per primi
   const page = await bigDictionary.search(bigQuery, { limit: first ? BIG_FIRST_PAGE : BIG_PAGE, offset: first ? 0 : bigResults.length, exclude,
     brand: bigBrand ?? undefined, facets: first ? BRAND_CHIPS : undefined, prefer });
+  if (correct && token === searchToken && !page.failed && page.total === 0 && await correct()) return;
   await untouched();
   if (token !== searchToken) return;                     // nel frattempo si è scritto altro
   bigBusy = false;
@@ -406,7 +405,8 @@ function watchPresses() {
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (lift) setTimeout(lift, CLICK_MS); lift = null; });
 }
 
-/** Le marche compaiono (o spariscono) sopra le righe, che si spostano: per un attimo l'elenco non prende tocchi, o il dito già in arrivo aggiungerebbe l'alimento accanto. */
+/** L'elenco cambia o si sposta da solo (le marche compaiono sopra le righe, una ricerca nuova prende il posto di quella di prima): per un attimo non prende tocchi, o il dito già in arrivo
+ *  aggiungerebbe un altro alimento. */
 function settle() {
   const view = $('food-add-view');
   view.classList.add('pointer-events-none');

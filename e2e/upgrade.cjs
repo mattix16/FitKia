@@ -286,10 +286,11 @@ const scenarios = {
     await a.$('#food-variants label', { hasText: 'Cotta' }).filter({ hasText: /^Cotta$/ }).click();
     ok('cambiando tipo cambia la frase', (await a.text('#food-state')) === 'Peso da cotto, dopo la cottura.', await a.text('#food-state'));
     await a.$('#food-picker-close').click();
-    await a.page.waitForTimeout(400);
-    await a.page.evaluate(() => { window.searches.length = 0; });
-    await search.fill('');
-    await search.pressSequentially('mozzarella', { delay: 40 });
+    // L'orologio della pagina fermo, e avanti a passi: «in fretta» e «dopo 400 ms» valgono anche su un computer carico.
+    const freeze = async () => a.page.clock.pauseAt(await a.page.evaluate(() => Date.now()) + 1000);
+    await search.fill(''); await freeze(); await a.page.evaluate(() => { window.searches.length = 0; });
+    for (const letter of 'mozzarella') { await search.press(letter); await a.page.clock.runFor(40); }
+    await a.page.clock.resume();
     await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1 && /mozzarella/i.test(document.querySelector('#food-results').textContent), null, { timeout: 20000 });
     await a.page.waitForTimeout(300);
     const asked = await a.page.evaluate(() => window.searches);
@@ -346,6 +347,36 @@ const scenarios = {
     await a.page.mouse.up(); await a.page.waitForTimeout(40);
     ok('un tocco cominciato prima che arrivino le marche vale per la riga sotto il dito', /^Mela aggiunt/.test(await a.text('#food-undo')), await a.text('#food-undo'));
     await brands(); ok('e quando il dito si alza le marche arrivano', await a.$('#food-brands button').first().isVisible());
+    // Un testo che qui non trova niente: per un attimo si vede ancora la ricerca di prima. Chi la sta toccando tocca quella, e il dito in arrivo non prende ciò che la sostituisce.
+    const pressWhileTyping = async (text, selector) => {
+      await freeze(); await search.fill(text);
+      const box = await a.$(selector).first().boundingBox();
+      await a.page.mouse.move(box.x + 40, box.y + box.height / 2); await a.page.mouse.down(); await a.page.clock.runFor(400);
+      await a.page.mouse.up(); await a.page.clock.runFor(100); await a.page.clock.resume();
+    };
+    await pressWhileTyping('melaqqq', '#food-results [data-food-id]');
+    const opened = await a.$('#food-picker').isVisible() && await a.text('#food-selected');
+    ok('scrivendo altro, un tocco già cominciato su una riga apre quella riga', opened === 'Mela', String(opened));
+    if (opened) await a.$('#food-picker-close').click();
+    await search.fill('xqzwv'); await a.page.locator('#custom-food-offer', { hasText: 'xqzwv' }).waitFor({ state: 'visible' });
+    await pressWhileTyping('Barretta di Chiara', '#custom-food-offer');
+    const typed = await a.$('#food-custom-view').isVisible() && await a.$('#custom-food-form [name=name]').inputValue();
+    ok('e su «Crea un alimento tuo» apre il modulo, con il nome appena scritto', typed === 'Barretta di Chiara', String(typed));
+    if (typed) await a.page.keyboard.press('Escape');
+    await search.fill('mela'); await brands(); await a.page.waitForTimeout(400); await freeze();
+    await a.page.evaluate(() => {
+      const list = document.querySelector('#food-results'), offer = document.querySelector('#custom-food-offer'), { left, top } = list.querySelector('[data-food-id]').getBoundingClientRect();
+      window.under = () => document.elementFromPoint(left + 40, top + 30)?.closest('button')?.textContent.trim().replace(/\s+/g, ' ').slice(0, 24) ?? 'niente';
+      window.said = []; window.changes = new MutationObserver(() => window.said.push({ text: `${list.textContent.trim().slice(0, 16)}${offer.offsetParent ? ' + Crea' : ''}`, under: window.under() }));
+      window.changes.observe(list, { childList: true });
+    });
+    await search.fill('mozarella'); await a.page.clock.runFor(200); await a.page.waitForFunction(() => document.querySelector('#food-suggest').offsetParent);
+    const landed = await a.page.evaluate(() => window.said.at(-1).under); await a.page.clock.resume(); await a.page.waitForTimeout(400);
+    ok('quando l\'elenco cambia da solo, il dito già in arrivo non prende la riga nuova', landed === 'niente' && (await a.page.evaluate(() => window.under())) !== 'niente', landed);
+    await a.page.evaluate(() => { window.said.length = 0; }); await search.fill('activvia');
+    await a.page.waitForFunction(() => document.querySelector('#food-suggest').offsetParent && document.querySelector('#food-results [data-food-id]') && /activ/i.test(document.querySelector('#food-results').textContent));
+    const said = await a.page.evaluate(() => { window.changes.disconnect(); return window.said.map(one => one.text); });
+    ok('un refuso si corregge senza dire prima «Nessun risultato»', said.length > 0 && !said.some(text => /^Nessun risultato|Crea$/.test(text) && !/^Prodotti/.test(text)), said.join(' | '));
   },
 
   // Con il dito il contorno del fuoco non si vede e aprire una finestra non apre la tastiera; con la tastiera il contorno c'è. (Safari lo disegna anche quando è il codice a spostare il fuoco.)
