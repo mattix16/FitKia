@@ -26,7 +26,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
   const $ = s => page.locator(s);
-  const text = async s => ((await $(s).textContent()) ?? '').trim();
+  const text = async s => ((await $(s).textContent()) ?? '').replace(/\s+/g, ' ').trim();   // anche gli spazi che non si spezzano («300 ml») diventano spazi
   const isOpen = s => $(s).evaluate(d => d.open);
   // Le Impostazioni non sono nella barra in basso: ci si va dall'icona in alto nella Home.
   const goTo = async view => {
@@ -493,7 +493,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
     const p = await c.newPage();
     p.on('pageerror', e => errors.push('pageerror (scansione): ' + e.message));
     const q = s => p.locator(s);
-    const txt = async s => ((await q(s).textContent()) ?? '').trim();
+    const txt = async s => ((await q(s).textContent()) ?? '').replace(/\s+/g, ' ').trim();
     const lunch = () => p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('fitkia:v1:logs') ?? 'null')?.data ?? {})[0]?.lunch ?? []);
     const FOUND = '8013355999143';      // Gocciole Pavesi, nel dizionario grande
     const MISSING = '8009990001235';    // codice valido che il dizionario non ha

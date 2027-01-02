@@ -203,7 +203,8 @@ test('searchText: foldText e stemWord sono quelli del dizionario curato (stessa 
 // ---- il file vero ----
 
 const REAL = readFileSync(new URL('../src/data/foods-it.tsv', import.meta.url), 'utf8');
-const time = work => { const started = performance.now(); const result = work(); return { result, ms: performance.now() - started }; };
+// Tempo di processore, non di orologio: così un computer occupato a fare altro (i test girano insieme) non fa sembrare lenta una ricerca veloce.
+const time = work => { const started = process.cpuUsage(); const result = work(); const { user, system } = process.cpuUsage(started); return { result, ms: (user + system) / 1000 }; };
 const realLoad = time(() => createFoodIndex(REAL));
 const real = realLoad.result;
 

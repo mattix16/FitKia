@@ -52,7 +52,7 @@ test('retrocompatibilità: un backup vecchio (senza goal/activity, customFoods, 
   assert.deepEqual(value.habits, emptyHabits());
 });
 
-test('schema 3: il backup porta la versione corrente e peso obiettivo e ritmo tornano identici', () => {
+test('il backup porta la versione corrente (schema 5) e peso obiettivo e ritmo tornano identici', () => {
   const withTarget = { ...state, profile: { ...profile, goal: 'gain', targetWeightKg: 85.5, weeklyRateKg: 0.75 } };
   const backup = buildBackup(withTarget);
   assert.equal(backup.schema, SCHEMA_VERSION);
@@ -132,7 +132,7 @@ test('backup di schema 1 e 2, senza i nuovi valori: accettati così come sono, s
   }
 });
 
-test('un backup più recente dell\'app (schema 4) si rifiuta con il messaggio solito', () => {
+test('un backup di una versione più recente dell\'app si rifiuta con il messaggio solito', () => {
   const result = validateBackup({ ...buildBackup(state), schema: SCHEMA_VERSION + 1 });
   assert.equal(result.ok, false);
   assert.match(result.errors.file, /versione più recente/);
