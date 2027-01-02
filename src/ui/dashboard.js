@@ -27,6 +27,8 @@ const swapClass = (el, condition, whenTrue, whenFalse) => {
   el.classList.toggle(whenFalse, !condition);
 };
 const mealLabel = id => MEALS.find(meal => meal.id === id).label;
+/** «63,7 kg» con l'unità piccola, come accanto all'anello. Solo testi calcolati da noi (numero e unità): in innerHTML sono sicuri. */
+const figure = text => text.replace(/\s(\S+)$/, '&nbsp;<span class="text-xs font-medium text-muted">$1</span>');
 
 // Un array di dati + un solo template = niente markup copiato 3 volte. Le classi sono scritte INTERE (serve a Tailwind).
 const MACROS = [
@@ -116,7 +118,8 @@ export function renderDashboard(state) {
   setText('kcal-eaten', formatInt(eaten));
   setText('kcal-burned', formatInt(goals.activity));
   $('kcal-burned-row').classList.toggle('hidden', goals.activity === 0);
-  $('kcal-formula').textContent = goals.counted && goals.activity > 0 ? `Base ${formatInt(goals.base)} + Attività ${formatInt(goals.activity)} = Obiettivo ${formatInt(goal)}` : '';
+  // Se non sta su una riga va a capo prima di «+» o «=», non tra la parola e il suo numero.
+  $('kcal-formula').textContent = goals.counted && goals.activity > 0 ? `Base\u00a0${formatInt(goals.base)} +\u00a0Attività\u00a0${formatInt(goals.activity)} =\u00a0Obiettivo\u00a0${formatInt(goal)}` : '';
   const view = ringView(eaten, goal, isPlanning);
   setText('kcal-remaining', formatInt(Math.abs(goal - eaten)));
   setText('kcal-remaining-label', view.label);
@@ -160,7 +163,7 @@ export function renderDashboard(state) {
   const waterMl = waterOn(habits, today);
   const waterGoal = waterGoalMl(profile.weightKg);
   // Solo numeri calcolati da noi (nessun testo dell'utente): innerHTML qui è sicuro.
-  $('home-water').innerHTML = `${formatLiters(waterMl)} <span class="block text-xs font-medium text-muted">di ${formatLiters(waterGoal)}</span>`;
+  $('home-water').innerHTML = `${figure(formatLiters(waterMl))} <span class="block text-xs font-medium text-muted">di ${keepUnits(formatLiters(waterGoal))}</span>`;
   $('home-water-bar').setAttribute('aria-valuemax', String(waterGoal));
   $('home-water-bar').setAttribute('aria-valuenow', String(waterMl));
   $('home-water-fill').style.width = `${toPercent(waterMl, waterGoal)}%`;
@@ -168,12 +171,12 @@ export function renderDashboard(state) {
   const doneSupplements = habits.supplements.filter(s => isChecked(habits, today, s.id)).length;
   const supplementsLeft = habits.supplements.length - doneSupplements;
   setText('home-supplements', habits.supplements.length ? `${doneSupplements} / ${habits.supplements.length}` : '—');
-  setText('home-supplements-hint', habits.supplements.length === 0 ? 'Aggiungi →' : supplementsLeft === 0 ? 'Presi ✓' : 'Spunta →');
+  setText('home-supplements-hint', habits.supplements.length === 0 ? 'Aggiungi' : supplementsLeft === 0 ? 'Presi ✓' : 'Spunta');
 
   const [lastWeight] = weightHistory(habits, 1);
   const hasWeightToday = lastWeight?.date === today;
-  setText('home-weight', lastWeight ? `${formatDecimal(lastWeight.kg)} kg` : '—');
-  setText('home-weight-hint', hasWeightToday ? 'Oggi ✓' : 'Registra →');
+  $('home-weight').innerHTML = lastWeight ? figure(`${formatDecimal(lastWeight.kg)} kg`) : '—';
+  setText('home-weight-hint', hasWeightToday ? 'Oggi ✓' : 'Registra');
 
   // --- Prossimo passo (uno solo, o nessuno)
   const step = isToday ? nextStep({ hour: new Date().getHours(), day: withWaiting(day, waiting), yesterday, waterMl, waterGoalMl: waterGoal, hasWeightToday, supplementsLeft }) : null;

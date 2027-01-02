@@ -50,7 +50,8 @@ async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', c
 }
 
 /** Eseguita nella pagina: che cosa non sta al suo posto (nella finestra aperta, se ce n'è una). Pagina più larga dello schermo, testi più larghi del loro riquadro, comandi fuori dalla
- *  riga, numeri separati dalla loro unità («63,7» a capo «kg»). Ciò che scorre o si tronca di proposito non conta. */
+ *  riga, numeri separati dalla loro unità («63,7» a capo «kg»). Ciò che scorre o si tronca di proposito non conta.
+ *  Il carattere è quello del computer che fa girare le prove: su GitHub è DejaVu Sans, circa il 15% più largo di quelli dei telefoni. I controlli devono reggere anche lì. */
 const layoutIssues = () => {
   const issues = new Set(), root = document.querySelector('dialog[open]') ?? document.body;
   const say = (what, el) => issues.add(`${what}: «${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}»`);
@@ -428,7 +429,12 @@ const scenarios = {
     ok('il foglio dice fascia, serie, record, prossimo colore e Recupero', /Ritmo\s*Fiamma Albicocca/.test(sheet) && /Serie attuale\s*6 giorni/.test(sheet) && /Record\s*6 giorni/.test(sheet) && /1 giorno alla fiamma Corallo/.test(sheet) && /Recupero\s*6\/7/.test(sheet), sheet.slice(0, 300));
     const stages = await a.$('#streak-content [data-stage]').evaluateAll(list => list.map(li => `${li.dataset.stage}:${li.querySelector('.streak-active') ? 'piena' : 'contorno'}${li.getAttribute('aria-current') ? '*' : ''}`).join(' '));
     ok('le tappe: due raggiunte, cinque da raggiungere', stages === 'spark:piena warm:piena* steady:contorno golden:contorno azure:contorno indigo:contorno master:contorno', stages);
-    ok('nessun overflow nel foglio, e la regola sta in una riga', await a.$('#streak-dialog').evaluate(d => { const rule = d.querySelector('#streak-content > p:last-child'); return d.scrollWidth <= d.clientWidth && rule.getBoundingClientRect().height < 20; }));
+    // «Una riga» dipende dal carattere: si misura con Arial (o il suo gemello Liberation Sans, su Linux), che c'è ovunque ed è largo come quello dei telefoni.
+    ok('nessun overflow nel foglio, e la regola sta in una riga', await a.$('#streak-dialog').evaluate(d => {
+      const rule = d.querySelector('#streak-content > p:last-child'), fits = d.scrollWidth <= d.clientWidth;
+      rule.style.fontFamily = 'Arial, "Liberation Sans", sans-serif'; const { height } = rule.getBoundingClientRect(); rule.style.fontFamily = '';
+      return fits && height < 20;
+    }));
     await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
     await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
     ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
@@ -785,12 +791,12 @@ const scenarios = {
       await a.$('[data-meal-id=breakfast]').click(); await a.page.waitForTimeout(100); await look('pasto'); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
       for (const kind of ['recipe', 'edit-favorite', 'custom']) { await a.go('#recipes'); await a.$(`[data-library-edit="${kind}"]`).first().click(); await a.page.waitForTimeout(150); await look(`modifica ${kind}`); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape'); }
       ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: tutto al suo posto`, found.length === 0, [...new Set(found)].join(' | '));
-      // Le cifre accanto all'anello: «kcal» sta a fianco di tutte e tre o sotto tutte e tre (solo con il testo più grande su uno schermo stretto), mai una sì e una no.
+      // Le cifre accanto all'anello: «kcal» sta a fianco di tutte e tre o sotto tutte e tre (con il testo più grande, se non c'è spazio), mai una sì e una no.
       await a.go('#home');
       const beside = await a.page.evaluate(() => [...document.querySelectorAll('#kcal-goal, #kcal-eaten, #kcal-burned')].filter(number => number.offsetParent)
         .map(number => { const [one, other] = [number, number.nextElementSibling].map(el => el.getBoundingClientRect()); return other.top < one.bottom && other.left > one.left; }));
-      const under = width < 380 && textSize === 'xlarge';
-      ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: accanto all'anello «kcal» sta ${under ? 'sotto' : 'a fianco di'} ogni cifra`, beside.length === 3 && beside.every(value => value === !under), JSON.stringify(beside));
+      ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: accanto all'anello «kcal» sta ${textSize === 'normal' ? 'a fianco di ogni cifra' : 'nello stesso posto per ogni cifra'}`,
+        beside.length === 3 && beside.every(value => value === (textSize === 'normal' || beside[0])), JSON.stringify(beside));
     }));
   },
   async aggiornamento({ start, ok }) {
@@ -884,7 +890,8 @@ const scenarios = {
   // Ogni pagina, da un telefono stretto al computer: niente esce di lato e i comandi affiancati (7 giorni, 30 giorni…) stanno su una riga.
   async larghezze({ start, ok }) {
     const PAGES = ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)];
-    const seed = { logs: { [dayKey(0)]: day({ lunch: [entry(900, { name: 'Insalatona di farro con verdure grigliate e feta' })], dinner: [entry(700)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) }, exercises: { [dayKey(0)]: [{ id: 'x', name: 'Allenamento gambe in palestra', kcal: 1240 }] } };
+    const seed = { logs: { [dayKey(0)]: day({ lunch: [entry(900, { name: 'Insalatona di farro con verdure grigliate e feta' })], dinner: [entry(700)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) }, exercises: { [dayKey(0)]: [{ id: 'x', name: 'Allenamento gambe in palestra', kcal: 1240 }] },
+      habits: { water: {}, weight: [{ date: dayKey(1), kg: 103.7 }], supplements: [{ id: 's', name: 'Vitamina D' }], checks: {} } };
     for (const [width, textSize] of [[360], [390], [430], [1280], [360, 'xlarge']]) {
       const a = await start({ seed: { ...seed, ...(textSize ? { meta: { appearance: { textSize } } } : {}) }, at: '2026-12-10T19:30:00', context: { viewport: { width, height: 800 } } });
       const wide = [], broken = [], issues = new Set();

@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
 const mealLabel = id => MEALS.find(meal => meal.id === id).label;
 const amount = ({ count, kcal }) => `${formatFoodCount(count)} · ${formatInt(kcal)} kcal`;
 
-export const PLANNED_BADGE = '<span class="inline-flex items-center planned rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold text-deep">Pianificato</span>';
+export const PLANNED_BADGE = '<span class="inline-flex items-center planned rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold text-deep">Pianificato</span>';
 
 /** Il riquadro di un pasto pianificato e non ancora confermato, sotto la scheda del pasto ('' se non c'è nulla). Testo HTML: si prova senza DOM. */
 export function plannedMealMarkup(mealId, entries) {
