@@ -1,5 +1,5 @@
 // La versione mostrata in Impostazioni e nelle segnalazioni: la stessa di package.json (un test lo controlla), del nome di versione Android e del CHANGELOG.
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '2.0.0';
 /** Dove finiscono domande e segnalazioni: l'app non invia nulla da sola, si apre solo toccando il link (lo stesso dell'informativa sulla privacy). */
 export const PROJECT_ISSUES_URL = 'https://github.com/mattix16/FitKia/issues';
 

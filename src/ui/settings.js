@@ -1,7 +1,7 @@
 // Pagina Impostazioni. Come foodPanel: mount (eventi, UNA volta) e render (aggiorna la vista, tante volte).
 import { forgetProgressPhotos } from './progressPhotos.js';
 import { renderStorageInfo } from './storageInfo.js';
-import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
+import { APP_VERSION, GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, RATE_OPTIONS, DEFAULT_RATE, NUTRIENT_GOALS, EXTENDED_NUTRIENTS, ADAPTIVE_TDEE, LIMITS } from '../config.js';
 import { dailyEnergyDelta, effectiveWeeklyRateKg, effectiveKcal, computedKcal, manualKcalOf, calculateBmr, formulaTdee, adaptiveKcal } from '../nutrition.js';
 import { estimateTdee, minDayKcal } from '../adaptiveTdee.js';
 import { todayKey } from '../log.js';
@@ -146,6 +146,7 @@ export function adaptiveTdeeText(profile, estimate) {
 }
 
 export function mountSettings() {
+  $('app-version').textContent = `Fitkia ${APP_VERSION}`;
   mountAppearance();
   mountExport();
   mountManualKcal($('settings-manual-kcal'));

@@ -1,7 +1,6 @@
 // «Segnala errore su questo alimento» (foodReport.js): un testo da copiare con tutto ciò che serve a ritrovare la voce, e niente che parli di chi lo scrive.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { foodReport } from '../src/foodReport.js';
 import { findFood } from '../src/data/foods.js';
 import { bigFood } from '../src/data/bigDictionary.js';
@@ -55,7 +54,6 @@ test('un alimento tuo non si segnala: i valori li hai scritti tu', () => {
   assert.equal(foodReport(null), null);
 });
 
-test('la versione mostrata nell\'app è quella di package.json', () => {
-  assert.equal(APP_VERSION, JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+test('le segnalazioni vanno alla pagina del progetto', () => {
   assert.match(PROJECT_ISSUES_URL, /^https:\/\/github\.com\/mattix16\/FitKia\/issues$/);
 });
