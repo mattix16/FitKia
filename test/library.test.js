@@ -49,14 +49,14 @@ test('scheda: nome escapato, azioni giuste per tipo, valori e «—» per i dati
   assert.match(html, /data-library-edit="recipe" data-id="r1"/);
   assert.match(html, /data-library-add="food" data-id="r1"/);
   assert.match(html, /3 ingredienti · 4 porzioni/);
-  assert.match(html, /per 1 porzione \(250 g\)/);
+  assert.match(html, /per 1 porzione \(250\u00a0g\)/);                                        // il numero resta con la sua unità anche se la riga va a capo
   assert.match(html, /Zuccheri<\/dt><dd class="[^"]*font-semibold">5 g/);
   assert.match(html, /Fibre<\/dt><dd class="[^"]*text-faint">—/);
   assert.match(libraryCardMarkup(meal), /data-library-edit="edit-favorite" data-id="f1"/);
   assert.match(libraryCardMarkup(meal), /data-library-add="favorite"/);
   assert.match(libraryCardMarkup(meal), /per il pasto intero/);
   assert.match(libraryCardMarkup(milkItem), /data-library-edit="custom"/);
-  assert.match(libraryCardMarkup(milkItem), /per 100 ml/);
+  assert.match(libraryCardMarkup(milkItem), /per 100\u00a0ml/);
   assert.match(libraryCardMarkup(ragu), /non indicati/);
 });
 

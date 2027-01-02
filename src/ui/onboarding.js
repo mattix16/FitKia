@@ -1,7 +1,7 @@
 import { validateProfile } from '../validation.js';
 import { GOAL_OPTIONS, ACTIVITY_OPTIONS, SEX_OPTIONS, DEFAULT_SETTINGS, LIMITS } from '../config.js';
 import { fillChoices, showFieldErrors, watchFieldErrors } from './forms.js';
-import { describeTargets } from './format.js';
+import { describeTargets, keepUnits } from './format.js';
 import { openSheet, goFromSheet } from './sheetStack.js';
 import { mountManualKcal, renderManualKcal } from './manualKcal.js';
 import { mountRestoreButton } from './restore.js';
@@ -14,7 +14,7 @@ function renderWelcome(profile) {
   const goal = GOAL_OPTIONS.find(option => option.id === profile.goal)?.label ?? '';
   const activity = ACTIVITY_OPTIONS.find(option => option.id === profile.activity)?.label.toLowerCase() ?? '';
   $('welcome-summary').textContent = `${goal} · attività: ${activity}`;
-  $('welcome-targets').textContent = describeTargets(profile);
+  $('welcome-targets').textContent = keepUnits(describeTargets(profile));
 }
 
 function showWelcome() {

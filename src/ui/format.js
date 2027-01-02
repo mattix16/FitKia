@@ -2,10 +2,10 @@
 import { EXTENDED_NUTRIENTS } from '../config.js';
 import { effectiveKcal, pickExtended } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
-import { formatCoverage, formatInt, formatNumber } from '../numbers.js';
+import { formatCoverage, formatInt, formatNumber, keepUnits } from '../numbers.js';
 import { unitOf } from '../units.js';
 
-export { formatCoverage, formatInt };
+export { formatCoverage, formatInt, keepUnits };
 
 const shortDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' });
 const weekdayDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'short' });

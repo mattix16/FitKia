@@ -7,7 +7,7 @@ import { formatInput, parseNumber } from '../numbers.js';
 import { validateFavorite } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatInt, formatFoodCount } from './format.js';
+import { formatInt, formatFoodCount, keepUnits } from './format.js';
 import { unitOf, unitName } from '../units.js';
 import { getState, updateFavorite } from '../store.js';
 
@@ -44,7 +44,7 @@ function rowNow({ item, grams }) {
 function renderTotal() {
   const rows = draft.rows.map(rowNow);
   const valid = rows.filter(Boolean);
-  $('favorite-edit-total').textContent = draft.rows.length === 0 ? 'Nessun alimento' : `${formatFoodCount(draft.rows.length)} · ${formatInt(sumEntries(valid).kcal)} kcal`;
+  $('favorite-edit-total').textContent = draft.rows.length === 0 ? 'Nessun alimento' : keepUnits(`${formatFoodCount(draft.rows.length)} · ${formatInt(sumEntries(valid).kcal)} kcal`);
 }
 
 function renderReplace() {

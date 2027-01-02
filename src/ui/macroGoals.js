@@ -6,7 +6,7 @@ import { normalizeMacroGoals, macroTargets, percentToGrams, gramsToPercent, shar
 import { getState, setMacroGoals } from '../store.js';
 import { fillChoices, setChoice, flashStatus, showFieldErrors } from './forms.js';
 import { parseNumber } from '../numbers.js';
-import { formatInt, formatGrams } from './format.js';
+import { formatInt, formatGrams, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
 const LABELS = { protein: 'Proteine', carbs: 'Carboidrati', fat: 'Grassi' };
@@ -72,10 +72,10 @@ function refresh() {
   MACRO_KEYS.forEach(key => { form().querySelector(`[data-other="${key}"]`).textContent = other ? `${other[key]}${mode === 'percent' ? ' g' : '%'}` : ''; });
   form().querySelectorAll('[data-unit]').forEach(unit => { unit.textContent = mode === 'percent' ? '%' : 'g'; });
   const { total, tone, warnings } = macroSummary({ mode, ...values }, kcal);
-  $('macro-total').textContent = total;
+  $('macro-total').textContent = keepUnits(total);
   $('macro-total').classList.toggle('text-danger', tone === 'danger');
   $('macro-total').classList.toggle('text-ink', tone !== 'danger');
-  $('macro-warnings').innerHTML = warnings.map(text => `<li>${text}</li>`).join('');
+  $('macro-warnings').innerHTML = warnings.map(text => `<li>${keepUnits(text)}</li>`).join('');
   $('macro-balance').classList.toggle('hidden', mode !== 'percent' || total.startsWith('Totale 100%'));
   $('macro-presets').querySelectorAll('[data-preset]').forEach(chip => {
     const preset = MACRO_PRESETS.find(p => p.id === chip.dataset.preset);
@@ -145,7 +145,7 @@ export function mountMacroGoals() {
 
 export function renderMacroGoals(profile) {
   const signature = JSON.stringify([profile.macroGoals ?? null, effectiveKcal(profile), profile.weightKg]);
-  $('macro-current').textContent = macroStatusText(profile);
+  $('macro-current').textContent = keepUnits(macroStatusText(profile));
   $('macro-kcal').textContent = `${formatInt(effectiveKcal(profile))} kcal`;
   $('macro-reset').disabled = !profile.macroGoals;
   if (signature === drawnFor) return;                    // niente è cambiato: la bozza resta com'è

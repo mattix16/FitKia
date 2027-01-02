@@ -5,7 +5,7 @@ import { computedKcal, manualKcalOf } from '../nutrition.js';
 import { validateManualKcal, kcalFloor, describeManualKcal, manualKcalWarning } from '../targets.js';
 import { getState, setManualKcal } from '../store.js';
 import { showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
-import { formatInt } from './format.js';
+import { formatInt, keepUnits } from './format.js';
 
 const markup = id => `<p data-mk="compare" class="text-sm font-semibold tabular-nums text-deep empty:hidden"></p>
   <p data-mk="warning" role="status" class="text-sm text-danger empty:hidden"></p>
@@ -53,9 +53,9 @@ export function mountManualKcal(root, onChange = () => {}) {
 export function renderManualKcal(root, profile, { force = false } = {}) {
   const manual = manualKcalOf(profile);
   part(root, 'compare').textContent = describeManualKcal(profile) ?? '';
-  part(root, 'warning').textContent = manualKcalWarning(profile);
+  part(root, 'warning').textContent = keepUnits(manualKcalWarning(profile));
   part(root, 'reset').classList.toggle('hidden', manual === null);
-  part(root, 'hint').textContent = `Da ${formatInt(kcalFloor(profile))} (il tuo metabolismo basale) a ${formatInt(MANUAL_KCAL.max)} kcal.`;
+  part(root, 'hint').textContent = keepUnits(`Da ${formatInt(kcalFloor(profile))} (il tuo metabolismo basale) a ${formatInt(MANUAL_KCAL.max)} kcal.`);
   const input = part(root, 'form').elements.manualKcal;
   input.placeholder = `Calcolato: ${formatInt(computedKcal(profile))}`;
   if (force || document.activeElement !== input) {

@@ -8,7 +8,7 @@ import { dayGoal } from '../exercise.js';
 import { periodBounds, periodSummary, comparePeriods, kcalChart } from '../stats.js';
 import { todayKey } from '../log.js';
 import { setStatsPeriod, getState } from '../store.js';
-import { formatInt, formatDecimal, formatSigned, formatWeekdayShort, formatWeekdayDate } from './format.js';
+import { formatInt, formatDecimal, formatSigned, formatWeekdayShort, formatWeekdayDate, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
 const BAR_HEADROOM = 1.3;   // la cima del grafico vale almeno il 130% dell'obiettivo (di più se un giorno lo supera: vedi kcalChart in stats.js)
@@ -66,7 +66,7 @@ export function kcalReadoutMarkup(day, goalKcal, avgKcal) {
     : avgKcal === null ? { value: '—', note: `Media al giorno · obiettivo ${formatInt(goalKcal)} kcal` }
     : { value: formatInt(avgKcal), note: `Media al giorno · obiettivo ${formatInt(goalKcal)} kcal` };
   return `<p class="leading-none"><b class="text-[1.625rem] font-bold tracking-tight tabular-nums">${value}</b>${value === '—' ? '' : ' <span class="text-sm font-medium text-muted">kcal</span>'}</p>
-      <p class="mt-1 text-xs font-medium text-muted">${note}</p>`;
+      <p class="mt-1 text-xs font-medium text-muted">${keepUnits(note)}</p>`;
 }
 
 /**
@@ -132,7 +132,7 @@ export function macroAveragesMarkup(avg, targets, diff, versus) {
 /** Una riga del riepilogo: etichetta, valore e (se c'è) la differenza con il periodo prima, in grigio: un confronto, non un giudizio. */
 const statRow = (label, value, delta = '') => `<div class="flex items-baseline justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <dt class="shrink-0 text-muted">${label}</dt>
-      <dd class="text-right tabular-nums"><span class="font-semibold">${value}</span>${delta ? ` <span class="block text-xs font-medium text-muted">${delta}</span>` : ''}</dd>
+      <dd class="text-right tabular-nums"><span class="font-semibold">${keepUnits(value)}</span>${delta ? ` <span class="block text-xs font-medium text-muted">${keepUnits(delta)}</span>` : ''}</dd>
     </div>`;
 
 /**

@@ -9,7 +9,7 @@ import { summaryVisible } from '../src/daySummary.js';
 import { estimateTdee } from '../src/adaptiveTdee.js';
 import { exportDays } from '../src/export.js';
 import { diaryDays } from '../src/diaryDays.js';
-import { plannedMealMarkup } from '../src/ui/plans.js';
+import { plannedMealMarkup, tomorrowText } from '../src/ui/plans.js';
 import * as store from '../src/store.js';
 import { STORAGE_KEYS } from '../src/config.js';
 import { buildBackup } from '../src/backup.js';
@@ -114,4 +114,11 @@ test('il riquadro dice «Pianificato» e non interpreta i nomi', () => {
   assert.match(markup, /Pianificato/);
   assert.ok(markup.includes('&lt;b&gt;') && /class="planned /.test(markup));
   assert.equal(plannedMealMarkup('lunch', []), '');
+});
+
+test('la riga di domani in Home sta su una riga sola: quanti alimenti e quante kcal, senza ripetere «pianificato»', () => {
+  const plan = (...kcal) => ({ plans: { '2027-01-03': { breakfast: [], lunch: kcal.map((n, i) => ({ id: `p${i}`, foodId: 'x', name: 'Zuppa', grams: 100, kcal: n, protein: 1, carbs: 1, fat: 1 })), dinner: [], snack: [] } } });
+  assert.equal(tomorrowText({ plans: {} }, '2027-01-02'), 'Pianifica domani');
+  assert.equal(tomorrowText(plan(420), '2027-01-02'), 'Domani: 1 alimento · 420 kcal');
+  assert.equal(tomorrowText(plan(1000, 420), '2027-01-02'), 'Domani: 2 alimenti · 1.420 kcal');
 });

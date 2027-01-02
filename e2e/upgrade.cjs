@@ -40,7 +40,9 @@ async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', c
     // Chiudere una finestra toglie la sua voce dalla cronologia un attimo dopo (sheetStack.js): si cambia pagina quando è successo, come fa chiunque tocchi con un dito.
     go: async h => {
       await page.waitForFunction(() => document.querySelector('dialog[open]') !== null || history.state?.sheet !== true, null, { timeout: 2000 }).catch(() => {});
-      await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(60);
+      await page.evaluate(x => { location.hash = x; }, h);
+      // «hashchange» arriva dopo: con il computer carico la pagina vecchia può restare più di un attimo. Si aspetta quella giusta, non un tempo fisso.
+      await page.waitForSelector(`[data-view="${h.replace(/^#/, '').split('/')[0]}"]`, { state: 'visible', timeout: 5000 }); await page.waitForTimeout(60);
     },
     isOpen: s => $(s).evaluate(d => d.open),
     noOverflow: () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -67,6 +69,24 @@ const layoutIssues = () => {
   // Anche ciò che non è testo (un pulsante con la sola icona) resta dentro la sua riga o la sua scheda.
   for (const row of root.querySelectorAll('li, .card')) for (const el of row.querySelectorAll('button, input, a')) {
     if (row.offsetParent && el.offsetParent && el.getBoundingClientRect().right > row.getBoundingClientRect().right + 1 && !el.closest('.overflow-x-auto')) say('un comando esce dalla riga', row);
+  }
+  // Dentro una frase «420 kcal» e «Fatto ✓» non si dividono andando a capo. I caratteri si guardano blocco per blocco: numero e unità possono stare in elementi diversi.
+  const blocks = new Map(), walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    let block = node.parentElement;
+    if (!block.offsetParent || block.closest('.sr-only, svg, select, script, style')) continue;
+    while (getComputedStyle(block).display === 'inline') block = block.parentElement;
+    if (!blocks.has(block)) blocks.set(block, []);
+    for (let i = 0; i < node.data.length; i++) blocks.get(block).push([node, i]);
+  }
+  const box = ([node, i]) => { const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + 1); return range.getBoundingClientRect(); };
+  for (const chars of blocks.values()) {
+    const text = chars.map(([node, i]) => node.data[i]).join('');
+    for (const match of text.matchAll(/(?:\d(\s+)(?:kcal|kg|g|ml|L|cm|min|%)|\p{L}(\s+)[✓→])(?![\p{L}\d])/gu)) {
+      if (/^[−+]?[\d.,]+\s+\p{L}+$/u.test(text.trim())) continue;   // una cifra da sola con l'unità sotto (accanto all'anello, con il testo più grande) si legge bene
+      const digit = box(chars[match.index]), unit = box(chars[match.index + 1 + (match[1] ?? match[2]).length]);
+      if (digit.width > 0 && unit.width > 0 && unit.top >= digit.bottom - 2) issues.add(`unità o segno a capo da solo: «${text.slice(Math.max(0, match.index - 24), match.index + 10).replace(/\s+/g, ' ').trim()}»`);
+    }
   }
   return [...issues];
 };
@@ -727,9 +747,9 @@ const scenarios = {
   // Testo grande e molto grande sui telefoni più stretti, con dati veri (li ha scritti la 1.2): lo schermo non cresce con le parole, ma niente esce e niente si sovrappone.
   async testo({ start, ok }) {
     const { storage } = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'test', 'fixtures', 'app-1.2.0.json'), 'utf8'));
-    await Promise.all([[360, 'normal'], [360, 'large'], [360, 'xlarge'], [390, 'xlarge']].map(async ([width, textSize]) => {
+    await Promise.all([[360, 'normal', 'light'], [360, 'normal', 'dark'], [360, 'large', 'light'], [360, 'xlarge', 'dark'], [390, 'xlarge', 'light']].map(async ([width, textSize, theme]) => {
       const data = structuredClone(storage);
-      data['fitkia:v1:meta'].data.appearance.textSize = textSize;
+      Object.assign(data['fitkia:v1:meta'].data.appearance, { textSize, theme });
       const a = await start({ storage: data, at: '2026-12-16T21:00:00', context: { viewport: { width, height: 800 } } });
       const found = [], look = async where => found.push(...(await a.page.evaluate(layoutIssues)).map(issue => `${where} ${issue}`));
       for (const hash of ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)]) { await a.go(hash); await look(hash); }
@@ -740,7 +760,13 @@ const scenarios = {
       await a.$('#plan-tomorrow').click(); await a.page.waitForTimeout(60); await look('domani'); await a.$('#day-banner-back').click();
       await a.$('#add-food-button').click(); await a.page.waitForTimeout(150); await look('aggiungi'); await a.page.keyboard.press('Escape');
       for (const kind of ['recipe', 'edit-favorite', 'custom']) { await a.go('#recipes'); await a.$(`[data-library-edit="${kind}"]`).first().click(); await a.page.waitForTimeout(150); await look(`modifica ${kind}`); for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape'); }
-      ok(`${width} px, testo ${textSize}: tutto al suo posto`, found.length === 0, [...new Set(found)].join(' | '));
+      ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: tutto al suo posto`, found.length === 0, [...new Set(found)].join(' | '));
+      // Le cifre accanto all'anello: «kcal» sta a fianco di tutte e tre o sotto tutte e tre (solo con il testo più grande su uno schermo stretto), mai una sì e una no.
+      await a.go('#home');
+      const beside = await a.page.evaluate(() => [...document.querySelectorAll('#kcal-goal, #kcal-eaten, #kcal-burned')].filter(number => number.offsetParent)
+        .map(number => { const [one, other] = [number, number.nextElementSibling].map(el => el.getBoundingClientRect()); return other.top < one.bottom && other.left > one.left; }));
+      const under = width < 380 && textSize === 'xlarge';
+      ok(`${width} px, testo ${textSize}, tema ${theme === 'dark' ? 'scuro' : 'chiaro'}: accanto all'anello «kcal» sta ${under ? 'sotto' : 'a fianco di'} ogni cifra`, beside.length === 3 && beside.every(value => value === !under), JSON.stringify(beside));
     }));
   },
   async aggiornamento({ start, ok }) {
@@ -837,15 +863,17 @@ const scenarios = {
     const seed = { logs: { [dayKey(0)]: day({ lunch: [entry(900, { name: 'Insalatona di farro con verdure grigliate e feta' })], dinner: [entry(700)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) }, exercises: { [dayKey(0)]: [{ id: 'x', name: 'Allenamento gambe in palestra', kcal: 1240 }] } };
     for (const [width, textSize] of [[360], [390], [430], [1280], [360, 'xlarge']]) {
       const a = await start({ seed: { ...seed, ...(textSize ? { meta: { appearance: { textSize } } } : {}) }, at: '2026-12-10T19:30:00', context: { viewport: { width, height: 800 } } });
-      const wide = [], broken = [];
+      const wide = [], broken = [], issues = new Set();
       for (const hash of PAGES) {
         await a.go(hash);
         if (!(await a.noOverflow())) wide.push(hash);
+        (await a.page.evaluate(layoutIssues)).forEach(issue => issues.add(`${hash} ${issue}`));
         if (hash === '#home' && !(await a.page.evaluate(() => [...document.querySelectorAll('#today-brief > *')].every(el => el.scrollWidth <= el.clientWidth)))) wide.push('un riquadro di «Oggi in breve»');
         if (!textSize) broken.push(...await a.page.evaluate(() => [...document.querySelectorAll('.segmented .choice')].filter(el => el.offsetParent && el.getBoundingClientRect().height > 47).map(el => el.textContent.trim())));
       }
       ok(`${width} px${textSize ? ' con il testo molto grande' : ''}: niente esce di lato`, wide.length === 0, wide.join(', '));
       if (!textSize) ok(`${width} px: i comandi affiancati stanno su una riga`, broken.length === 0, broken.join(', '));
+      ok(`${width} px${textSize ? ' con il testo molto grande' : ''}: numeri e segni restano con la loro parola`, issues.size === 0, [...issues].join(' | '));
     }
   },
 

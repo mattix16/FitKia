@@ -12,7 +12,7 @@ import { getState, updateProfile, savePersonalData, resetAll, markBackupDone, se
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
 import { exercisePausedText } from './exercise.js';
 import { formatInput } from '../numbers.js';
-import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
+import { describeTargets, formatInt, formatRate, formatNutrientGrams, keepUnits } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
 import { applyAppearance, mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
@@ -69,7 +69,7 @@ function showRateField() {
   const chosen = RATE_OPTIONS.find(option => option.id === rate);
   $('rate-field').classList.toggle('hidden', goal === 'maintain');
   $('rate-hint').textContent = goal !== 'maintain' && chosen
-    ? `${chosen.hint}: circa ${goal === 'lose' ? '−' : '+'}${formatInt(dailyEnergyDelta(rate))} kcal al giorno rispetto al tuo fabbisogno.` : '';
+    ? keepUnits(`${chosen.hint}: circa ${goal === 'lose' ? '−' : '+'}${formatInt(dailyEnergyDelta(rate))} kcal al giorno rispetto al tuo fabbisogno.`) : '';
 }
 
 const labelOf = key => EXTENDED_NUTRIENTS.find(nutrient => nutrient.key === key).label;
@@ -108,7 +108,7 @@ function renderNutrientGoals(profile) {
     form.elements[spec.key].value = typeof choice === 'number' ? formatInput(choice) : '';
     form.elements[spec.key].placeholder = formatNutrientGrams(grams);
     form.elements[spec.key].disabled = choice === 'off';
-    form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? `, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal` : '';
+    form.querySelector(`[data-reference-for="${spec.key}"]`).textContent = spec.grams === undefined ? keepUnits(`, cioè ${formatNutrientGrams(grams)} g per ${formatInt(kcalGoal)} kcal`) : '';
   }
   showFieldErrors(form, {});
 }
@@ -180,7 +180,7 @@ export function mountSettings() {
     event.preventDefault();
     // Con il peso attuale si controlla che l'obiettivo stia dalla parte giusta (sotto per dimagrire, sopra per ingrassare).
     const { ok, errors, value } = validateGoalSettings(Object.fromEntries(new FormData(goalForm)), { weightKg: getState().profile.weightKg });
-    $('goal-error').textContent = Object.values(errors)[0] ?? '';
+    $('goal-error').textContent = keepUnits(Object.values(errors)[0] ?? '');
     if (!ok) return;
     updateProfile(value);                                  // lo store salva e notifica: la dashboard si ricalcola da sola
     flashStatus($('goal-status'), 'Salvato ✓');
@@ -197,11 +197,11 @@ export function mountSettings() {
     if (!ok) { $('goal-preview').textContent = ''; return; }
     const profile = { ...getState().profile, ...value };
     if (manualKcalOf(profile) !== null) {                  // con un obiettivo scritto a mano cambia solo il valore calcolato
-      $('goal-preview').textContent = `Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`;
+      $('goal-preview').textContent = keepUnits(`Con queste scelte il valore calcolato è ${formatInt(computedKcal(profile))} kcal. Il tuo obiettivo resta ${formatInt(manualKcalOf(profile))}.`);
       return;
     }
     const pace = value.goal === 'maintain' ? '' : ` · circa ${formatRate(effectiveWeeklyRateKg(profile))} kg a settimana`;
-    $('goal-preview').textContent = `Con queste scelte: ${describeTargets(profile)}${pace}`;
+    $('goal-preview').textContent = keepUnits(`Con queste scelte: ${describeTargets(profile)}${pace}`);
   });
 
   // --- fabbisogno adattivo: si accende subito (e, se ci sono i dati, si calcola subito)
@@ -276,14 +276,14 @@ export function renderSettings(state) {
   setChoice($('goal-form'), 'weeklyRateKg', profile.weeklyRateKg);
   $('goal-form').elements.targetWeightKg.value = formatInput(profile.targetWeightKg);
   showRateField();
-  $('goal-current').textContent = describeTargets(profile);
+  $('goal-current').textContent = keepUnits(describeTargets(profile));
   renderManualKcal($('settings-manual-kcal'), profile);
   renderMacroGoals(profile);
   $('exercise-to-goal').checked = profile.exerciseToGoal === true;
   $('exercise-to-goal-paused').textContent = exercisePausedText(profile);
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
-  $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
-    estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));
+  $('adaptive-tdee-status').textContent = keepUnits(adaptiveTdeeText(profile,
+    estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) })));
   $('goal-preview').textContent = '';
   PERSONAL_FIELDS.forEach(field => { $('personal-form').elements[field].value = typeof profile[field] === 'number' ? formatInput(profile[field]) : profile[field]; });
   renderAppearance(state);

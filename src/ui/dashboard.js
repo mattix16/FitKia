@@ -16,7 +16,7 @@ import { renderPlans } from './plans.js';
 import { plannedOn, planTotals } from '../plans.js';
 import { renderExercise } from './exercise.js';
 import { showUndo, showMessage } from './toast.js';
-import { formatInt, dayBeforeWords, formatLiters, formatDecimal, formatFoodCount, formatFoodsDone, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
+import { formatInt, dayBeforeWords, formatLiters, formatDecimal, formatFoodCount, formatFoodsDone, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams, keepUnits } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -135,7 +135,7 @@ export function renderDashboard(state) {
   $('week-dots').innerHTML = weekDotsMarkup(weekStates(viewed, today, date => dayTotals(state.logs[date] ?? emptyDay()).kcal, date => dayGoal(profile, state.exercises, date).goal));
 
   const kcalWarning = manualKcalWarning(profile);
-  $('manual-kcal-warning').textContent = kcalWarning && `${kcalWarning} Rivedilo →`;
+  $('manual-kcal-warning').textContent = kcalWarning && keepUnits(`${kcalWarning} Rivedilo →`);
   swapClass($('manual-kcal-warning'), Boolean(kcalWarning), 'flex', 'hidden');
   const macros = macroTargets(profile, goal);
   $('macros').innerHTML = macroBarsMarkup(totals, macros);
@@ -168,7 +168,7 @@ export function renderDashboard(state) {
   const doneSupplements = habits.supplements.filter(s => isChecked(habits, today, s.id)).length;
   const supplementsLeft = habits.supplements.length - doneSupplements;
   setText('home-supplements', habits.supplements.length ? `${doneSupplements} / ${habits.supplements.length}` : '—');
-  setText('home-supplements-hint', habits.supplements.length === 0 ? 'Aggiungili →' : supplementsLeft === 0 ? 'Tutti presi ✓' : 'Spunta →');
+  setText('home-supplements-hint', habits.supplements.length === 0 ? 'Aggiungi →' : supplementsLeft === 0 ? 'Presi ✓' : 'Spunta →');
 
   const [lastWeight] = weightHistory(habits, 1);
   const hasWeightToday = lastWeight?.date === today;

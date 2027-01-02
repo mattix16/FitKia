@@ -15,6 +15,9 @@ export const formatInt = n => formatNumber(n, 0);
 /** Su quanti alimenti c'è un dato: «6 su 9 alimenti». Un posto solo: Home, pasti, riepilogo ed esportazioni lo scrivono uguale. */
 export const formatCoverage = (known, total) => `${known} su ${total} ${total === 1 ? 'alimento' : 'alimenti'}`;
 
+/** Una frase da mostrare in una riga che può andare a capo: lo spazio tra un numero e la sua unità diventa «non divisibile», così «420 kcal» non resta metà sopra e metà sotto. */
+export const keepUnits = text => text.replace(/(\d) (?=(?:kcal|kg|g|ml|L|cm|min)(?![\p{L}\d]))/gu, '$1\u00a0');
+
 /** «850 KB», «12,4 MB», «1,2 GB». */
 export function formatBytes(bytes) {
   if (!(bytes > 0)) return '0 KB';

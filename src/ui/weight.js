@@ -9,7 +9,7 @@ import { showUndo } from './toast.js';
 import { weightHistory } from '../habits.js';
 import { todayKey } from '../log.js';
 import { escapeHtml as esc, showFieldErrors } from './forms.js';
-import { formatDecimal, formatShortDate, formatSigned, formatDateWithYear, formatRate, titleForDay, ofDay } from './format.js';
+import { formatDecimal, formatShortDate, formatSigned, formatDateWithYear, formatRate, titleForDay, ofDay, keepUnits } from './format.js';
 
 const $ = id => document.getElementById(id);
 
@@ -31,7 +31,7 @@ const readout = p => `${formatShortDate(p.date)} · ${formatDecimal(p.kg)} ${met
 function selectPoint(date) {
   selectedDate = date;
   const point = chartPoints.find(p => p.date === date);
-  $('weight-chart-readout').textContent = point ? readout(point) : '';
+  $('weight-chart-readout').textContent = point ? keepUnits(readout(point)) : '';
   const svg = $('weight-chart');
   svg.querySelectorAll('[data-point-date]').forEach(dot => {
     dot.setAttribute('aria-pressed', String(dot.dataset.pointDate === date));
@@ -254,19 +254,19 @@ function renderGoalSummary(state) {
   const el = $('weight-goal-summary');
   if (!projection) { el.textContent = ''; return; }
   const head = `Obiettivo ${formatDecimal(profile.targetWeightKg)} kg`;
-  if (projection.status === 'reached') { el.textContent = `${head} · raggiunto ✓ Puoi passare a «Mantenimento» in Impostazioni.`; return; }
+  if (projection.status === 'reached') { el.textContent = keepUnits(`${head} · raggiunto ✓ Puoi passare a «Mantenimento» in Impostazioni.`); return; }
   const which = projection.source === 'trend' ? 'al ritmo attuale' : 'al ritmo scelto';
   const left = `${head} · mancano ${formatDecimal(projection.remainingKg)} kg`;
-  el.textContent = projection.status === 'eta' ? `${left} · stima ${formatDateWithYear(projection.date)} (${which}, ${formatRate(projection.kgPerWeek)} kg a settimana)`
+  el.textContent = keepUnits(projection.status === 'eta' ? `${left} · stima ${formatDateWithYear(projection.date)} (${which}, ${formatRate(projection.kgPerWeek)} kg a settimana)`
     : projection.status === 'far' ? `${left} · servono più di 2 anni ${which}`
-    : `${left} · al ritmo di adesso non c'è ancora una stima`;
+    : `${left} · al ritmo di adesso non c'è ancora una stima`);
 }
 
 /** Sotto il grafico di una misura: quanto è cambiata dalla prima volta e dalla volta prima. */
 function renderMeasureSummary(state) {
   const change = measureChange(measureSeries(state.measures, metric.id));
   $('weight-goal-summary').textContent = !change || change.sinceFirst === null ? ''
-    : `${formatSigned(change.sinceFirst)} cm dalla prima (${formatShortDate(change.first.date)}) · ${formatSigned(change.sincePrevious)} cm dalla precedente`;
+    : keepUnits(`${formatSigned(change.sinceFirst)} cm dalla prima (${formatShortDate(change.first.date)}) · ${formatSigned(change.sincePrevious)} cm dalla precedente`);
 }
 
 const ICONS = {

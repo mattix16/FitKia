@@ -19,7 +19,7 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatFoodsDone, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, noBreak, dayBeforeWords } from './format.js';
+import { formatFoodCount, formatFoodsDone, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, noBreak, keepUnits, dayBeforeWords } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { foodSource } from '../data/foodSource.js';
@@ -656,7 +656,7 @@ function syncPicker() {
 function showRecipeActions(food) {
   const recipe = food?.recipe;
   $('food-recipe-actions').classList.toggle('hidden', !recipe);
-  $('food-recipe-note').textContent = recipe ? `${formatIngredientCount(recipe.ingredients.length)} · ${formatGrams(recipe.cookedWeightG)} g dopo la cottura` : '';
+  $('food-recipe-note').textContent = recipe ? keepUnits(`${formatIngredientCount(recipe.ingredients.length)} · ${formatGrams(recipe.cookedWeightG)} g dopo la cottura`) : '';
 }
 
 /** Un alimento scelto che non è una ricetta: da dove vengono i suoi valori e, se è tuo, «Modifica»; se è del dizionario (curato o di marca), «Copia e correggi».

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { formatInput, parseKcal, parseNumber } from '../src/numbers.js';
+import { formatInput, parseKcal, parseNumber, keepUnits } from '../src/numbers.js';
 import { readCookedWeight, validateCustomFood, validateFavorite, validateProfile, validateQuickAdd, validateWeightInput } from '../src/validation.js';
 
 const path = relative => fileURLToPath(new URL(relative, import.meta.url));
@@ -113,4 +113,19 @@ test('i numeri si scrivono da un posto solo: nessun altro modulo crea un formatt
   const root = new URL('../src/', import.meta.url);
   const files = readdirSync(root, { recursive: true }).map(String).filter(name => name.endsWith('.js') && name !== 'numbers.js');
   assert.deepEqual(files.filter(name => /Intl\.NumberFormat|toLocaleString\('it/.test(readFileSync(new URL(name, root), 'utf8'))), []);
+});
+
+// ---------- «420 kcal» non si divide andando a capo ----------
+
+test('un numero e la sua unità restano sulla stessa riga: lo spazio tra i due non si spezza', () => {
+  const nb = '\u00a0';
+  assert.equal(keepUnits('Domani: 1 alimento pianificato · 420 kcal'), `Domani: 1 alimento pianificato · 420${nb}kcal`);
+  assert.equal(keepUnits('Yogurt (Greco 0%) (170 g), Latte (200 ml)'), `Yogurt (Greco 0%) (170${nb}g), Latte (200${nb}ml)`);
+  assert.equal(keepUnits('circa −0,5 kg a settimana, 2,25 L, 76,5 cm'), `circa −0,5${nb}kg a settimana, 2,25${nb}L, 76,5${nb}cm`);
+  assert.equal(keepUnits('1.750 + 180 = 1.930 kcal.'), `1.750 + 180 = 1.930${nb}kcal.`);
+});
+
+test('keepUnits tocca solo lo spazio prima di un\'unità: le altre parole vanno a capo come prima', () => {
+  for (const text of ['3 alimenti', '7 giorni', '2 gennaio', '100 grammi', '5 litri', '4 Latte', '0 g/kg di prova'.replace('0 g/kg', 'nessun g/kg'), 'kcal rimanenti', '']) assert.equal(keepUnits(text), text, text);
+  assert.equal(keepUnits('7 giorni · 64,9 kg'), '7 giorni · 64,9\u00a0kg');
 });

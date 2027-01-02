@@ -3,7 +3,7 @@
 import { getState, getViewedDay, addExercise, updateExercise, replaceExerciseItem, deleteExercise, restoreExercise, setExerciseToGoal } from '../store.js';
 import { exercisesOn, validateExercise } from '../exercise.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors } from './forms.js';
-import { formatInt } from './format.js';
+import { formatInt, keepUnits } from './format.js';
 import { icon, toneIcon } from './icons.js';
 import { showUndo } from './toast.js';
 import { openSheet } from './sheetStack.js';
@@ -95,12 +95,12 @@ export function mountExercise() {
 /** @param {object} state  @param {string} date il giorno aperto  @param {ReturnType<import('../exercise.js').dayGoal>} goal */
 export function renderExercise(state, date, goal) {
   const items = exercisesOn(state.exercises, date);
-  $('exercise-total').textContent = items.length === 0 ? 'Corsa, palestra, camminata…' : `Bruciate ${formatInt(goal.activity)} kcal`;
+  $('exercise-total').textContent = items.length === 0 ? 'Corsa, palestra, camminata…' : keepUnits(`Bruciate ${formatInt(goal.activity)} kcal`);
   $('exercise-list').innerHTML = exerciseRowsMarkup(items);
   $('exercise-list').classList.toggle('hidden', items.length === 0);
   $('exercise-mode').classList.toggle('hidden', items.length === 0);
-  $('exercise-mode-text').textContent = exerciseModeText(goal, state.profile);
+  $('exercise-mode-text').textContent = keepUnits(exerciseModeText(goal, state.profile));
   $('exercise-to-goal-quick').checked = state.profile.exerciseToGoal === true;
-  $('exercise-goal-effect').textContent = exerciseGoalEffect(goal);
+  $('exercise-goal-effect').textContent = keepUnits(exerciseGoalEffect(goal));
   $('exercise-goal-paused').textContent = exercisePausedText(state.profile);
 }

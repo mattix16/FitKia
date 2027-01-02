@@ -164,7 +164,7 @@
 
       <!-- Card calorie -->
       <section aria-label="Calorie del giorno" class="reveal card" style="--i:1">
-       <div class="flex items-center gap-6">
+       <div class="flex items-center gap-[20px]">
         <div id="kcal-ring" role="img" class="relative h-[148px] w-[148px] shrink-0">
 
           <svg aria-hidden="true" class="-rotate-90" width="148" height="148" viewBox="0 0 150 150">
@@ -182,11 +182,11 @@
 
         <dl class="flex min-w-0 flex-1 flex-col gap-3">
           <div><dt class="text-xs font-medium text-muted">Obiettivo</dt>
-               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight tabular-nums"><span id="kcal-goal">–</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
+               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight tabular-nums"><span id="kcal-goal">–</span> <span class="kcal-unit text-xs font-medium text-muted">kcal</span></dd></div>
           <div><dt id="kcal-eaten-label" class="text-xs font-medium text-muted">Consumate</dt>
-               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight text-deep tabular-nums"><span id="kcal-eaten">–</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
+               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight text-deep tabular-nums"><span id="kcal-eaten">–</span> <span class="kcal-unit text-xs font-medium text-muted">kcal</span></dd></div>
           <div id="kcal-burned-row" class="hidden"><dt class="text-xs font-medium text-muted">Bruciate</dt>
-               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight tabular-nums"><span id="kcal-burned">0</span> <span class="text-xs font-medium text-muted">kcal</span></dd></div>
+               <dd class="mt-0.5 text-[1.375rem] font-semibold leading-tight tabular-nums"><span id="kcal-burned">0</span> <span class="kcal-unit text-xs font-medium text-muted">kcal</span></dd></div>
         </dl>
        </div>
         <!-- Solo se le kcal delle attività si sommano all'obiettivo (exercise.js) -->

@@ -5,7 +5,7 @@ import { todayKey, mealTotals, mealMacroTotals, mealExtendedTotals, isQuickEntry
 import { repeatPreviousDay, removeFood, getViewedDay } from '../store.js';
 import { showUndo } from './toast.js';
 import { PLANNED_BADGE, plannedMealMarkup } from './plans.js';
-import { formatCoverage, formatInt, dayBeforeWords, formatFoodCount, formatFoodsDone, formatAmount, formatNutrientGrams } from './format.js';
+import { formatCoverage, formatInt, dayBeforeWords, formatFoodCount, formatFoodsDone, formatAmount, formatNutrientGrams, keepUnits } from './format.js';
 import { toneIcon } from './icons.js';
 
 const MACROS = [{ key: 'protein', label: 'Proteine' }, { key: 'carbs', label: 'Carboidrati' }, { key: 'fat', label: 'Grassi' }];
@@ -51,7 +51,7 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
       ${plannedMealMarkup(meal.id, waiting)}
       ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip hairline ml-2 self-start !bg-surface tabular-nums"
           aria-label="Copia ${meal.label.toLowerCase()}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
-          <span aria-hidden="true">↻</span> Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
+          <span aria-hidden="true">↻</span> ${keepUnits(`Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal`)}</button>` : ''}
     </li>`;
   }).join('');
 
@@ -59,7 +59,7 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
   MEALS.forEach(meal => {
     const entries = day[meal.id] ?? [];
     container.querySelector(`[data-summary-for="${meal.id}"]`).textContent = entries.length > 0
-      ? entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${formatInt(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', ')   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
+      ? keepUnits(entries.map(entry => `${entry.name} (${isQuickEntry(entry) ? `${formatInt(entry.kcal)} kcal` : formatAmount(entry.grams, entry)})`).join(', '))   // es. "Yogurt greco 0% (200 g), Shaker proteico (300 ml)"
       : meal.empty;                                            // es. "Aggiungi il pranzo": invita invece di dire "vuoto"
   });
 }
