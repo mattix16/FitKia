@@ -412,6 +412,7 @@ const scenarios = {
     const food = id => ({ id, name: `Zuppa ${id}`, custom: true, per100g: { kcal: 60, protein: 3, carbs: 8, fat: 2 } });
     const items = ['Riso', 'Uova'].map(name => ({ foodId: null, name, grams: 100, kcal: 130, protein: 8, carbs: 20, fat: 2 }));
     const a = await start({ seed: {
+      profile: { ...PROFILE, macroGoals: { mode: 'percent', protein: 30, carbs: 40, fat: 30 } },
       logs: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [dayKey(i), day({ breakfast: [entry(200), entry(90, { foodId: 'uovo', name: 'Uovo' })] })])), customFoods: [food('mio-1'), food('mio-2')],
       favorites: [{ id: 'f1', name: 'Cena tipo', items }, { id: 'f2', name: 'Pranzo tipo', items }], exercises: { [dayKey(0)]: [{ id: 'x1', name: 'Corsa', kcal: 200 }, { id: 'x2', name: 'Nuoto', kcal: 100 }] },
       habits: { water: {}, weight: [0, 3, 6].map(back => ({ date: dayKey(back), kg: 65 })), supplements: [{ id: 's1', name: 'Magnesio' }, { id: 's2', name: 'Vitamina D' }], checks: {} } } });
@@ -425,7 +426,13 @@ const scenarios = {
     };
     await a.go('#recipes'); await press('[data-library-filter="food"]'); await press('[data-library-filter="all"]');
     await a.go('#progress'); await press('#stats-period [data-period="month"]'); await press('#weight-range [data-range]:not([aria-pressed="true"])', '#weight-range [aria-pressed="true"]');
-    await press(`[data-weight-date="${dayKey(3)}"]`, `[data-weight-date="${dayKey(6)}"]`); await press(`[data-weight-date="${dayKey(6)}"]`, `[data-weight-date="${dayKey(0)}"]`);
+    // Arrivati in fondo il pulsante si spegne ma il fuoco ci resta: passando a quello accanto, chi lo tiene premuto tornerebbe indietro.
+    await press('#stats-prev'); await press('#stats-next'); await press('#stats-next');
+    // Tenendo premuto Invio si toglie una riga sola, anche se il fuoco è già su quella dopo.
+    await a.$(`[data-weight-date="${dayKey(3)}"]`).focus(); for (let i = 0; i < 3; i++) { await a.page.keyboard.down('Enter'); await a.page.waitForTimeout(60); } await a.page.keyboard.up('Enter');
+    if ((await a.stored('habits')).weight.length !== 2) wrong.push(`Invio tenuto premuto: restano ${(await a.stored('habits')).weight.length} pesate su 3`);
+    await press(`[data-weight-date="${dayKey(6)}"]`, `[data-weight-date="${dayKey(0)}"]`);
+    await a.go('#settings/macros'); await press('#macro-reset');
     await a.go('#diary'); await press('#diary-more', `[data-open-day="${dayKey(14)}"]`);
     await a.go('#home'); await press('#notice [data-notice="snooze"]', '[data-view="home"] :is(button, a)'); await press(`[data-week-day="${dayKey(1)}"]`); await press('#day-banner-back', '[data-view="home"] :is(button, a)');
     await press('#plan-tomorrow', '#day-banner-back'); await a.$('#day-banner-back').click();
@@ -443,7 +450,9 @@ const scenarios = {
     if (!(await a.page.evaluate(n => document.activeElement === document.querySelectorAll('#food-results [data-food-id]')[n], shown))) wrong.push(`#food-more → ${await a.page.evaluate(() => document.activeElement.id || document.activeElement.tagName)}`);
     // Scelto e aggiunto: un recente resta nell'elenco, e si torna lì; una riga trovata cercando non c'è più (la ricerca si svuota), e si resta nella finestra come appena aperta.
     await a.$('#food-results [data-food-id]').first().focus(); await a.page.keyboard.press('Enter'); await press('#food-add', '#food-dialog');
-    await a.$('[data-recent-id="uovo"]').focus(); await a.page.keyboard.press('Enter'); await press('#food-add', '[data-recent-id="uovo"]');
+    await a.$('[data-recent-id="uovo"]').focus(); await a.page.keyboard.press('Enter');
+    for (let i = 0; i < 5; i++) await press('#food-count-minus'); if (!/^½ ×/.test(await a.text('#food-count-text'))) wrong.push(`«−» premuto fino in fondo: ${await a.text('#food-count-text')}`);
+    await press('#food-add', '[data-recent-id="uovo"]');
     await a.page.keyboard.press('Escape'); await a.settled(); await a.$('[data-meal-id=breakfast]').focus(); await a.page.keyboard.press('Enter'); await a.$('#food-meal-bar').click();
     await a.$('#food-entries [data-edit-entry-id]').first().focus(); await a.page.keyboard.press('Enter'); await a.page.fill('#food-grams', '120'); await press('#food-add', '#food-entries [data-edit-entry-id]');
     ok('anche nelle finestre, e chiudendole si torna alla riga da cui si era partiti', wrong.length === 0, wrong.join(' | '));

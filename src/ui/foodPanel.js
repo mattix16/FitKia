@@ -19,6 +19,7 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
+import { setOff } from './focus.js';
 import { formatFoodCount, formatFoodsDone, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, noBreak, keepUnits, dayBeforeWords } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
@@ -442,7 +443,7 @@ function renderBigFooter() {
   const remaining = bigTotal - bigResults.length;
   const more = $('food-more');
   more.classList.toggle('hidden', !(bigState === 'ready' && remaining > 0));
-  more.setAttribute('aria-disabled', String(bigBusy));       // non `disabled`: mentre carica il fuoco resterebbe senza un posto
+  setOff(more, bigBusy);
   more.textContent = bigBusy ? 'Carico…' : 'Mostra altri';   // senza il totale: "2.826" scoraggia e non serve, per vederne meno si sceglie una marca o si scrive di più
   const listEmpty = visibleFoods().length === 0;
   const note = bigState === 'loading' ? (listEmpty ? '' : 'Cerco anche tra i prodotti di marca…')
@@ -636,7 +637,7 @@ function markPortions(grams) {
   const amount = noBreak(formatAmount(portion.grams, unitSourceNow()));
   const one = portion.label.replace(/^1 (?=\S)/, '');                  // «3 × fetta», non «3 × 1 fetta»; «2 × 5 cracker» resta com'è
   $('food-count-text').textContent = grams ? `${exact ? '' : 'circa '}${formatPortionCount(count)} × ${one} (${amount})` : `${portion.label} = ${amount}`;
-  $('food-count-minus').disabled = !grams || count <= 0.5;
+  setOff($('food-count-minus'), !grams || count <= 0.5);
   $('food-count-minus').setAttribute('aria-label', `Mezza porzione o una porzione in meno: ${portion.label}`);
   $('food-count-plus').setAttribute('aria-label', `Una porzione in più: ${portion.label}`);
 }

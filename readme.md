@@ -149,7 +149,7 @@ fitkia/
 │   ├── meta.js          # promemoria del dispositivo, aspetto · reminders.js (notifiche) · router.js (pagine e «indietro») · keyboard.js (tastiera aperta)
 │   ├── styles/input.css # sorgente degli stili: Tailwind lo compila in app.css
 │   ├── data/            # i dizionari: foods.js e dishes*.js (curati, oltre 1.000 voci), foods-it.tsv (circa 75.000 prodotti di Open Food Facts, GENERATO e poi ripulito a mano), la loro ricerca e il Worker
-│   └── ui/              # DOM: una schermata o un foglio per file; sheetStack.js apre e chiude tutte le finestre, streakVisual.js disegna la fiamma
+│   └── ui/              # DOM: una schermata o un foglio per file; sheetStack.js apre e chiude tutte le finestre, focus.js tiene il fuoco al suo posto, streakVisual.js disegna la fiamma
 ├── scripts/             # build-www.mjs (cartella www/ per Capacitor), make-icons.mjs (icone launcher Android), build-dictionary.mjs (rigenera data/foods-it.tsv)
 ├── assets/              # icone della PWA (icon-192, icon-512 "any maskable", apple-touch-icon, favicon)
 ├── design/              # icon-1024.png: l'icona alla massima risoluzione, da cui make-icons.mjs ricava quelle Android
@@ -172,6 +172,7 @@ fitkia/
 - Solo `main.js` collega le parti.
 - `numbers.js` è l'unico a creare formattatori di numeri: altrimenti ogni schermata scrive le migliaia a modo suo. Un test lo controlla.
 - Solo `ui/sheetStack.js` tocca la cronologia del browser per le finestre: `history.back()` è asincrono, e due moduli che lo chiamano si pestano i piedi.
+- Ridisegnando una lista il fuoco non si rimette a mano: ci pensa `ui/focus.js`. Un pulsante che può spegnersi mentre lo si preme («−» arrivato in fondo) usa `setOff`, non `disabled`, che gli toglierebbe il fuoco.
 - Ciò che scrive l'utente (o arriva da un backup) entra nella pagina solo con `escapeHtml` o `textContent`.
 
 ## Modello dei dati

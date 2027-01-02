@@ -33,6 +33,10 @@ export function focusAt(address) {
 /** Da quale comando si sta aprendo una finestra: quello con il fuoco, o quello che lo aveva un attimo fa, se premerlo ha ridisegnato la sua lista. */
 export const startingPoint = () => (document.activeElement === document.body ? last?.address : addressOf(document.activeElement)) ?? null;
 
+/** Accende o spegne un pulsante che può spegnersi mentre lo si preme: «−» arrivato a mezza porzione, «Periodo successivo» arrivato a oggi. Con `disabled` perderebbe il fuoco, e passarlo a quello
+ *  accanto farebbe tornare indietro chi continua a premere: così resta lì e, da spento, non fa niente (vedi mountFocus). */
+export const setOff = (button, off) => button.setAttribute('aria-disabled', String(off));
+
 /** Collega gli eventi UNA volta sola (come mountKeyboard). */
 export function mountFocus() {
   const recover = () => { const { address } = last; last = null; focusAt(address); };
@@ -44,4 +48,11 @@ export function mountFocus() {
     if (last?.el !== target || !target.isConnected) return;
     if (relatedTarget === null && !usable(target)) recover(); else last = null;
   }));
+  document.addEventListener('click', event => { if (event.target.closest?.('[aria-disabled="true"]')) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
+  // Tenendo premuto Invio il browser lo ripete: vale solo sul comando su cui è sceso, non su quello a cui intanto è passato il fuoco, o con «Rimuovi» si svuoterebbe l'elenco.
+  let pressed = null;
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    if (!event.repeat) pressed = event.target; else if (event.target !== pressed) event.preventDefault();
+  }, true);
 }
