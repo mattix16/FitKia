@@ -130,8 +130,8 @@ export function renderDashboard(state) {
     $('kcal-status').classList.toggle(text, state === view.state);
   }
   $('kcal-status').classList.toggle('hidden', view.status === '');
-  // Solo oltre la fascia anche il numero al centro diventa rosso.
-  swapClass($('kcal-remaining'), view.state === 'over', 'text-danger', 'text-ink');
+  // Solo oltre la fascia anche il numero al centro cambia colore (terracotta).
+  swapClass($('kcal-remaining'), view.state === 'over', 'text-over', 'text-ink');
   $('week-dots').innerHTML = weekDotsMarkup(weekStates(viewed, today, date => dayTotals(state.logs[date] ?? emptyDay()).kcal, date => dayGoal(profile, state.exercises, date).goal));
 
   const kcalWarning = manualKcalWarning(profile);
@@ -142,11 +142,11 @@ export function renderDashboard(state) {
   const extended = dayExtendedTotals(day);
   const nutrientGoals = resolveNutrientGoals(profile.nutrientGoals, goal);
   $('nutrient-details-list').innerHTML = extendedDetailsMarkup(extended, nutrientGoals);   // solo la lista: il <details> non si riscrive, o si richiuderebbe a ogni aggiornamento
-  // L'avviso si vede anche a «Dettagli» chiuso: il testo grigio della riga diventa «Sale oltre il limite» (rosso). Solo etichette nostre.
+  // L'avviso si vede anche a «Dettagli» chiuso: il testo grigio della riga diventa «Sale oltre il limite» (terracotta). Solo etichette nostre.
   const warnings = nutrientWarnings(extended, nutrientGoals);
   const hint = $('nutrient-details-hint');
   hint.textContent = warningsText(warnings) || 'fibre, saturi, sale, zuccheri';
-  swapClass(hint, warnings.length > 0, 'text-danger', 'text-muted');
+  swapClass(hint, warnings.length > 0, 'text-over', 'text-muted');
   const summary = summaryVisible({ date: viewed, today, hour: new Date().getHours() })
     ? daySummary({ day, goalKcal: goal, macros, nutrientGoals, waterMl: waterOn(habits, viewed), waterGoalMl: waterGoalMl(profile.weightKg), isToday }) : null;
   $('day-summary').classList.toggle('hidden', !summary);
@@ -192,8 +192,8 @@ export function renderDashboard(state) {
 const RING_TONES = {
   empty: { stroke: 'stroke-track', text: 'text-muted' },
   under: { stroke: 'stroke-brand', text: 'text-deep' },
-  in: { stroke: 'stroke-ok', text: 'text-ok' },
-  over: { stroke: 'stroke-danger', text: 'text-danger' },
+  in: { stroke: 'stroke-ok-fill', text: 'text-ok' },
+  over: { stroke: 'stroke-over-fill', text: 'text-over' },
 };
 const STATUS = { empty: '', under: '', in: 'In target', over: 'Sopra il target' };
 
@@ -203,7 +203,7 @@ const withWaiting = (day, waiting) => Object.fromEntries(Object.entries(day).map
 /** L'anello delle calorie a parole: { state, label (sotto il numero), status («In target»…), aria (la frase per chi ascolta) }. Pura. */
 export function ringView(eaten, goal, planned = false) {
   const state = bandState(eaten, goal);
-  const label = eaten <= goal ? 'kcal rimanenti' : state === 'over' ? 'kcal in eccesso' : 'kcal oltre';
+  const label = eaten <= goal ? 'kcal rimanenti' : 'kcal in più';
   const status = STATUS[state];
   const aria = state === 'empty' ? `Niente ${planned ? 'pianificato' : 'registrato'}. Obiettivo ${formatInt(goal)} kcal.`
     : `${formatInt(eaten)} kcal${planned ? ' pianificate' : ''} su ${formatInt(goal)}. ${status ? `${status}, ` : ''}${formatInt(Math.abs(goal - eaten))} ${label}.`;
@@ -213,8 +213,8 @@ export function ringView(eaten, goal, planned = false) {
 const dotIcon = path => `<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 // Ogni stato ha un segno suo, non solo un colore: spunta = in target, freccia in su = sopra, trattino = sotto, vuoto = niente registrato, tratteggio = futuro.
 const DOTS = {
-  in: { box: 'bg-ok text-surface', mark: dotIcon('<path d="M2.5 6.5l2.3 2.3 4.7-5"/>'), say: 'in target' },
-  over: { box: 'bg-danger text-surface', mark: dotIcon('<path d="M6 10V2.5M3 5.2l3-3 3 3"/>'), say: 'sopra il target' },
+  in: { box: 'bg-ok-fill text-surface', mark: dotIcon('<path d="M2.5 6.5l2.3 2.3 4.7-5"/>'), say: 'in target' },
+  over: { box: 'bg-over-fill text-surface', mark: dotIcon('<path d="M6 10V2.5M3 5.2l3-3 3 3"/>'), say: 'sopra il target' },
   under: { box: '!border-deep/60 text-deep', mark: dotIcon('<path d="M3.5 6h5"/>'), say: 'sotto il target' },
   empty: { box: 'bg-track', mark: '', say: 'niente registrato' },
   future: { box: 'border-dashed !border-faint/50', mark: '', say: 'deve ancora venire' },
@@ -230,7 +230,7 @@ export function weekDotsMarkup(week) {
   }).join('');
 }
 
-/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre la fascia dell'obiettivo (105%, come le calorie) la barra e il numero diventano rossi
+/** Le tre barre dei macro (testo HTML: si prova senza DOM). Oltre la fascia dell'obiettivo (105%, come le calorie) la barra e il numero passano alla terracotta
  *  (Beta Testing Report, S13): la barra resta piena al 100%, il valore sì supera il massimo (265 su 187), e chi usa un lettore di schermo lo sente a parole.
  *  Superare un macro di pochi grammi è normale: fino al 105% la barra resta del suo colore. Solo numeri e testi nostri: innerHTML è sicuro. */
 export function macroBarsMarkup(totals, targets) {
@@ -240,9 +240,9 @@ export function macroBarsMarkup(totals, targets) {
     return `<div class="flex-1 flex flex-col gap-1.5">
       <span class="text-xs font-medium text-muted">${label}</span>
       <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="${targets[key]}" aria-valuenow="${eaten}"${over ? ` aria-valuetext="${eaten} g su ${targets[key]} g: oltre l'obiettivo"` : ''} class="h-1.5 overflow-hidden rounded-full bg-track">
-        <div class="bar-fill h-1.5 rounded-full ${over ? 'bg-danger' : colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
+        <div class="bar-fill h-1.5 rounded-full ${over ? 'bg-over-fill' : colorClass}" style="width:${toPercent(eaten, targets[key])}%"></div>
       </div>
-      <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold ${over ? 'text-danger' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
+      <span class="text-xs text-muted tabular-nums"><b class="text-[0.9375rem] font-semibold ${over ? 'text-over' : 'text-ink'}">${eaten}</b> / ${targets[key]} g</span>
     </div>`;
   }).join('');
 }
@@ -270,7 +270,7 @@ function goalLine(kind, grams, status, decimals) {
 
 /** Le righe di «Dettagli»: fibre, grassi saturi, sale e zuccheri del giorno (testo HTML: si prova senza DOM). Ogni riga è il totale dei soli alimenti che riportano il dato,
  *  e quando sono meno di tutti dice quanti ("Fibre 14 g · 6 su 9 alimenti"): una somma parziale non si spaccia per completa. Se nessuno lo riporta c'è «—» (a chi ascolta
- *  «nessun dato»), mai «0 g»: «non lo so» non è «0». Niente rosso, niente barre, niente obiettivi: per questi valori non ne imponiamo (sugli zuccheri meno che mai).
+ *  «nessun dato»), mai «0 g»: «non lo so» non è «0». Niente colori, niente barre, niente obiettivi: per questi valori non ne imponiamo (sugli zuccheri meno che mai).
  *  `totals` è il risultato di dayExtendedTotals. Solo numeri e testi nostri: innerHTML è sicuro. */
 export function extendedDetailsMarkup(totals, goals = {}) {
   return EXTENDED_NUTRIENTS.map(({ key, label, decimals }) => {
@@ -280,7 +280,7 @@ export function extendedDetailsMarkup(totals, goals = {}) {
     const over = check?.status === 'over';
     const value = amount === null
       ? '<span aria-hidden="true">—</span><span class="sr-only">nessun dato</span>'
-      : `<span class="whitespace-nowrap${over ? ' text-danger' : ''}">${amount}</span>${coverage ? ` <span class="whitespace-nowrap text-xs font-medium text-muted">· ${coverage}</span>` : ''}`;   // a capo solo tra il totale e la copertura
+      : `<span class="whitespace-nowrap${over ? ' text-over' : ''}">${amount}</span>${coverage ? ` <span class="whitespace-nowrap text-xs font-medium text-muted">· ${coverage}</span>` : ''}`;   // a capo solo tra il totale e la copertura
     const row = `<div class="flex items-baseline justify-between gap-3">
       <dt class="text-muted">${label}</dt>
       <dd class="text-right font-semibold tabular-nums">${value}</dd>
@@ -295,12 +295,12 @@ export function extendedDetailsMarkup(totals, goals = {}) {
 function goalBarMarkup(label, amount, goal, check, decimals) {
   const { status, percent, partial } = check;
   const line = goalLine(goal.kind, goal.grams, status, decimals);
-  const fill = status === 'over' ? 'bg-danger' : status === 'reached' ? 'bg-brand' : status === 'near' ? 'bg-carbs' : 'bg-brand';
+  const fill = status === 'over' ? 'bg-over-fill' : status === 'reached' ? 'bg-brand' : status === 'near' ? 'bg-carbs' : 'bg-brand';
   const target = `${formatNutrientGrams(goal.grams, decimals)} g`;
   const valueText = status === 'none' ? `nessun dato; ${line.toLowerCase()}`
     : `${amount}${partial ? ' (solo gli alimenti che lo riportano)' : ''} su ${target}: ${line.charAt(0).toLowerCase()}${line.slice(1).replace(' ✓', '')}`;
   return `<div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}" aria-valuetext="${valueText}" class="h-1.5 overflow-hidden rounded-full bg-track">
         <div class="bar-fill h-1.5 rounded-full ${fill}" style="width:${percent}%"></div>
       </div>
-      <p aria-hidden="true" class="text-xs ${status === 'over' ? 'font-semibold text-danger' : 'text-muted'}">${line}${partial && status === 'under' ? ' · finora, con i dati che ci sono' : ''}</p>`;
+      <p aria-hidden="true" class="text-xs ${status === 'over' ? 'font-semibold text-over' : 'text-muted'}">${line}${partial && status === 'under' ? ' · finora, con i dati che ci sono' : ''}</p>`;
 }

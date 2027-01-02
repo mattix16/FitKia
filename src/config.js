@@ -80,7 +80,7 @@ export const PHOTO_ANGLES = [{ id: 'front', label: 'Fronte' }, { id: 'side', lab
 // Umore del giorno (journal.js): l'id si salva (1..5); etichetta e tinta servono solo alla UI (l'icona è un volto SVG in ui/icons.js, `mood1`..`mood5`)
 // e all'esportazione (nel PDF e nel CSV si scrive l'etichetta). `tone` = token della palette, come le altre icone tinte.
 export const MOODS = [
-  { id: 1, label: 'Pessimo', tone: 'danger' },
+  { id: 1, label: 'Pessimo', tone: 'over-fill' },
   { id: 2, label: 'Così così', tone: 'carbs' },
   { id: 3, label: 'Normale', tone: 'fat' },
   { id: 4, label: 'Bene', tone: 'water' },
@@ -105,8 +105,8 @@ export const CONTRAST_OPTIONS = [
 ];
 // Colore dell'app (accento, pulsanti, sfondo): vale con ogni tema. swatch = il pallino nella scelta (colore fisso: deve mostrare il colore anche quando non è attivo).
 export const PALETTE_OPTIONS = [
-  { id: 'blue', label: 'Azzurro', swatch: '122 162 247' },
-  { id: 'pink', label: 'Rosa',    swatch: '236 120 170' },
+  { id: 'blue', label: 'Azzurro', swatch: '108 139 218' },
+  { id: 'pink', label: 'Rosa',    swatch: '204 110 152' },
 ];
 export const DEFAULT_APPEARANCE = { theme: 'auto', palette: 'blue', textSize: 'normal', contrast: 'normal' };
 

@@ -268,9 +268,9 @@ const scenarios = {
     ok('stati a parole: in, in, sopra, sotto', /7 dic: in target.*8 dic: in target.*9 dic: sopra il target.*oggi: sotto il target/.test(await a.text('#week-dots')), await a.text('#week-dots'));
     ok('nessun overflow a 360 px', await a.noOverflow());
     await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.page.waitForTimeout(100);
-    ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal oltre/.test(await ring()), await ring());
+    ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal in più/.test(await ring()), await ring());
     await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
-    ok('2.200 su 2.000 è rosso', /stroke-danger/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
+    ok('2.200 su 2.000 è terracotta, e lo dice a parole', /stroke-over-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
   },
 
   async pasti({ start, ok }) {

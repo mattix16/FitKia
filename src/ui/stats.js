@@ -41,9 +41,9 @@ export const periodDates = (kind, bounds) => (kind === 'month' ? monthYear.forma
 /** Una differenza col segno: «+120», «−5», «0». `decimals` 1 per il peso. */
 const signed = (n, decimals = 0) => (decimals ? formatSigned(n) : `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatInt(Math.abs(n))}`);
 
-/** Colore di una colonna (classi intere: Tailwind le trova solo così). Nel target = verde, sotto = tinta chiara del tema, sopra = rosso: la stessa codifica dell'anello della Home. */
+/** Colore di una colonna (classi intere: Tailwind le trova solo così). Nel target = salvia, sotto = tinta chiara del tema, sopra = terracotta: la stessa codifica dell'anello della Home. */
 const BAR_TONES = {
-  in: 'bg-ok', under: 'bg-brand/45', over: 'bg-danger', today: 'bg-brand/25 ring-1 ring-inset ring-brand', empty: 'bg-track', future: '',
+  in: 'bg-ok-fill', under: 'bg-brand/50', over: 'bg-over-fill', today: 'bg-brand/25 ring-1 ring-inset ring-brand', empty: 'bg-track', future: '',
 };
 
 /** Il giorno sotto il dito, a parole: { value, note }. «2.150» + «lunedì 7 dic · 370 kcal sopra l'obiettivo». */
@@ -99,15 +99,15 @@ export function kcalColumnsMarkup(days, goalKcal, kind, { avgKcal = null, select
     </div>
     <div class="grid" aria-hidden="true" ${grid}>${labels}</div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" aria-hidden="true">
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-ok"></span>Nel target</span>
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand/45"></span>Sotto</span>
-      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-danger"></span>Sopra</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-ok-fill"></span>Nel target</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-brand/50"></span>Sotto</span>
+      <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-over-fill"></span>Sopra</span>
       <span class="inline-flex items-center gap-1.5"><span class="w-3.5 border-t border-dashed border-deep"></span>Obiettivo ${formatInt(goalKcal)}</span>
     </div>
   </div>`;
 }
 
-/** I tre macro, media al giorno: barra rispetto all'obiettivo del giorno (come in Home, ma senza il rosso: è una media) e differenza col periodo prima. */
+/** I tre macro, media al giorno: barra rispetto all'obiettivo del giorno (come in Home, ma senza cambiare colore: è una media) e differenza col periodo prima. */
 export function macroAveragesMarkup(avg, targets, diff, versus) {
   const columns = STATS_MACROS.map(({ key, label, colorClass }) => {
     const value = avg[key];                                          // null = nessun giorno li dice tutti: «—», mai 0 g

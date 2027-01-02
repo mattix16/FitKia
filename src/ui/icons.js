@@ -41,7 +41,7 @@ const PATHS = {
 export const ICON_TONES = { breakfast: 'carbs', lunch: 'brand', dinner: 'protein', snack: 'fat', repeat: 'brand', log: 'brand',
   weight: 'carbs', water: 'water', supplements: 'protein', exercise: 'fat', backup: 'water', install: 'brand', update: 'brand',
   recipe: 'carbs', favorite: 'fat', customFood: 'protein',
-  note: 'protein', mood1: 'danger', mood2: 'carbs', mood3: 'fat', mood4: 'water', mood5: 'brand' };   // umori: le stesse tinte di MOODS in config.js
+  note: 'protein', mood1: 'over-fill', mood2: 'carbs', mood3: 'fat', mood4: 'water', mood5: 'brand' };   // umori: le stesse tinte di MOODS in config.js
 
 /** Solo il glifo, senza quadratino (es. dentro i pulsanti dell'umore, che si tingono da soli). */
 export const icon = (name, size = 22) => svg(PATHS[name], size);

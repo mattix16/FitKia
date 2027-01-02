@@ -73,17 +73,26 @@ for (const [name, selectors] of Object.entries(SCENARIOS)) {
       // Testo: primario e secondario (AAA con il contrasto alto), accento come testo, errori e testo tenue.
       check('ink', bg, high ? 7 : 4.5);
       check('muted', bg, high ? 7 : 4.5);
-      for (const fg of ['deep', 'danger', 'faint', 'ok', 'ice', 'flame']) check(fg, bg, 4.5);
+      for (const fg of ['deep', 'danger', 'faint', 'ok', 'over', 'ice', 'flame']) check(fg, bg, 4.5);
     }
-    // Il segno dentro il pallino pieno della settimana (verde, rosso).
-    check('surface', 'ok', 4.5);
-    check('surface', 'danger', 4.5);
-    check('surface', 'flame', 4.5);
-    check('surface', 'ice', 4.5);
+    // Grafica: anello, pallini, colonne e barre si staccano dalla scheda; il segno dentro un pallino pieno è del colore della scheda, quindi vale anche per lui.
+    for (const fill of ['brand', 'ok-fill', 'over-fill', 'flame', 'ice']) check(fill, 'surface', 3);
+    // «In target» e «sopra» si distinguono anche da chi confonde il verde e il rosso: uno è sempre più scuro dell'altro (e ognuno ha il suo segno e la sua parola).
+    assert.ok(contrast(v['ok-fill'], v['over-fill']) >= 1.25, `${name}: ok-fill e over-fill hanno la stessa luminosità`);
     // Il testo dei pulsanti pieni.
     check('on-action', 'action', 4.5);
   });
 }
+
+test('comfort: mai nero e bianco puri, e schede staccate dallo sfondo di un gradino solo', () => {
+  for (const [name, selectors] of Object.entries(SCENARIOS)) {
+    const v = resolve(selectors);
+    for (const key of ['canvas', 'surface', 'ink']) assert.ok(!['0 0 0', '255 255 255'].includes(v[key]), `${name}: ${key}`);
+    const step = contrast(v.surface, v.canvas);
+    assert.ok(step >= 1.06 && step <= 1.2, `${name}: surface su canvas = ${step.toFixed(2)}`);
+    if (!name.includes('contrasto alto')) assert.ok(contrast(v.ink, v.canvas) <= 15.5, `${name}: il testo abbaglia (${contrast(v.ink, v.canvas).toFixed(1)}:1)`);
+  }
+});
 
 test('il tema scuro scritto due volte (automatico al buio e scelto a mano) ha gli stessi valori', () => {
   assert.deepEqual(block(DARK_AUTO), block(':root[data-theme="dark"]'));

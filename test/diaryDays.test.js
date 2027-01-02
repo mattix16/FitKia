@@ -49,8 +49,8 @@ test('scheda del giorno: titolo Oggi/Ieri/giorno, nomi e nota dell\'utente sempr
   assert.doesNotMatch(html, /<b>Lasagne/);
   assert.match(html, /Pizza &amp; &quot;amici&quot;<\/span>/);            // solo la prima riga della nota
   assert.match(html, /data-open-day="2026-12-06"/);
-  assert.match(html, /bg-danger/);
+  assert.match(html, /bg-over-fill/);
   assert.match(html, /--tone: var\(--carbs\)/);                         // il volto dell'umore «Così così»
-  assert.doesNotMatch(dayCardMarkup({ ...day, kcal: 1500, mood: null }, 1780, TODAY), /bg-danger|tone-icon/);
+  assert.doesNotMatch(dayCardMarkup({ ...day, kcal: 1500, mood: null }, 1780, TODAY), /bg-over-fill|tone-icon/);
   assert.match(dayCardMarkup({ date: TODAY, kcal: 0, meals: [], mood: null, note: '' }, 1780, TODAY), /Ancora niente oggi/);
 });

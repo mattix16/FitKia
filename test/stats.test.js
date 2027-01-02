@@ -114,7 +114,7 @@ test('kcalColumnsMarkup: un pulsante per giorno passato (con il valore a parole)
   const { days } = periodSummary(logs, [], periodBounds('week', TODAY), 2000, TODAY);
   const markup = kcalColumnsMarkup(days, 2000, 'week', { avgKcal: 1867 });
   assert.match(markup, /repeat\(7,minmax\(0,1fr\)\)/);
-  assert.equal((markup.match(/class="kcal-bar[^"]*bg-danger/g) ?? []).length, 1);
+  assert.equal((markup.match(/class="kcal-bar[^"]*bg-over-fill/g) ?? []).length, 1);
   assert.equal((markup.match(/<button/g) ?? []).length, 7);                           // domenica = oggi: anche oggi si tocca
   assert.equal((markup.match(/tabindex="0"/g) ?? []).length, 1);
   assert.match(markup, /aria-label="lunedì 30 nov: 2.200 kcal, 200 kcal sopra l'obiettivo"/);
@@ -159,7 +159,7 @@ test('macroAveragesMarkup: barra sull\'obiettivo del giorno, mai rossa (è una m
   const markup = macroAveragesMarkup({ protein: 180, carbs: 200, fat: 60 }, { protein: 144, carbs: 230, fat: 67 }, { protein: null, carbs: null, fat: null }, 'sul mese prima');
   assert.match(markup, /aria-valuetext="180 g su 144 g"/);
   assert.match(markup, /style="width:100%"/);
-  assert.equal(/bg-danger|±/.test(markup), false);
+  assert.equal(/bg-over-fill|±/.test(markup), false);
 });
 
 test('macro non detti: «—» al posto di 0 g, e la scheda dice su quanti giorni è la media', () => {

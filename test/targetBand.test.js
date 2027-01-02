@@ -53,14 +53,14 @@ test('ringView: tre stati più il vuoto, ognuno detto anche a parole', () => {
   assert.deepEqual([at(0).state, at(1000).state, at(1800).state, at(2050).state, at(2200).state], ['empty', 'under', 'in', 'in', 'over']);
   assert.equal(at(1800).status, 'In target');
   assert.equal(at(1800).label, 'kcal rimanenti');
-  assert.equal(at(2050).label, 'kcal oltre');                  // sopra l'obiettivo ma nella fascia: non è un eccesso
+  assert.equal(at(2050).label, 'kcal in più');                  // sopra l'obiettivo ma nella fascia: il colore resta quello di «In target»
   assert.equal(at(2050).status, 'In target');
-  assert.equal(at(2200).label, 'kcal in eccesso');
+  assert.equal(at(2200).label, 'kcal in più');
   assert.equal(at(2200).status, 'Sopra il target');
   assert.equal(at(1000).status, '');
   assert.equal(at(0).status, '');
   assert.equal(at(1800).aria, '1.800 kcal su 2.000. In target, 200 kcal rimanenti.');
-  assert.equal(at(2200).aria, '2.200 kcal su 2.000. Sopra il target, 200 kcal in eccesso.');
+  assert.equal(at(2200).aria, '2.200 kcal su 2.000. Sopra il target, 200 kcal in più.');
   assert.equal(at(0).aria, 'Niente registrato. Obiettivo 2.000 kcal.');
 });
 
@@ -79,6 +79,6 @@ test('weekDotsMarkup: forma e testo cambiano, non solo il colore; i futuri sono 
 
 test('i macro diventano rossi solo oltre il 105%: superarli di poco è normale', () => {
   const targets = { protein: 100, carbs: 200, fat: 60 };
-  const red = totals => macroBarsMarkup(totals, targets).split('<div class="flex-1').slice(1).map(bar => bar.includes('bg-danger'));
+  const red = totals => macroBarsMarkup(totals, targets).split('<div class="flex-1').slice(1).map(bar => bar.includes('bg-over-fill'));
   assert.deepEqual(red({ protein: 105, carbs: 201, fat: 64 }), [false, false, true]);
 });

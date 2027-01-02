@@ -7,8 +7,8 @@ import { resolveNutrientGoals } from '../src/nutrientGoals.js';
 
 const TARGETS = { protein: 120, carbs: 187, fat: 50 };
 const bars = markup => markup.split('<div class="flex-1').slice(1);   // una voce per barra: Proteine, Carboidrati, Grassi
-const isRed = bar => bar.includes('bg-danger') && bar.includes('text-danger');
-const isCalm = bar => !bar.includes('bg-danger') && !bar.includes('text-danger');
+const isRed = bar => bar.includes('bg-over-fill') && bar.includes('text-over');
+const isCalm = bar => !bar.includes('bg-over-fill') && !bar.includes('text-over');
 
 test('macroBarsMarkup: sotto l\'obiettivo le tre barre hanno i loro colori e nessuna è rossa', () => {
   const [protein, carbs, fat] = bars(macroBarsMarkup({ protein: 90, carbs: 150, fat: 20 }, TARGETS));
@@ -93,7 +93,7 @@ test('extendedDetailsMarkup con obiettivi: una barra per nutriente; il sale oltr
   assert.equal(/danger/.test(fiber), false);
   assert.match(plainText(satFat), /Limite: 22 g/);                                           // senza dati: «—» e la sola riga dell'obiettivo
   assert.match(satFat, /aria-valuetext="nessun dato; limite: 22 g"/);
-  assert.match(salt, /bg-danger/);
+  assert.match(salt, /bg-over-fill/);
   assert.match(plainText(salt), /Oltre il limite di 5 g/);
   assert.match(salt, /aria-valuetext="6,2 g su 5 g: oltre il limite di 5 g"/);
   assert.match(salt, /style="width:100%"/);

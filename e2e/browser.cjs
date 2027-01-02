@@ -391,7 +391,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   ok('aspetto: testo grande e contrasto alto su <html>', (await page.evaluate(() => [document.documentElement.dataset.text, document.documentElement.dataset.contrast].join())) === 'large,high');
   await $('#appearance-palette label:has(input[value=pink])').click();
   ok('aspetto: colore rosa su <html>, accento e barra di sistema rosa', (await page.evaluate(() => [document.documentElement.dataset.palette,
-    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,236 120 170,#FAF4F7');
+    getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), document.querySelector('meta[name="theme-color"]').content].join())) === 'pink,178 74 122,#F7F2F3');
 
   // --- i dati restano dopo il riavvio
   const eaten = await (async () => { await goTo('home'); return text('#kcal-eaten'); })();
