@@ -2,7 +2,7 @@
 // quindi si prova senza DOM. Radio veri = FormData, validazione e tastiera restano quelli di prima.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceMarkup, clearFixedErrors, watchFieldErrors } from '../src/ui/forms.js';
+import { choiceMarkup, clearFixedErrors, fillWhenChanged, watchFieldErrors } from '../src/ui/forms.js';
 import { ACTIVITY_OPTIONS, GOAL_OPTIONS, RATE_OPTIONS, SEX_OPTIONS } from '../src/config.js';
 
 const radios = markup => [...markup.matchAll(/<input\b[^>]*>/g)].map(match => match[0]);
@@ -108,4 +108,20 @@ test('watchFieldErrors: a ogni input e change rilegge il modulo, lo valida e tog
   form.fire('change');                                                                           // scelto il sesso: anche i radio mandano change
   assert.deepEqual(form.paragraphs.map(p => p.textContent), ['', '']);
   assert.equal(seen.length, 3);
+});
+
+test('fillWhenChanged: riempie la prima volta e quando i valori salvati cambiano; un ridisegno qualsiasi lascia quello che si sta scrivendo', () => {
+  const form = {}, other = {};
+  const field = { value: '' };
+  const draw = (saved, again) => fillWhenChanged(form, saved, () => { field.value = String(saved.kg); }, again);
+  assert.equal(draw({ kg: 60 }), true);
+  field.value = '58';                                                      // si scrive, senza salvare
+  assert.equal(draw({ kg: 60 }), false);
+  assert.equal(field.value, '58');
+  assert.equal(draw({ kg: 60 }, true), true);                              // la pagina si è riaperta, o si è salvato: si riparte dai valori salvati
+  assert.equal(field.value, '60');
+  field.value = '58';
+  assert.equal(draw({ kg: 62 }), true);                                    // il valore salvato è cambiato altrove
+  assert.equal(field.value, '62');
+  assert.equal(fillWhenChanged(other, { kg: 62 }, () => {}), true);        // ogni modulo ricorda il suo
 });

@@ -1088,6 +1088,29 @@ const scenarios = {
     ok('appena cambiata pagina il tocco vale subito, anche sulla barra in basso', late.length === 0, late.join(', '));
   },
 
+  // Quello che si scrive e non si è ancora salvato resta com'è quando l'app si ridisegna: un interruttore lì accanto, una versione nuova pronta, un'altra finestra aperta.
+  async bozze({ start, ok }) {
+    const a = await start({ hash: '#settings/goal', profile: { ...PROFILE, goal: 'lose', targetWeightKg: 60 } });
+    const redraw = () => a.page.evaluate(async () => { const { setState } = await import('/src/store.js'); setState({ updateReady: true }); });
+    await a.$('#goal-form [name=targetWeightKg]').fill('58'); await a.$('#settings-rate label:has([value="0.25"])').click();
+    const preview = await a.text('#goal-preview');
+    await a.$('#exercise-to-goal').click();
+    const kept = () => a.page.evaluate(() => { const { targetWeightKg, weeklyRateKg } = document.querySelector('#goal-form').elements; return `${targetWeightKg.value} ${weeklyRateKg.value}`; });
+    ok('accendendo un interruttore lì accanto il nuovo obiettivo, non ancora salvato, resta scritto', (await kept()) === '58 0.25' && preview !== '' && (await a.text('#goal-preview')) === preview, await kept());
+    await a.$('#goal-form [type=submit]').click();
+    ok('e poi si salva quello', (await a.stored('profile')).targetWeightKg === 58 && (await a.stored('profile')).weeklyRateKg === 0.25 && (await a.text('#goal-preview')) === '');
+    await a.$('#settings-manual-kcal input').fill('1900'); await a.$('#goal-form [name=targetWeightKg]').focus(); await redraw();
+    const lost = [(await a.$('#settings-manual-kcal input').inputValue()) === '1900' ? '' : 'obiettivo a mano'];
+    for (const [section, field, text] of [['personal', '#personal-form [name=age]', '45'], ['nutrients', '#nutrient-goals-form input[type=text]', '22'], ['macros', '#macro-protein', '33']]) {
+      await a.go(`#settings/${section}`); await a.$(field).first().fill(text); await redraw();
+      if ((await a.$(field).first().inputValue()) !== text) lost.push(section);
+    }
+    ok('una versione nuova che arriva mentre si scrive non cancella niente', lost.filter(Boolean).length === 0, lost.filter(Boolean).join(', '));
+    await a.go('#settings/goal');
+    await a.$('#goal-form [name=targetWeightKg]').fill('55'); await a.go('#settings/personal'); await a.go('#settings/goal');
+    ok('uscendo dalla pagina senza salvare si ritrovano i valori salvati', (await kept()) === '58 0.25' && (await a.text('#goal-preview')) === '', await kept());
+  },
+
   // Esc, un tocco fuori e «indietro» chiudono OGNI finestra, e la pagina sotto resta quella.
   async chiusure({ start, ok }) {
     const a = await start({ hash: '#diary' });

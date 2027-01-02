@@ -54,6 +54,7 @@ function render(state) {
   // Cambiando scheda (o aprendo un giorno dal Diario) la pagina è la stessa e restava scorsa dov'era: le pagine si aprivano a metà.
   const section = state.view === 'settings' ? settingsSectionFromHash(location.hash) : null;
   if ((shownView !== null && shownView !== state.view) || section !== shownSection) window.scrollTo(0, 0);
+  const opened = shownView !== state.view || section !== shownSection;
   shownView = state.view;
   shownSection = section;
   renderNav(state.view);
@@ -64,7 +65,7 @@ function render(state) {
   if (state.view === 'diary') renderDiary(state);
   if (state.view === 'recipes') renderRecipesPage(state);
   if (state.view === 'progress') renderProgress(state);
-  if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state); renderReminders(state); }
+  if (state.view === 'settings') { renderSettingsNav(state, section); renderSettings(state, opened); renderReminders(state); }
 }
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);

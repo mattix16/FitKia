@@ -39,6 +39,20 @@ export function setChoice(form, name, value) {
   form.elements[name].value = String(value);
 }
 
+const filledWith = new WeakMap();
+/**
+ * Riempie un modulo con i valori salvati solo quando quei valori sono cambiati: un ridisegno qualsiasi (un interruttore lì accanto, una versione nuova pronta, un'altra finestra)
+ * non cancella quello che si sta scrivendo. Dice se l'ha riempito.
+ * @param {object} form  @param {unknown} saved i valori salvati che il modulo mostra  @param {() => void} fill  @param {boolean} [again] comunque: la pagina si è appena aperta, o si è appena salvato
+ */
+export function fillWhenChanged(form, saved, fill, again = false) {
+  const values = JSON.stringify(saved);
+  if (!again && filledWith.get(form) === values) return false;
+  filledWith.set(form, values);
+  fill();
+  return true;
+}
+
 const timers = new WeakMap();
 /** Mostra un messaggio breve (es. "Salvato") in un elemento role="status" e lo cancella dopo `ms`. */
 export function flashStatus(el, text, ms = 2500) {
