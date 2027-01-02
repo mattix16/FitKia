@@ -70,6 +70,7 @@ function render(state) {
 }
 
 const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
+const windowOpen = () => document.querySelector('dialog[open]') !== null;
 
 // Service worker e versioni nuove: si propongono con una card in Home, non si impongono. In sviluppo niente: la cache nasconderebbe le tue modifiche.
 const appUpdate = createAppUpdate({
@@ -77,7 +78,8 @@ const appUpdate = createAppUpdate({
   document,
   reload: () => location.reload(),
   onReady: () => setState({ updateReady: true }),
-  busy: () => document.querySelector('dialog[open]') !== null,
+  busy: windowOpen,
+  watched: () => getState().view === 'home' && !document.hidden && !windowOpen(),
 });
 
 // L'indirizzo (#diary...) è la fonte della vista: così funzionano anche il tasto "indietro" e i segnalibri. Come entra la pagina nuova lo dice il CSS (vedi .reveal in input.css).
@@ -157,6 +159,7 @@ function init() {
   subscribe(render);                                                          // 3. ogni cambio di stato -> render
   subscribe(syncReminders);                                                   //    e i promemoria si riallineano (un pasto segnato toglie quello di oggi)
   subscribe(syncStreak);                                                      //    la serie: registro dei Recuperi e accensione della fiamma
+  subscribe(appUpdate.propose);                                               //    una versione nuova che aspettava si propone appena si lascia la Home
   render(getState());                                                         // 4. primo render
   syncStreak(getState());
   syncReminders();

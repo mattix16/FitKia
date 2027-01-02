@@ -7,12 +7,12 @@ const worker = (state = 'installed') => Object.assign(new EventTarget(), { state
 const registration = (extra = {}) => Object.assign(new EventTarget(), { waiting: null, installing: null, updates: 0, async update() { this.updates++; }, ...extra });
 
 /** Una pagina finta: `controlled` = la pagina è già servita da un service worker (non è la prima visita). */
-function page({ reg = registration(), controlled = true, busy = () => false } = {}) {
+function page({ reg = registration(), controlled = true, busy = () => false, watched = () => false } = {}) {
   const serviceWorker = Object.assign(new EventTarget(), { controller: controlled ? {} : null, register: async () => reg });
   const doc = Object.assign(new EventTarget(), { hidden: false });
   const log = { ready: 0, reloads: 0 };
   let now = 0;
-  const app = createAppUpdate({ serviceWorker, document: doc, reload: () => { log.reloads++; }, onReady: () => { log.ready++; }, busy, now: () => now });
+  const app = createAppUpdate({ serviceWorker, document: doc, reload: () => { log.reloads++; }, onReady: () => { log.ready++; }, busy, watched: () => watched(doc), now: () => now });
   const show = hidden => { doc.hidden = hidden; doc.dispatchEvent(new Event('visibilitychange')); };
   return { app, serviceWorker, reg, log, show, wait: ms => { now += ms; } };
 }
@@ -42,6 +42,24 @@ test('una versione che arriva mentre l\'app è aperta si propone quando è scari
   assert.equal(p.log.ready, 1);
 });
 
+test('con la Home davanti agli occhi la proposta aspetta: la card la sposterebbe sotto il dito', async () => {
+  let home = true;
+  const p = page({ reg: registration({ waiting: worker() }), watched: () => home });
+  await p.app.start(); p.app.propose();
+  assert.equal(p.log.ready, 0);
+  home = false; p.app.propose(); p.app.propose();
+  assert.equal(p.log.ready, 1, 'alla prima occasione, una volta sola');
+});
+
+test('… e arriva anche quando l\'app passa in secondo piano', async () => {
+  const p = page({ reg: registration({ waiting: worker() }), watched: doc => !doc.hidden });
+  await p.app.start();
+  p.show(false);
+  assert.equal(p.log.ready, 0);
+  p.show(true); p.show(false);
+  assert.equal(p.log.ready, 1);
+});
+
 test('«Aggiorna»: la versione nuova prende il posto della vecchia e la pagina si ricarica una volta sola', async () => {
   const waiting = worker();
   const p = page({ reg: registration({ waiting }) });
@@ -61,6 +79,14 @@ test('aggiornata da un\'altra finestra: questa si ricarica quando non la si guar
   p.serviceWorker.dispatchEvent(new Event('controllerchange'));
   assert.equal(p.log.reloads, 0);
   p.show(true);
+  assert.equal(p.log.reloads, 1);
+});
+
+test('«Aggiorna» quando un\'altra finestra ha già aggiornato: basta ricaricare, il pulsante non resta muto', async () => {
+  const p = page({ reg: registration({ waiting: worker() }) });
+  await p.app.start();
+  p.serviceWorker.dispatchEvent(new Event('controllerchange'));
+  p.app.apply();
   assert.equal(p.log.reloads, 1);
 });
 

@@ -204,14 +204,24 @@ const scenarios = {
       await second.goto(url); await second.waitForSelector('#streak-badge');
 
       release = 'b'; await page.bringToFront();
+      // La card sta in cima alla Home: comparendo mentre la si guarda sposterebbe tutto il resto sotto il dito. Aspetta che la si riapra.
+      const reopenHome = async () => {
+        await page.locator('[data-nav=diary]').click(); await page.waitForSelector('[data-view=diary]', { state: 'visible' });
+        await page.locator('[data-nav=home]').click(); await page.waitForSelector('#notice [data-notice=update]');
+      };
       await page.evaluate(() => navigator.serviceWorker.getRegistration().then(registration => registration.update()));
-      await page.waitForSelector('#notice [data-notice=update]');
+      await soon(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then(({ waiting }) => Boolean(waiting))));
+      await page.waitForTimeout(200);
+      ok('una versione nuova pronta non sposta la Home mentre la si guarda', !(await page.locator('#notice').isVisible()));
+      await reopenHome();
       ok('una versione nuova si propone in Home, senza ricaricare niente', (await releaseOf(page)) === 'a' && /versione nuova.*Aggiorna ora.*Più tardi/s.test(await page.locator('#notice').innerText()), await page.locator('#notice').innerText());
-      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      await page.reload(); await page.waitForSelector('#streak-badge'); await page.waitForTimeout(200);
+      ok('nemmeno appena aperta l\'app', !(await page.locator('#notice').isVisible()));
+      await reopenHome();
       ok('finché aspetta, la pagina resta tutta alla versione di prima', (await releaseOf(page)) === 'a' && (await caches(page)).length === 2, String(await caches(page)));
       await page.locator('#notice [data-notice=later]').click();
       ok('«Più tardi» toglie l\'avviso', !(await page.locator('#notice').isVisible()));
-      await page.reload(); await page.waitForSelector('#notice [data-notice=update]');
+      await page.reload(); await page.waitForSelector('#streak-badge'); await reopenHome();
       loads = 0;
       await page.locator('#notice [data-notice=update]').click();
       await page.waitForFunction(() => document.documentElement.dataset.release === 'b');
