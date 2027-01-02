@@ -8,7 +8,7 @@ import { mealSourceOn, mealSources, shiftDayKey, todayKey, unknownMacros, missin
 import { formatInput } from '../numbers.js';
 import { validateQuickAdd } from '../validation.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup } from './forms.js';
-import { formatFoodCount, formatInt, formatWeekdayDate } from './format.js';
+import { formatFoodCount, formatFoodsDone, formatInt, formatWeekdayDate } from './format.js';
 import { addQuickEntry, replaceEntry, removeFood, copyMealFrom, getState } from '../store.js';
 
 const $ = id => document.getElementById(id);
@@ -110,7 +110,7 @@ function copyFromDate(date) {
   const copies = copyMealFrom(date, from, day, mealId);
   if (copies.length === 0) return;
   hooks.onDone({
-    message: `${mealLabel(mealId)}: copiati ${formatFoodCount(copies.length)} di ${formatWeekdayDate(date)}`,
+    message: `${mealLabel(mealId)}: ${formatFoodsDone('copiat', copies.length)} di ${formatWeekdayDate(date)}`,
     undo: () => copies.forEach(copy => removeFood(mealId, copy.id, day)),
     back: 'add',
   });

@@ -1,9 +1,16 @@
 // Scrivere e leggere i numeri all'italiana: un posto solo, senza DOM.
 
-// Numeri interi con il punto delle migliaia, sempre: «1.850», «12.400». Con le impostazioni predefinite le versioni recenti del browser scrivono «1850» in italiano
-// (il punto solo da 10.000 in su): useGrouping lo chiede comunque, così un numero si legge uguale su ogni telefono.
-const int = new Intl.NumberFormat('it-IT', { useGrouping: true, maximumFractionDigits: 0 });
-export const formatInt = n => int.format(n);
+// Il punto delle migliaia c'è sempre: «1.850», «12.400,5». Con le impostazioni predefinite le versioni recenti del browser scrivono «1850» in italiano (il punto solo da 10.000 in su):
+// useGrouping lo chiede comunque, così un numero si legge uguale su ogni telefono e «1.850 g» sta accanto a «1.850 kcal».
+const formatters = new Map();   // «min-max» decimali -> formattatore: si crea una volta sola, costruirlo costa
+/** «6,8», «3», «1.234,5»: la virgola, fino a `max` decimali (almeno `min`) e niente «,0» sugli interi. */
+export function formatNumber(n, max = 1, min = 0) {
+  const key = `${min}-${max}`;
+  if (!formatters.has(key)) formatters.set(key, new Intl.NumberFormat('it-IT', { useGrouping: true, minimumFractionDigits: min, maximumFractionDigits: max }));
+  return formatters.get(key).format(n);
+}
+/** «1.850»: numeri interi. */
+export const formatInt = n => formatNumber(n, 0);
 
 /** Su quanti alimenti c'è un dato: «6 su 9 alimenti». Un posto solo: Home, pasti, riepilogo ed esportazioni lo scrivono uguale. */
 export const formatCoverage = (known, total) => `${known} su ${total} ${total === 1 ? 'alimento' : 'alimenti'}`;
@@ -13,7 +20,7 @@ export function formatBytes(bytes) {
   if (!(bytes > 0)) return '0 KB';
   if (bytes < 1e6) return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
   const [size, unit] = bytes < 1e9 ? [bytes / 1e6, 'MB'] : [bytes / 1e9, 'GB'];
-  return `${size.toLocaleString('it-IT', { maximumFractionDigits: size < 100 ? 1 : 0 })} ${unit}`;
+  return `${formatNumber(size, size < 100 ? 1 : 0)} ${unit}`;
 }
 
 // ---------- Numeri scritti da una persona ----------

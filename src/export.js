@@ -9,14 +9,13 @@ import { journalOn, moodLabel } from './journal.js';
 import { measuresOn } from './measures.js';
 import { exercisesOn, burnedOn } from './exercise.js';
 import { PdfDocument } from './pdf.js';
-import { formatCoverage, formatInt } from './numbers.js';
+import { formatCoverage, formatInt, formatNumber } from './numbers.js';
 import { unitOf } from './units.js';
 
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 const longDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const plainDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
 const monthYear = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
-const one = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
 const capitalize = s => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n, single, many) => `${formatInt(n)} ${n === 1 ? single : many}`;
 const MACRO_LABELS = { protein: 'Proteine', carbs: 'Carboidrati', fat: 'Grassi' };
@@ -101,7 +100,7 @@ export function buildCsv(state, dates) {
 // ---------------------------------------------------------------- PDF
 
 /** Un macro di una voce: «—» se «Solo calorie» non lo dice. */
-const macroText = (entry, key) => (unknownMacros(entry).includes(key) ? '—' : one.format(entry[key]));
+const macroText = (entry, key) => (unknownMacros(entry).includes(key) ? '—' : formatNumber(entry[key]));
 
 /** Il periodo a parole: "dal 7 novembre 2026 al 6 dicembre 2026" (o "il 6 dicembre 2026" se è un giorno solo). */
 export function describePeriod(dates) {
@@ -111,7 +110,7 @@ export function describePeriod(dates) {
 }
 
 const GREY = [90, 90, 100];
-const signed = (n, unit) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${one.format(Math.abs(n))} ${unit}`;
+const signed = (n, unit) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatNumber(Math.abs(n))} ${unit}`;
 
 /** I quattro numeri che si cercano per primi. Senza il dato c'è «—» e il perché. */
 function keyTiles({ average, foodDays, daysInTarget, goalKcal, macroGoals, weight }, bodyKg) {
@@ -121,9 +120,9 @@ function keyTiles({ average, foodDays, daysInTarget, goalKcal, macroGoals, weigh
     { label: 'Calorie, media al giorno', ...(average ? { value: `${formatInt(average.kcal)} kcal`, note: `obiettivo ${formatInt(goalKcal)} kcal` } : none) },
     { label: 'Giorni nel target', ...(average ? { value: `${daysInTarget} su ${foodDays}`, note: BAND_TEXT } : none) },
     { label: 'Peso, media di 7 giorni', ...(weight === null ? { value: '—', note: 'nessuna pesata' }
-      : { value: `${one.format(weight.last.kg)} kg`, note: weight.changeKg === null ? 'una sola pesata' : `${weight.changeKg === 0 ? 'stabile' : signed(weight.changeKg, 'kg')} dal ${dayMonth(weight.first.date)}` }) },
+      : { value: `${formatNumber(weight.last.kg)} kg`, note: weight.changeKg === null ? 'una sola pesata' : `${weight.changeKg === 0 ? 'stabile' : signed(weight.changeKg, 'kg')} dal ${dayMonth(weight.first.date)}` }) },
     { label: 'Proteine, media al giorno', ...(protein === null ? { value: '—', note: average ? 'nessun giorno le dice tutte' : none.note }
-      : { value: `${formatInt(protein)} g`, note: `${one.format(protein / bodyKg)} g/kg, obiettivo ${formatInt(macroGoals.protein)} g` }) },
+      : { value: `${formatInt(protein)} g`, note: `${formatNumber(protein / bodyKg)} g/kg, obiettivo ${formatInt(macroGoals.protein)} g` }) },
   ];
 }
 
@@ -131,22 +130,21 @@ const dayMonth = date => parseKey(date).toLocaleDateString('it-IT', { day: 'nume
 
 /** La tabella delle medie: kcal, macro e nutrienti estesi, ognuno con l'obiettivo e con su quanto si basa. Una media su dati parziali è «almeno». */
 function averageRows({ average, foodDays, macroDays, goalKcal, macroGoals, nutrients }) {
-  const grams = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
   const macroBasis = macroDays === foodDays ? plural(foodDays, 'giorno', 'giorni') : `${macroDays} giorni su ${foodDays}`;
   return [
     ['Calorie', `${formatInt(average.kcal)} kcal`, `${formatInt(goalKcal)} kcal`, plural(foodDays, 'giorno', 'giorni')],
     ...MACRO_KEYS.map(key => [MACRO_LABELS[key], average[key] === null ? '—' : `${formatInt(average[key])} g`, `${formatInt(macroGoals[key])} g`, macroBasis]),
     ...nutrients.map(({ label, perDay, percent, goal }) => [label,
-      perDay === null ? '—' : `${percent < 100 ? 'almeno ' : ''}${grams.format(perDay)} g`,
-      goal === null ? '—' : `${goal.kind === 'min' ? 'almeno' : 'al massimo'} ${grams.format(goal.grams)} g`,
+      perDay === null ? '—' : `${percent < 100 ? 'almeno ' : ''}${formatNumber(perDay)} g`,
+      goal === null ? '—' : `${goal.kind === 'min' ? 'almeno' : 'al massimo'} ${formatNumber(goal.grams)} g`,
       perDay === null ? 'nessun alimento' : percent < 100 ? `${percent}% degli alimenti` : 'tutti gli alimenti']),
   ];
 }
 
 /** Il peso (media di 7 giorni) e le misure: dove erano all'inizio del periodo e dove sono alla fine. */
 function bodyRows({ weight, measures }, shortDay) {
-  const row = (label, first, last, change, unit) => [label, change === null ? '—' : `${one.format(first.value)} ${unit}, ${shortDay(first.date)}`,
-    `${one.format(last.value)} ${unit}, ${shortDay(last.date)}`, change === null ? '—' : signed(change, unit)];
+  const row = (label, first, last, change, unit) => [label, change === null ? '—' : `${formatNumber(first.value)} ${unit}, ${shortDay(first.date)}`,
+    `${formatNumber(last.value)} ${unit}, ${shortDay(last.date)}`, change === null ? '—' : signed(change, unit)];
   return [
     ...(weight ? [row('Peso (media di 7 giorni)', { ...weight.first, value: weight.first.kg }, { ...weight.last, value: weight.last.kg }, weight.changeKg, 'kg')] : []),
     ...measures.map(({ label, first, last, changeCm }) => row(label, { ...first, value: first.cm }, { ...last, value: last.cm }, changeCm, 'cm')),
@@ -206,7 +204,7 @@ export function buildPdf(state, dates, now = new Date()) {
       { label: 'Carb. (g)', width: 0.11, align: 'right' }, { label: 'Grassi (g)', width: 0.12, align: 'right' }, { label: 'Peso medio', width: 0.14, align: 'right' },
     ], periods.map(({ start, end, foodDays: count, average: mean, weightKg }) => [
       month ? capitalize(monthYear.format(parseKey(start))) : start === end ? shortDay(start) : `${shortDay(start)} – ${shortDay(end)}`,
-      count > 0 ? String(count) : '—', ...['kcal', ...MACRO_KEYS].map(key => (mean?.[key] == null ? '—' : formatInt(mean[key]))), weightKg === null ? '—' : `${one.format(weightKg)} kg`]));
+      count > 0 ? String(count) : '—', ...['kcal', ...MACRO_KEYS].map(key => (mean?.[key] == null ? '—' : formatInt(mean[key]))), weightKg === null ? '—' : `${formatNumber(weightKg)} kg`]));
     doc.gap(14);
   }
 
@@ -218,13 +216,13 @@ export function buildPdf(state, dates, now = new Date()) {
     const macroCell = key => {
       const { value, knownCount, totalCount } = macros[key];
       if (knownCount === 0) return '—';
-      if (knownCount === totalCount) return one.format(value);
+      if (knownCount === totalCount) return formatNumber(value);
       partial = true;
-      return `${one.format(value)}*`;
+      return `${formatNumber(value)}*`;
     };
     const drunk = waterOn(habits, date), weight = weightOn(habits, date);
     return [capitalize(weekDay(date)), dayEntries(day).length > 0 ? formatInt(dayTotals(day).kcal) : '—', ...MACRO_KEYS.map(macroCell), drunk > 0 ? `${formatInt(drunk)} ml` : '—',
-      weight !== null ? `${one.format(weight)} kg` : '—', moodLabel(journalOn(journal, date).mood) || '—'];
+      weight !== null ? `${formatNumber(weight)} kg` : '—', moodLabel(journalOn(journal, date).mood) || '—'];
   });
   if (average) {
     summaryRows.push({ bold: true, cells: [`Media (${plural(foodDays, 'giorno', 'giorni')})`, formatInt(average.kcal), ...MACRO_KEYS.map(key => (average[key] === null ? '—' : formatInt(average[key]))), '', '', ''] });
@@ -252,15 +250,15 @@ export function buildPdf(state, dates, now = new Date()) {
       doc.ensure(12 * Math.min(entries.length + 1, 4));             // il nome del pasto non resta da solo in fondo alla pagina
       doc.text(`${meal.label} · ${formatInt(sumEntries(entries).kcal)} kcal`, { size: 9.5, bold: true, x: 8 });
       for (const entry of entries) {
-        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${one.format(entry.grams)} ${unitOf(entry)} · `}${formatInt(entry.kcal)} kcal · P ${macroText(entry, 'protein')} · C ${macroText(entry, 'carbs')} · G ${macroText(entry, 'fat')}`,
+        doc.text(`${entry.name} — ${isQuickEntry(entry) ? '' : `${formatNumber(entry.grams)} ${unitOf(entry)} · `}${formatInt(entry.kcal)} kcal · P ${macroText(entry, 'protein')} · C ${macroText(entry, 'carbs')} · G ${macroText(entry, 'fat')}`,
           { size: 9, x: 18 });
       }
     }
     const measured = measuresOn(state.measures ?? [], date);
     const extras = [
       waterOn(habits, date) > 0 ? `Acqua ${formatInt(waterOn(habits, date))} ml` : '',
-      weightOn(habits, date) !== null ? `Peso ${one.format(weightOn(habits, date))} kg` : '',
-      ...MEASURES.filter(({ id }) => measured[id] !== undefined).map(({ id, label }) => `${label} ${one.format(measured[id])} cm`),
+      weightOn(habits, date) !== null ? `Peso ${formatNumber(weightOn(habits, date))} kg` : '',
+      ...MEASURES.filter(({ id }) => measured[id] !== undefined).map(({ id, label }) => `${label} ${formatNumber(measured[id])} cm`),
       ...exercisesOn(state.exercises, date).map(item => `Attività: ${item.name} ${formatInt(item.kcal)} kcal`),
       mood !== null ? `Umore: ${moodLabel(mood)}` : '',
     ].filter(Boolean);

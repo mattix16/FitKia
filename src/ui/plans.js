@@ -5,7 +5,7 @@ import { getState, setViewedDay, confirmPlanned, unconfirmPlanned, removeFood, r
 import { planDay, plannedOn, planTotals } from '../plans.js';
 import { sumEntries, todayKey } from '../log.js';
 import { escapeHtml as esc } from './forms.js';
-import { formatInt, formatFoodCount, formatWeekdayDate } from './format.js';
+import { formatInt, formatFoodCount, formatFoodsDone, formatWeekdayDate } from './format.js';
 import { showUndo } from './toast.js';
 
 const $ = id => document.getElementById(id);
@@ -64,7 +64,7 @@ export function mountPlans() {
     if (getViewedDay() !== date || planTotals(getState().plans, date).count > 0) return;
     const copies = copyDayFrom(today, date);
     const count = Object.values(copies).flat().length;
-    showUndo($('app-toast'), `Copiati su domani ${formatFoodCount(count)} di oggi`,
+    showUndo($('app-toast'), `${formatFoodsDone('Copiat', count, 'su domani')} di oggi`,
       () => Object.entries(copies).forEach(([mealId, entries]) => entries.forEach(entry => removeFood(mealId, entry.id, date))));
   });
 }

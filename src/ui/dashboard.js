@@ -16,7 +16,7 @@ import { renderPlans } from './plans.js';
 import { plannedOn, planTotals } from '../plans.js';
 import { renderExercise } from './exercise.js';
 import { showUndo, showMessage } from './toast.js';
-import { formatInt, dayBeforeWords, formatLiters, formatDecimal, formatFoodCount, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
+import { formatInt, dayBeforeWords, formatLiters, formatDecimal, formatFoodCount, formatFoodsDone, formatLongDate, formatEditingDay, formatWeekdayDate, describeExtendedTotal, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
@@ -63,7 +63,7 @@ export function mountDashboard(onOpenMeal) {
     if (step.dataset.step === 'log') return openPanel(mealId);
     const date = todayKey();                               // il suggerimento esiste solo per oggi
     const copies = repeatPreviousDay(mealId, date);
-    showUndo($('app-toast'), `${mealLabel(mealId)}: copiati ${formatFoodCount(copies.length)} di ieri`,
+    showUndo($('app-toast'), `${mealLabel(mealId)}: ${formatFoodsDone('copiat', copies.length)} di ieri`,
       () => copies.forEach(copy => removeFood(mealId, copy.id, date)));
   });
   // I pallini della settimana aprono il loro giorno: uno passato, oggi, o domani per pianificarlo. Più avanti no, e si dice.
@@ -83,7 +83,7 @@ export function mountDashboard(onOpenMeal) {
     const count = Object.values(copies).flat().length;
     if (count === 0) return;
     setViewedDay(null);
-    showUndo($('app-toast'), `Copiati su oggi ${formatFoodCount(count)} di ${formatLongDate(source)}`,
+    showUndo($('app-toast'), `${formatFoodsDone('Copiat', count, 'su oggi')} di ${formatLongDate(source)}`,
       () => Object.entries(copies).forEach(([mealId, entries]) => entries.forEach(entry => removeFood(mealId, entry.id, today))));
   });
 }

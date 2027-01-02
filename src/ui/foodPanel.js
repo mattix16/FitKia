@@ -19,7 +19,7 @@ import { findCustomByBarcode } from '../customFood.js';
 import { createScanSeries, scanFollowUp, notFoundNote, seriesSummary, seriesStatus } from '../scanSeries.js';
 import { escapeHtml as esc, showFieldErrors, watchFieldErrors, choiceMarkup, flashStatus } from './forms.js';
 import { showUndo } from './toast.js';
-import { formatFoodCount, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, dayBeforeWords } from './format.js';
+import { formatFoodCount, formatFoodsDone, formatIngredientCount, formatWeekdayDate, formatInt, formatGrams, formatAmount, describeExtended, describeMacros, noBreak, dayBeforeWords } from './format.js';
 import { unitOf, unitName, per100Label, portionCount, stepPortionCount } from '../units.js';
 import { mountRecipePanel, openRecipeEditor, leaveRecipeEditor, addIngredient, removeIngredient, ingredientCount, hasRecipeDraft, recipeTitle } from './recipePanel.js';
 import { foodSource } from '../data/foodSource.js';
@@ -1283,7 +1283,7 @@ export function mountFoodPanel() {
     const day = currentDay;
     const from = fromDayBefore();
     const copies = repeatPreviousDay(meal, day);
-    showUndo($('food-undo'), `Aggiunti ${formatFoodCount(copies.length)} ${from}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
+    showUndo($('food-undo'), `${formatFoodsDone('Aggiunt', copies.length)} ${from}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
   });
 
   $('food-add').addEventListener('click', () => {
@@ -1322,7 +1322,7 @@ export function mountFoodPanel() {
     const day = currentDay;
     const favorite = getState().favorites.find(f => f.id === button.dataset.favoriteId);
     const copies = addFavoriteToMeal(meal, button.dataset.favoriteId, day);
-    showUndo($('food-undo'), `${favorite.name}: aggiunti ${formatFoodCount(copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
+    showUndo($('food-undo'), `${favorite.name}: ${formatFoodsDone('aggiunt', copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
   };
   $('food-favorites').addEventListener('click', onFavoriteClick);
   $('food-favorite-matches').addEventListener('click', onFavoriteClick);
@@ -1423,7 +1423,7 @@ export function openFoodPanelOn(mealId, { kind, id = null }) {
     const meal = currentMeal;
     const day = currentDay;
     const copies = addFavoriteToMeal(meal, id, day);
-    showUndo($('food-undo'), `${favorite.name}: aggiunti ${formatFoodCount(copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
+    showUndo($('food-undo'), `${favorite.name}: ${formatFoodsDone('aggiunt', copies.length)}`, () => copies.forEach(copy => removeFood(meal, copy.id, day)));
   } else if (kind === 'recipe') {
     if (openRecipeEditor(id ? { recipeId: id } : { name: '' })) setView('recipe');
   } else if (kind === 'custom') {

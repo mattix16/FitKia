@@ -2,26 +2,24 @@
 import { EXTENDED_NUTRIENTS } from '../config.js';
 import { effectiveKcal, pickExtended } from '../nutrition.js';
 import { macroTargets } from '../macroGoals.js';
-import { formatCoverage, formatInt } from '../numbers.js';
+import { formatCoverage, formatInt, formatNumber } from '../numbers.js';
 import { unitOf } from '../units.js';
 
 export { formatCoverage, formatInt };
 
-const one = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const liters = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 const shortDate = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' });
 const weekdayDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'short' });
 
 // 'YYYY-MM-DD' -> Date locale (new Date('2026-11-12') sarebbe in UTC e potrebbe slittare di giorno)
 const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 
-const grams1 = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
-/** "6,8", "3", "120": grammi (e macro) con la virgola e al massimo un decimale, senza ",0" sugli interi. */
-export const formatGrams = n => grams1.format(n);
-export const formatDecimal = n => one.format(n);
+/** "6,8", "3", "1.250": grammi (e macro) con la virgola e al massimo un decimale, senza ",0" sugli interi. */
+export const formatGrams = n => formatNumber(n);
+/** "72,0", "72,5": sempre un decimale (pesi e misure, che in colonna restano allineati). */
+export const formatDecimal = n => formatNumber(n, 1, 1);
 /** «200 g» o «300 ml»: una quantità con la sua unità, quella dell'alimento, della voce o della porzione `item` (vedi units.js). */
-export const formatAmount = (n, item) => `${grams1.format(n)} ${unitOf(item)}`;
-export const formatLiters = ml => `${liters.format(ml / 1000)} L`;
+export const formatAmount = (n, item) => `${formatNumber(n)} ${unitOf(item)}`;
+export const formatLiters = ml => `${formatNumber(ml / 1000, 2)} L`;
 export const formatShortDate = key => shortDate.format(parseKey(key));
 const longDate = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 const dateWithYear = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -46,12 +44,13 @@ const WEEKDAYS_SHORT = ['Do', 'Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa'];   // come get
 /** "Lu", "Ma", "Me"...: due lettere per giorno della settimana (con una sola, martedì e mercoledì erano due «M»). Tabella nostra: non dipende dall'ICU. */
 export const formatWeekdayShort = key => WEEKDAYS_SHORT[parseKey(key).getDay()];
 /** +0,3 / −0,6 / 0,0 (con il segno meno vero, non il trattino) */
-export const formatSigned = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${one.format(Math.abs(n))}`;
-const rate = new Intl.NumberFormat('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+export const formatSigned = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatDecimal(Math.abs(n))}`;
 /** Ritmo in kg a settimana col segno: +0,5 / −0,75 / −0,32 (fino a 2 decimali: i ritmi scelti sono 0,25 / 0,5 / 0,75) */
-export const formatRate = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${rate.format(Math.abs(n))}`;
+export const formatRate = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatNumber(Math.abs(n), 2, 1)}`;
 /** "1 alimento" / "3 alimenti" */
 export const formatFoodCount = n => `${n} ${n === 1 ? 'alimento' : 'alimenti'}`;
+/** "copiato 1 alimento" / "copiati 3 alimenti": il participio segue il numero. `stem` è il verbo senza l'ultima lettera ('copiat', 'Aggiunt'), `where` sta in mezzo ("Copiati su domani 3 alimenti"). */
+export const formatFoodsDone = (stem, n, where = '') => [`${stem}${n === 1 ? 'o' : 'i'}`, where, formatFoodCount(n)].filter(Boolean).join(' ');
 /** "1 ingrediente" / "3 ingredienti" */
 export const formatIngredientCount = n => `${n} ${n === 1 ? 'ingrediente' : 'ingredienti'}`;
 /** Dentro una voce gli spazi sono «non divisibili» (U+00A0): su uno schermo stretto la riga va a capo tra una voce e l'altra, mai tra il 9,6 e il g di «Prot. 9,6 g». */
@@ -64,13 +63,8 @@ export const describeMacros = ({ kcal, protein, carbs, fat }) => [`${formatInt(M
 // ---------- Fibre, grassi saturi, sale e zuccheri (schema 3) ----------
 // Un valore sconosciuto non si scrive mai «0»: dove manca la schermata mette «—» (vedi extendedDetailsMarkup) o non scrive niente (describeExtended).
 
-const nutrientFormats = new Map();   // decimali -> formattatore, creato alla prima richiesta e poi riusato (costruirli costa)
 /** "14", "2,5", "0,06": grammi di un nuovo valore, con la virgola e fino a `decimals` decimali (il sale ne ha due), senza ",0" sugli interi. */
-export function formatNutrientGrams(n, decimals = 1) {
-  let format = nutrientFormats.get(decimals);
-  if (!format) nutrientFormats.set(decimals, format = new Intl.NumberFormat('it-IT', { maximumFractionDigits: decimals }));
-  return format.format(n);
-}
+export const formatNutrientGrams = (n, decimals = 1) => formatNumber(n, decimals);
 
 /** Il totale di un giorno o di un pasto ({ value, knownCount, totalCount }, vedi sumExtended) a parole: `amount` "14 g" e, solo se non tutti gli alimenti hanno il dato,
  *  `coverage` "6 su 9 alimenti". Nessun alimento col dato = niente numero (`amount` null): chi scrive deve mettere «—», non «0 g». */

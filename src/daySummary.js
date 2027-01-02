@@ -6,10 +6,10 @@ import { SUMMARY } from './config.js';
 import { dayEntries, sumEntries, sumMacros, sumExtended } from './log.js';
 import { nutrientGoalStatus } from './nutrientGoals.js';
 import { bandState } from './targetBand.js';
-import { formatCoverage, formatInt } from './numbers.js';
+import { formatCoverage, formatInt, formatNumber } from './numbers.js';
 
-const grams = (n, decimals = 1) => `${n.toLocaleString('it-IT', { maximumFractionDigits: decimals })} g`;
-const liters = ml => `${(ml / 1000).toLocaleString('it-IT', { maximumFractionDigits: 2 })} L`;
+const grams = (n, decimals = 1) => `${formatNumber(n, decimals)} g`;
+const liters = ml => `${formatNumber(ml / 1000, 2)} L`;
 const complete = ({ knownCount, totalCount }) => knownCount === totalCount;
 const foods = n => `${n} ${n === 1 ? 'alimento' : 'alimenti'}`;
 

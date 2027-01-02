@@ -5,7 +5,7 @@ import { todayKey, mealTotals, mealMacroTotals, mealExtendedTotals, isQuickEntry
 import { repeatPreviousDay, removeFood, getViewedDay } from '../store.js';
 import { showUndo } from './toast.js';
 import { PLANNED_BADGE, plannedMealMarkup } from './plans.js';
-import { formatCoverage, formatInt, dayBeforeWords, formatFoodCount, formatAmount, formatNutrientGrams } from './format.js';
+import { formatCoverage, formatInt, dayBeforeWords, formatFoodCount, formatFoodsDone, formatAmount, formatNutrientGrams } from './format.js';
 import { toneIcon } from './icons.js';
 
 const MACROS = [{ key: 'protein', label: 'Proteine' }, { key: 'carbs', label: 'Carboidrati' }, { key: 'fat', label: 'Grassi' }];
@@ -94,7 +94,7 @@ export function mountMeals(container, onSelect) {
       const from = dayBeforeWords(date, todayKey()).of;
       const copies = repeatPreviousDay(mealId, date);      // snapshot copiati con id nuovi: i totali si ricalcolano da soli
       const label = MEALS.find(meal => meal.id === mealId).label;
-      showUndo(document.getElementById('app-toast'), `${label}: copiati ${formatFoodCount(copies.length)} ${from}`,
+      showUndo(document.getElementById('app-toast'), `${label}: ${formatFoodsDone('copiat', copies.length)} ${from}`,
         () => copies.forEach(copy => removeFood(mealId, copy.id, date)));
       return;
     }

@@ -3,9 +3,9 @@
 import { APP_VERSION, EXTENDED_NUTRIENTS } from './config.js';
 import { foodSource } from './data/foodSource.js';
 import { isBigId } from './data/bigDictionary.js';
+import { formatNumber } from './numbers.js';
 import { per100Label } from './units.js';
 
-const grams = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
 const VALUES = [
   ['Calorie', 'kcal', 'kcal'], ['Proteine', 'protein', 'g'], ['Carboidrati', 'carbs', 'g'], ['Grassi', 'fat', 'g'],
   ...EXTENDED_NUTRIENTS.map(({ key, label }) => [label, key, 'g']),
@@ -26,7 +26,7 @@ export function foodReport(food) {
     `Versione: Fitkia ${APP_VERSION}`,
     '',
     `Valori per ${per100Label(food)}:`,
-    ...VALUES.map(([label, key, unit]) => `- ${label}: ${Number.isFinite(food.per100g?.[key]) ? `${grams.format(food.per100g[key])} ${unit}` : 'manca'}`),
+    ...VALUES.map(([label, key, unit]) => `- ${label}: ${Number.isFinite(food.per100g?.[key]) ? `${formatNumber(food.per100g[key], 2)} ${unit}` : 'manca'}`),
     '',
     'Cosa non torna (valore giusto e dove l\'hai letto):',
     '',

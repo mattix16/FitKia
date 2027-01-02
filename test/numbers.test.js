@@ -108,3 +108,9 @@ test('le kcal a schermo hanno sempre il punto delle migliaia: «1.850 kcal», an
     assert.deepEqual(bare, [], name);
   }
 });
+
+test('i numeri si scrivono da un posto solo: nessun altro modulo crea un formattatore suo (e perde il punto delle migliaia)', () => {
+  const root = new URL('../src/', import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map(String).filter(name => name.endsWith('.js') && name !== 'numbers.js');
+  assert.deepEqual(files.filter(name => /Intl\.NumberFormat|toLocaleString\('it/.test(readFileSync(new URL(name, root), 'utf8'))), []);
+});

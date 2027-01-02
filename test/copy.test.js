@@ -39,3 +39,8 @@ test('un errore dice come andare avanti: macro che non fanno 100%, zuccheri oltr
   const sweet = { id: 'a', name: 'x', grams: 100, kcal: 2000, protein: 120, carbs: 200, fat: 60, fiberG: 30, saltG: 1, sugarsG: 90 };
   assert.match(daySummary({ day: { lunch: [sweet] }, goalKcal: 2000, macros: { protein: 100 }, nutrientGoals: { sugarsG: { kind: 'max', grams: 75 } } }).improve, /^Zuccheri a 90 g, oltre i 75 g di riferimento: conta la media della settimana, non un giorno\.$/);
 });
+
+test('un solo alimento è «copiato», non «copiati»: il participio davanti a un conteggio passa da formatFoodsDone', () => {
+  const plural = files.flatMap(file => read(...file.split('/')).split('\n').filter(line => /(?:copiat|aggiunt)i [^`]*\$\{formatFoodCount\(/i.test(line)).map(line => `${file}: ${line.trim().slice(0, 100)}`));
+  assert.deepEqual(plural, []);
+});
