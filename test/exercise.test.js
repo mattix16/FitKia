@@ -84,9 +84,9 @@ test('backup: andata e ritorno; senza la sezione è vuota; valori sbagliati = fi
 
 test('CSV: colonne in fondo e celle allineate; PDF: riga dell\'attività; un giorno con la sola attività si esporta', () => {
   assert.deepEqual(exportDays(state(), '7', DAY), [DAY]);
-  assert.deepEqual(CSV_COLUMNS.slice(-2), ['Attività (kcal)', 'Attività']);
+  assert.deepEqual(CSV_COLUMNS.slice(-3), ['Attività (kcal)', 'Attività', 'Dati parziali']);
   const rows = buildCsv(state({ exercises: { [DAY]: [run, { id: 'b', name: '=Yoga', kcal: 0 }] } }), [DAY]).trimEnd().split('\r\n');
-  assert.ok(rows.at(-1).endsWith(';300;Corsa, =Yoga'), rows.at(-1));
+  assert.ok(rows.at(-1).endsWith(';300;Corsa, =Yoga;'), rows.at(-1));
   assert.equal(rows.at(-1).split(';').length, CSV_COLUMNS.length);
   assert.match(buildPdf(state(), [DAY]), /Attivit\xe0: Corsa 300 kcal/);
 });

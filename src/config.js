@@ -118,6 +118,7 @@ export const EXPORT_RANGES = [
   { id: 'all', label: 'Tutto',     days: null },
 ];
 export const DEFAULT_EXPORT_RANGE = '30';
+export const EXPORT_MAX_WEEKS = 14;             // fino a qui il PDF riassume per settimana, oltre per mese (una pagina di righe non si legge in 30 secondi)
 
 export const SEX_OFFSET = { male: 5, female: -161 };                       // Mifflin-St Jeor
 // Come GOAL_OPTIONS: gli id si salvano e sono le chiavi di SEX_OFFSET (un test lo controlla); l'etichetta serve solo alla UI.
