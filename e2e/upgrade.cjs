@@ -11,6 +11,8 @@ const PROFILE = { name: 'Ada', age: 30, sex: 'female', weightKg: 65, heightCm: 1
 let ids = 0;
 const entry = (kcal, extra = {}) => ({ id: `e${++ids}`, foodId: 'pasta-cotta', name: 'Pasta', grams: 200, kcal, protein: 10, carbs: 40, fat: 5, ...extra });
 const day = meals => ({ breakfast: [], lunch: [], dinner: [], snack: [], ...meals });
+/** Riprova finché `test`, fatta da qui (i dati salvati, il database), risponde sì: al massimo 5 s. Nella pagina la stessa cosa la fa `until`. */
+const soon = async test => { for (const end = Date.now() + 5000; !(await test()) && Date.now() < end;) await new Promise(done => setTimeout(done, 25)); };
 
 /** Apre l'app con i dati `seed` ({ profile, logs, ... } come nello store) all'ora `at`; `storage` = un localStorage già fatto ({ chiave: busta }), al posto di `seed`. */
 async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', context = {}, profile = PROFILE, noIdb = false } = {}) {
@@ -31,7 +33,7 @@ async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', c
   }, storage ?? Object.fromEntries(Object.entries({ ...(profile ? { profile } : {}), ...seed }).map(([key, data]) => [`fitkia:v1:${KEYS[key] ?? key}`, { v: seed.v ?? 3, data }]).filter(([key]) => !key.endsWith(':v'))));
   await page.goto(BASE + hash);
   await page.waitForSelector(profile ? '#app-section' : '#onboarding-section', { state: 'visible' });
-  const $ = s => page.locator(s);
+  const $ = s => page.locator(s), until = (test, arg) => page.waitForFunction(test, arg, { timeout: 5000 }).catch(() => {});
   return {
     ctx, page, errors, outside, $,
     text: async s => ((await $(s).textContent()) ?? '').replace(/\s+/g, ' ').trim(),
@@ -44,6 +46,9 @@ async function open(browser, { seed = {}, storage = null, at = NOW, hash = '', c
       await page.waitForSelector(`[data-view="${h.replace(/^#/, '').split('/')[0]}"]`, { state: 'visible', timeout: 5000 }); await page.waitForTimeout(60);
     },
     isOpen: s => $(s).evaluate(d => d.open),
+    // Al posto di un'attesa fissa: ciò che di solito arriva in 30 ms, con il computer carico può metterne 500. Se non arriva affatto lo dice il controllo che segue.
+    until,
+    settled: () => until(() => (document.querySelector('dialog[open]') !== null) === (history.state?.sheet === true)),      // dopo un «indietro»: la finestra si è chiusa, o la sua voce è di nuovo nella cronologia
     noOverflow: () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   };
 }
@@ -389,13 +394,13 @@ const scenarios = {
     const note = ({ name, ring, keyboard, inside }, dialog = true) => { if (ring) rings.push(name); if (keyboard) keyboards.push(name); if (dialog && !inside) outside.push(name); };
     for (const opener of ['#add-food-button', '#streak-badge', '#journal-open', '#plan-tomorrow', '[data-open-dialog="water-dialog"]', '[data-open-dialog="supplements-dialog"]', '[data-meal-id=breakfast]']) {
       await a.$(opener).first().tap(); await a.page.waitForTimeout(300); note(await focused(), opener !== '#plan-tomorrow');
-      if (opener === '#plan-tomorrow') await a.$('#day-banner-back').tap(); else { await a.page.goBack(); await a.page.waitForTimeout(80); note(await focused(), false); }
+      if (opener === '#plan-tomorrow') await a.$('#day-banner-back').tap(); else { await a.page.goBack(); await a.settled(); note(await focused(), false); }
     }
     await a.$('#add-food-button').tap(); await a.$('#food-search').fill('mela'); await a.$('#food-results [data-food-id]').first().tap(); await a.page.waitForSelector('#food-picker', { state: 'visible' }); note(await focused());
     ok('con il dito: nessun contorno aprendo e chiudendo le finestre, o scegliendo un alimento', rings.length === 0, rings.join(' | '));
     ok('aprire una finestra non apre la tastiera', keyboards.length === 0, keyboards.join(' | '));
     ok('il fuoco entra nella finestra aperta', outside.length === 0, outside.join(' | '));
-    while (await a.isOpen('#food-dialog')) { await a.page.goBack(); await a.page.waitForTimeout(100); }
+    while (await a.isOpen('#food-dialog')) { await a.page.goBack(); await a.settled(); }
     await a.$('#streak-badge').tap(); await a.page.waitForTimeout(100);
     await a.page.keyboard.press('Tab');
     const typed = await focused();
@@ -412,9 +417,9 @@ const scenarios = {
     await a.$('#welcome-manual-kcal input').fill('1650'); await a.$('#welcome-manual-kcal button[type=submit]').click();
     ok('riepilogo: l\'obiettivo a mano aggiorna subito i target', /^1\.650 kcal/.test(await a.text('#welcome-targets')) && (await a.stored('profile')).manualKcal === 1650, await a.text('#welcome-targets'));
     ok('nessun overflow nella finestra', await a.$('#welcome-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
-    await a.$('#welcome-macros').click(); await a.page.waitForTimeout(100);
+    await a.$('#welcome-macros').click(); await a.until(() => document.querySelector('#macro-card').offsetParent);
     ok('«Personalizza i macro» apre la scheda e chiude la finestra', !(await a.isOpen('#welcome-dialog')) && await a.$('#macro-card').isVisible());
-    await a.page.goBack(); await a.page.waitForTimeout(100);
+    await a.page.goBack(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('«indietro» torna alla Home in un passo', (await a.page.evaluate(() => location.hash)) === '' && await a.$('[data-view=home]').isVisible());
   },
 
@@ -452,9 +457,9 @@ const scenarios = {
     ok('sette pallini, i futuri tratteggiati', (await a.$('#week-dots li').count()) === 7 && (await a.$('#week-dots .border-dashed').count()) === 3);
     ok('stati a parole: in, in, sopra, sotto', /7 dic: in target.*8 dic: in target.*9 dic: sopra il target.*oggi: sotto il target/.test(await a.text('#week-dots')), await a.text('#week-dots'));
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.page.waitForTimeout(100);
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(2)}"]`).click(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('2.050 su 2.000 è verde: «In target», non un eccesso', /stroke-ok-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'In target' && /50 kcal in più/.test(await ring()), await ring());
-    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('2.200 su 2.000 è terracotta, e lo dice a parole', /stroke-over-fill/.test(await a.$('#ring-progress').getAttribute('class')) && (await a.text('#kcal-status')) === 'Sopra il target');
   },
 
@@ -493,7 +498,7 @@ const scenarios = {
     ok('«Segnala errore su questo alimento» prepara il testo con id, fonte e valori', await a.isOpen('#report-dialog') && /ID: uovo\nFonte: Curato Fitkia/.test(await a.$('#report-text').inputValue()) && /- Proteine: 12,6 g/.test(await a.$('#report-text').inputValue()));
     ok('una voce curata non manda a Open Food Facts', !(await a.$('#report-off').isVisible()));
     const report = await a.$('#report-text').inputValue();
-    await a.$('#report-copy').click(); await a.page.waitForTimeout(100);
+    await a.$('#report-copy').click(); await a.until(() => document.querySelector('#report-status').textContent.trim());
     const said = await a.text('#report-status');
     await a.$('#report-text').fill(''); await a.$('#report-text').press('Control+V');
     ok('il testo finisce negli appunti', (await a.$('#report-text').inputValue()) === report && /Testo copiato/.test(said), said);
@@ -553,10 +558,10 @@ const scenarios = {
       return fits && height < 20;
     }));
     await a.page.keyboard.press('Escape'); ok('Esc chiude', !(await a.isOpen('#streak-dialog')));
-    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.page.goBack(); await a.page.waitForTimeout(100);
+    await a.settled(); await a.$('#streak-badge').click(); await a.page.goBack(); await a.settled();
     ok('«indietro» chiude e resta in Home', !(await a.isOpen('#streak-dialog')) && await a.$('[data-view=home]').isVisible());
     await a.$('#streak-badge').click(); await a.page.mouse.click(180, 5); ok('tocco fuori chiude', !(await a.isOpen('#streak-dialog')));
-    await a.page.waitForTimeout(100); await a.$('#streak-badge').click(); await a.$('[data-streak-add]').click();
+    await a.settled(); await a.$('#streak-badge').click(); await a.$('[data-streak-add]').click();
     ok('«Aggiungi pasto» apre il foglio alimenti', await a.isOpen('#food-dialog') && !(await a.isOpen('#streak-dialog')));
     await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
     await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
@@ -605,7 +610,7 @@ const scenarios = {
     const logs = { [dayKey(0)]: day({ lunch: [entry(900, { saltG: 1 }), entry(300)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) };
     const a = await start({ seed: { logs } });
     ok('a pranzo non c\'è ancora', !(await a.$('#day-summary').isVisible()));
-    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.page.waitForTimeout(100);
+    await a.go('#diary'); await a.$(`[data-open-day="${dayKey(1)}"]`).click(); await a.until(() => document.querySelector('[data-view=home]').offsetParent);
     ok('su un giorno passato c\'è sempre', /Bene\s*Calorie in target/.test(await a.text('#day-summary-body')), await a.text('#day-summary-body'));
     const b = await start({ seed: { logs }, at: '2026-12-10T18:00:00' });
     ok('dalle 18 compare su oggi, con i dati parziali dichiarati', /Da migliorare\s*Ti restano/.test(await b.text('#day-summary-body')) && /noti/i.test(await b.text('#day-summary-body')), await b.text('#day-summary-body'));
@@ -658,7 +663,7 @@ const scenarios = {
     ok('«Cambia» apre un foglio rapido, senza lasciare la Home', (await a.isOpen('#exercise-goal-dialog')) && (await a.page.evaluate(() => location.hash)) === '#home' && /Obiettivo del giorno: [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
     await a.$('#exercise-goal-dialog input').check();
     ok('il foglio dice subito quanto cambia', /Obiettivo del giorno: [\d.]+ \+ 300 = [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
-    await a.page.goBack(); await a.page.waitForTimeout(80);
+    await a.page.goBack(); await a.settled();
     ok('«indietro» chiude il foglio e resta in Home', !(await a.isOpen('#exercise-goal-dialog')) && await a.$('#kcal-goal').isVisible());
     const n = t => Number(t.replace('.', ''));
     ok('da acceso: Base + Attività = Obiettivo', /^Base [\d.]+ \+ Attività 300 = Obiettivo [\d.]+$/.test(await a.text('#kcal-formula')) && n(await a.text('#kcal-goal')) === n(base) + 300, await a.text('#kcal-formula'));
@@ -739,17 +744,17 @@ const scenarios = {
     const backup = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
     ok('dopo il riavvio il backup contiene le foto', Object.keys(backup.labelPhotos).length === 2 && backup.labelPhotos['custom-a'] === PHOTO);
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await soon(async () => (await read(a)).length === 0);
     ok('«Elimina tutti i dati» svuota anche IndexedDB', (await read(a)).length === 0);
     await a.page.goto(BASE); await a.page.waitForTimeout(200);
     // Ripristino del backup in un'app nuova
     const b = await start({ hash: '#settings/data' });
     await b.$('#import-file').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
-    await b.$('#import-confirm').click(); await b.page.waitForTimeout(300);
+    await b.$('#import-confirm').click(); await soon(async () => (await read(b)).length === 2);
     ok('il ripristino scrive le foto in IndexedDB', (await read(b)).length === 2 && (await b.stored('labels')) === null);
     // Senza IndexedDB
     const c = await start({ seed, hash: '#settings/data', noIdb: true });
-    await c.page.waitForTimeout(200);
+    await c.until(() => document.querySelector('#storage-warning').textContent.trim());
     ok('senza IndexedDB le foto restano dove sono e lo si dice', Object.keys(await c.stored('labels')).length === 2 && /non apre l'archivio/.test(await c.text('#storage-warning')));
   },
 
@@ -775,18 +780,18 @@ const scenarios = {
     await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(80);
     ok('Esc chiude e non tocca nulla', !(await a.isOpen('#import-dialog')) && Object.keys(await a.stored('logs')).length === 1);
     await choose(v1);
-    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     const merged = await a.stored('logs');
     ok('unito: il giorno vecchio, la cena che mancava, niente doppioni; il profilo resta il tuo', merged[dayKey(40)].lunch.length === 1 && merged[dayKey(0)].breakfast.length === 1 && merged[dayKey(0)].dinner.length === 1
       && (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && (await a.stored('foods')).length === 1);
     ok('e lo dice', /Backup unito: 1 giorno di diario/.test(await a.text('#import-status')), await a.text('#import-status'));
     await choose(v1);
     ok('la seconda volta non c\'è più niente da aggiungere', /Hai già tutto/.test(await a.text('#import-effect')));
-    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('e infatti non cambia nulla', JSON.stringify(await a.stored('logs')) === JSON.stringify(merged) && /Avevi già tutto/.test(await a.text('#import-status')));
     await choose(v1);
     await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click();
-    await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('sostituito: restano solo i dati del file', (await a.stored('profile')).weightKg === 66 && (await a.stored('habits')).weight.length === 1 && (await a.stored('profile')).goal === 'lose');
     await a.$('#import-status [data-undo]').click(); await a.page.waitForTimeout(150);
     ok('«Annulla» rimette i dati di prima', (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && JSON.stringify(await a.stored('logs')) === JSON.stringify(merged));
@@ -836,7 +841,7 @@ const scenarios = {
     await a.$('#photo-form button[type=submit]').click();
     await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
     ok('quando lo spazio torna, «Salva» riesce', (await a.$('#photos-list img').count()) === 1);
-    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click(); await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click(); await a.$('#photo-delete-confirm').click(); await a.until(() => document.querySelectorAll('#photos-list img').length === 0);
     ok('il peso del giorno si prende da solo', /64,5 kg/.test(await add('#336699', null, 'Fronte')));
     await add('#993366', dayKey(60), 'Fronte'); await add('#669933', dayKey(30), 'Lato');
     ok('linea del tempo per mese', (await a.$('#photos-list section').count()) === 3 && (await a.$('#photos-list img').count()) === 3);
@@ -844,13 +849,13 @@ const scenarios = {
       const [{ type, data }] = q.result, blob = new Blob([data], { type }), bitmap = await createImageBitmap(blob); done({ type, w: bitmap.width, h: bitmap.height, text: await blob.text() }); }; }; }));
     ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#photos-compare').click(); await a.page.waitForTimeout(300);
+    await a.$('#photos-compare').click(); await a.until(() => document.querySelector('#compare-before-image').naturalHeight > 0);
     ok('confronto: la più recente con la più vecchia di fronte', /60 giorni dopo · −2,5 kg/.test(await a.text('#compare-distance')) && await a.$('#compare-before-image').evaluate(i => i.naturalHeight === 1280), await a.text('#compare-distance'));
     ok('affiancate anche a 360 px', await a.page.evaluate(() => { const [x, y] = ['before', 'after'].map(s => document.querySelector(`#compare-${s}-image`).getBoundingClientRect()); return x.top === y.top && y.right <= innerWidth && x.width > 130; }));
     await a.$('#compare-strip button').nth(1).click();
     ok('dalla striscia si cambia la foto «Prima»', /30 giorni dopo/.test(await a.text('#compare-distance')) && /Lato/.test(await a.text('#compare-before-caption')), await a.text('#compare-distance'));
     if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
-    await a.page.goBack(); await a.page.waitForTimeout(100);
+    await a.page.goBack(); await a.settled();
     ok('«indietro» chiude il confronto e resta nella pagina', !(await a.isOpen('#compare-dialog')) && a.page.url().endsWith('#progress'));
     // Riavvio: ci sono ancora; backup senza foto; esporta e importa
     await a.page.reload(); await a.page.waitForSelector('#photos-list img');
@@ -860,7 +865,7 @@ const scenarios = {
     ok('esportazione separata', /^fitkia-foto-progressi-/.test(file.suggestedFilename()) && JSON.parse(text).photos.length === 3 && /3 foto, un file di circa/.test(await a.text('#photos-size')));
     await a.$('#photos-list button').first().click(); await a.$('#photo-view-delete').click();
     ok('eliminare chiede conferma', /non si può recuperare/.test(await a.text('#photo-delete-dialog')) && (await a.$('#photos-list img').count()) === 3);
-    await a.$('#photo-delete-confirm').click(); await a.page.waitForTimeout(150);
+    await a.$('#photo-delete-confirm').click(); await a.until(() => document.querySelectorAll('#photos-list img').length === 2 && !document.querySelector('#photo-view-dialog').open);
     ok('ed elimina', (await a.$('#photos-list img').count()) === 2 && !(await a.isOpen('#photo-view-dialog')));
     await a.$('#photos-restore').setInputFiles({ name: 'f.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await a.page.waitForFunction(() => document.querySelectorAll('#photos-list img').length === 3);
@@ -888,11 +893,12 @@ const scenarios = {
     const saved = require('fs').readFileSync(await backup.path(), 'utf8'), labels = Object.values(JSON.parse(saved).labelPhotos ?? {}).map(photo => Buffer.from(photo.split(',')[1], 'base64').toString('latin1'));
     ok('il backup dei dati non contiene le foto dei progressi', !/image\/webp|progress/i.test(saved));
     ok('la foto dell\'etichetta c\'è, senza metadati', labels.length === 1 && labels[0].length > 500 && !/Exif|SEGRETO/.test(labels[0]), `${labels.length} foto, ${labels[0]?.length ?? 0} byte`);
-    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await a.page.waitForTimeout(200);
-    const left = await a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => done(q.result); }; }));
-    ok('«Elimina tutti i dati» le toglie', left === 0);
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click();
+    const left = () => a.page.evaluate(() => new Promise(done => { const r = indexedDB.open('fitkia'); r.onsuccess = () => { const q = r.result.transaction('progress').objectStore('progress').count(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; }));
+    await soon(async () => (await left()) === 0);
+    ok('«Elimina tutti i dati» le toglie', (await left()) === 0);
     const b = await start({ hash: '#progress', noIdb: true });
-    await b.page.waitForTimeout(200);
+    await b.until(() => document.querySelector('#photos-unavailable').offsetParent);
     ok('senza IndexedDB lo dice e nasconde i pulsanti', await b.$('#photos-unavailable').isVisible() && !(await b.$('#photos-body').isVisible()));
   },
   // Il telefono di chi usava la 1.0, la 1.1 o la 1.2: dati scritti dal codice vero di quelle versioni (vedi test/upgrade1x.test.js), aperti con la 2.0.
@@ -983,7 +989,7 @@ const scenarios = {
     await a.$('#import-file').setInputFiles({ name: '<img src=x onerror=window.__bucato=1>.json', mimeType: 'application/json', buffer: require('fs').readFileSync(await saved.path()) });
     await a.page.waitForSelector('#import-dialog[open]').catch(async () => ok(`anteprima: ${await a.text('#import-error')}`, false)); await a.page.waitForTimeout(100);
     ok('l\'anteprima del ripristino mostra solo testo', await clean());
-    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click(); await a.$('#import-confirm').click(); await a.page.waitForTimeout(150);
+    await a.page.locator('#import-mode label', { hasText: 'Sostituisci' }).click(); await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     for (const hash of ['#home', '#diary', '#recipes', '#progress', '#home']) await a.go(hash);
     ok('e dopo averlo ripristinato anche le pagine', await clean() && (await a.text('#meal-list')).includes(EVIL));
     ok('nessun errore della politica nell\'uso normale', a.errors.length === 0, a.errors.join(' | '));
@@ -1047,7 +1053,7 @@ const scenarios = {
       for (const [way, leave] of Object.entries(WAYS)) {
         await open(id); await a.page.waitForTimeout(20);
         if (way === 'Esc') { const box = await a.$(`#${id}`).boundingBox(); if (box.x < 0 || box.width > 360 || box.height > 780) small.push(id); }
-        await leave(); await a.page.waitForTimeout(40);
+        await leave(); await a.until(id => !document.getElementById(id).open && history.state?.sheet !== true, id);
         if (await a.isOpen(`#${id}`) || (await a.page.evaluate(() => location.hash)) !== '#diary') { stuck.push(`${id} con ${way}`); await a.page.evaluate(id => document.getElementById(id).close(), id); await a.page.waitForTimeout(40); }
       }
     }
@@ -1063,12 +1069,13 @@ const scenarios = {
     await other.goto(BASE); await other.waitForSelector('#app-section', { state: 'visible' });
     const water = '#water-dialog [data-water="250"]';
     const drink = page => page.evaluate(s => document.querySelector(s).click(), water);
-    await drink(a.page); await other.waitForTimeout(150);
+    const drunk = '[data-open-dialog="water-dialog"]', was = await other.locator(drunk).textContent();
+    await drink(a.page); await other.waitForFunction(([s, was]) => document.querySelector(s).textContent !== was, [drunk, was], { timeout: 5000 }).catch(() => {});
     await drink(other); await other.waitForTimeout(150);
     const total = Object.values((await a.stored('habits')).water)[0];
     ok('un bicchiere per finestra: sono due', total === 500, String(total));
     await a.go('#settings/data');
-    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await other.waitForTimeout(300);
+    await a.$('#delete-button').click(); await a.$('#delete-confirm').click(); await other.waitForSelector('#onboarding-section', { state: 'visible', timeout: 5000 }).catch(() => {});
     ok('cancellare tutto in una finestra vale anche nell\'altra, che non riscrive niente', await other.locator('#onboarding-section').isVisible() && (await a.stored('profile')) === null && (await a.stored('logs')) === null);
   },
 };
