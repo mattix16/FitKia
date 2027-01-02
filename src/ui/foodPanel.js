@@ -1,7 +1,7 @@
 // Finestra "aggiungi alimento": copia dal giorno prima, preferiti, recenti, ricerca (con il filtro per marca), grammi, porzioni, modifica di una voce, alimento personale, annulla.
 // Lavora su UN giorno, fissato all'apertura (`currentDay`): oggi, o un giorno passato scelto nel Diario. Ogni azione passa quella data allo store,
 // così anche un "Annulla" premuto dopo agisce sul giorno giusto.
-import { listFoods, findFood, matchUsed, hasVariants, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
+import { listFoods, findFood, matchUsed, firstMatches, hasVariants, variantFood, pickVariant, defaultServing, customFoodNameFor, suggestQuery } from '../data/foods.js';
 import { bigDictionary, isBigId, foodFromEntry } from '../data/bigDictionary.js';
 import { nutriScoreText } from '../nutriScore.js';
 import { nameKey, parseQuery, queryWords, wordsOf } from '../data/searchText.js';
@@ -257,7 +257,7 @@ async function showResults() {
   typedQuantity = { grams: parsed.grams, count: parsed.count, serving: parsed.serving ?? null };
   let query = parsed.text;                               // ciò che si cerca davvero: il testo ripulito, o il suo refuso corretto
   const used = new Set(usage().ids);                     // gli alimenti registrati di recente: a parità vengono prima
-  let curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
+  let curated = firstMatches(await listFoods(query, customFoods(), { used }), MAX_RESULTS);
   if (token !== searchToken) return;
   const already = searching ? matchUsed(query, [...used].map(foodById).filter(Boolean), curated, USED_RESULTS_SHOWN) : [];
   const local = curated.length + already.length > 0;     // qualcosa da mostrare subito
@@ -271,7 +271,7 @@ async function showResults() {
       if (token !== searchToken) return;
       if (raw.failed || corrected.failed || !isRealQuery(raw.total, corrected.total)) {
         query = fix.text;
-        curated = (await listFoods(query, customFoods(), { used })).slice(0, MAX_RESULTS);
+        curated = firstMatches(await listFoods(query, customFoods(), { used }), MAX_RESULTS);
         if (token !== searchToken) return;
       } else fix = null;
     }
@@ -432,6 +432,19 @@ const SECTION_ORDER = ['used', 'mine', 'common', 'brand'];
 /** La sezione dell'elenco di una riga: ciò che hai già registrato di recente, i tuoi alimenti (e ricette), quelli del dizionario curato, i prodotti di marca. */
 const resultSection = food => (usedResults.includes(food) ? 'used' : food.big ? 'brand' : food.custom ? 'mine' : 'common');
 
+let drawnRows = [];            // le righe che l'elenco mostra ora, come testo
+
+/** Porta l'elenco a `rows` (una <li> ciascuna) cambiando solo dalla prima riga diversa in poi: quando arrivano i prodotti di marca le righe già lette restano le stesse,
+ *  così il telefono lavora meno mentre scrivi e un tocco in corso non si perde. */
+function drawRows(rows) {
+  const list = $('food-results');
+  let same = 0;
+  while (same < rows.length && rows[same] === drawnRows[same]) same++;
+  while (list.children.length > same) list.lastElementChild.remove();
+  list.insertAdjacentHTML('beforeend', rows.slice(same).join(''));
+  drawnRows = rows;
+}
+
 /** Disegna l'elenco: i tuoi alimenti e quelli curati, poi i prodotti di marca trovati finora. */
 function renderResults() {
   const text = $('food-search').value;
@@ -454,7 +467,7 @@ function renderResults() {
   // Un alimento tuo trovato solo a metà parola sta comunque tra i tuoi: le sezioni non si spezzano (l'ordinamento è stabile, dentro una sezione non cambia nulla).
   const sectioned = searching ? [...shown].sort((a, b) => SECTION_ORDER.indexOf(resultSection(a)) - SECTION_ORDER.indexOf(resultSection(b))) : shown;
   let section = null;
-  $('food-results').innerHTML = sectioned.map(food => {
+  const rows = sectioned.flatMap(food => {
     // Un gruppo (Latte, Pasta...) è una riga sola: accanto al nome il tipo che il «+» aggiunge («Pasta · Cruda»), o il sinonimo trovato («Pasta · Spaghetti»).
     // Sotto, la marca (sui prodotti di marca: sulla prima riga si tagliava) e la porzione che il pannello proporrà, con le sue kcal.
     const offer = proposal(food, use);
@@ -462,9 +475,9 @@ function renderResults() {
     const detail = (food.matchedVariantId ? null : food.matchedAlias) ?? food.variants?.find(variant => variant.id === offer.food.id)?.label ?? '';
     const serving = servingText(offer, `${name} · ${detail}`);
     const kind = resultSection(food);
-    const heading = searching && kind !== section ? `<li class="pt-1 text-xs font-semibold text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>` : '';
+    const heading = searching && kind !== section ? [`<li class="pt-1 text-xs font-semibold text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>`] : [];
     section = kind;
-    return `${heading}<li class="flex items-center gap-2">
+    return [...heading, `<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-2"><span class="min-w-0 truncate">${esc(name)}${detail ? `<span class="text-muted"> · ${esc(detail)}</span>` : ''}${food.custom ? ` <span class="text-xs font-semibold text-deep">· ${food.recipe ? 'ricetta' : 'tuo'}</span>` : ''}</span>${hasVariants(food) ? `<span class="shrink-0 rounded-full bg-tint px-2 py-0.5 text-xs font-semibold text-deep">${food.variants.length} tipi</span>` : ''}</span>
@@ -472,9 +485,9 @@ function renderResults() {
           ${clashes.get(clashKey(food)) > 1 ? `<span class="block truncate text-[0.6875rem] text-faint">${formatInt(food.per100g.kcal)} kcal per ${per100Label(food)}</span>` : ''}
         </span></button>
       ${quickAddButton(offer.food.id, `data-quick-add-id="${esc(food.id)}"`, `${addVerb()} ${offer.food.name}: ${servingText(offer)}`)}
-      ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`;
-  }).join('')
-    || `<li class="text-sm text-muted">${empty}</li>`;
+      ${food.custom ? `<button type="button" data-delete-food-id="${esc(food.id)}" aria-label="Elimina ${esc(food.name)}" class="h-11 w-11 shrink-0 rounded-full bg-tint text-muted"><svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>` : ''}</li>`];
+  });
+  drawRows(rows.length > 0 ? rows : [`<li class="text-sm text-muted">${empty}</li>`]);
   renderSuggestion();
   renderBrandChips();
   renderBigFooter();

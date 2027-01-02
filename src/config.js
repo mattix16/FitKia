@@ -242,9 +242,9 @@ export const QUICK_ADD = { grams: 100, kcalMax: 5000, macroMax: 500, nameMax: 40
 // Acqua: valori INDICATIVI (regola pratica ~35 ml per kg, arrotondata a 250 ml), non una prescrizione medica.
 export const WATER = { stepMl: 250, maxMl: 10000, minGoalMl: 1500, maxGoalMl: 4000, mlPerKg: 35 };
 
-// Risultati mostrati nella ricerca alimenti (a ricerca vuota l'elenco ha solo gli alimenti tuoi: vedi listFoods in data/foods.js).
-// Serve solo a non disegnare migliaia di righe: una ricerca corta come "a" trova centinaia di voci.
-export const MAX_RESULTS = 500;
+// Alimenti comuni mostrati in una ricerca (i tuoi ci sono sempre tutti: vedi firstMatches in data/foods.js). Da tre lettere in su una ricerca ne trova un centinaio al massimo;
+// una lettera sola ne trova centinaia, e disegnarle tutte fermava la tastiera per un attimo.
+export const MAX_RESULTS = 120;
 export const USED_RESULTS_SHOWN = 4;  // righe «Già usati» in cima a una ricerca: gli alimenti registrati di recente che la ricerca nomina
 export const SEARCH_PAUSE_MS = 150;   // i prodotti di marca si cercano quando si smette di scrivere per un attimo: i tuoi alimenti e quelli curati invece si vedono subito a ogni lettera
 

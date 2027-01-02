@@ -749,46 +749,57 @@ export { foldText, stemWord };
  *  3 = il nome INIZIA con la query scritta a metà ("mela" -> Melanzane: dopo le mele vere);
  *  2 = la query inizia a un confine di parola; 1 = la query sta dentro un nome; 0 = niente.
  *  «Parola intera» vuol dire la stessa parola o il suo singolare/plurale (vedi wordForms): "pizza" non è "pizzo", "parmigiano" non è "parmigiana", "pane" non è "pan".
- *  `related` = parole che valgono solo come parole intere (per un tipo: gli alias del suo gruppo, "spaghetti" per Pasta integrale).
  *  `forms` = per ogni parola cercata, le sue forme (wordForms). */
-function matchTier({ name, aliases = [], related = [] }, folded, forms) {
-  const nameFolded = foldText(name);
-  const nameList = wordsOf(name);
-  const nameWords = new Set(nameList);
-  const pool = new Set([...nameList, ...[...aliases, ...related].flatMap(wordsOf)]);
-  const texts = [nameFolded, ...aliases.map(foldText)];
+function matchTier({ nameFolded, nameList, nameWords, pool, aliases }, folded, forms) {
   const hasWord = (set, word) => word.some(form => set.has(form));
+  const anyText = test => test(nameFolded) || aliases.some(alias => test(alias.folded));
   /** Il sinonimo da mostrare nella riga ("Crema di nocciole e cacao · Nutella"): il primo alias che soddisfa `test`; niente se il nome ha già tutte le sue parole ("parmigiana"). */
   const aliasThat = test => {
-    const alias = aliases.find((candidate, i) => test(texts[i + 1], candidate));
-    return alias && !wordsOf(alias).every(word => nameWords.has(word)) ? alias : null;
+    const alias = aliases.find(test);
+    return alias && ![...alias.words].every(word => nameWords.has(word)) ? alias.text : null;
   };
-  if (texts.includes(folded)) return { tier: 6, alias: nameFolded === folded ? null : aliasThat(text => text === folded) };
+  if (anyText(text => text === folded)) return { tier: 6, alias: nameFolded === folded ? null : aliasThat(alias => alias.folded === folded) };
   // Parole intere (anche al plurale/singolare): ogni parola cercata deve coincidere con una parola del nome o di un alias.
   if (forms.length > 0 && forms.every(word => hasWord(pool, word))) {
     const viaName = forms.every(word => hasWord(nameWords, word));
-    return { tier: forms[0].includes(nameList[0]) ? 5 : 4, alias: viaName ? null : aliasThat((text, alias) => forms.some(word => hasWord(new Set(wordsOf(alias)), word))) };
+    return { tier: forms[0].includes(nameList[0]) ? 5 : 4, alias: viaName ? null : aliasThat(alias => forms.some(word => hasWord(alias.words, word))) };
   }
   // Digitazione a metà ("yogu", "gre", "ogurt"): inizio del nome, inizio di una parola, o testo dentro il nome.
-  if (texts.some(text => (` ${text}`).includes(` ${folded}`))) {
-    const viaName = (` ${nameFolded}`).includes(` ${folded}`);
-    return { tier: nameFolded.startsWith(folded) ? 3 : 2, alias: viaName ? null : aliasThat(text => (` ${text}`).includes(` ${folded}`)) };
-  }
-  if (texts.some(text => text.includes(folded))) return { tier: 1, alias: nameFolded.includes(folded) ? null : aliasThat(text => text.includes(folded)) };
+  const startsWord = text => ` ${text}`.includes(` ${folded}`);
+  if (anyText(startsWord)) return { tier: nameFolded.startsWith(folded) ? 3 : 2, alias: startsWord(nameFolded) ? null : aliasThat(alias => startsWord(alias.folded)) };
+  if (anyText(text => text.includes(folded))) return { tier: 1, alias: nameFolded.includes(folded) ? null : aliasThat(alias => alias.folded.includes(folded)) };
   return { tier: 0, alias: null };
 }
+
+// Nome e sinonimi già piegati e divisi in parole: si preparano una volta sola per alimento (o tipo di un gruppo), poi ogni lettera scritta confronta e basta: su un telefono
+// lento è la differenza tra scrivere e aspettare. La chiave è l'oggetto: nessuno modifica un alimento sul posto (store.js lo sostituisce).
+const prepared = new WeakMap();
+/** `related` = parole che valgono solo come parole intere (per un tipo: gli alias del suo gruppo, "spaghetti" per Pasta integrale; per un piatto: i formati con cui si fa). */
+function prepare({ name, aliases = [], related = [] }) {
+  const nameList = wordsOf(name);
+  return { nameFolded: foldText(name), nameList, nameWords: new Set(nameList), pool: new Set([...nameList, ...[...aliases, ...related].flatMap(wordsOf)]),
+    aliases: aliases.map(text => ({ text, folded: foldText(text), words: new Set(wordsOf(text)) })) };
+}
+function preparedOnce(key, source) {
+  if (!prepared.has(key)) prepared.set(key, prepare(source()));
+  return prepared.get(key);
+}
+const textsOf = food => preparedOnce(food, () => food);
+const variantTextsOf = (group, variant) => preparedOnce(variant, () => ({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }));
 
 /** Livello di un gruppo: il migliore tra il gruppo (nome e alias) e i suoi tipi, ognuno cercato come "Gruppo Tipo" con i suoi alias.
  *  `variantId` = il tipo che la query indica, solo se corrisponde MEGLIO del gruppo stesso ("latte scremato" sì, "latte" no). */
 function matchGroup(group, folded, forms) {
-  const own = matchTier(group, folded, forms);
+  const own = matchTier(textsOf(group), folded, forms);
   let best = { tier: 0, variantId: undefined };
   for (const variant of group.variants) {
-    const { tier } = matchTier({ name: `${group.name} ${variant.label}`, aliases: variant.aliases, related: group.aliases }, folded, forms);
+    const { tier } = matchTier(variantTextsOf(group, variant), folded, forms);
     if (tier > best.tier) best = { tier, variantId: variant.id };   // a parità vince il primo tipo (l'ordine dice quale è più comune)
   }
   return best.tier > own.tier ? best : own;                         // { tier, variantId } se vince un tipo, altrimenti { tier, alias } del gruppo
 }
+
+const matchFood = (food, folded, forms) => (hasVariants(food) ? matchGroup(food, folded, forms) : matchTier(textsOf(food), folded, forms));
 
 /** Un alimento (o un tipo di un gruppo) che hai registrato di recente: `used` è l'insieme dei loro id. */
 const isUsed = (food, used) => used.has(food.id) || (food.variants ?? []).some(variant => used.has(variant.id));
@@ -807,11 +818,17 @@ export function matchFoods(query, foods, { used = null } = {}) {
   const forms = queryWords(query).map(wordForms);
   const recent = used && used.size > 0 ? used : null;
   return foods
-    .map((food, index) => ({ food, index, used: recent ? isUsed(food, recent) : false, ...(hasVariants(food) ? matchGroup(food, folded, forms) : matchTier(food, folded, forms)) }))
+    .map((food, index) => ({ food, index, used: recent ? isUsed(food, recent) : false, ...matchFood(food, folded, forms) }))
     .filter(match => match.tier > 0)
     .sort((a, b) => rank(b) - rank(a) || b.used - a.used || a.index - b.index)
     .map(({ food, variantId, alias }) => (variantId ? { ...food, matchedVariantId: variantId }
       : alias ? { ...food, matchedAlias: alias.charAt(0).toUpperCase() + alias.slice(1) } : food));
+}
+
+/** I primi `max` alimenti comuni di una ricerca. I tuoi ci sono sempre tutti: sono pochi, e nell'elenco vengono prima. */
+export function firstMatches(foods, max) {
+  let common = 0;
+  return foods.filter(food => food.custom || ++common <= max);
 }
 
 let variantNames = null;       // id di un tipo -> i sinonimi suoi e del suo gruppo («spaghetti» per Pasta (Cruda)): un tipo appiattito non li porta con sé
@@ -826,9 +843,9 @@ export function matchUsed(query, usedFoods, foods, limit = Infinity) {
   const folded = foldText(query);
   if (!folded || usedFoods.length === 0) return [];
   const forms = queryWords(query).map(wordForms);
-  const best = Math.max(0, ...foods.map(food => (hasVariants(food) ? matchGroup(food, folded, forms) : matchTier(food, folded, forms)).tier));
+  const best = Math.max(0, ...foods.map(food => matchFood(food, folded, forms).tier));
   return usedFoods
-    .map((food, index) => ({ food, index, tier: matchTier({ name: food.name, aliases: aliasesOf(food) }, folded, forms).tier }))
+    .map((food, index) => ({ food, index, tier: matchTier(prepare({ name: food.name, aliases: aliasesOf(food) }), folded, forms).tier }))
     .filter(({ tier }) => tier > 0 && tier >= Math.min(best, 4))
     .sort((a, b) => b.tier - a.tier || a.index - b.index)
     .slice(0, limit)

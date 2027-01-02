@@ -210,7 +210,8 @@ const scenarios = {
   async ricerca({ start, ok }) {
     const off = entry(95, { foodId: 'off-5201054017432', name: 'Yogurt greco 0% (Fage)', grams: 170, protein: 17.5, carbs: 5.1, fat: 0 });
     const turkey = entry(156, { foodId: 'petto-tacchino', name: 'Petto di tacchino', grams: 150, protein: 36, carbs: 0, fat: 1.5 });
-    const a = await start({ seed: { logs: { [dayKey(1)]: day({ lunch: [turkey], snack: [off] }) } } });
+    const mine = { id: 'mio-poke', name: 'Poke della pausa', custom: true, per100g: { kcal: 120, protein: 7, carbs: 15, fat: 3 } };
+    const a = await start({ seed: { customFoods: [mine], logs: { [dayKey(1)]: day({ lunch: [turkey], snack: [off] }) } } });
     await a.page.evaluate(() => {
       window.searches = [];
       const post = Worker.prototype.postMessage;
@@ -224,6 +225,13 @@ const scenarios = {
     ok('«Già usati» è la prima sezione, con il prodotto di marca registrato ieri e la sua porzione', (await row(1)) === 'Già usati' && /^Yogurt greco 0% \(Fage\) 170 g · 95 kcal/.test(await row(2)), `${await row(1)} / ${await row(2)}`);
     ok('sotto, prima gli alimenti comuni e poi i prodotti di marca, senza ripetere il già usato', (await a.$('#food-results [data-section]').evaluateAll(all => all.map(x => x.textContent).join('|'))) === 'Già usati|Alimenti comuni|Prodotti di marca'
       && (await a.$('#food-results [data-food-id="off-5201054017432"]').count()) === 1);
+    await search.fill('p');
+    const common = await a.$('#food-results [data-food-id]').count();
+    ok('una lettera sola non disegna centinaia di righe, e il tuo alimento c\'è', common <= 130 && (await a.$('#food-results [data-food-id=mio-poke]').count()) === 1, `${common} righe`);
+    await search.fill('pane');
+    await a.$('#food-results [data-food-id]').first().evaluate(row => { row.toccata = true; });
+    await a.page.waitForFunction(() => document.querySelectorAll('#food-results [data-section=brand]').length === 1);
+    ok('quando arrivano i prodotti di marca le righe già lette non si ridisegnano (un tocco in corso non si perde)', await a.$('#food-results [data-food-id]').first().evaluate(row => row.toccata === true));
     await search.fill('tacchino');
     ok('la riga dice che il petto di tacchino si pesa a crudo', /Petto di tacchino 150 g · 156 kcal · a crudo/.test(await row(2)), await row(2));
     await a.$('#food-results [data-food-id=petto-tacchino]').click();

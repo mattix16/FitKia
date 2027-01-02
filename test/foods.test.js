@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FOODS, searchFoods, findFood, matchUsed, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
+import { FOODS, searchFoods, findFood, matchUsed, firstMatches, makeCustomFood, normalizeCustomFoods, foldText, stemWord, matchFoods,
   hasVariants, resolveFoodVariant, variantFood, pickVariant, flatFoods, listFoods, defaultServing, customFoodNameFor, suggestQuery } from '../src/data/foods.js';
 import { isPlausibleFood, isPer100Amount, extendedMismatches } from '../src/nutrition.js';
 import { makeEntry } from '../src/log.js';
@@ -682,4 +682,18 @@ test('matchUsed: un tipo di un gruppo si trova anche con i sinonimi del gruppo (
   const pasta = findFood('pasta');
   assert.deepEqual(matchUsed('spaghetti', [pasta], FOODS), [pasta]);
   assert.equal(matchUsed('spaghetti', [pasta], FOODS)[0], pasta);
+});
+
+test('firstMatches: il tetto delle righe vale per gli alimenti comuni; i tuoi ci sono sempre tutti, nell\'ordine di prima', () => {
+  const common = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, name: `Comune ${i}` })), mine = id => ({ id, name: id, custom: true });
+  const found = [common[0], mine('a'), common[1], common[2], common[3], mine('b'), common[4]];
+  assert.deepEqual(firstMatches(found, 2).map(food => food.id), ['c0', 'a', 'c1', 'b']);
+  assert.deepEqual(firstMatches(found, 10), found);
+});
+
+test('un piatto di pasta si trova anche con il formato («spaghetti» → Pasta al pomodoro), ma solo scritto intero e senza fingere che sia un suo sinonimo', () => {
+  const find = query => matchFoods(query, FOODS).find(food => food.id === 'pasta-pomodoro');
+  assert.ok(find('spaghetti'));
+  assert.equal(find('spaghetti').matchedAlias, undefined);
+  assert.equal(find('spagh'), undefined);
 });
