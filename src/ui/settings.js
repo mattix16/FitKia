@@ -14,7 +14,7 @@ import { exercisePausedText } from './exercise.js';
 import { formatInput } from '../numbers.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
-import { mountAppearance, renderAppearance } from './appearance.js';
+import { applyAppearance, mountAppearance, renderAppearance } from './appearance.js';
 import { mountExport, renderExport } from './export.js';
 import { mountAutoBackup, renderAutoBackup } from './autoBackup.js';
 import { askRestore, mountRestore, mountRestoreButton } from './restore.js';
@@ -245,7 +245,12 @@ export function mountSettings() {
   // --- informativa sulla privacy: privacy.html (la stessa pagina pubblicata per il Play Store) in una finestra, così «indietro» la chiude
   $('privacy-button').addEventListener('click', () => {
     const frame = $('privacy-frame');
-    if (!frame.getAttribute('src')) frame.setAttribute('src', 'privacy.html');   // caricata solo la prima volta che serve
+    const dress = () => {                                  // è una pagina a sé: il tema e la dimensione del testo scelti nell'app glieli diamo noi, prima di mostrarla (di notte non abbaglia)
+      applyAppearance(getState().meta.appearance, frame.contentDocument.documentElement);
+      frame.classList.remove('opacity-0');
+    };
+    if (frame.getAttribute('src')) dress();
+    else { frame.addEventListener('load', dress, { once: true }); frame.setAttribute('src', 'privacy.html'); }   // caricata solo la prima volta che serve
     openSheet($('privacy-dialog'));
   });
   $('privacy-close').addEventListener('click', () => $('privacy-dialog').close());

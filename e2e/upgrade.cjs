@@ -671,6 +671,18 @@ const scenarios = {
     ok('codice in linea e connessioni esterne bloccati', !blocked.ran && !blocked.sent && blocked.hits.includes('script-src-attr') && blocked.hits.includes('connect-src'), JSON.stringify(blocked));
     a.errors.length = 0;                                   // le due violazioni volute finiscono nella console
   },
+  // Il tema e la dimensione del testo scelti a mano valgono ovunque: anche nell'informativa, che è una pagina a sé dentro una finestra (di notte non deve abbagliare).
+  async aspetto({ start, ok }) {
+    for (const [system, theme, canvas] of [['light', 'dark', 'rgb(19, 21, 26)'], ['dark', 'light', 'rgb(243, 242, 239)']]) {
+      const a = await start({ seed: { meta: { appearance: { theme, textSize: 'large' } } }, hash: '#settings/privacy', context: { colorScheme: system } });
+      await a.$('#privacy-button').click();
+      const page = a.page.frameLocator('#privacy-frame');
+      await a.page.waitForFunction(() => getComputedStyle(document.getElementById('privacy-frame')).opacity === '1');
+      const look = await page.locator('body').evaluate(el => ({ canvas: getComputedStyle(el).backgroundColor, text: getComputedStyle(document.documentElement).fontSize }));
+      ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && look.text === '18.4px', JSON.stringify(look));
+    }
+  },
+
   // Ogni pagina, da un telefono stretto al computer: niente esce di lato e i comandi affiancati (7 giorni, 30 giorni…) stanno su una riga.
   async larghezze({ start, ok }) {
     const PAGES = ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)];

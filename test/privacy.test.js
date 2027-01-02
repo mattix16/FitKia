@@ -57,10 +57,11 @@ test('l\'informativa ha gli stessi colori dell\'app, in chiaro e al buio (niente
   const tokens = (source, start) => { const from = source.indexOf('{', source.indexOf(start)); return source.slice(from, source.indexOf('}', from)); };
   const hexOf = (block, name) => `#${block.match(new RegExp(`--${name}:\\s*(\\d+) (\\d+) (\\d+)`)).slice(1).map(n => Number(n).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
   const [light, dark] = [tokens(css, ':root {'), tokens(css, ':root[data-theme="dark"] {')];
-  const [pageLight, pageDark] = [...privacy.matchAll(/:root \{([^}]+)\}/g)].map(match => match[1]);
-  for (const [page, theme] of [[pageLight, light], [pageDark, dark]]) {
+  const page = selector => { const from = privacy.indexOf('{', privacy.indexOf(selector)); return privacy.slice(from, privacy.indexOf('}', from)); };
+  const pages = [[page(':root {'), light], [page(':root:not([data-theme="light"])'), dark], [page(':root[data-theme="dark"]'), dark]];   // chiaro, scuro del telefono, scuro scelto nell'app
+  for (const [colors, theme] of pages) {
     for (const [name, token] of Object.entries({ bg: 'canvas', card: 'surface', ink: 'ink', muted: 'muted', accent: 'deep' })) {
-      assert.equal(page.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1].toUpperCase(), hexOf(theme, token), name);
+      assert.equal(colors.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1].toUpperCase(), hexOf(theme, token), name);
     }
   }
 });
