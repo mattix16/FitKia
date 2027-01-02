@@ -608,10 +608,12 @@ const scenarios = {
     await a.$('#food-dialog').getByText('Solo calorie', { exact: false }).first().click();
     await a.page.fill('#quick-form [name=kcal]', '400'); await a.$('#quick-save').click();
     ok('finché il foglio copre la Home la fiamma aspetta', (await a.stored('streak'))?.ignitedOn == null);
-    await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(100);
+    // Il browser annuncia la chiusura un attimo dopo, e con il computer carico l'attimo si allunga: l'orologio della pagina sta fermo, così l'accensione non finisce prima di averla guardata.
+    await a.page.clock.pauseAt(await a.page.evaluate(() => Date.now()) + 1000); await a.page.keyboard.press('Escape'); await soon(async () => (await a.$('#streak-badge .streak-ignite').count()) === 1);
     ok('chiuso il foglio si accende, cambia colore e lo dice', (await a.$('#streak-badge .streak-ignite').count()) === 1 && (await a.$('#streak-badge .streak-rise').count()) === 1 && (await a.stored('streak')).ignitedOn === dayKey(0) && /7 giorni di fila: la fiamma ora è Corallo\./.test(await a.text('#app-toast')), await a.text('#app-toast'));
     await a.page.clock.runFor(1500);
     ok('finito il passaggio resta la fiamma corallo', (await a.$('#streak-badge .streak-ignite').count()) === 0 && (await a.$('#streak-badge .streak-was').count()) === 0 && (await color(a)) === 'rgb(201, 84, 90)', await color(a));
+    await a.page.clock.resume();
     // Una volta per data: togliendo e rimettendo il pasto la fiamma torna in attesa e si riaccende, ma senza ripetere l'animazione.
     const today = await a.stored('logs');
     await a.page.evaluate(key => { const box = JSON.parse(localStorage.getItem('fitkia:v1:logs')); delete box.data[key]; localStorage.setItem('fitkia:v1:logs', JSON.stringify(box)); }, dayKey(0));
@@ -871,6 +873,7 @@ const scenarios = {
       await a.page.waitForFunction(() => !document.querySelector('#photo-form-dialog').open);
       return weight;
     };
+    await a.until(() => document.querySelector('#photos-empty').checkVisibility());      // l'invito compare quando l'archivio delle foto ha risposto che è vuoto
     ok('badge e invito', /Salvate solo su questo dispositivo/.test(await a.text('#photos-card')) && await a.$('#photos-empty').isVisible());
     await a.$('#photo-file').setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('non è una foto') });
     await a.page.waitForFunction(() => /Non riesco a leggere/.test(document.querySelector('#photos-status').textContent));
@@ -897,9 +900,10 @@ const scenarios = {
       const [{ type, data }] = q.result, blob = new Blob([data], { type }), bitmap = await createImageBitmap(blob); done({ type, w: bitmap.width, h: bitmap.height, text: await blob.text() }); }; }; }));
     ok('lato lungo 1280, compressa, senza metadati', stored.h === 1280 && stored.w === 853 && stored.type === 'image/webp' && !/Exif|SEGRETO/.test(stored.text), `${stored.type} ${stored.w}x${stored.h}`);
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#photos-compare').click(); await a.until(() => document.querySelector('#compare-before-image').naturalHeight > 0);
+    await a.$('#photos-compare').click(); await a.until(() => ['before', 'after'].every(side => document.querySelector(`#compare-${side}-image`).naturalHeight > 0));
     ok('confronto: la più recente con la più vecchia di fronte', /60 giorni dopo · −2,5 kg/.test(await a.text('#compare-distance')) && await a.$('#compare-before-image').evaluate(i => i.naturalHeight === 1280), await a.text('#compare-distance'));
-    ok('affiancate anche a 360 px', await a.page.evaluate(() => { const [x, y] = ['before', 'after'].map(s => document.querySelector(`#compare-${s}-image`).getBoundingClientRect()); return x.top === y.top && y.right <= innerWidth && x.width > 130; }));
+    const pair = await a.page.evaluate(() => ['before', 'after'].map(s => { const { top, right, width } = document.querySelector(`#compare-${s}-image`).getBoundingClientRect(); return { top, right, width }; }));
+    ok('affiancate anche a 360 px', pair[0].top === pair[1].top && pair[1].right <= 360 && pair[0].width > 130, JSON.stringify(pair));
     await a.$('#compare-strip button').nth(1).click();
     ok('dalla striscia si cambia la foto «Prima»', /30 giorni dopo/.test(await a.text('#compare-distance')) && /Lato/.test(await a.text('#compare-before-caption')), await a.text('#compare-distance'));
     if (process.env.SHOT) await a.page.screenshot({ path: process.env.SHOT });
@@ -1062,9 +1066,8 @@ const scenarios = {
     for (const [system, theme, canvas] of [['light', 'dark', 'rgb(19, 21, 26)'], ['dark', 'light', 'rgb(243, 242, 239)']]) {
       const a = await start({ seed: { meta: { appearance: { theme, textSize: 'large' } } }, hash: '#settings/privacy', context: { colorScheme: system } });
       await a.$('#privacy-button').click();
-      const page = a.page.frameLocator('#privacy-frame');
       await a.page.waitForFunction(() => getComputedStyle(document.getElementById('privacy-frame')).opacity === '1');
-      const look = await page.locator('body').evaluate(el => ({ canvas: getComputedStyle(el).backgroundColor, text: getComputedStyle(document.documentElement).fontSize }));
+      const look = await a.$('#privacy-frame').evaluate(({ contentWindow: page, contentDocument: { body, documentElement } }) => ({ canvas: page.getComputedStyle(body).backgroundColor, text: page.getComputedStyle(documentElement).fontSize }));
       ok(`telefono ${system === 'light' ? 'chiaro' : 'scuro'}, tema scelto ${theme === 'dark' ? 'scuro' : 'chiaro'}: l'informativa lo segue, con il testo grande`, look.canvas === canvas && Math.abs(parseFloat(look.text) - 18.4) < .05, JSON.stringify(look));
     }
   },
