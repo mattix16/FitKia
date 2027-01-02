@@ -46,3 +46,36 @@ jobs:
 
       - name: Prova end-to-end nel browser
         run: npm run e2e
+
+  # Le stesse prove con i motori di Safari (su iPhone lo usano tutti i browser) e di Firefox.
+  altri-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, firefox]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installa le dipendenze
+        run: npm ci
+
+      - name: Installa il browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Il percorso di chi usa l'app
+        run: node e2e/browser.cjs
+
+      - name: Le funzioni una per una
+        if: success() || failure()
+        run: node e2e/upgrade.cjs

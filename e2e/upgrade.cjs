@@ -1,7 +1,6 @@
 // Prova end-to-end delle funzioni della 1.2 (obiettivo a mano, macro, nutrienti per pasto, anello, serie, riepilogo, misure, attività, domani, foto) e della 2.0 (numeri con la virgola):
 // scenari indipendenti, ognuno col suo contesto e i suoi dati, lanciati a gruppi. `npm run e2e` la esegue dopo browser.cjs; con un argomento (`node e2e/upgrade.cjs macro`) parte solo lo scenario col quel nome.
-const { chromium } = require('playwright');
-const { BASE, serveFiles } = require('./serve.cjs');
+const { BASE, launch, serveFiles } = require('./serve.cjs');
 
 const results = [];
 const check = name => (label, cond, extra = '') => { results.push(Boolean(cond)); console.log(`${cond ? 'OK  ' : 'FAIL'} [${name}] ${label}${extra !== '' ? `  -> ${extra}` : ''}`); };
@@ -181,7 +180,7 @@ const scenarios = {
     });
     await new Promise(done => server.listen(0, '127.0.0.1', done));
     const url = `http://fitkia.localhost:${server.address().port}/`;
-    const own = await chromium.launch();
+    const own = await launch();
     try {
       const ctx = await own.newContext({ viewport: { width: 360, height: 780 }, locale: 'it-IT' });
       await ctx.addInitScript(profile => localStorage.setItem('fitkia:v1:profile', JSON.stringify({ v: 5, data: profile })), PROFILE);
@@ -955,7 +954,7 @@ const scenarios = {
 
 (async () => {
   const only = process.argv[2];
-  const browser = await chromium.launch();
+  const browser = await launch();
   const names = Object.keys(scenarios).filter(name => !only || name === only);
   const run = async name => {
     const opened = [];
