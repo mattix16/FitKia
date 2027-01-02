@@ -54,11 +54,16 @@ export function fillWhenChanged(form, saved, fill, again = false) {
 }
 
 const timers = new WeakMap();
+/** Svuota `el` dopo `ms`. Un timer solo per elemento, chiunque ci scriva: il messaggio nuovo ferma quello di prima, che scadendo se lo porterebbe via (e con lui il suo «Annulla»). */
+export function clearLater(el, ms) {
+  clearTimeout(timers.get(el));
+  timers.set(el, setTimeout(() => { el.textContent = ''; }, ms));
+}
+
 /** Mostra un messaggio breve (es. "Salvato") in un elemento role="status" e lo cancella dopo `ms`. */
 export function flashStatus(el, text, ms = 2500) {
-  clearTimeout(timers.get(el));
   el.textContent = text;
-  timers.set(el, setTimeout(() => { el.textContent = ''; }, ms));
+  clearLater(el, ms);
 }
 
 /** Mostra gli errori di validazione sotto ogni campo (<p data-error-for="nome">) e porta il focus sul primo sbagliato. */

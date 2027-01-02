@@ -2,7 +2,8 @@
 // quindi si prova senza DOM. Radio veri = FormData, validazione e tastiera restano quelli di prima.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceMarkup, clearFixedErrors, fillWhenChanged, watchFieldErrors } from '../src/ui/forms.js';
+import { choiceMarkup, clearFixedErrors, fillWhenChanged, flashStatus, watchFieldErrors } from '../src/ui/forms.js';
+import { showMessage, showUndo } from '../src/ui/toast.js';
 import { ACTIVITY_OPTIONS, GOAL_OPTIONS, RATE_OPTIONS, SEX_OPTIONS } from '../src/config.js';
 
 const radios = markup => [...markup.matchAll(/<input\b[^>]*>/g)].map(match => match[0]);
@@ -124,4 +125,24 @@ test('fillWhenChanged: riempie la prima volta e quando i valori salvati cambiano
   assert.equal(draw({ kg: 62 }), true);                                    // il valore salvato è cambiato altrove
   assert.equal(field.value, '62');
   assert.equal(fillWhenChanged(other, { kg: 62 }, () => {}), true);        // ogni modulo ricorda il suo
+});
+
+test('messaggi brevi nello stesso posto: quello nuovo ferma il timer di quello prima, che se no si porterebbe via anche il suo «Annulla»', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  /** Un riquadro dei messaggi finto: un solo contenuto, che si scriva con textContent o con innerHTML. */
+  const box = () => { let content = ''; return { get textContent() { return content; }, set textContent(text) { content = text; }, set innerHTML(html) { content = html; }, querySelector: () => ({ addEventListener() {} }) }; };
+  const place = box();
+  flashStatus(place, 'Avevi già tutto', 4000);
+  t.mock.timers.tick(3000);
+  showUndo(place, 'Dati ripristinati', () => {}, 15000);
+  t.mock.timers.tick(14000);
+  assert.match(place.textContent, /Dati ripristinati.*Annulla/s);          // 15 secondi vuol dire 15 secondi
+  flashStatus(place, 'Sette giorni di fila', 4000);
+  t.mock.timers.tick(3000);
+  assert.equal(place.textContent, 'Sette giorni di fila');                 // e al contrario: lo scadere di «Annulla» non porta via il messaggio arrivato dopo
+  showMessage(place, 'Si può pianificare solo fino a domani.');
+  t.mock.timers.tick(3500);
+  assert.match(place.textContent, /solo fino a domani/);
+  t.mock.timers.tick(500);
+  assert.equal(place.textContent, '');
 });

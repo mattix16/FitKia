@@ -797,7 +797,9 @@ const scenarios = {
     ok('chiuso un file e aperto subito un altro: si può ancora scegliere', (await a.text('#import-confirm')) === 'Sostituisci');
     await a.$('#import-confirm').click(); await a.until(() => !document.querySelector('#import-dialog').open);
     ok('sostituito: restano solo i dati del file', (await a.stored('profile')).weightKg === 66 && (await a.stored('habits')).weight.length === 1 && (await a.stored('profile')).goal === 'lose');
-    await a.$('#import-status [data-undo]').click(); await a.page.waitForTimeout(150);
+    await a.page.clock.runFor(5000);                          // «Avevi già tutto» durava 4 secondi: scadendo non si porta via il messaggio nuovo
+    ok('«Annulla» resta anche se prima c\'era un altro messaggio', await a.$('#import-status [data-undo]').isVisible());
+    await a.$('#import-status [data-undo]').click(); await soon(async () => (await a.stored('profile')).weightKg === 65);
     ok('«Annulla» rimette i dati di prima', (await a.stored('profile')).weightKg === 65 && (await a.stored('habits')).weight.length === 2 && JSON.stringify(await a.stored('logs')) === JSON.stringify(merged));
     // Telefono nuovo: dall'onboarding, senza riscrivere i propri dati e senza una scelta che non serve.
     const b = await start({ profile: null });
