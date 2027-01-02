@@ -457,7 +457,7 @@ function renderResults() {
   const empty = bigState === 'loading' ? 'Cerco…'
     : barcodeCode ? barcodeNote
     : searching ? 'Nessun risultato: puoi aggiungere un alimento tuo qui sotto.'
-    : bigDictionary.status() === 'failed' ? 'Cerca tra oltre 500 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.'
+    : bigDictionary.status() === 'failed' ? 'Cerca tra oltre 1.000 alimenti: «pasta», «latte», «mela»… Se non c\'è, lo crei tu.'
     : 'Cerca tra oltre 70.000 alimenti e prodotti: «pasta», «Nutella», «latte»… o scrivi il codice a barre. Se non c\'è, lo crei tu.';
   // Due prodotti con lo stesso nome e la stessa marca ("Mozzarella · Granarolo" da 131 e da 267 kcal) sembrano la stessa riga: a quelli si aggiungono le kcal per 100 g, per distinguerli.
   const clashKey = food => (food.big && food.label ? `${nameKey(food.label)}|${nameKey(food.brand)}` : null);

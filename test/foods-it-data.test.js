@@ -6,6 +6,7 @@ import { readFileSync, statSync, existsSync } from 'node:fs';
 import { HEADER_V3, COLUMNS_V3, MAX_NAME, MAX_BRAND, NOT_A_BRAND, evaluateNutrition, parseDictionary, formatDictionary, parseOverrides, tidyRows } from '../scripts/lib/dictionary.mjs';
 import { nameKey, foldText } from '../src/data/searchText.js';
 import { EXTENDED_KEYS } from '../src/config.js';
+import { FOODS } from '../src/data/foods.js';
 import { extendedMismatches, isPer100Amount } from '../src/nutrition.js';
 const OVERRIDES = parseOverrides(readFileSync(new URL('../scripts/data/dictionary-overrides.tsv', import.meta.url), 'utf8'));
 
@@ -174,4 +175,13 @@ test('foods-it.tsv: i valori di prodotti noti sono quelli dell\'etichetta', () =
   assert.ok(nutella.sugarsG >= 55 && nutella.sugarsG <= 58 && nutella.satFatG >= 10 && nutella.satFatG <= 11, JSON.stringify(nutella));
   const coca = byCode.get('5000112557664');
   assert.ok(coca.sugarsG >= 10 && coca.sugarsG <= 11 && coca.satFatG === 0, JSON.stringify(coca));
+});
+
+test('le quantità promesse nella ricerca vuota sono vere, e arrotondate per difetto al migliaio', () => {
+  const panel = readFileSync(new URL('../src/ui/foodPanel.js', import.meta.url), 'utf8');
+  const promised = text => Number(panel.match(text)[1].replace('.', ''));
+  const products = readFileSync(new URL('../src/data/foods-it.tsv', import.meta.url), 'utf8').split('\n').filter(line => line && !line.startsWith('#')).length;
+  assert.equal(promised(/Cerca tra oltre ([\d.]+) alimenti:/), Math.floor(FOODS.length / 1000) * 1000);
+  const all = promised(/Cerca tra oltre ([\d.]+) alimenti e prodotti:/);
+  assert.ok(all <= FOODS.length + products && all > (FOODS.length + products) * 0.9, `${all} su ${FOODS.length + products}`);
 });
