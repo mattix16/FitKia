@@ -1042,6 +1042,52 @@ const scenarios = {
     }
   },
 
+  // Un tocco vale subito: appena scritto in un campo (uscendone niente deve spostarsi o ridisegnarsi sotto il dito, o il browser non fa partire il clic e non si salva niente) e appena cambiata pagina.
+  async subito({ start, ok }) {
+    const food = (id, extra = {}) => ({ id, name: `Zuppa ${id}`, custom: true, per100g: { kcal: 60, protein: 3, carbs: 8, fat: 2 }, ...extra });
+    const items = ['Riso', 'Uova'].map(name => ({ foodId: null, name, grams: 100, kcal: 130, protein: 8, carbs: 20, fat: 2 }));
+    const a = await start({ profile: { ...PROFILE, goal: 'lose', targetWeightKg: 60 }, context: { hasTouch: true }, seed: {
+      logs: { [dayKey(0)]: day({ breakfast: [entry(200)] }) }, favorites: [{ id: 'f1', name: 'Cena tipo', items }], customFoods: [food('mio-1', { recipe: { cookedWeightG: 200, servings: 2, ingredients: items } })] } });
+    const lost = [];
+    const tapReaches = async button => {                       // si tocca dov'è adesso: il clic arriva proprio lì?
+      const box = await a.$(button).first().evaluate((el, button) => {
+        window.reached = false; document.addEventListener('click', event => { window.reached = Boolean(event.target.closest(button)); }, { capture: true, once: true });
+        el.scrollIntoView({ block: 'center' }); const { left, top, width, height } = el.getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2 };
+      }, button);
+      await a.page.touchscreen.tap(box.x, box.y); await a.page.waitForTimeout(50);
+      return a.page.evaluate(() => window.reached);
+    };
+    const typeAndTap = async (field, text, button) => {
+      await a.$(field).first().fill(''); await a.$(field).first().pressSequentially(text);
+      if (!(await tapReaches(button))) lost.push(button);
+    };
+    const closeAll = async () => { while (await a.page.evaluate(() => document.querySelector('dialog[open]') !== null)) { await a.page.goBack(); await a.settled(); } };
+    await a.go('#settings/goal');
+    await typeAndTap('#goal-form [name=targetWeightKg]', '58', '#goal-form [type=submit]');
+    ok('il peso obiettivo si salva al primo tocco', (await a.stored('profile')).targetWeightKg === 58, JSON.stringify((await a.stored('profile')).targetWeightKg));
+    await typeAndTap('#settings-manual-kcal input', '1900', '#settings-manual-kcal button');
+    await a.go('#settings/macros'); await typeAndTap('#macro-form [name=protein]', '33', '#macro-balance'); await typeAndTap('#macro-form [name=protein]', '31', '#macro-form [type=submit]');
+    await a.go('#settings/nutrients'); await typeAndTap('#nutrient-goals-form input[type=text]:not([disabled])', '22', '#nutrient-goals-form [type=submit]');
+    await a.go('#settings/personal'); await typeAndTap('#personal-form [name=age]', '31', '#personal-form [type=submit]');
+    await a.go('#progress'); await typeAndTap('#weight-form [name=weightKg]', '64,2', '#weight-form [type=submit]');
+    await a.$('#body-metric button').nth(1).tap(); await typeAndTap('#measures-fields input', '70', '#measures-form [type=submit]');
+    await a.go('#recipes'); await a.$('[data-library-edit="edit-favorite"]').tap(); await typeAndTap('#favorite-edit-items input', '120', '#favorite-edit-items li:nth-child(2) button'); await closeAll();
+    await a.go('#home'); await a.$('#exercise-add').tap(); await a.page.fill('#exercise-form [name=name]', 'Corsa'); await typeAndTap('#exercise-form [name=kcal]', '250', '#exercise-form [type=submit]');
+    await a.settled(); await a.$('[data-open-dialog="supplements-dialog"]').tap(); await typeAndTap('#supplement-form input', 'Magnesio', '#supplement-form [type=submit]'); await closeAll();
+    await a.$('[data-meal-id=lunch]').tap(); await a.$('#quick-add-open').tap(); await typeAndTap('#quick-form [name=kcal]', '500', '#quick-save'); await closeAll();
+    await a.$('#journal-open').tap(); await typeAndTap('#journal-note', 'Cena con amici', '[data-mood="4"]');
+    const { note, mood } = Object.values(await a.stored('journal'))[0];
+    ok('l\'umore si salva anche toccandolo appena scritta la nota', note === 'Cena con amici' && mood === 4, JSON.stringify({ note, mood }));
+    await typeAndTap('#journal-note', 'Cena con amici e dolce', '#journal-done');
+    ok('in ogni modulo il tocco arriva al suo pulsante', lost.length === 0, lost.join(', '));
+    await closeAll(); const late = [];
+    for (const [page, button] of [['progress', '[data-nav=diary]'], ['diary', '[data-nav=recipes]'], ['recipes', '#recipes-new-food'], ['home', '#add-food-button']]) {
+      await closeAll(); await a.page.evaluate(page => { location.hash = `#${page}`; }, page); await a.page.waitForSelector(`[data-view=${page}]`, { state: 'visible' });
+      if (!(await tapReaches(button))) late.push(`${page}: ${button}`);
+    }
+    ok('appena cambiata pagina il tocco vale subito, anche sulla barra in basso', late.length === 0, late.join(', '));
+  },
+
   // Esc, un tocco fuori e «indietro» chiudono OGNI finestra, e la pagina sotto resta quella.
   async chiusure({ start, ok }) {
     const a = await start({ hash: '#diary' });

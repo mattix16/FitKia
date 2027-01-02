@@ -185,8 +185,9 @@ export function mountSettings() {
     updateProfile(value);                                  // lo store salva e notifica: la dashboard si ricalcola da sola
     flashStatus($('goal-status'), 'Salvato ✓');
   });
-  // Un solo gestore sul form: il "change" di un radio sale fino a lì (un gruppo di radio non si ascolta radio per radio).
-  goalForm.addEventListener('change', event => {
+  // Un solo gestore sul form: l'evento di un radio sale fino a lì (un gruppo di radio non si ascolta radio per radio). «input» e non «change», che per un campo di testo arriva solo
+  // quando se ne esce: l'anteprima comparirebbe mentre si tocca «Salva», e spostandolo farebbe perdere il tocco.
+  goalForm.addEventListener('input', event => {
     if (event.target.name === 'goal') {                    // cambiando obiettivo, il ritmo torna a quello proposto per il nuovo obiettivo
       const proposed = DEFAULT_RATE[goalForm.elements.goal.value];
       if (proposed) setChoice(goalForm, 'weeklyRateKg', proposed);
