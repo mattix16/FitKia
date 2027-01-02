@@ -362,6 +362,14 @@ const scenarios = {
     const text = await a.text('#meal-nutrients-lunch');
     ok('dopo «Solo calorie» resta aperto e dice che i macro non sono specificati', await panel.isVisible() && /Proteine\s*30 g\s*3\/4 alimenti/.test(text) && /«Solo calorie» non dice/.test(text), text);
     ok('nessun overflow a 360 px', await a.noOverflow());
+    // Un pasto salvato si aggiorna con quello che c'è adesso nel pasto aperto: il pulsante lo nomina con il suo articolo, e si annulla.
+    const b = await start({ at: '2026-12-10T19:30:00', seed: { logs: { [dayKey(0)]: day({ dinner: [entry(300), entry(200)] }) }, favorites: [{ id: 'f1', name: 'Cena tipo', items: [{ foodId: null, name: 'Riso', grams: 100, kcal: 130, protein: 3, carbs: 28, fat: 0 }] }] }, hash: '#recipes' });
+    await b.$('[data-library-edit="edit-favorite"]').first().click(); await b.page.waitForTimeout(100);
+    const label = await b.text('#favorite-edit-replace'), rows = () => b.$('#favorite-edit-items > li').count();
+    await b.$('#favorite-edit-replace').click(); await b.page.waitForTimeout(60);
+    const replaced = await rows(), toast = await b.text('#food-undo');
+    await b.$('#food-undo button').click(); await b.page.waitForTimeout(60);
+    ok('pasto salvato: «Usa la cena di adesso», e si annulla', label === 'Usa la cena di adesso' && replaced === 2 && /Alimenti sostituiti con la cena di adesso/.test(toast) && (await rows()) === 1, JSON.stringify([label, replaced, toast, await rows()]));
   },
 
   async fonte({ start, ok }) {

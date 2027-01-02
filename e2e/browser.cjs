@@ -257,7 +257,7 @@ const ok = (label, cond, extra = '') => { results.push(Boolean(cond)); console.l
   await page.waitForSelector('#food-copy-view', { state: 'visible' });
   ok('«Da un altro giorno»: ieri con la cena da copiare', (await $('#copy-sources [data-copy-date]').count()) === 1 && /Pizza margherita, Birra/.test(await text('#copy-sources')), await text('#copy-sources'));
   await $('#copy-meals label:has(input[value=lunch])').click();
-  ok('«Da un altro giorno»: cambiando pasto cambiano i giorni', /Nessun|sempre vuoto/.test(await text('#copy-sources')), await text('#copy-sources'));
+  ok('«Da un altro giorno»: cambiando pasto cambiano i giorni', /non c'è niente da copiare per il pranzo/.test(await text('#copy-sources')), await text('#copy-sources'));
   await $('#copy-meals label:has(input[value=dinner])').click();
   await shot('da-un-altro-giorno');
   await $('#copy-sources [data-copy-date]').first().click();

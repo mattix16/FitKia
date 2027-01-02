@@ -18,6 +18,7 @@ let quickEditing = null;   // l'aggiunta rapida che si sta correggendo (una voce
 let copyFrom = null;       // il pasto da copiare (di solito quello aperto)
 
 const mealLabel = id => MEALS.find(meal => meal.id === id).label;
+const mealName = id => MEALS.find(meal => meal.id === id).named;   // con l'articolo: «la cena»
 
 // ---------- Solo calorie ----------
 
@@ -71,7 +72,7 @@ export const copyTitle = () => `Copia in ${mealLabel(hooks.mealId()).toLowerCase
 export function copySourceMarkup(source, fromMealId, toMealId) {
   const meal = fromMealId === toMealId ? '' : ` · ${mealLabel(fromMealId)}`;
   const summary = `${formatFoodCount(source.count)} · ${formatInt(source.kcal)} kcal`;
-  return `<li><button type="button" data-copy-date="${esc(source.date)}" aria-label="Copia ${esc(mealLabel(fromMealId).toLowerCase())} di ${esc(formatWeekdayDate(source.date))}: ${esc(summary)}"
+  return `<li><button type="button" data-copy-date="${esc(source.date)}" aria-label="Copia ${esc(mealName(fromMealId))} di ${esc(formatWeekdayDate(source.date))}: ${esc(summary)}"
       class="flex min-h-11 w-full flex-col gap-0.5 rounded-xl bg-tint/60 px-4 py-2.5 text-left transition active:scale-[.98]">
       <span class="flex w-full items-baseline gap-2"><span class="min-w-0 flex-1 truncate text-sm font-semibold first-letter:uppercase">${esc(formatWeekdayDate(source.date))}${esc(meal)}</span>
         <span class="shrink-0 text-xs font-semibold tabular-nums">${esc(summary)}</span></span>
@@ -83,14 +84,14 @@ function renderPicked() {
   if (!date) { $('copy-picked').innerHTML = ''; return; }
   const source = date < hooks.date() ? mealSourceOn(getState().logs, copyFrom, date) : null;
   $('copy-picked').innerHTML = source ? copySourceMarkup(source, copyFrom, hooks.mealId())
-    : `<li class="text-sm text-muted">${date < hooks.date() ? `Nessun alimento a ${esc(mealLabel(copyFrom).toLowerCase())} quel giorno.` : 'Scegli un giorno prima di questo.'}</li>`;
+    : `<li class="text-sm text-muted">${date < hooks.date() ? `Quel giorno non c'è niente da copiare per ${esc(mealName(copyFrom))}.` : 'Scegli un giorno prima di questo.'}</li>`;
 }
 
 /** Ridisegna la vista: i giorni recenti con il pasto scelto e, se c'è, la data scritta a mano. */
 export function renderCopy() {
   const sources = mealSources(getState().logs, copyFrom, hooks.date(), COPY_SOURCE_DAYS, COPY_SOURCES_SHOWN);
   $('copy-sources').innerHTML = sources.map(source => copySourceMarkup(source, copyFrom, hooks.mealId())).join('')
-    || `<li class="text-sm text-muted">Negli ultimi ${COPY_SOURCE_DAYS} giorni ${esc(mealLabel(copyFrom).toLowerCase())} è sempre vuoto: scegli un giorno qui sotto.</li>`;
+    || `<li class="text-sm text-muted">Negli ultimi ${COPY_SOURCE_DAYS} giorni non c'è niente da copiare per ${esc(mealName(copyFrom))}: scegli un giorno qui sotto.</li>`;
   renderPicked();
 }
 

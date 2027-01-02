@@ -10,6 +10,7 @@ import { showUndo } from './toast.js';
 
 const $ = id => document.getElementById(id);
 const mealLabel = id => MEALS.find(meal => meal.id === id).label;
+const mealName = id => MEALS.find(meal => meal.id === id).named;   // con l'articolo: «la cena»
 const amount = ({ count, kcal }) => `${formatFoodCount(count)} · ${formatInt(kcal)} kcal`;
 
 export const PLANNED_BADGE = '<span class="inline-flex items-center planned rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold text-deep">Pianificato</span>';
@@ -17,13 +18,13 @@ export const PLANNED_BADGE = '<span class="inline-flex items-center planned roun
 /** Il riquadro di un pasto pianificato e non ancora confermato, sotto la scheda del pasto ('' se non c'è nulla). Testo HTML: si prova senza DOM. */
 export function plannedMealMarkup(mealId, entries) {
   if (entries.length === 0) return '';
-  const label = mealLabel(mealId).toLowerCase();
+  const name = mealName(mealId);
   return `<div data-planned-meal="${mealId}" class="planned rounded-2xl bg-surface px-4 py-3">
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">${PLANNED_BADGE}<span class="font-semibold tabular-nums">${formatInt(sumEntries(entries).kcal)} kcal</span></p>
       <p class="mt-1.5 text-xs text-muted">${esc(entries.map(entry => entry.name).join(', '))}</p>
       <div class="mt-2 flex gap-2">
-        <button type="button" data-confirm-meal="${mealId}" aria-label="Segna come mangiato: ${label}" class="btn-soft min-h-11 flex-1 px-3 text-sm">Segna come mangiato</button>
-        <button type="button" data-drop-meal="${mealId}" aria-label="Togli ${label} pianificato" class="min-h-11 px-3 text-sm font-semibold text-muted">Togli</button>
+        <button type="button" data-confirm-meal="${mealId}" aria-label="Segna come mangiato: ${name}" class="btn-soft min-h-11 flex-1 px-3 text-sm">Segna come mangiato</button>
+        <button type="button" data-drop-meal="${mealId}" aria-label="Togli ${name} dai pianificati" class="min-h-11 px-3 text-sm font-semibold text-muted">Togli</button>
       </div></div>`;
 }
 

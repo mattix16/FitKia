@@ -16,7 +16,7 @@ const $ = id => document.getElementById(id);
 const REMOVE_ICON = '<svg aria-hidden="true" class="mx-auto" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg>';
 
 let draft = null;        // { id, rows: [{ item, grams }] }: `item` = lo snapshot salvato, `grams` = il testo del suo campo; null = vista chiusa
-let hooks = { mealEntries: () => [], mealLabel: () => '', onSaved: () => {}, onDeleted: () => {} };
+let hooks = { mealEntries: () => [], mealName: () => '', onSaved: () => {}, onDeleted: () => {} };
 
 /** La riga di un alimento: nome, kcal dei grammi scritti, i grammi (un campo senza `name`: li legge la bozza) e la ✕. Il nome viene da fuori: sempre escapeHtml. */
 export function favoriteItemMarkup(item, index, invalid = false) {
@@ -48,9 +48,8 @@ function renderTotal() {
 }
 
 function renderReplace() {
-  const count = hooks.mealEntries().length;
-  $('favorite-edit-replace').classList.toggle('hidden', count === 0);
-  $('favorite-edit-replace').textContent = `Sostituisci con ${hooks.mealLabel()} di adesso (${formatFoodCount(count)})`;
+  $('favorite-edit-replace').classList.toggle('hidden', hooks.mealEntries().length === 0);
+  $('favorite-edit-replace').textContent = `Usa ${hooks.mealName()} di adesso`;
 }
 
 function renderRows(invalid = []) {
@@ -88,8 +87,8 @@ const readNow = () => ({
 const otherNames = () => getState().favorites.filter(f => f.id !== draft?.id).map(f => f.name);
 
 /**
- * @param {{ mealEntries: () => object[], mealLabel: () => string, onSaved: (favorite: object, previous: object) => void, onDeleted: (id: string) => void }} callbacks
- *   `mealEntries` = le voci del pasto aperto nel foglio (per «Sostituisci con…»), `mealLabel` = il suo nome in minuscolo con l'articolo («la colazione»).
+ * @param {{ mealEntries: () => object[], mealName: () => string, onSaved: (favorite: object, previous: object) => void, onDeleted: (id: string) => void }} callbacks
+ *   `mealEntries` = le voci del pasto aperto nel foglio (per «Usa la cena di adesso»), `mealName` = il suo nome con l'articolo («la cena»).
  */
 export function mountFavoritePanel(callbacks) {
   hooks = { ...hooks, ...callbacks };
@@ -138,7 +137,7 @@ export function mountFavoritePanel(callbacks) {
     const before = draft.rows;
     draft.rows = makeFavorite('', null, entries).items.map(item => ({ item, grams: formatInput(item.grams) }));   // gli snapshot di adesso, senza id
     renderRows();
-    showUndo($('food-undo'), `Alimenti sostituiti con ${hooks.mealLabel()} di adesso`, () => {
+    showUndo($('food-undo'), `Alimenti sostituiti con ${hooks.mealName()} di adesso`, () => {
       if (draft !== current) return;
       draft.rows = before;
       renderRows();

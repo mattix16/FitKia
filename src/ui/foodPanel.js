@@ -1184,7 +1184,7 @@ export function mountFoodPanel() {
   });
   mountFavoritePanel({
     mealEntries: () => dayLog()[currentMeal] ?? [],
-    mealLabel: () => MEALS.find(meal => meal.id === currentMeal).label.toLowerCase(),
+    mealName: () => MEALS.find(meal => meal.id === currentMeal).named,
     onSaved: (favorite, previous) => {
       setView('add');
       showUndo($('food-undo'), `★ «${favorite.name}» aggiornato`, () => updateFavorite(previous.id, previous));

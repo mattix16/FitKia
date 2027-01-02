@@ -257,10 +257,10 @@ export const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;               // ~4
 
 // I pasti: id stabili (si salvano), etichette solo per la UI. Un posto solo, usato da UI, log e test.
 export const MEALS = [
-  { id: 'breakfast', label: 'Colazione', empty: 'Aggiungi la colazione' },
-  { id: 'lunch',     label: 'Pranzo',    empty: 'Aggiungi il pranzo' },
-  { id: 'dinner',    label: 'Cena',      empty: 'Aggiungi la cena' },
-  { id: 'snack',     label: 'Snack',     empty: 'Aggiungi uno snack' },
+  { id: 'breakfast', label: 'Colazione', named: 'la colazione', empty: 'Aggiungi la colazione' },
+  { id: 'lunch',     label: 'Pranzo',    named: 'il pranzo',    empty: 'Aggiungi il pranzo' },
+  { id: 'dinner',    label: 'Cena',      named: 'la cena',      empty: 'Aggiungi la cena' },
+  { id: 'snack',     label: 'Snack',     named: 'lo snack',     empty: 'Aggiungi uno snack' },
 ];
 
 // Promemoria backup (meta.js): dopo quanti giorni si ricorda, per quanto si rimanda, e quanti giorni di diario servono per chiedere il primo.

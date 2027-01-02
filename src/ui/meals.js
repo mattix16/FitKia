@@ -50,7 +50,7 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
       </div>
       ${plannedMealMarkup(meal.id, waiting)}
       ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip hairline ml-2 self-start !bg-surface tabular-nums"
-          aria-label="Copia ${meal.label.toLowerCase()}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
+          aria-label="Copia ${meal.named}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
           <span aria-hidden="true">↻</span> ${keepUnits(`Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal`)}</button>` : ''}
     </li>`;
   }).join('');
