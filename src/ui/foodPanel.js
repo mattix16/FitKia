@@ -462,7 +462,7 @@ function renderResults() {
     const detail = (food.matchedVariantId ? null : food.matchedAlias) ?? food.variants?.find(variant => variant.id === offer.food.id)?.label ?? '';
     const serving = servingText(offer, `${name} · ${detail}`);
     const kind = resultSection(food);
-    const heading = searching && kind !== section ? `<li class="pt-1 text-xs font-semibold uppercase tracking-wide text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>` : '';
+    const heading = searching && kind !== section ? `<li class="pt-1 text-xs font-semibold text-muted" data-section="${kind}">${SECTION_TITLES[kind]}</li>` : '';
     section = kind;
     return `${heading}<li class="flex items-center gap-2">
       <button type="button" class="eating-button flex-1 min-w-0" data-food-id="${esc(food.id)}">

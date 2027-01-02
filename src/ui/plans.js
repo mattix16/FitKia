@@ -13,13 +13,13 @@ const mealLabel = id => MEALS.find(meal => meal.id === id).label;
 const amount = ({ count, kcal }) => `${formatFoodCount(count)} · ${formatInt(kcal)} kcal`;
 const planned = count => (count === 1 ? '1 alimento pianificato' : `${count} alimenti pianificati`);
 
-export const PLANNED_BADGE = '<span class="inline-flex items-center rounded-full border border-dashed border-deep/60 px-2 py-0.5 text-[0.6875rem] font-semibold text-deep">Pianificato</span>';
+export const PLANNED_BADGE = '<span class="inline-flex items-center planned rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold text-deep">Pianificato</span>';
 
 /** Il riquadro di un pasto pianificato e non ancora confermato, sotto la scheda del pasto ('' se non c'è nulla). Testo HTML: si prova senza DOM. */
 export function plannedMealMarkup(mealId, entries) {
   if (entries.length === 0) return '';
   const label = mealLabel(mealId).toLowerCase();
-  return `<div data-planned-meal="${mealId}" class="rounded-2xl border border-dashed border-deep/50 bg-surface px-4 py-3">
+  return `<div data-planned-meal="${mealId}" class="planned rounded-2xl bg-surface px-4 py-3">
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">${PLANNED_BADGE}<span class="font-semibold tabular-nums">${formatInt(sumEntries(entries).kcal)} kcal</span></p>
       <p class="mt-1.5 text-xs text-muted">${esc(entries.map(entry => entry.name).join(', '))}</p>
       <div class="mt-2 flex gap-2">

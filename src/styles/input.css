@@ -9,7 +9,7 @@
    allora ui/appearance.js mette data-theme="light" | "dark" su <html>. Allo stesso modo data-contrast="high" (contrasto alto)
    e data-text="large" | "xlarge" (testo più grande). Senza attributi vale questo CSS da solo: funziona anche prima che parta il JS.
    canvas = sfondo (chiaro: neutro appena caldo; scuro: grafite, non nero); surface = card; tint = campi e pulsanti tenui; track = binari delle barre.
-   line = bordo «capello» delle card; lift = l'ombra leggerissima che le stacca (al buio: un filo di luce sul bordo alto).
+   line = bordo «capello» delle card; dash-alpha = quanto si vede il tratteggio di ciò che è pianificato; lift = l'ombra leggerissima che le stacca (al buio: un filo di luce sul bordo alto).
    ink / muted / faint = testo primario / secondario / terziario: tutti >= 4,5:1 su sfondo, card e campi (WCAG AA); con il contrasto alto ink e muted >= 7:1 (AAA).
    brand = l'azzurro Fitkia per la grafica (anello, barre, punti); deep = lo stesso come TESTO e come anello di focus e selezione (>= 4,5:1).
    Colori con un significato, sempre in coppia: uno per la grafica (-fill, >= 3:1 sulla card) e uno per il testo (>= 4,5:1). In salita = brand / deep; in target = ok-fill / ok
@@ -24,7 +24,7 @@
   --ok: 48 112 82; --ok-fill: 90 156 124; --over: 156 76 52; --over-fill: 186 104 78;
   --danger: 160 66 68; --ice: 42 108 136; --flame: 180 72 24;
   --protein: 163 156 222; --carbs: 236 176 126; --fat: 224 196 112; --water: 126 186 216;
-  --line: 64 56 46; --line-alpha: .09; --tone-alpha: .2; --wash: .07;
+  --line: 64 56 46; --line-alpha: .09; --dash-alpha: .42; --tone-alpha: .2; --wash: .07;
   --lift: 0 1px 2px rgb(64 56 46 / .04), 0 6px 16px -10px rgb(64 56 46 / .12);
   /* Movimento: due tempi e una curva sola, morbida e senza rimbalzi. */
   --quick: 150ms; --calm: 220ms; --ease: cubic-bezier(.2, .7, .2, 1);
@@ -33,7 +33,7 @@
 :root[data-contrast="high"] {
   --ink: 18 18 22; --muted: 60 59 66; --faint: 88 87 94; --deep: 32 58 134; --brand: 78 108 192;
   --ok: 22 84 56; --ok-fill: 50 118 86; --over: 122 48 26; --over-fill: 138 56 32; --danger: 130 34 36; --ice: 18 78 102; --flame: 158 58 16;
-  --line-alpha: .3;
+  --line-alpha: .3; --dash-alpha: .8;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -44,13 +44,13 @@
     --ok: 140 198 166; --ok-fill: 96 160 126; --over: 232 172 150; --over-fill: 216 150 124;
     --danger: 230 156 154; --ice: 164 208 226; --flame: 250 160 96;
     --protein: 160 154 210; --carbs: 222 172 130; --fat: 212 190 124; --water: 134 184 208;
-    --line: 214 222 255; --line-alpha: .08; --tone-alpha: .13; --wash: 0;
+    --line: 214 222 255; --line-alpha: .08; --dash-alpha: .24; --tone-alpha: .13; --wash: 0;
     --lift: inset 0 1px 0 rgb(255 255 255 / .03);
   }
   :root[data-contrast="high"]:not([data-theme="light"]) {
     --ink: 248 248 251; --muted: 206 208 216; --faint: 168 171 182; --deep: 198 214 252; --brand: 166 190 244;
     --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248; --flame: 255 190 140;
-    --line-alpha: .3;
+    --line-alpha: .3; --dash-alpha: .8;
   }
 }
 /* Tema scuro scelto a mano: gli stessi valori di sopra, anche se il telefono è in chiaro. */
@@ -62,13 +62,13 @@
   --ok: 140 198 166; --ok-fill: 96 160 126; --over: 232 172 150; --over-fill: 216 150 124;
   --danger: 230 156 154; --ice: 164 208 226; --flame: 250 160 96;
   --protein: 160 154 210; --carbs: 222 172 130; --fat: 212 190 124; --water: 134 184 208;
-  --line: 214 222 255; --line-alpha: .08; --tone-alpha: .13; --wash: 0;
+  --line: 214 222 255; --line-alpha: .08; --dash-alpha: .24; --tone-alpha: .13; --wash: 0;
   --lift: inset 0 1px 0 rgb(255 255 255 / .03);
 }
 :root[data-theme="dark"][data-contrast="high"] {
   --ink: 248 248 251; --muted: 206 208 216; --faint: 168 171 182; --deep: 198 214 252; --brand: 166 190 244;
   --ok: 172 226 196; --ok-fill: 122 190 154; --over: 252 202 184; --over-fill: 250 196 176; --danger: 250 188 186; --ice: 192 232 248; --flame: 255 190 140;
-  --line-alpha: .3;
+  --line-alpha: .3; --dash-alpha: .8;
 }
 /* Colore «Rosa» (Impostazioni › Aspetto › Colore: ui/appearance.js mette data-palette="pink" su <html>). Cambia solo la tinta: accento, pulsanti,
    sfondo e grigi presi verso il rosa; i colori dei macro (proteine, carboidrati, grassi), dell'acqua, del target e della serie restano quelli di sempre, così i grafici si leggono uguali.
@@ -149,9 +149,10 @@ html[data-text="xlarge"] { font-size: 130%; }
   .choice-mark svg { @apply scale-50 opacity-0 transition duration-150 ease-calm; }
   .choice:has(input:checked) .choice-mark { @apply border-brand bg-brand; }
   .choice:has(input:checked) .choice-mark svg { @apply scale-100 opacity-100; }
-  /* Variante affiancata (Sesso, Ritmo): come i pulsanti 30g / 90g / Tutto del grafico del peso */
-  .segmented { @apply flex gap-1 rounded-full bg-tint p-1; }
-  .segmented .choice { @apply min-h-11 flex-1 justify-center rounded-full bg-transparent px-3 py-1.5 text-sm font-semibold text-muted; }
+  /* Variante affiancata (Sesso, Ritmo): come i pulsanti 30g / 90g / Tutto del grafico del peso. Parti uguali, ma nessuna più stretta della sua scritta:
+     a 360 px «30 giorni» sta su una riga; con il testo molto grande quello che non ci sta va nella riga sotto, senza uscire di lato. */
+  .segmented { @apply flex flex-wrap gap-1 rounded-[1.625rem] bg-tint p-1; }
+  .segmented .choice { @apply min-h-11 flex-1 justify-center whitespace-nowrap rounded-full bg-transparent px-1.5 py-1.5 text-sm font-semibold text-muted; }
   .segmented .choice:has(input:checked) { @apply bg-surface text-ink shadow-sm ring-0; }
  /* Pallino del colore dentro una scelta (Aspetto › Colore): mostra il colore anche quando non è il tema attivo; il bordo lo stacca dal fondo */
   .swatch { @apply h-3.5 w-3.5 shrink-0 rounded-full; background: rgb(var(--swatch)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
@@ -167,12 +168,35 @@ html[data-text="xlarge"] { font-size: 130%; }
   .page-title { @apply px-1 text-[2.125rem] font-bold leading-tight tracking-tight; }
   .page-header .page-title { @apply px-0; }
   .page-lede { @apply mt-1.5 max-w-[34ch] text-[0.9375rem] leading-snug text-muted; }
-  .section-label { @apply px-1 text-[0.8125rem] font-semibold uppercase tracking-wide text-muted; }
+  .section-label { @apply px-1 text-sm font-semibold text-muted; }
   /* Pagina Ricette: i due riquadri «Nuova ricetta» / «Nuovo alimento» e i filtri (pulsanti con aria-pressed, affiancati come Settimana / Mese delle statistiche) */
   .create-tile { @apply hairline flex flex-col items-start gap-1.5 rounded-3xl bg-surface p-4 text-left transition-transform duration-150 ease-calm active:scale-[.98]; box-shadow: var(--lift); }
   .create-tile .tone-icon { @apply mb-1.5; }
   .filter-chip { @apply min-h-10 flex-1 whitespace-nowrap rounded-full px-2 text-sm font-semibold text-muted transition duration-150 ease-calm; }
   .filter-chip[aria-pressed="true"] { @apply bg-surface text-ink shadow-sm; }
+  /* Ciò che è pianificato e non conta ancora: un tratteggio solo, uguale ovunque. Al buio è più tenue (--dash-alpha), così non ruba la scena al resto. */
+  .planned { border: 1px dashed rgb(var(--deep) / var(--dash-alpha)); }
+  /* Righe dentro una scheda della Home (le attività): si tocca tutta la riga, da bordo a bordo. Il testo parte dove parte il titolo della scheda (16 + 40 + 12 px);
+     sui telefoni stretti dove parte l'icona, così un nome lungo ha 52 px in più. .card-inset = lo stesso margine per un testo che non è una riga da toccare. */
+  .card-row { @apply block w-full text-left text-sm transition-colors duration-150 ease-calm active:bg-tint; }
+  .card-row, .card-inset { padding-left: 4.25rem; padding-right: 1rem; }
+  @media (max-width: 390px) { .card-row, .card-inset { padding-left: 1rem; } }
+  @media (hover: hover) { .card-row:hover { background-color: rgb(var(--tint) / .7); } }
+  /* Interruttore delle impostazioni che si accendono e si spengono: una casella vera (tastiera e lettore di schermo come sempre) con un aspetto più morbido.
+     Spento = contorno e pomello piccolo; acceso = pieno e pomello a destra: si capisce anche senza il colore. */
+  .switch { -webkit-appearance: none; appearance: none; position: relative; width: 3rem; height: 1.75rem; flex-shrink: 0; margin: 0; cursor: pointer; border-radius: 9999px;
+    background-color: rgb(var(--track)); box-shadow: inset 0 0 0 1.5px rgb(var(--faint) / .6); transition: background-color var(--quick) var(--ease), box-shadow var(--quick) var(--ease); }
+  .switch::before { content: ''; position: absolute; left: .1875rem; top: .1875rem; width: 1.375rem; height: 1.375rem; border-radius: inherit;
+    background-color: rgb(var(--faint)); transform: scale(.7); transition: transform var(--quick) var(--ease), background-color var(--quick) var(--ease); }
+  .switch:checked { background-color: rgb(var(--brand)); box-shadow: none; }
+  .switch:checked::before { background-color: rgb(var(--surface)); transform: translateX(1.25rem); }
+  .switch:focus-visible { outline: 2px solid rgb(var(--deep)); outline-offset: 2px; }
+  .switch:disabled { cursor: default; opacity: .5; }
+  @media (forced-colors: active) { .switch { -webkit-appearance: auto; appearance: auto; } .switch::before { content: none; } }
+  /* Moduli direttamente sullo sfondo della pagina (il primo avvio): lì il fondo tenue dei campi non si staccherebbe, quindi sono chiari come le card, con il loro bordo sottile. */
+  .on-canvas .field-input, .on-canvas > * .choice:not(.segmented .choice):not(:has(input:checked)) { background-color: rgb(var(--surface)); box-shadow: inset 0 0 0 1px rgb(var(--line) / calc(var(--line-alpha) + .05)); }
+  .on-canvas .field-input:focus { box-shadow: inset 0 0 0 2px rgb(var(--deep)); }
+  .on-canvas .segmented { background-color: rgb(var(--track)); }
   /* Umore del giorno (ui/journal.js): 5 pulsanti con un volto SVG ed etichetta. Grigi finché non si sceglie; quello scelto (aria-pressed) prende la sua tinta
      (--tone, da MOODS in config.js) come le icone tinte (.tone-icon): sfondo pastello, glifo mescolato col colore del testo e un anello. */
   .mood { @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-tint px-1 py-2 text-muted transition duration-150 ease-calm active:scale-95; }

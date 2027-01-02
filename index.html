@@ -63,7 +63,7 @@
     </ul>
     <p class="mt-5 text-sm text-muted">Cinque dati per calcolare il tuo fabbisogno. Restano su questo dispositivo e si cambiano quando vuoi.</p>
 
-    <form id="onboarding-form" novalidate class="mt-6 flex flex-col gap-4">
+    <form id="onboarding-form" novalidate class="on-canvas mt-6 flex flex-col gap-4">
       <label class="flex flex-col gap-1.5">
         <span class="text-sm font-medium">Nome</span>
         <input name="name" type="text" autocomplete="given-name" placeholder="Il tuo nome" class="field-input">
@@ -249,14 +249,14 @@
       <h2 class="reveal mt-2 px-1 text-[1.375rem] font-bold tracking-tight" style="--i:5">Diario alimentare</h2>
       <!-- Il giorno pianificato è arrivato: conta solo ciò che si conferma (ui/plans.js) -->
       <section id="plan-banner" aria-label="Pasti pianificati" class="hidden -mt-2">
-        <div class="flex items-center gap-3 rounded-2xl border border-dashed border-deep/50 bg-surface px-4 py-3">
+        <div class="planned flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
           <p class="min-w-0 flex-1 text-sm"><b class="block font-semibold">Avevi pianificato</b><span id="plan-banner-text" class="text-xs text-muted"></span></p>
           <button id="plan-confirm-all" type="button" class="btn-primary !w-auto shrink-0 !px-4 !py-2 min-h-11 text-sm">Conferma tutto</button>
         </div>
       </section>
       <ul id="meal-list" class="reveal -mt-2 flex flex-col gap-2.5" style="--i:6"></ul>
 
-      <button id="plan-tomorrow" type="button" class="-mt-2 flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed border-deep/50 px-4 py-3 text-left text-sm font-semibold text-deep">
+      <button id="plan-tomorrow" type="button" class="planned -mt-2 flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold text-deep">
         <span id="plan-tomorrow-text" class="min-w-0 flex-1"></span>
         <svg aria-hidden="true" class="shrink-0" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
       </button>
@@ -275,9 +275,10 @@
               <button id="exercise-add" type="button" aria-label="Aggiungi un'attività" class="-my-1.5 flex min-h-11 items-center"><span class="pill-add">
                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>Aggiungi</span></button>
             </div>
-            <!-- Righe e testo partono dove parte il titolo (16 + 40 + 12 px) -->
-            <ul id="exercise-list" class="-mt-1 ml-[4.25rem] mr-4 hidden"></ul>
-            <p id="exercise-mode" class="ml-[4.25rem] mr-4 hidden border-t border-line/5 text-xs text-muted"><span id="exercise-mode-text"></span> <a href="#settings/goal" class="inline-flex min-h-11 items-center font-semibold text-deep underline">Cambia</a></p>
+            <ul id="exercise-list" class="-mt-1 hidden"></ul>
+            <!-- «Cambia» apre il foglio rapido #exercise-goal-dialog: la scelta si fa qui, senza andare in Impostazioni -->
+            <div id="exercise-mode" class="card-inset hidden"><p class="border-t border-line/5 text-xs text-muted"><span id="exercise-mode-text"></span>
+              <button type="button" data-open-dialog="exercise-goal-dialog" aria-haspopup="dialog" class="inline-flex min-h-11 items-center font-semibold text-deep underline">Cambia</button></p></div>
           </section>
           <!-- Umore e note del giorno mostrato: apre la finestra #journal-dialog. Icona e riassunto («Bene · Pranzo fuori…») li scrive ui/journal.js;
                la nota è testo dell'utente e va solo in textContent. -->
@@ -303,7 +304,7 @@
         <h1 class="page-title">Diario</h1>
         <p class="page-lede">Cosa hai mangiato, giorno per giorno. Tocca un giorno per rivederlo o correggerlo.</p>
       </header>
-      <button id="diary-tomorrow" type="button" class="mt-7 flex w-full items-center gap-3 rounded-3xl border border-dashed border-deep/50 p-4 text-left">
+      <button id="diary-tomorrow" type="button" class="planned mt-7 flex w-full items-center gap-3 rounded-3xl p-4 text-left">
         <span class="min-w-0 flex-1"><span id="diary-tomorrow-title" class="block text-[1.0625rem] font-semibold tracking-tight"></span><span id="diary-tomorrow-text" class="block text-sm text-muted"></span></span>
         <svg aria-hidden="true" class="shrink-0 text-muted" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2l5 5-5 5"/></svg>
       </button>
@@ -483,8 +484,8 @@
           <!-- Kcal delle attività (exercise.js): di base si vedono e basta -->
           <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
             <label class="flex min-h-11 items-center gap-3">
-              <input id="exercise-to-goal" type="checkbox" aria-describedby="exercise-to-goal-hint exercise-to-goal-paused" class="h-5 w-5 shrink-0 accent-action">
-              <span class="text-sm font-semibold">Aggiungi le kcal dell'esercizio all'obiettivo</span>
+              <input id="exercise-to-goal" type="checkbox" aria-describedby="exercise-to-goal-hint exercise-to-goal-paused" class="switch order-last">
+              <span class="min-w-0 flex-1 text-sm font-semibold">Aggiungi le kcal dell'esercizio all'obiettivo</span>
             </label>
             <p id="exercise-to-goal-hint" class="text-xs text-muted">Il livello di attività scelto nel profilo tiene già conto dell'allenamento. Attivalo solo per evitare di sottostimare giornate extra o se usi il livello sedentario.</p>
             <p id="exercise-to-goal-paused" role="status" class="text-sm font-semibold text-deep empty:hidden"></p>
@@ -492,8 +493,8 @@
           <!-- Fabbisogno adattivo (adaptiveTdee.js): si accende e si spegne subito, senza «Salva». Il testo lo scrive ui/settings.js. -->
           <div class="mt-5 flex flex-col gap-1.5 rounded-2xl bg-tint/60 px-4 py-3">
             <label class="flex min-h-11 items-center gap-3">
-              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="h-5 w-5 shrink-0 accent-action">
-              <span class="text-sm font-semibold">Fabbisogno adattivo</span>
+              <input id="adaptive-tdee-on" type="checkbox" aria-describedby="adaptive-tdee-hint adaptive-tdee-status" class="switch order-last">
+              <span class="min-w-0 flex-1 text-sm font-semibold">Fabbisogno adattivo</span>
             </label>
             <p id="adaptive-tdee-hint" class="text-xs text-muted">Ogni settimana ricalcolo quante kcal consumi davvero, dal diario e dal peso delle ultime 3 settimane, e aggiorno l'obiettivo. Funziona se registri i pasti quasi ogni giorno e ti pesi almeno una volta a settimana. I giorni vuoti o lasciati a metà (sotto il 60% del tuo metabolismo basale) non contano.</p>
             <p id="adaptive-tdee-status" role="status" class="text-sm empty:hidden"></p>
@@ -553,7 +554,7 @@
         <section id="nutrient-goals-card" data-settings-section="nutrients" aria-labelledby="nutrient-goals-title" class="reveal card" style="--i:2">
           <h2 id="nutrient-goals-title" class="text-[1.0625rem] font-semibold tracking-tight">Obiettivi dei nutrienti</h2>
           <p class="mt-1 text-sm text-muted">In Home, sotto i macro, ogni nutriente seguito ha la sua barra; un limite superato si vede anche a «Dettagli» chiuso.
-            Lascia vuoto per il valore consigliato; togli la spunta per non seguirlo.</p>
+            Lascia vuoto per il valore consigliato; spegnilo per non seguirlo.</p>
           <form id="nutrient-goals-form" novalidate class="mt-4 flex flex-col gap-5">
             <div id="nutrient-goals-fields" class="flex flex-col gap-3"></div>
             <p class="px-1 text-xs text-muted">Valori di riferimento per un adulto (OMS, EFSA, LARN), non consigli medici. Saturi e zuccheri si ricalcolano con il tuo obiettivo di kcal.</p>
@@ -602,8 +603,8 @@
           </form>
           <!-- La serie (ui/streak.js): si salva subito e finisce nel backup -->
           <label class="mt-5 flex min-h-11 items-center gap-3 rounded-2xl bg-tint/60 px-4 py-3">
-            <input id="streak-visible" type="checkbox" checked class="h-5 w-5 shrink-0 accent-action">
-            <span class="min-w-0"><span class="block text-sm font-semibold">Mostra la serie in Home</span>
+            <input id="streak-visible" type="checkbox" checked class="switch order-last">
+            <span class="min-w-0 flex-1"><span class="block text-sm font-semibold">Mostra la serie in Home</span>
               <span class="block text-xs text-muted">La fiamma con i giorni registrati di fila. Se la nascondi, continua a contare.</span></span>
           </label>
         </section>
@@ -640,7 +641,7 @@
             <fieldset class="flex min-w-0 flex-col gap-2">
               <legend class="mb-2 text-sm font-medium">Acqua</legend>
               <label class="flex min-h-11 items-center gap-3 rounded-2xl bg-tint px-4 py-2">
-                <input name="water-on" type="checkbox" class="h-5 w-5 accent-action">
+                <input name="water-on" type="checkbox" class="switch order-last">
                 <span class="flex-1 text-sm font-medium">Ricordami di bere</span>
               </label>
               <div id="reminders-water-details" class="grid grid-cols-2 gap-2">
@@ -674,8 +675,8 @@
             <!-- Backup automatico (solo app Android, vedi ui/autoBackup.js): ogni settimana una copia in Documenti/Fitkia, le ultime 4. -->
             <div id="auto-backup" class="hidden flex flex-col gap-2 rounded-2xl bg-tint/60 px-4 py-3">
               <label class="flex min-h-11 items-center gap-3">
-                <input id="auto-backup-on" type="checkbox" aria-describedby="auto-backup-hint" class="h-5 w-5 shrink-0 accent-action">
-                <span class="text-sm font-semibold">Backup automatico ogni settimana</span>
+                <input id="auto-backup-on" type="checkbox" aria-describedby="auto-backup-hint" class="switch order-last">
+                <span class="min-w-0 flex-1 text-sm font-semibold">Backup automatico ogni settimana</span>
               </label>
               <p id="auto-backup-hint" class="text-xs text-muted">Salva una copia in <span class="font-semibold">Documenti/Fitkia</span> sul telefono e tiene le ultime 4. I file restano anche se disinstalli l'app e non escono dal telefono.</p>
               <p id="auto-backup-status" role="status" class="text-xs font-semibold text-deep empty:hidden"></p>
@@ -854,7 +855,7 @@
         <h3 class="text-sm font-semibold text-muted">Già aggiunti</h3>
         <ul id="food-entries" class="mt-2 flex flex-col gap-2"></ul>
         <!-- Salva il pasto corrente come preferito: visibile solo se c'è almeno un alimento -->
-        <form id="favorite-form" novalidate class="mt-3 hidden flex-col gap-2 rounded-2xl border border-dashed border-brand/40 px-4 py-3">
+        <form id="favorite-form" novalidate class="mt-3 hidden flex-col gap-2 rounded-2xl bg-tint/60 px-4 py-3">
           <label for="favorite-name" class="text-sm font-semibold text-deep">★ Salva questo pasto come preferito</label>
           <div class="flex items-start gap-2">
             <input id="favorite-name" name="name" type="text" autocomplete="off" aria-describedby="favorite-error" class="field-input !py-2.5">
@@ -1138,13 +1139,14 @@
     </div>
   </dialog>
 
-  <dialog id="journal-dialog" aria-labelledby="journal-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
-    <div class="flex flex-col gap-4 p-5">
+  <!-- «Com'è andata oggi?»: umore, note e, quando c'è, lo stesso riepilogo «Bene / Da migliorare» della Home (ui/journal.js) -->
+  <dialog id="journal-dialog" aria-labelledby="journal-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl sm:my-auto sm:rounded-3xl">
+    <div class="flex flex-col gap-6 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
       <div>
         <h2 id="journal-title" class="text-[1.375rem] font-bold tracking-tight">Com'è andata oggi?</h2>
-        <p class="mt-0.5 text-sm text-muted">Finiscono nel backup e nel diario che puoi esportare per il nutrizionista.</p>
+        <p class="mt-1 text-sm text-muted">Umore e note restano qui, e nel diario che puoi esportare per il nutrizionista.</p>
       </div>
-      <div id="journal-mood" role="group" aria-label="Umore" class="grid grid-cols-5 gap-1.5"></div>
+      <div id="journal-mood" role="group" aria-label="Umore" class="grid grid-cols-5 gap-2"></div>
       <div>
         <label><span class="sr-only">Note del giorno</span>
           <textarea id="journal-note" rows="3" maxlength="1000" placeholder="Es. fame nel pomeriggio, cena fuori, allenamento…" class="field-input block min-h-24 resize-y"></textarea></label>
@@ -1153,7 +1155,11 @@
           <span id="journal-count" class="text-muted tabular-nums"></span>
         </div>
       </div>
-      <button id="journal-done" type="button" class="h-12 rounded-full bg-action font-semibold text-on-action transition active:scale-[.97]">Fatto</button>
+      <section id="journal-summary" aria-labelledby="journal-summary-title" class="hidden rounded-2xl bg-tint/60 p-4">
+        <h3 id="journal-summary-title" class="text-[0.9375rem] font-semibold">Riepilogo del giorno</h3>
+        <div id="journal-summary-body" class="mt-3 flex flex-col gap-3"></div>
+      </section>
+      <button id="journal-done" type="button" class="btn-primary">Fatto</button>
     </div>
   </dialog>
 
@@ -1218,6 +1224,22 @@
     </div>
   </dialog>
 
+  <!-- «Cambia» sotto le attività della Home: la stessa scelta di Impostazioni › Obiettivo, con l'effetto in numeri (ui/exercise.js) -->
+  <dialog id="exercise-goal-dialog" aria-labelledby="exercise-goal-title" class="sheet mx-auto mb-0 mt-auto w-full max-w-md overflow-y-auto overscroll-contain rounded-b-none rounded-t-3xl bg-surface p-0 text-ink hairline shadow-2xl sm:my-auto sm:rounded-3xl">
+    <div class="flex flex-col gap-5 px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6">
+      <h2 id="exercise-goal-title" class="text-[1.375rem] font-bold tracking-tight">Attività e obiettivo</h2>
+      <div class="rounded-2xl bg-tint/60 px-4 py-3">
+        <label class="flex min-h-11 items-center gap-3">
+          <input id="exercise-to-goal-quick" type="checkbox" aria-describedby="exercise-goal-effect exercise-goal-paused exercise-goal-hint" class="switch order-last">
+          <span class="min-w-0 flex-1 text-sm font-semibold">Aggiungi le kcal dell'esercizio all'obiettivo</span>
+        </label>
+        <p id="exercise-goal-effect" role="status" class="mt-1 text-sm tabular-nums text-deep"></p>
+        <p id="exercise-goal-paused" class="mt-1 text-sm text-deep empty:hidden"></p>
+      </div>
+      <p id="exercise-goal-hint" class="text-sm text-muted">Il livello di attività del profilo tiene già conto dell'allenamento: accendilo se hai scelto «Sedentario» o per le giornate fuori dal solito.</p>
+      <button type="button" data-close-dialog class="btn-primary">Fatto</button>
+    </div>
+  </dialog>
   <dialog id="exercise-dialog" aria-labelledby="exercise-dialog-title" class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl bg-surface p-0 text-ink hairline shadow-2xl">
     <form id="exercise-form" novalidate class="flex flex-col gap-3 p-5">
       <h2 id="exercise-dialog-title" class="text-[1.375rem] font-bold tracking-tight">Nuova attività</h2>

@@ -41,3 +41,16 @@ test('niente stili orfani: ogni classe di input.css e ogni variabile del tema si
   const orphanVars = [...defined].filter(name => !everywhere.includes(`var(--${name})`) && !(config.includes(`'${name}'`) && new RegExp(`-${name}(?![\\w-])`).test(everywhere)));
   assert.deepEqual(orphanVars, []);
 });
+
+test('ciò che è pianificato ha un solo tratteggio (.planned), più tenue al buio che alla luce', () => {
+  assert.equal(/\bborder border-dashed border-(?:deep|brand)/.test(sources), false);   // (la linea dell'obiettivo nel grafico è un'altra cosa: border-t)
+  assert.ok((sources.match(/(?<![\w-])planned(?![\w-])/g) ?? []).length >= 5);
+  const alpha = start => { const from = css.indexOf('{', css.indexOf(start)); return Number(css.slice(from, css.indexOf('}', from)).match(/--dash-alpha:\s*([\d.]+)/)[1]); };
+  const [light, dark] = [alpha(':root {'), alpha(':root[data-theme="dark"] {')];
+  assert.ok(dark <= 0.3 && dark < light, `chiaro ${light}, scuro ${dark}`);
+});
+
+test('i titoli non gridano: niente maiuscolo forzato (solo la prima lettera di una data)', () => {
+  const shouting = (css + sources).match(/(?<!first-letter:)\buppercase\b/g) ?? [];
+  assert.deepEqual(shouting, []);
+});

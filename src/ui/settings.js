@@ -10,6 +10,7 @@ import { validateGoalSettings, validateProfile, validateNutrientGoals } from '..
 import { buildBackup, serializeBackup, backupFileName } from '../backup.js';
 import { getState, updateProfile, savePersonalData, resetAll, markBackupDone, setAdaptiveTdeeOn, setExerciseToGoal, photosReady } from '../store.js';
 import { fillChoices, setChoice, showFieldErrors, watchFieldErrors, flashStatus } from './forms.js';
+import { exercisePausedText } from './exercise.js';
 import { formatInput } from '../numbers.js';
 import { describeTargets, formatInt, formatRate, formatNutrientGrams } from './format.js';
 import { isNativeApp, shareTextFile, removeBackupCopies } from '../native.js';
@@ -73,20 +74,21 @@ function showRateField() {
 
 const labelOf = key => EXTENDED_NUTRIENTS.find(nutrient => nutrient.key === key).label;
 
-/** Le righe del modulo «Obiettivi dei nutrienti» (testo HTML: si prova senza DOM). Una casella «Segui» e un campo dei grammi per nutriente; il segnaposto del campo è il valore
+/** Le righe del modulo «Obiettivi dei nutrienti» (testo HTML: si prova senza DOM). Un interruttore «Segui» e un campo dei grammi per nutriente; il segnaposto del campo è il valore
  *  consigliato, che renderSettings aggiorna (saturi e zuccheri dipendono dall'obiettivo di kcal). Solo testi nostri. */
 export function nutrientGoalFieldsMarkup() {
   return NUTRIENT_GOALS.map(({ key, reference }) => {
     const label = labelOf(key);
     return `<div class="flex flex-col gap-1">
-      <div class="flex items-center gap-3">
-        <label class="flex min-h-11 flex-1 items-center gap-3">
-          <input type="checkbox" name="${key}On" class="h-5 w-5 shrink-0 accent-action">
-          <span class="text-sm font-medium">${label}</span>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label class="flex min-h-11 min-w-0 flex-[1_1_8rem] items-center gap-3">
+          <input type="checkbox" name="${key}On" class="switch">
+          <span class="min-w-0 text-sm font-medium">${label}</span>
         </label>
-        <input name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
-          class="field-input !w-24 text-right tabular-nums">
-        <span aria-hidden="true" class="w-3 text-sm text-muted">g</span>
+        <span class="ml-auto flex items-center gap-3">
+          <input name="${key}" type="text" inputmode="decimal" autocomplete="off" aria-label="${label}, grammi al giorno" aria-describedby="${key}-reference"
+            class="field-input !w-20 text-right tabular-nums">
+          <span aria-hidden="true" class="w-3 text-sm text-muted">g</span></span>
       </div>
       <p id="${key}-reference" class="text-xs text-muted">Consigliato: ${reference}<span data-reference-for="${key}"></span>.</p>
       <p data-error-for="${key}" role="alert" class="text-sm text-danger empty:hidden"></p>
@@ -94,7 +96,7 @@ export function nutrientGoalFieldsMarkup() {
   }).join('');
 }
 
-/** Riallinea il modulo dei nutrienti al profilo: caselle, grammi scritti e valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
+/** Riallinea il modulo dei nutrienti al profilo: interruttori, grammi scritti e valori consigliati (in grammi, per l'obiettivo di kcal di adesso). */
 function renderNutrientGoals(profile) {
   const form = $('nutrient-goals-form');
   const choices = normalizeNutrientGoals(profile.nutrientGoals);
@@ -272,8 +274,7 @@ export function renderSettings(state) {
   renderManualKcal($('settings-manual-kcal'), profile);
   renderMacroGoals(profile);
   $('exercise-to-goal').checked = profile.exerciseToGoal === true;
-  $('exercise-to-goal-paused').textContent = profile.exerciseToGoal === true && profile.adaptiveTdee?.on === true
-    ? 'In pausa: con il fabbisogno adattivo le kcal delle attività sono già nel conto, sommarle le conterebbe due volte.' : '';
+  $('exercise-to-goal-paused').textContent = exercisePausedText(profile);
   $('adaptive-tdee-on').checked = profile.adaptiveTdee?.on === true;
   $('adaptive-tdee-status').textContent = adaptiveTdeeText(profile,
     estimateTdee({ logs: state.logs, weights: state.habits.weight, today: todayKey(), bmr: calculateBmr(profile) }));

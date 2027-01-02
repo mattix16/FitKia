@@ -112,6 +112,6 @@ test('backup: andata e ritorno; assente = vuoto; valori sbagliati = file rifiuta
 test('il riquadro dice «Pianificato» e non interpreta i nomi', () => {
   const markup = plannedMealMarkup('lunch', [{ ...entry('a'), name: '<b>x</b>' }]);
   assert.match(markup, /Pianificato/);
-  assert.ok(markup.includes('&lt;b&gt;') && markup.includes('border-dashed'));
+  assert.ok(markup.includes('&lt;b&gt;') && /class="planned /.test(markup));
   assert.equal(plannedMealMarkup('lunch', []), '');
 });

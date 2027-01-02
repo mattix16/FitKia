@@ -28,7 +28,7 @@ export function mealNutrientsMarkup(entries, macros, extended) {
 
 /** `plan` = ciò che era pianificato per questo giorno e non è ancora confermato; `planning` = si guarda domani: tutto quello che c'è è pianificato. */
 export function renderMeals(container, day, yesterday = {}, { before = 'ieri', plan = {}, planning = false } = {}) {
-  const frame = planning ? 'border border-dashed border-deep/50' : 'hairline';
+  const frame = planning ? 'planned' : 'hairline';
   container.innerHTML = MEALS.map(meal => {
     const entries = day[meal.id] ?? [];
     const previous = yesterday[meal.id] ?? [];
@@ -49,7 +49,7 @@ export function renderMeals(container, day, yesterday = {}, { before = 'ieri', p
       ${entries.length > 0 ? nutrientsToggle(meal, day, entries) : ''}
       </div>
       ${plannedMealMarkup(meal.id, waiting)}
-      ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip self-start ml-2 tabular-nums"
+      ${canRepeat ? `<button type="button" data-repeat-meal="${meal.id}" class="chip hairline ml-2 self-start !bg-surface tabular-nums"
           aria-label="Copia ${meal.label.toLowerCase()}: come ${before}, ${formatFoodCount(previous.length)}, ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal">
           <span aria-hidden="true">↻</span> Come ${before} · ${formatFoodCount(previous.length)} · ${formatInt(mealTotals(yesterday, meal.id).kcal)} kcal</button>` : ''}
     </li>`;

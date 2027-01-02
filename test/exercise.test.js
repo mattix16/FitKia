@@ -10,6 +10,7 @@ import { buildCsv, buildPdf, exportDays, CSV_COLUMNS } from '../src/export.js';
 import { periodSummary, periodBounds, kcalChart } from '../src/stats.js';
 import { weekStates } from '../src/targetBand.js';
 import { diaryDays } from '../src/diaryDays.js';
+import { exerciseRowsMarkup, exerciseGoalEffect, exercisePausedText } from '../src/ui/exercise.js';
 
 const profile = { name: 'Ada', age: 30, weightKg: 80, heightCm: 180, sex: 'female', goal: 'maintain', activity: 'sedentary', targetWeightKg: null, weeklyRateKg: 0.5 };
 const DAY = '2026-12-10';
@@ -89,4 +90,25 @@ test('CSV: colonne in fondo e celle allineate; PDF: riga dell\'attività; un gio
   assert.ok(rows.at(-1).endsWith(';300;Corsa, =Yoga;'), rows.at(-1));
   assert.equal(rows.at(-1).split(';').length, CSV_COLUMNS.length);
   assert.match(buildPdf(state(), [DAY]), /Attivit\xe0: Corsa 300 kcal/);
+});
+
+test('righe delle attività: si tocca tutta la riga, il nome lungo va a capo intero, le kcal restano su una riga, il nome non è HTML', () => {
+  const html = exerciseRowsMarkup([{ id: 'x', name: 'Allenamento gambe in palestra <b>', kcal: 1240, time: '18:30', note: 'con Ugo' }]);
+  const [, attributes, inside] = html.match(/^<li><button type="button" ([^>]*)>([\s\S]*)<\/button><\/li>$/);
+  assert.match(attributes, /data-exercise="x"/);
+  assert.match(attributes, /class="card-row"/);
+  assert.match(inside, /Allenamento gambe in palestra &lt;b&gt;/);
+  assert.match(inside, /18:30 · con Ugo/);
+  assert.match(inside, /whitespace-nowrap[^>]*>1\.240/);
+  assert.match(inside, /Modifica/);
+  assert.doesNotMatch(inside.match(/<span[^>]* class="([^"]*)">Allenamento/)[1], /truncate/);
+});
+
+test('«Cambia»: l\'effetto sull\'obiettivo del giorno si legge in numeri; con l\'adattivo è in pausa', () => {
+  assert.equal(exerciseGoalEffect({ base: 1910, activity: 270, goal: 1910, counted: false }), 'Obiettivo del giorno: 1.910 kcal.');
+  assert.equal(exerciseGoalEffect({ base: 1910, activity: 270, goal: 2180, counted: true }), 'Obiettivo del giorno: 1.910 + 270 = 2.180 kcal.');
+  assert.equal(exerciseGoalEffect({ base: 1910, activity: 0, goal: 1910, counted: true }), 'Obiettivo del giorno: 1.910 kcal.');
+  assert.equal(exercisePausedText({ exerciseToGoal: true }), '');
+  assert.equal(exercisePausedText({ adaptiveTdee: { on: true } }), '');
+  assert.match(exercisePausedText({ exerciseToGoal: true, adaptiveTdee: { on: true } }), /^In pausa: .*fabbisogno adattivo/);
 });

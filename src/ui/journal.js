@@ -1,9 +1,10 @@
-// «Note del giorno» in Home: una riga («Com'è andata oggi?» con l'umore e l'inizio della nota) che apre una finestra con l'umore (5 volti SVG)
-// e la nota libera del giorno MOSTRATO (oggi o quello passato aperto dal Diario).
+// «Note del giorno» in Home: una riga («Com'è andata oggi?» con l'umore e l'inizio della nota) che apre un foglio con l'umore (5 volti SVG),
+// la nota libera e, quando c'è, il riepilogo «Bene / Da migliorare» del giorno MOSTRATO (oggi o quello passato aperto dal Diario).
 // La nota si salva da sola: 600 ms dopo l'ultimo tasto, e subito quando si esce dal campo, si chiude la finestra o si cambia giorno. La logica è in journal.js.
 import { MOODS, NOTE_MAX_LENGTH } from '../config.js';
 import { journalOn, moodLabel } from '../journal.js';
 import { todayKey } from '../log.js';
+import { daySummaryMarkup } from './daySummary.js';
 import { saveDayNote, saveDayMood, getViewedDay } from '../store.js';
 import { flashStatus } from './forms.js';
 import { formatInt, formatLongDate } from './format.js';
@@ -73,7 +74,8 @@ export function mountJournal() {
   });
 }
 
-export function renderJournal(state, date) {
+/** `summary` = il riepilogo del giorno (daySummary.js) o null quando non è ancora il momento: lo stesso che si vede in Home. */
+export function renderJournal(state, date, summary = null) {
   if (pending && pending.date !== date) flush();          // si è cambiato giorno con una nota in sospeso: va al giorno giusto
   const day = journalOn(state.journal, date);
   const { note, mood } = day;
@@ -83,6 +85,8 @@ export function renderJournal(state, date) {
   $('journal-open-summary').textContent = journalSummary(pending && pending.date === date ? { note: pending.text, mood } : day);
   $('journal-title').textContent = question;
   $('journal-mood').innerHTML = moodButtonsMarkup(mood);
+  $('journal-summary').classList.toggle('hidden', !summary);
+  $('journal-summary-body').innerHTML = summary ? daySummaryMarkup(summary) : '';
   const field = $('journal-note');
   // Mentre si scrive non si riscrive il campo (si perderebbe il cursore): solo quando cambia giorno o il campo non ha il focus.
   if (date !== shownDate || document.activeElement !== field) {

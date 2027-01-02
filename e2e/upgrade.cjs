@@ -392,6 +392,10 @@ const scenarios = {
     ok('su un giorno passato c\'è sempre', /Bene\s*Calorie in target/.test(await a.text('#day-summary-body')), await a.text('#day-summary-body'));
     const b = await start({ seed: { logs }, at: '2026-12-10T18:00:00' });
     ok('dalle 18 compare su oggi, con i dati parziali dichiarati', /Da migliorare\s*Ti restano/.test(await b.text('#day-summary-body')) && /noti/i.test(await b.text('#day-summary-body')), await b.text('#day-summary-body'));
+    await b.$('#journal-open').click();
+    ok('«Com\'è andata oggi?» apre umore, note e lo stesso riepilogo', (await b.$('#journal-mood button').count()) === 5 && await b.$('#journal-note').isVisible() && await b.$('#journal-summary').isVisible() && (await b.text('#journal-summary-body')) === (await b.text('#day-summary-body')));
+    await a.go('#home'); await a.$('#day-banner-back').click(); await a.$('#journal-open').click();
+    ok('a pranzo il foglio ha solo umore e note', await a.$('#journal-note').isVisible() && !(await a.$('#journal-summary').isVisible()));
     const c = await start({ at: '2026-12-10T21:00:00' });
     ok('senza pasti non dice niente', !(await c.$('#day-summary').isVisible()));
   },
@@ -432,8 +436,13 @@ const scenarios = {
     ok('si vedono nel giorno e nel totale, il nome non è HTML', /Bruciate 300 kcal/.test(await a.text('#exercise-section')) && (await a.$('#exercise-list b').count()) === 0 && (await a.$('#exercise-list li').count()) === 2);
     ok('l\'obiettivo non cambia', (await a.text('#kcal-goal')) === base && (await a.text('#kcal-formula')) === '' && (await a.text('#kcal-burned')) === '300');
     ok('nessun overflow a 360 px', await a.noOverflow());
-    await a.$('#exercise-mode a').click(); await a.$('#exercise-to-goal').check();
-    await a.go('#home');
+    await a.page.evaluate(() => { location.hash = '#home'; });
+    await a.$('#exercise-mode button').click();
+    ok('«Cambia» apre un foglio rapido, senza lasciare la Home', (await a.isOpen('#exercise-goal-dialog')) && (await a.page.evaluate(() => location.hash)) === '#home' && /Obiettivo del giorno: [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
+    await a.$('#exercise-goal-dialog input').check();
+    ok('il foglio dice subito quanto cambia', /Obiettivo del giorno: [\d.]+ \+ 300 = [\d.]+ kcal\./.test(await a.text('#exercise-goal-effect')), await a.text('#exercise-goal-effect'));
+    await a.page.goBack(); await a.page.waitForTimeout(80);
+    ok('«indietro» chiude il foglio e resta in Home', !(await a.isOpen('#exercise-goal-dialog')) && await a.$('#kcal-goal').isVisible());
     const n = t => Number(t.replace('.', ''));
     ok('da acceso: Base + Attività = Obiettivo', /^Base [\d.]+ \+ Attività 300 = Obiettivo [\d.]+$/.test(await a.text('#kcal-formula')) && n(await a.text('#kcal-goal')) === n(base) + 300, await a.text('#kcal-formula'));
     await a.$('#exercise-list li button').first().click(); await a.$('#exercise-form [name=kcal]').fill('450'); await a.$('#exercise-form button[type=submit]').click();
@@ -444,10 +453,23 @@ const scenarios = {
     ok('«Annulla» la rimette al suo posto', (await a.stored('exercises'))[dayKey(0)].map(x => x.kcal).join() === '450,0');
     await a.go('#diary');
     ok('il diario la mostra con l\'obiettivo di quel giorno', /Attività\s*Corsa <b>, Yoga\s*bruciate 450/.test(await a.text('#diary-days')) && (await a.text('#diary-days')).includes(`/ ${(n(base) + 450).toLocaleString('it-IT', { useGrouping: 'always' })} kcal`));
-    await a.go('#settings/goal'); await a.$('#adaptive-tdee-on').check();
+    await a.go('#settings/goal');
+    ok('la scelta vale anche in Impostazioni', await a.$('#exercise-to-goal').isChecked());
+    await a.$('#adaptive-tdee-on').check();
     ok('con l\'adattivo si mette in pausa e lo dice', /In pausa/.test(await a.text('#exercise-to-goal-paused')));
     await a.go('#home');
     ok('e l\'obiettivo torna quello di base', (await a.text('#kcal-formula')) === '' && /ne tiene già conto/.test(await a.text('#exercise-mode')));
+    // Nomi lunghi su 360 px: il nome si legge tutto, le kcal non vanno a capo, e si apre toccando un punto qualsiasi della riga.
+    const b = await start({ seed: { logs, exercises: { [dayKey(0)]: [{ id: 'x1', name: 'Allenamento gambe in palestra', kcal: 1240 }, { id: 'x2', name: 'Camminata veloce', kcal: 180, time: '18:30' }] } } });
+    const row = b.$('#exercise-list li button').first();
+    await row.scrollIntoViewIfNeeded();
+    const look = await row.evaluate(el => { const name = el.querySelector('[data-exercise-name]'), kcal = el.querySelector('[data-exercise-kcal]'), card = el.closest('section').getBoundingClientRect(), box = el.getBoundingClientRect();
+      return { whole: name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1, oneLine: kcal.getClientRects().length === 1 && kcal.offsetHeight < 30, full: Math.abs(box.width - card.width) <= 1, height: box.height }; });
+    ok('360 px: nome intero, kcal su una riga, riga da bordo a bordo alta almeno 44 px', look.whole && look.oneLine && look.full && look.height >= 44, JSON.stringify(look));
+    const box = await b.$('#exercise-list li button').nth(1).boundingBox();
+    await b.page.mouse.click(box.x + 6, box.y + box.height / 2);
+    ok('si tocca anche il bordo sinistro della riga', (await b.isOpen('#exercise-dialog')) && (await b.$('#exercise-form [name=name]').inputValue()) === 'Camminata veloce');
+    ok('nessun overflow con i nomi lunghi', await b.noOverflow());
   },
 
   async domani({ start, ok }) {
@@ -649,6 +671,42 @@ const scenarios = {
     ok('codice in linea e connessioni esterne bloccati', !blocked.ran && !blocked.sent && blocked.hits.includes('script-src-attr') && blocked.hits.includes('connect-src'), JSON.stringify(blocked));
     a.errors.length = 0;                                   // le due violazioni volute finiscono nella console
   },
+  // Ogni pagina, da un telefono stretto al computer: niente esce di lato e i comandi affiancati (7 giorni, 30 giorni…) stanno su una riga.
+  async larghezze({ start, ok }) {
+    const PAGES = ['#home', '#diary', '#recipes', '#progress', '#settings', ...['goal', 'macros', 'nutrients', 'personal', 'appearance', 'reminders', 'export', 'data', 'privacy'].map(name => `#settings/${name}`)];
+    const seed = { logs: { [dayKey(0)]: day({ lunch: [entry(900, { name: 'Insalatona di farro con verdure grigliate e feta' })], dinner: [entry(700)] }), [dayKey(1)]: day({ lunch: [entry(1900)] }) }, exercises: { [dayKey(0)]: [{ id: 'x', name: 'Allenamento gambe in palestra', kcal: 1240 }] } };
+    for (const [width, textSize] of [[360], [390], [430], [1280], [360, 'xlarge']]) {
+      const a = await start({ seed: { ...seed, ...(textSize ? { meta: { appearance: { textSize } } } : {}) }, at: '2026-12-10T19:30:00', context: { viewport: { width, height: 800 } } });
+      const wide = [], broken = [];
+      for (const hash of PAGES) {
+        await a.go(hash);
+        if (!(await a.noOverflow())) wide.push(hash);
+        if (!textSize) broken.push(...await a.page.evaluate(() => [...document.querySelectorAll('.segmented .choice')].filter(el => el.offsetParent && el.getBoundingClientRect().height > 47).map(el => el.textContent.trim())));
+      }
+      ok(`${width} px${textSize ? ' con il testo molto grande' : ''}: niente esce di lato`, wide.length === 0, wide.join(', '));
+      if (!textSize) ok(`${width} px: i comandi affiancati stanno su una riga`, broken.length === 0, broken.join(', '));
+    }
+  },
+
+  // Esc, un tocco fuori e «indietro» chiudono OGNI finestra, e la pagina sotto resta quella.
+  async chiusure({ start, ok }) {
+    const a = await start({ hash: '#diary' });
+    const ids = await a.page.evaluate(() => [...document.querySelectorAll('dialog')].map(d => d.id).filter(id => id !== 'scan-dialog'));
+    const open = id => a.page.evaluate(async id => { const { openSheet } = await import('/src/ui/sheetStack.js'); openSheet(document.getElementById(id)); }, id);
+    const WAYS = { Esc: () => a.page.keyboard.press('Escape'), 'tocco fuori': () => a.page.mouse.click(180, 3), indietro: () => a.page.goBack() };
+    const stuck = [], small = [];
+    for (const id of ids) {
+      for (const [way, leave] of Object.entries(WAYS)) {
+        await open(id); await a.page.waitForTimeout(20);
+        if (way === 'Esc') { const box = await a.$(`#${id}`).boundingBox(); if (box.x < 0 || box.width > 360 || box.height > 780) small.push(id); }
+        await leave(); await a.page.waitForTimeout(40);
+        if (await a.isOpen(`#${id}`) || (await a.page.evaluate(() => location.hash)) !== '#diary') { stuck.push(`${id} con ${way}`); await a.page.evaluate(id => document.getElementById(id).close(), id); await a.page.waitForTimeout(40); }
+      }
+    }
+    ok(`${ids.length} finestre: Esc, tocco fuori e indietro le chiudono tutte`, ids.length >= 15 && stuck.length === 0, stuck.join(', '));
+    ok('nessuna finestra esce dallo schermo a 360 px', small.length === 0, small.join(', '));
+  },
+
   async finestre({ start, ok }) {
     // La scheda del browser e l'app installata usano gli stessi dati: ognuna deve vedere ciò che scrive l'altra.
     const a = await start({ seed: { logs: { [dayKey(0)]: day({ breakfast: [entry(200)] }) } } });

@@ -154,7 +154,7 @@ export function renderDashboard(state) {
   renderMeals($('meal-list'), day, yesterday, { before: dayBeforeWords(viewed, today).name, plan: waiting, planning: isPlanning });
   renderPlans(state, viewed, today);
   renderExercise(state, viewed, goals);
-  renderJournal(state, viewed);                           // note e umore dello stesso giorno dei pasti
+  renderJournal(state, viewed, summary);                  // note, umore e riepilogo dello stesso giorno dei pasti
 
   // --- Oggi in breve
   const waterMl = waterOn(habits, today);
