@@ -37,8 +37,16 @@
   <!-- VISTA 1: onboarding. Parte nascosta: la mostra render() in main.js solo se manca il profilo -->
   <section id="onboarding-section" class="hidden mx-auto min-h-screen max-w-md px-5 pt-14 pb-10">
 
-    <h1 class="text-[2.125rem] font-bold leading-tight tracking-tight">Inserisci i tuoi dati</h1>
-    <p class="mt-1 text-sm text-muted">Li usiamo per calcolare il tuo fabbisogno giornaliero. Restano sul tuo dispositivo.</p>
+    <h1 class="text-[2.125rem] font-bold leading-tight tracking-tight">Inizia con Fitkia</h1>
+    <p class="mt-1 text-[0.9375rem] text-muted">Il diario alimentare che resta sul tuo telefono.</p>
+    <!-- La promessa, prima di chiedere qualsiasi cosa -->
+    <ul class="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-sm font-medium" aria-label="Che cosa è Fitkia">
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Gratis</li>
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Senza account</li>
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Senza pubblicità</li>
+      <li class="flex items-center gap-2"><svg aria-hidden="true" class="h-4 w-4 shrink-0 text-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>Funziona offline</li>
+    </ul>
+    <p class="mt-5 text-sm text-muted">Cinque dati per calcolare il tuo fabbisogno. Restano su questo dispositivo e si cambiano quando vuoi.</p>
 
     <form id="onboarding-form" novalidate class="mt-6 flex flex-col gap-4">
       <label class="flex flex-col gap-1.5">
@@ -47,23 +55,24 @@
         <p data-error-for="name" role="alert" class="min-h-5 text-sm text-danger"></p>
       </label>
 
-      <label class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Età</span>
-        <input name="age" type="text" inputmode="numeric" placeholder="Anni" autocomplete="off" class="field-input">
-        <p data-error-for="age" role="alert" class="min-h-5 text-sm text-danger"></p>
-      </label>
-
-      <label class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Peso (kg)</span>
-        <input name="weightKg" type="text" inputmode="decimal" placeholder="Es. 72,5" autocomplete="off" class="field-input">
-        <p data-error-for="weightKg" role="alert" class="min-h-5 text-sm text-danger"></p>
-      </label>
-
-      <label class="flex flex-col gap-1.5">
-        <span class="text-sm font-medium">Altezza (cm)</span>
-        <input name="heightCm" type="text" inputmode="numeric" placeholder="Es. 175" autocomplete="off" class="field-input">
-        <p data-error-for="heightCm" role="alert" class="min-h-5 text-sm text-danger"></p>
-      </label>
+      <!-- Tre numeri in riga: il modulo sta in due schermate. Con il testo grande (o su un telefono stretto) vanno a capo da soli. -->
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+        <label class="flex min-w-0 flex-col gap-1.5">
+          <span class="text-sm font-medium">Età</span>
+          <input name="age" type="text" inputmode="numeric" placeholder="Anni" autocomplete="off" class="field-input !px-3">
+          <p data-error-for="age" role="alert" class="min-h-5 text-xs text-danger"></p>
+        </label>
+        <label class="flex min-w-0 flex-col gap-1.5">
+          <span class="text-sm font-medium">Peso (kg)</span>
+          <input name="weightKg" type="text" inputmode="decimal" placeholder="Es. 72,5" autocomplete="off" class="field-input !px-3">
+          <p data-error-for="weightKg" role="alert" class="min-h-5 text-xs text-danger"></p>
+        </label>
+        <label class="flex min-w-0 flex-col gap-1.5">
+          <span class="text-sm font-medium">Altezza (cm)</span>
+          <input name="heightCm" type="text" inputmode="numeric" placeholder="Es. 175" autocomplete="off" class="field-input !px-3">
+          <p data-error-for="heightCm" role="alert" class="min-h-5 text-xs text-danger"></p>
+        </label>
+      </div>
 
       <!-- Sesso, obiettivo e attività sono schede (radio veri) che disegna ui/forms.js dentro i <div> vuoti: niente menu a tendina di sistema (su Android è la lista grigia) -->
       <fieldset class="flex min-w-0 flex-col gap-1.5">
