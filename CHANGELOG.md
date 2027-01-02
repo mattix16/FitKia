@@ -41,7 +41,7 @@ Più calma da guardare, più attenta ai numeri, più difficile perdere i dati. I
 - **«Annulla» dopo un ripristino** fatto appena aperta l'app rimette anche le foto delle etichette.
 - **Mai una pagina bianca**: se un file non arriva compare un aiuto con «Ricarica», e l'app installata non mescola più file vecchi e nuovi.
 - **CSV**: un giorno senza alimenti ha celle vuote, non «0 kcal».
-- **Ricerca ferma sotto il dito**: il foglio non cambia più altezza mentre arrivano i prodotti di marca, e un tocco vale per la riga che stavi toccando.
+- **Ricerca ferma sotto il dito**: il foglio non cambia più altezza mentre arrivano i prodotti di marca, e un tocco vale per la riga che stavi toccando. In Safari e Firefox le righe non saltano più mentre scorri i risultati, nemmeno con il testo grande.
 - **Foto dei progressi in Safari, navigazione privata**: ora si salvano.
 - **Finestre aperte con un tocco**: su iPhone non compare più un contorno blu sul primo pulsante, e «Integratori» non apre da sola la tastiera.
 
